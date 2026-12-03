@@ -12,6 +12,7 @@ HOW TO USE
      A timed pause ends by itself, even across a restart; the header says until when. The quick glance's Pause
      button pauses until you resume.
      The window remembers its size, position, range and Apps/Categories choice between runs.
+     It is light or dark like your Windows apps, and switches when Windows does.
   3. Settings (button in the window): pause-when-away minutes, track window titles, start with Windows,
      window size (90-200%, default 120%; the window redraws at the new size straight away).
      The version (e.g. 2026.12.3, the date of the release) is at the bottom of Settings; CHANGELOG.md lists
@@ -173,7 +174,7 @@ EDITING YOUR DATA
   Export CSV and Delete-all are in Settings (Export is also in Tools).
 
 WHERE YOUR DATA LIVES
-  %APPDATA%\TimeTracker\   (paste that into Explorer's address bar)
+  %APPDATA%\TimeTracker\   (paste that into Explorer's address bar, or use Tools > Open data folder)
     usage-YYYY-MM.tsv   one text file per month (day, hour, app, title, seconds)
     sessions-YYYY-MM.tsv  the timeline (when each app was in front)
     stats-YYYY-MM.tsv     websites, documents, keyboard/mouse counts, PC-on time

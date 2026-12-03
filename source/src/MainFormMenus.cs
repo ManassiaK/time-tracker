@@ -273,6 +273,13 @@ namespace TimeTracker
             _dialogs.Clear();
         }
 
+        /// <summary>Tools > Open data folder: the usage files, settings.ini and tracker.log, in Explorer.</summary>
+        public void OpenDataFolder()
+        {
+            try { Process.Start("explorer.exe", "\"" + _svc.Store.Dir + "\""); }
+            catch (Exception ex) { Log.Error("open data folder failed", ex); }
+        }
+
         public void ExportCsv(IWin32Window owner)
         {
             using (var dlg = new SaveFileDialog

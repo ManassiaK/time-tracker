@@ -318,20 +318,20 @@ large = several. Everything stays in the app's rules: no network, no new notific
 stays a light extra.
 
 ### A. Quick quality of life (small)
-1. **Pause for a while.** Pause becomes a choice: 15 minutes, 1 hour, until tomorrow, or until I resume. It resumes by
+1. **Pause for a while** (done). Pause becomes a choice: 15 minutes, 1 hour, until tomorrow, or until I resume. It resumes by
    itself, and the header says "Paused until 3:40 PM". Today a forgotten pause loses the rest of the day. Core:
    `Tracker.PausedUntil`, kept in `settings.ini` (`pause_until`) so a restart honours it. Tests in core.
-2. **Keyboard shortcuts in the main window:**
+2. **Keyboard shortcuts in the main window** (done; in the README, not the menus):
    - 1–4 pick the period, and ← → step days (today only buttons do);
    - Ctrl+F opens Search, Ctrl+, opens Settings;
    - C switches Apps/Categories.
    Shown in the menus and the README.
-3. **Follow Windows' light/dark live.** When Windows switches, the window rebuilds in the new theme (the same path as a size
+3. **Follow Windows' light/dark live** (done). When Windows switches, the window rebuilds in the new theme (the same path as a size
    change, `Program.RebuildWindow`), unless `TIMETRACKER_THEME` forces one. Today it needs a restart.
 4. **A shortcut key for the quick glance** (opt-in setting, e.g. Ctrl+Alt+T), using `RegisterHotKey` in `WinPlatform`.
    Never on in tests.
 5. **App icons in the small lists** (Games, Other screens, Limits), from the icon cache the app list already uses.
-6. **Tools > Open data folder** (and the log), for backups by hand or a bug report.
+6. **Tools > Open data folder** (done) (and the log), for backups by hand or a bug report.
 7. **Several apps at once:** select several rows in the app list and set their category, or ignore them, in one go.
 
 ### B. New insights (medium)
@@ -384,7 +384,7 @@ Cloud sync and update checks (the app never goes online), blocking or minimising
 | Session | Work | Why then |
 |---|---|---|
 | 1 | 7.1, 7.2, 7.5, 7.3 | Pure moves and small registries: every later change reads less |
-| 2 | 7.4, then A1 Pause for a while, A2 shortcuts, A3 live theme, A6 | The settings table pays off at once (A1 and A4 need settings) |
+| 2 (done) | 7.4, then A1 Pause for a while, A2 shortcuts, A3 live theme, A6 | The settings table pays off at once (A1 and A4 need settings) |
 | 3 | 7.8, 7.6, 7.7 | Collectors and notices, each with its tests pinned first |
 | 4 | B9 break reminder, B8 Rhythm, A5, A7 | Built on 7.6–7.8 |
 | 5 | B10 calls, B11 listening, C14 remove time, C15 undo | Collectors and data editing |
