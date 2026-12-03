@@ -11,7 +11,14 @@ using TimeTracker;
 /// </summary>
 static class UiTests
 {
-    static int passed, failed;
+    static int passed, failed, skipped;
+
+    /// <summary>A check this machine can't run (a screen too small for the window it needs): counted and named, not failed.</summary>
+    static void Skip(string what, string why)
+    {
+        skipped++;
+        Console.WriteLine("SKIP: " + what + " (" + why + ")");
+    }
 
     static void Check(bool ok, string what)
     {
@@ -74,7 +81,7 @@ static class UiTests
         TestControls();   // dark theme draws with different colours
         TestScale();
         Theme.Init(false, 100);
-        Console.WriteLine(failed == 0 ? "ALL " + passed + " UI CHECKS PASSED" : failed + " FAILED, " + passed + " passed");
+        Console.WriteLine((failed == 0 ? "ALL " + passed + " UI CHECKS PASSED" : failed + " FAILED, " + passed + " passed") + (skipped > 0 ? " (" + skipped + " skipped: screen too small)" : ""));
         Environment.Exit(failed == 0 ? 0 : 1);
     }
 
@@ -450,13 +457,14 @@ static class UiTests
                 AppList l = form.ListControl;
                 bool was = form.ChartFolded;
                 form.SetChartFolded(false); Application.DoEvents();
-                int listOpen = l.Height, tlTop = timeline.Top;
+                int listOpen = l.Height, tlTop = timeline.Top, chartOpen = chart.Height;
                 Check(chart.Height > Theme.Px(60), "unfolded: the chart has height");
                 form.SetChartFolded(true); Application.DoEvents();
                 Check(form.ChartFolded, "folded");
                 Check(chart.Height <= 1, "folded: the chart takes no height (" + chart.Height + ")");
                 Check(timeline.Height > 0 && timeline.Top < tlTop, "folded: the timeline stays and moves up");
-                Check(l.Height > listOpen + Theme.Px(100), "folded: the list grows (" + listOpen + " -> " + l.Height + ")");
+                // the list takes the room the chart gave up (on a short screen the chart is small, so that can be under 100 px)
+                Check(l.Height - listOpen >= Math.Min(Theme.Px(100), chartOpen * 3 / 4), "folded: the list grows (" + listOpen + " -> " + l.Height + ", chart was " + chartOpen + ")");
                 Check(l.Top > timeline.Bottom, "folded: the list stays below the timeline (rows did not shift)");
                 form.SetChartFolded(false); Application.DoEvents();
                 Check(Math.Abs(l.Height - listOpen) <= 2 && chart.Height > Theme.Px(60), "unfolding restores the layout");
@@ -799,7 +807,10 @@ static class UiTests
                 svc.SetLastView("30,categories");
                 using (var f2 = new MainForm(svc, tracker))
                 {
-                    Check(Math.Abs(f2.Width - w) <= 2 && Math.Abs(f2.Left - (wa.Left + 10)) <= 2, "a new window opens where the last one was (" + f2.Bounds + ")");
+                    if (w < Theme.Px(800) || h < Theme.Px(700) || f2.MinimumSize.Width > wa.Width - 10 || f2.MinimumSize.Height > wa.Height - 10)
+                        Skip("a new window opens where the last one was", "the window needs more than the " + wa.Width + "x" + wa.Height + " screen");
+                    else
+                        Check(Math.Abs(f2.Width - w) <= 2 && Math.Abs(f2.Left - (wa.Left + 10)) <= 2, "a new window opens where the last one was (" + f2.Bounds + ")");
                     Eq("Last 30 days", f2.Hero.Caption, "and on the last range");
                     Check(f2.ListControl.Items.Count > 0 && ((AppRow)f2.ListControl.Items[0].Tag).Exe.StartsWith("cat:"), "and on the last grouping");
                     // a hidden window keeps news for later, and a rebuilt window (size change) takes it over
