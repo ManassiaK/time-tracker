@@ -257,7 +257,7 @@ static class Shots
         for (int i = 0; i < sites.Length; i++) store.AddStat(d, "site" + UsageStore.Sep + "chrome.exe" + UsageStore.Sep + sites[i], 900 - i * 75);
         store.AddStat(d, "doc" + UsageStore.Sep + "code.exe" + UsageStore.Sep + "Program.cs", 4000);
         store.AddStat(d, "doc" + UsageStore.Sep + "code.exe" + UsageStore.Sep + "MainForm.cs", 2500);
-        store.AddStat(d, Tracker.ScreenKey + UsageStore.Sep + "discord.exe", 5400); store.AddStat(d, Tracker.ScreenKey + UsageStore.Sep + "chrome.exe", 2300);
+        store.AddStat(d, StatKeys.Prefix(StatKeys.Screen) + "discord.exe", 5400); store.AddStat(d, StatKeys.Prefix(StatKeys.Screen) + "chrome.exe", 2300);
         store.AddSegment(d, "code.exe", 6 * 3600 + 600, 6 * 3600 + 2100);
         store.AddSegment(d, "code.exe", 9 * 3600, 10 * 3600); store.AddSegment(d, "chrome.exe", 10 * 3600, 10.7 * 3600);
         store.AddSegment(d, "discord.exe", 13 * 3600, 13.3 * 3600); store.AddSegment(d, "code.exe", 15 * 3600, 15.9 * 3600);

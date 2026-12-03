@@ -282,7 +282,7 @@ namespace TimeTracker
         {
             _tracker.Commit();
             var byApp = new Dictionary<string, Dictionary<string, NameTime>>(StringComparer.Ordinal);
-            foreach (string kind in new[] { "site", "doc" })
+            foreach (string kind in new[] { StatKeys.Site, StatKeys.Doc })
                 foreach (var kv in _store.StatSums(start, end, kind + Sep))
                 {
                     string[] p = kv.Key.Split(Sep);
@@ -304,8 +304,8 @@ namespace TimeTracker
             return result;
         }
 
-        public List<NameTime> GetSites(string start, string end) { _tracker.Commit(); return Details("site", start, end); }
-        public List<NameTime> GetDocuments(string start, string end) { _tracker.Commit(); return Details("doc", start, end); }
+        public List<NameTime> GetSites(string start, string end) { _tracker.Commit(); return Details(StatKeys.Site, start, end); }
+        public List<NameTime> GetDocuments(string start, string end) { _tracker.Commit(); return Details(StatKeys.Doc, start, end); }
 
         // ================================================================ search
         public List<SearchHit> Search(string text, int limit)
@@ -316,12 +316,12 @@ namespace TimeTracker
             var meta = _store.GetApps();
             var hits = _store.SearchTitles(text, limit);
             foreach (SearchHit h in hits) h.AppName = AppName(meta, h.AppName);
-            foreach (string kind in new[] { "site", "doc" })
+            foreach (string kind in new[] { StatKeys.Site, StatKeys.Doc })
                 foreach (var e in _store.StatsByDay(null, null, kind + Sep))
                 {
                     string[] p = e.Value.Key.Split(Sep);
                     if (p.Length < 3 || p[2].IndexOf(text, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    hits.Add(new SearchHit { Day = e.Key, Kind = kind == "site" ? "Website" : "Document", AppName = AppName(meta, p[1]), Text = p[2], Seconds = e.Value.Value });
+                    hits.Add(new SearchHit { Day = e.Key, Kind = kind == StatKeys.Site ? "Website" : "Document", AppName = AppName(meta, p[1]), Text = p[2], Seconds = e.Value.Value });
                 }
             hits.Sort((a, b) => { int c = string.CompareOrdinal(b.Day, a.Day); return c != 0 ? c : b.Seconds.CompareTo(a.Seconds); });
             if (hits.Count > limit) hits.RemoveRange(limit, hits.Count - limit);
@@ -334,22 +334,22 @@ namespace TimeTracker
             var meta = _store.GetApps();
             var r = new InputSummary();
             var ak = new Dictionary<string, double>(); var ac = new Dictionary<string, double>();
-            foreach (var kv in _store.StatSums(start, end, "in."))
+            foreach (var kv in _store.StatSums(start, end, StatKeys.Input))
             {
                 string[] p = kv.Key.Split(Sep);
                 int n;
                 switch (p[0])
                 {
-                    case "in.keys": r.Keys += kv.Value; break;
-                    case "in.lc": r.LeftClicks += kv.Value; break;
-                    case "in.rc": r.RightClicks += kv.Value; break;
-                    case "in.mc": r.MiddleClicks += kv.Value; break;
-                    case "in.scroll": r.Scrolls += kv.Value; break;
-                    case "in.mm": r.DistanceMm += kv.Value; break;
-                    case "in.vk": if (p.Length > 1 && int.TryParse(p[1], out n)) r.KeyCounts[n] = kv.Value; break;
-                    case "in.heat": if (p.Length > 1 && int.TryParse(p[1], out n)) r.Heat[n] = kv.Value; break;
-                    case "in.ak": if (p.Length > 1) ak[p[1]] = kv.Value; break;
-                    case "in.ac": if (p.Length > 1) ac[p[1]] = kv.Value; break;
+                    case StatKeys.Keys: r.Keys += kv.Value; break;
+                    case StatKeys.LeftClicks: r.LeftClicks += kv.Value; break;
+                    case StatKeys.RightClicks: r.RightClicks += kv.Value; break;
+                    case StatKeys.MiddleClicks: r.MiddleClicks += kv.Value; break;
+                    case StatKeys.Scrolls: r.Scrolls += kv.Value; break;
+                    case StatKeys.MouseMm: r.DistanceMm += kv.Value; break;
+                    case StatKeys.KeyCode: if (p.Length > 1 && int.TryParse(p[1], out n)) r.KeyCounts[n] = kv.Value; break;
+                    case StatKeys.Heat: if (p.Length > 1 && int.TryParse(p[1], out n)) r.Heat[n] = kv.Value; break;
+                    case StatKeys.AppKeys: if (p.Length > 1) ak[p[1]] = kv.Value; break;
+                    case StatKeys.AppClicks: if (p.Length > 1) ac[p[1]] = kv.Value; break;
                 }
             }
             foreach (var kv in ak) r.PerAppKeys.Add(new NameTime { Name = AppName(meta, kv.Key), Seconds = kv.Value });
@@ -434,7 +434,7 @@ namespace TimeTracker
             DateTime d = Fmt.ParseDay(day);
             var r = new DayLength();
             double on;
-            r.OnSeconds = _store.StatSums(day, day, "on").TryGetValue("on", out on) ? on : 0;
+            r.OnSeconds = _store.StatSums(day, day, StatKeys.On).TryGetValue(StatKeys.On, out on) ? on : 0;
             foreach (UsageRow row in _store.Rows(day, day)) r.ActiveSeconds += row.Seconds;
             List<Segment> segs = _store.Segments(day);
             if (segs.Count > 0)

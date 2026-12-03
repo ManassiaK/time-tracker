@@ -7,12 +7,12 @@ namespace TimeTracker
     {
         /// <summary>Insights > Other screens: apps that showed on a screen other than the one with the window in front,
         /// while you were using the PC, most first (Name = display name, Detail = exe). Kept apart from every total.
-        /// Stored as stats keys "scr", Sep, exe (<see cref="Tracker.ScreenKey"/>), which older builds keep as they are.</summary>
+        /// Stored as stats keys scr|exe (<see cref="StatKeys.Screen"/>), which older builds keep as they are.</summary>
         public List<NameTime> GetOtherScreens(string start, string end)
         {
             _tracker.Commit();
             var meta = _store.GetApps();
-            string prefix = Tracker.ScreenKey + Sep;
+            string prefix = StatKeys.Prefix(StatKeys.Screen);
             var list = new List<NameTime>();
             foreach (var kv in _store.StatSums(start, end, prefix))
             {

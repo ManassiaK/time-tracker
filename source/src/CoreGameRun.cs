@@ -391,7 +391,7 @@ namespace TimeTracker
         {
             return new DaySources
             {
-                Input = InputByDay(from, to), Sites = NamesByDay(from, to, "site"), Docs = NamesByDay(from, to, "doc"), Flags = NamesByDay(from, to, "tf"),
+                Input = InputByDay(from, to), Sites = NamesByDay(from, to, StatKeys.Site), Docs = NamesByDay(from, to, StatKeys.Doc), Flags = NamesByDay(from, to, StatKeys.TitleFlag),
                 Focus = FocusByDay(s.DayStartHour), Limits = _store.GetLimits()
             };
         }

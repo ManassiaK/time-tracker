@@ -65,7 +65,6 @@ namespace TimeTracker
         public const int MaxTitles = 200;        // distinct titles kept per app per day; the rest fold together
         public const string OtherTitles = "(other titles)";
         public const string PrivateTitle = "(private window)";   // stored instead of the page titles of a private browser window
-        public const string ScreenKey = "scr";   // stats key prefix: seconds an app showed on another screen (Service.GetOtherScreens)
 
         struct BufKey : IEquatable<BufKey>
         {
@@ -169,7 +168,7 @@ namespace TimeTracker
             // How long the PC was on with the tracker running, whatever you were doing.
             if (dt > 0 && dt <= MaxGap)
             {
-                try { _store.AddStat(day, "on", dt); } catch (Exception ex) { Log.Error("stat failed", ex); }
+                try { _store.AddStat(day, StatKeys.On, dt); } catch (Exception ex) { Log.Error("stat failed", ex); }
             }
 
             // Credit the interval that just ended to whatever was active during it.
@@ -186,10 +185,10 @@ namespace TimeTracker
                 try
                 {
                     _store.AddSegment(day, _prevExe, _prevCat, Math.Max(0, sinceStart - dt), sinceStart);
-                    if (_prevSite != null) _store.AddStat(day, "site" + UsageStore.Sep + _prevExe + UsageStore.Sep + _prevSite, dt);
-                    if (_prevDoc != null) _store.AddStat(day, "doc" + UsageStore.Sep + _prevExe + UsageStore.Sep + _prevDoc, dt);
-                    if (_prevFlags != null) foreach (string fl in _prevFlags) _store.AddStat(day, "tf" + UsageStore.Sep + _prevExe + UsageStore.Sep + fl, dt);
-                    if (_prevOthers != null) foreach (string o in _prevOthers) _store.AddStat(day, ScreenKey + UsageStore.Sep + o, dt);
+                    if (_prevSite != null) _store.AddStat(day, StatKeys.Of(StatKeys.Site, _prevExe, _prevSite), dt);
+                    if (_prevDoc != null) _store.AddStat(day, StatKeys.Of(StatKeys.Doc, _prevExe, _prevDoc), dt);
+                    if (_prevFlags != null) foreach (string fl in _prevFlags) _store.AddStat(day, StatKeys.Of(StatKeys.TitleFlag, _prevExe, fl), dt);
+                    if (_prevOthers != null) foreach (string o in _prevOthers) _store.AddStat(day, StatKeys.Of(StatKeys.Screen, o), dt);
                 }
                 catch (Exception ex) { Log.Error("segment failed", ex); }
             }

@@ -152,12 +152,12 @@ namespace TimeTracker
             lock (_lock)
             {
                 Action<string, double> put = (k, v) => { if (v > 0) r[k] = v; };
-                put("in.keys", _keys); put("in.lc", _lc); put("in.rc", _rc); put("in.mc", _mc);
-                put("in.scroll", _scroll); put("in.mm", _px * mmPerPx);
-                for (int i = 1; i < 256; i++) put("in.vk" + UsageStore.Sep + i.ToString(Fmt.Inv), _vk[i]);
-                foreach (var kv in _appKeys) put("in.ak" + UsageStore.Sep + kv.Key, kv.Value);
-                foreach (var kv in _appClicks) put("in.ac" + UsageStore.Sep + kv.Key, kv.Value);
-                foreach (var kv in _heat) put("in.heat" + UsageStore.Sep + kv.Key.ToString(Fmt.Inv), kv.Value);
+                put(StatKeys.Keys, _keys); put(StatKeys.LeftClicks, _lc); put(StatKeys.RightClicks, _rc); put(StatKeys.MiddleClicks, _mc);
+                put(StatKeys.Scrolls, _scroll); put(StatKeys.MouseMm, _px * mmPerPx);
+                for (int i = 1; i < 256; i++) put(StatKeys.KeyCode + UsageStore.Sep + i.ToString(Fmt.Inv), _vk[i]);
+                foreach (var kv in _appKeys) put(StatKeys.AppKeys + UsageStore.Sep + kv.Key, kv.Value);
+                foreach (var kv in _appClicks) put(StatKeys.AppClicks + UsageStore.Sep + kv.Key, kv.Value);
+                foreach (var kv in _heat) put(StatKeys.Heat + UsageStore.Sep + kv.Key.ToString(Fmt.Inv), kv.Value);
                 _keys = _lc = _rc = _mc = _scroll = _px = 0;
                 _vk = new double[256];
                 _appKeys = new Dictionary<string, double>(StringComparer.Ordinal);

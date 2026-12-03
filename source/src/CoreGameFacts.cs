@@ -219,14 +219,14 @@ namespace TimeTracker
             var fkeys = new Dictionary<string, int>(StringComparer.Ordinal);
             var kinds = new Dictionary<string, bool[]>(StringComparer.Ordinal);   // which keys were pressed, per day
             int gw = InputAggregator.GridW, gh = InputAggregator.GridH;
-            foreach (var e in _store.StatsByDay(start, end, "in."))
+            foreach (var e in _store.StatsByDay(start, end, StatKeys.Input))
             {
                 string k = e.Value.Key;
-                if (k.StartsWith("in.ak", StringComparison.Ordinal) || k.StartsWith("in.ac", StringComparison.Ordinal)) continue;
+                if (k.StartsWith(StatKeys.AppKeys, StringComparison.Ordinal) || k.StartsWith(StatKeys.AppClicks, StringComparison.Ordinal)) continue;
                 DayFacts f;
                 if (!r.TryGetValue(e.Key, out f)) { f = new DayFacts { Day = e.Key }; r[e.Key] = f; }
                 double v = e.Value.Value;
-                if (k.StartsWith("in.heat", StringComparison.Ordinal))
+                if (k.StartsWith(StatKeys.Heat, StringComparison.Ordinal))
                 {
                     // the click map: a corner cell is the very corner of the screen area (a close button, a hot corner)
                     int cell;
@@ -236,14 +236,14 @@ namespace TimeTracker
                 }
                 switch (k)
                 {
-                    case "in.keys": f.Keys += v; continue;
-                    case "in.lc": f.Clicks += v; continue;
-                    case "in.rc": f.Clicks += v; f.RightClicks += v; continue;
-                    case "in.mc": f.Clicks += v; f.MiddleClicks += v; continue;
-                    case "in.scroll": f.Scroll += v; continue;
-                    case "in.mm": f.MouseMm += v; continue;
+                    case StatKeys.Keys: f.Keys += v; continue;
+                    case StatKeys.LeftClicks: f.Clicks += v; continue;
+                    case StatKeys.RightClicks: f.Clicks += v; f.RightClicks += v; continue;
+                    case StatKeys.MiddleClicks: f.Clicks += v; f.MiddleClicks += v; continue;
+                    case StatKeys.Scrolls: f.Scroll += v; continue;
+                    case StatKeys.MouseMm: f.MouseMm += v; continue;
                 }
-                if (!k.StartsWith("in.vk" + Sep, StringComparison.Ordinal)) continue;
+                if (!k.StartsWith(StatKeys.KeyCode + Sep, StringComparison.Ordinal)) continue;
                 int vk;
                 if (!int.TryParse(k.Substring(6), NumberStyles.Integer, CultureInfo.InvariantCulture, out vk)) continue;
                 switch (vk)

@@ -54,7 +54,7 @@ Skills for recurring jobs: `release`, `add-badge`, `add-setting`, `screenshots`.
 | `Store.cs`, `StoreFiles.cs`, `StoreBackups.cs` | `UsageStore`: in memory, thread-safe, `_merged` per-day cache; `StoreFiles`: loading, saving (atomic), the file formats, settings.ini text; `StoreBackups`: backups and the extra copy |
 | `Tracker.cs` | `Tick` (credits the previous sample, drops gaps over 5 s), idle, pause, title rules, site/doc stats, title flags, `LogicalDay`; private windows store `Tracker.PrivateTitle` only |
 | `Extract.cs` | Site/doc names from window titles, `TitleFlags`, `IsPrivateWindow` |
-| `Service.cs`, `CoreFeatures.cs`, `CoreFocus.cs`, `CoreReport.cs`, `CoreTrends.cs`, `CoreBreaks.cs`, `CoreScreens.cs` | The UI-free API: summaries, comparison, limits, records, sites, games, calendar, focus, reports, trends (months as averages a day, past cached by Epoch), breaks (read from the timeline, no data of their own), other screens (`scr` stats), settings setters |
+| `Service.cs`, `CoreFeatures.cs`, `CoreFocus.cs`, `CoreReport.cs`, `CoreTrends.cs`, `CoreBreaks.cs`, `CoreScreens.cs`, `CoreStatKeys.cs` | The UI-free API: summaries, comparison, limits, records, sites, games, calendar, focus, reports, trends (months as averages a day, past cached by Epoch), breaks (read from the timeline, no data of their own), other screens (`scr` stats), settings setters |
 | `CoreGame*.cs`, `CoreBadge*.cs`, `CoreKinds.cs`, `CoreCalendar.cs`, `CoreRewards.cs`, `Game*.cs`, `BadgeGrid.cs`, `ProgressDialog.cs`, `Confetti.cs` | The game: see `docs/GAME.md` |
 | `WinPlatform.cs`, `WinInput.cs` | Foreground sampling, idle, icons, autostart, single instance; input hooks, media detection |
 | `MainForm.cs` | Main window: fields, `Build` (layout, footer menus), placement, drill down, period state, window state |
@@ -98,8 +98,8 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
 
 ## Data (`%APPDATA%\TimeTracker\`, UTF-8 TSV)
 - `usage-YYYY-MM.tsv` (day, hour, exe, title, seconds, [rule category]); `sessions-YYYY-MM.tsv` (seconds from the *logical*
-  midnight, can pass 24h); `stats-YYYY-MM.tsv` (keys joined by `\u001f`, `UsageStore.Sep`: `site␟exe␟name`, `in.*`, `tf␟...`,
-  `scr␟exe` for other screens). A new per-day number goes here as a new key: older builds keep keys they don't know.
+  midnight, can pass 24h); `stats-YYYY-MM.tsv` (keys joined by `\u001f`, `UsageStore.Sep`). Every key kind
+  is in `StatKeys` (`CoreStatKeys.cs`); a new per-day number is a new key there: older builds keep keys they don't know.
 - Also `apps.tsv`, `limits.tsv` (exe or `cat:Name`), `rules.tsv`, `focus.tsv`, `milestones.tsv`, `settings.ini`, `backups\`
   (plus an optional copy in `backup_copy`: `CopyBackupOut` never creates that folder and never throws).
 - Changing a past day must `_merged.Remove(day)` **and** bump `_epoch` (or write through `Touch(day)`), or the game and

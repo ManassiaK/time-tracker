@@ -43,7 +43,7 @@ static partial class UiTests
         store.AddSegment(d, "code.exe", 10 * 3600, 11 * 3600);
         store.AddSegment(y, "eldenring.exe", 20 * 3600, 21.5 * 3600);
         store.AddSegment(d, "chrome.exe", 11.5 * 3600, 12 * 3600);   // a 30-minute break after Code
-        store.AddStat(d, Tracker.ScreenKey + UsageStore.Sep + "discord.exe", 1800);
+        store.AddStat(d, StatKeys.Prefix(StatKeys.Screen) + "discord.exe", 1800);
         store.SetLimit("chrome.exe", 600);
         for (int s = 0; s < 10; s++) store.AddStat(d, "site" + UsageStore.Sep + "chrome.exe" + UsageStore.Sep + "Site " + s, 60 + s * 10);
 

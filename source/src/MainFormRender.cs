@@ -439,7 +439,7 @@ namespace TimeTracker
         public static string DetailHint(List<NameTime> kids)
         {
             int s = 0, d = 0;
-            foreach (NameTime n in kids) { if (n.Detail == "doc") d++; else s++; }
+            foreach (NameTime n in kids) { if (n.Detail == StatKeys.Doc) d++; else s++; }
             var parts = new List<string>();
             if (s > 0) parts.Add(s + (s == 1 ? " site" : " sites"));
             if (d > 0) parts.Add(d + (d == 1 ? " document" : " documents"));
