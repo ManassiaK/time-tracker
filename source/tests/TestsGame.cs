@@ -287,6 +287,29 @@ static partial class T
         now = now.AddDays(-2);
         a = GameFingerprint(svc.GetGame());
         Eq(fresh(), a, "resume: the clock going back still gives the right answer");
+
+        // in the background (the app's choice): the earlier result shows until the new one is in, which equals a full replay
+        var bg = new Service(st, MakeTracker(st), () => now) { ReplayInBackground = true };
+        string before = GameFingerprint(bg.GetGame());
+        Check(!bg.GameReplaying, "background: the first look is synchronous (nothing to show before it)");
+        Eq(fresh(), before, "background: and matches a full replay");
+        st.SetCategory("chrome.exe", "Browsing");
+        Eq(before, GameFingerprint(bg.GetGame()), "background: a category change shows the earlier result at once");
+        Check(bg.WaitForGameReplay(30000), "background: the replay finishes");
+        Check(!bg.GameReplaying, "background: and says so");
+        a = GameFingerprint(bg.GetGame());
+        Eq(0, bg.GameDaysReplayed, "background: its result is the cache: nothing replayed after it");
+        Eq(fresh(), a, "background: the new result matches a full replay");
+        Check(a != before, "background: and differs from the one before the change");
+
+        // a past day edited while the worker runs: resumed from its month afterwards, like any change
+        st.SetCategory("chrome.exe", "Work");
+        bg.GetGame();
+        WorkDay(st, Fmt.Iso(new DateTime(2026, 5, 20)), 11);
+        st.AddUsage(Fmt.Iso(now), 10, "code.exe", "", 60);
+        Check(bg.WaitForGameReplay(30000), "background: the second replay finishes");
+        a = GameFingerprint(bg.GetGame());
+        Eq(fresh(), a, "background: an edit made during the replay is still counted");
     }
 
     static void TestBadges2()

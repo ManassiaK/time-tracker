@@ -81,6 +81,7 @@ namespace TimeTracker
 
             _tracker = new Tracker(store, WinPlatform.SampleForeground, WinPlatform.Describe, 1.0);
             var svc = new Service(store, _tracker, delegate { return Tracker.LogicalDay(DateTime.Now, store.GetSettings().DayStartHour); });
+            svc.ReplayInBackground = true;   // a category or rule change re-scores the game without freezing the window
             svc.GetAutostart = WinPlatform.AutostartEnabled;
             svc.SetAutostart = WinPlatform.SetAutostart;
             WinPlatform.RefreshAutostart();

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading;
 
 namespace TimeTracker
 {
@@ -179,10 +180,28 @@ namespace TimeTracker
         GameRun _gamePast;        // everything up to yesterday
         DateTime _gameThrough;    // the last day in _gamePast (DateTime.MinValue = none)
         // the run as it stood at the start of each month's first day (and the first day), to resume a replay from
-        readonly SortedList<DateTime, GameRun> _gameMarks = new SortedList<DateTime, GameRun>();
+        SortedList<DateTime, GameRun> _gameMarks = new SortedList<DateTime, GameRun>();
+        Thread _gameWorker;       // a full replay running in the background (ReplayInBackground), or null
+        bool _gameWorkerFailed;   // it threw: the next full replay runs on the caller's thread (and throws there)
 
         /// <summary>For tests: how many days the last GetGame replayed (0 = the cache was current).</summary>
         public int GameDaysReplayed { get; private set; }
+
+        /// <summary>When a change needs every day replayed (a category, a rule, a setting) and there is an earlier result,
+        /// replay on a worker thread and show the earlier result (with today on top) until it's done, instead of making
+        /// the caller wait (~0.5 s at 10 years). The app turns this on; tests and tools keep the synchronous default.</summary>
+        public bool ReplayInBackground { get; set; }
+
+        /// <summary>True while a background replay runs: GetGame is showing the result from before the change.</summary>
+        public bool GameReplaying { get { lock (_gameLock) return _gameWorker != null; } }
+
+        /// <summary>For tests and tools: waits for a background replay to finish. False if it is still running after the timeout.</summary>
+        public bool WaitForGameReplay(int timeoutMs)
+        {
+            Thread t;
+            lock (_gameLock) t = _gameWorker;
+            return t == null || t.Join(timeoutMs);
+        }
 
         /// <summary>The game as of now. Past days are replayed only when the day or the data changes, so this is
         /// cheap enough for the 2-second refresh: only today is worked out each time. A new day adds just yesterday,
@@ -200,8 +219,18 @@ namespace TimeTracker
             {
                 int epoch = _store.Epoch;   // read before the data: a change made meanwhile is caught next time
                 GameDaysReplayed = 0;
-                if (_gamePast == null || key != _gameKey || !Resume(today, epoch, meta, s)) FullReplay(today, meta, s);
-                _gameKey = key; _gameEpoch = epoch;
+                if (_gameWorker != null) { }   // a full replay is running: show the last result until it's in (no Resume: the marks have one writer)
+                else if (_gamePast != null && key == _gameKey && Resume(today, epoch, meta, s)) _gameEpoch = epoch;
+                else if (ReplayInBackground && _gamePast != null && !_gameWorkerFailed) StartReplay(today, meta, s, key, epoch);
+                else
+                {
+                    var marks = new SortedList<DateTime, GameRun>();
+                    DateTime through;
+                    int days;
+                    _gamePast = FullReplay(today, meta, s, marks, out through, out days);
+                    _gameMarks = marks; _gameThrough = through; GameDaysReplayed = days;
+                    _gameKey = key; _gameEpoch = epoch; _gameWorkerFailed = false;
+                }
                 past = _gamePast;
             }
             GameRun run = past.Clone();
@@ -250,15 +279,41 @@ namespace TimeTracker
             return d0;
         }
 
-        void FullReplay(DateTime today, Dictionary<string, AppInfo> meta, Settings s)
+        /// <summary>Every day from the first to yesterday, into new objects: it touches no field, so the worker can run it.</summary>
+        GameRun FullReplay(DateTime today, Dictionary<string, AppInfo> meta, Settings s, SortedList<DateTime, GameRun> marks, out DateTime through, out int days)
         {
-            _gameMarks.Clear();
             var run = new GameRun();
+            through = DateTime.MinValue; days = 0;
             DateTime d0 = FirstGameDay(today);
-            _gamePast = run; _gameThrough = DateTime.MinValue;
-            if (d0 == DateTime.MinValue) return;
+            if (d0 == DateTime.MinValue) return run;
             run.FirstDay = d0;
-            ReplayDays(run, d0, today, meta, s);
+            days = ReplayDays(run, d0, today, meta, s, marks);
+            if (days > 0) through = today.AddDays(-1);
+            return run;
+        }
+
+        /// <summary>A full replay on a worker thread; the result and its epoch are swapped in when it's done, so a change
+        /// made meanwhile is resumed by the next GetGame like any other. Called under _gameLock.</summary>
+        void StartReplay(DateTime today, Dictionary<string, AppInfo> meta, Settings s, string key, int epoch)
+        {
+            var worker = new Thread(() =>
+            {
+                var marks = new SortedList<DateTime, GameRun>();
+                DateTime through = DateTime.MinValue;
+                GameRun run = null;
+                try { int days; run = FullReplay(today, meta, s, marks, out through, out days); }
+                catch (Exception ex) { Log.Error("background game replay failed", ex); }
+                lock (_gameLock)
+                {
+                    if (run != null) { _gamePast = run; _gameMarks = marks; _gameThrough = through; _gameKey = key; _gameEpoch = epoch; }
+                    else _gameWorkerFailed = true;
+                    _gameWorker = null;
+                }
+            });
+            worker.IsBackground = true;
+            worker.Name = "game replay";
+            _gameWorker = worker;
+            worker.Start();
         }
 
         /// <summary>Brings the cache up to yesterday from the latest month mark before anything changed. False when
@@ -290,14 +345,18 @@ namespace TimeTracker
                 _gameMarks.RemoveAt(i);   // ReplayDays sets it again (the same state)
             }
             _gamePast = run;
-            ReplayDays(run, from, today, meta, s);
+            int days = ReplayDays(run, from, today, meta, s, _gameMarks);
+            GameDaysReplayed += days;
+            if (days > 0) _gameThrough = today.AddDays(-1);
             return true;
         }
 
-        /// <summary>Applies the days from <paramref name="from"/> to yesterday, leaving a mark at each month's start.</summary>
-        void ReplayDays(GameRun run, DateTime from, DateTime today, Dictionary<string, AppInfo> meta, Settings s)
+        /// <summary>Applies the days from <paramref name="from"/> to yesterday, leaving a mark at each month's start.
+        /// Returns how many days it applied.</summary>
+        int ReplayDays(GameRun run, DateTime from, DateTime today, Dictionary<string, AppInfo> meta, Settings s, SortedList<DateTime, GameRun> marks)
         {
-            if (from >= today) return;
+            if (from >= today) return 0;
+            int days = 0;
             string first = Fmt.Iso(from), last = Fmt.Iso(today.AddDays(-1));
             var rows = new Dictionary<string, List<UsageRow>>(StringComparer.Ordinal);
             foreach (UsageRow r in _store.Rows(first, last))
@@ -310,13 +369,13 @@ namespace TimeTracker
             var none = new List<UsageRow>();
             for (DateTime d = from; d < today; d = d.AddDays(1))
             {
-                if (d.Day == 1 || d == run.FirstDay) _gameMarks[d] = run.Clone();
+                if (d.Day == 1 || d == run.FirstDay) marks[d] = run.Clone();
                 string k = Fmt.Iso(d);
                 List<UsageRow> dayRows;
                 run.Apply(Facts(k, rows.TryGetValue(k, out dayRows) ? dayRows : none, meta, s, src), false, s.TrackSites, s.InputStats);
-                GameDaysReplayed++;
+                days++;
             }
-            _gameThrough = today.AddDays(-1);
+            return days;
         }
 
         /// <summary>The per-day extras for a range of days: input counts, websites, documents, focus sessions, limits.</summary>

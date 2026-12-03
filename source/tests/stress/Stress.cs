@@ -142,6 +142,17 @@ static class Stress
         st.AddUsage(Fmt.Iso(today.AddDays(-7)), 10, "code.exe", "", 600);
         st.AddUsage(Fmt.Iso(today), 10, "code.exe", "", 60);
         Time("GetGame, after an edit last week (from its month)", () => svc.GetGame(), 150);
+        // the app replays in the background: a category change costs the window almost nothing, the replay runs aside
+        svc.ReplayInBackground = true;
+        st.SetCategory("game0.exe", "");
+        // ~28 ms at 10 years (vs 1 ms cached): the window waits a moment for the store while the worker reads the history
+        Time("GetGame after a category change, in the background (shows the earlier result)", () => svc.GetGame(), 50);
+        var replay = Stopwatch.StartNew();
+        svc.WaitForGameReplay(60000);
+        Console.WriteLine("  ... the background replay took " + replay.ElapsedMilliseconds + " ms");
+        st.SetCategory("game0.exe", "Games");
+        svc.GetGame(); svc.WaitForGameReplay(60000);
+        svc.ReplayInBackground = false;
         today = realToday;
 
         Console.WriteLine(" tracker flush with a full current month (every 10 s while tracking):");

@@ -35,6 +35,11 @@ gives the steps for a new badge, and `release` for shipping a build.
   `celebrate`, and `badge|<family>|<tier>` keys in milestones.tsv.
 - Speed (stress test, 3 years): full replay ~190 ms, a new day ~1 ms, an edit last week ~7 ms, cached ~0.5 ms. Keep them under 400 / 20 ms.
   At 10 years of heavy use: full replay ~530 ms, the monthly snapshots ~6 MB, everything else unchanged.
+- In the app (`Service.ReplayInBackground`, set by `Program`) a full replay with an earlier result runs on a worker thread:
+  `GetGame` returns the earlier result with today on top (`GameReplaying`), the worker builds a new run and marks in locals
+  and swaps them in under `_gameLock` with the epoch it started from, so a change made meanwhile is resumed afterwards.
+  `Resume` is skipped while it runs (the marks have one writer). The first replay stays synchronous. A category change at
+  10 years: the window waits ~28 ms instead of ~520. Tests and tools keep the synchronous default (`WaitForGameReplay`).
 
 ## XP, quests, streaks
 - Numbers (all in `CoreGame.cs`): 1 XP/min (Work ×2); quests 50–75, +50 for all three; badge tiers 25/50/100/250/500/750/1000, special 50
