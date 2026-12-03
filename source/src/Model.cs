@@ -382,6 +382,15 @@ namespace TimeTracker
     {
         public static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
+        /// <summary>"+1h 05m vs the week before", "About the same vs ..." (under a minute) or "" when both are 0.</summary>
+        public static string Delta(double cur, double prev, string label)
+        {
+            double d = cur - prev;
+            if (prev <= 0 && cur <= 0) return "";
+            if (Math.Abs(d) < 60) return "About the same " + label;
+            return (d > 0 ? "+" : "−") + Dur(Math.Abs(d)) + " " + label;
+        }
+
         public static string Iso(DateTime d) { return d.ToString("yyyy-MM-dd", Inv); }
 
         public static bool TryParseDay(string s, out DateTime d)

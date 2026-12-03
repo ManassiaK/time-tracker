@@ -99,6 +99,7 @@ static partial class T
         Run(TestBreaks);
         Run(TestPeriods);
         Run(TestYearReviewTiming);
+        Run(TestNotices);
         Run(TestOtherScreens);
         Run(TestCollectors);
         Run(TestPauseForAWhile);

@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Generic;
+
+namespace TimeTracker
+{
+    /// <summary>A tray notification to show, and what clicking it opens.</summary>
+    public sealed class Notice
+    {
+        public string Kind;              // limit | recap | summary | year | game | milestone: says what a click opens
+        public string Title, Text;
+        public bool Warning;             // a warning icon instead of info
+        public Recap Recap;              // recap: the week a click opens
+        public int Year;                 // year: the review a click opens
+        public List<GameEvent> Events;   // game: the level-ups and badges (the window celebrates them)
+    }
+
+    /// <summary>
+    /// Which notification is due, as rules: each looks at the data and the clock and returns a <see cref="Notice"/> (marking
+    /// it shown) or null. <c>Program.Chores</c> asks every 30 seconds and shows what comes back: at most one at a time, the
+    /// first rule in <see cref="NoticeRules"/> wins. A new notification is one rule here (the <c>add-notice</c> skill);
+    /// the "already shown" state stays with each rule's data (settings.ini, milestones.tsv).
+    /// </summary>
+    public sealed partial class Service
+    {
+        public const double MilestoneEvery = 5 * 60;   // milestones are checked every 5 minutes, not every 30 seconds
+        DateTime _lastMilestoneCheck = DateTime.MinValue;
+
+        /// <summary>The rules in order of importance, with a name for the log.</summary>
+        KeyValuePair<string, Func<DateTime, Notice>>[] NoticeRules()
+        {
+            return new[]
+            {
+                Rule("limit", LimitNotice),
+                Rule("recap", RecapNotice),
+                Rule("summary", SummaryNotice),
+                Rule("year", YearNotice),
+                Rule("game", GameNotice),
+                Rule("milestone", MilestoneNotice),
+            };
+        }
+
+        static KeyValuePair<string, Func<DateTime, Notice>> Rule(string name, Func<DateTime, Notice> f)
+        {
+            return new KeyValuePair<string, Func<DateTime, Notice>>(name, f);
+        }
+
+        /// <summary>The notification due now, or null. A rule that throws is logged and skipped.</summary>
+        public Notice NextNotice(DateTime now)
+        {
+            foreach (var r in NoticeRules())
+            {
+                try
+                {
+                    Notice n = r.Value(now);
+                    if (n != null) return n;
+                }
+                catch (Exception ex) { Log.Error(r.Key + " notice failed", ex); }
+            }
+            return null;
+        }
+
+        Notice LimitNotice(DateTime now)
+        {
+            List<LimitStatus> hit = NewlyReachedLimits(now);
+            if (hit.Count == 0) return null;
+            LimitStatus h = hit[0];
+            string more = hit.Count > 1 ? " (+" + (hit.Count - 1) + " more)" : "";
+            return new Notice
+            {
+                Kind = "limit", Title = "Daily limit reached", Warning = true,
+                Text = h.Name + ": " + Fmt.Dur(h.UsedSeconds) + " today, limit " + Fmt.Dur(h.LimitSeconds) + more
+            };
+        }
+
+        Notice RecapNotice(DateTime now)
+        {
+            Recap r = DueRecap(now);
+            if (r == null) return null;
+            MarkRecapShown(now);
+            string top = r.TopApps.Count > 0 ? " Top app: " + r.TopApps[0].Name + "." : "";
+            return new Notice
+            {
+                Kind = "recap", Title = "Your week in review", Recap = r,
+                Text = Fmt.Dur(r.Total) + " last week. " + Fmt.Delta(r.Total, r.PrevTotal, "vs the week before") + "." + top + " Click for details."
+            };
+        }
+
+        Notice SummaryNotice(DateTime now)
+        {
+            string sum = DueDaySummary(now);
+            if (sum == null) return null;
+            MarkDaySummaryShown(now);
+            return new Notice { Kind = "summary", Title = "Your day", Text = sum };
+        }
+
+        Notice YearNotice(DateTime now)
+        {
+            int year = DueYearReview(now);
+            if (year <= 0) return null;
+            MarkYearReviewShown(year);
+            return new Notice
+            {
+                Kind = "year", Year = year, Title = "Your " + year + " in review is ready",
+                Text = "Top apps, games, sites and records of the year. Click to open it."
+            };
+        }
+
+        Notice GameNotice(DateTime now)
+        {
+            List<GameEvent> evs = NewGameEvents();
+            if (evs.Count == 0) return null;
+            GameEvent ev = evs[0];
+            return new Notice
+            {
+                Kind = "game", Title = ev.Title, Events = evs,
+                Text = ev.Text + (evs.Count > 1 ? " (+" + (evs.Count - 1) + " more)" : "")
+            };
+        }
+
+        Notice MilestoneNotice(DateTime now)
+        {
+            if (_lastMilestoneCheck != DateTime.MinValue && (now - _lastMilestoneCheck).TotalSeconds < MilestoneEvery) return null;
+            _lastMilestoneCheck = now;
+            var ms = NewMilestones();
+            if (ms.Count == 0) return null;
+            return new Notice
+            {
+                Kind = "milestone", Title = "Milestone reached",
+                Text = ms[0].Value + " hours in " + ms[0].Key + (ms.Count > 1 ? " (and " + (ms.Count - 1) + " more)" : "") + "."
+            };
+        }
+    }
+}

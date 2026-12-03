@@ -23,7 +23,7 @@ namespace TimeTracker
         static System.Windows.Forms.Timer _chores, _firstChores, _focusTimer;
         static InputAggregator _agg;
         static double _mmPerPx;
-        static int _choreCount, _pendingYear;
+        static int _pendingYear;
         static int _backupRunning;   // 1 while the daily backup runs on a worker thread
         static DateTime _lastNudge;
 
@@ -326,23 +326,8 @@ namespace TimeTracker
         {
             if (_quitting) return;
             DateTime now = DateTime.Now;
-            _choreCount++;
             DrainInput();
             InputHooks.RefreshScreen();
-            try
-            {
-                List<LimitStatus> hit = _svc.NewlyReachedLimits(now);
-                if (hit.Count > 0)
-                {
-                    LimitStatus h = hit[0];
-                    string more = hit.Count > 1 ? " (+" + (hit.Count - 1) + " more)" : "";
-                    Notify("limit", "Daily limit reached", h.Name + ": " + Fmt.Dur(h.UsedSeconds) + " today, limit " + Fmt.Dur(h.LimitSeconds) + more,
-                           ToolTipIcon.Warning);
-                    _form.RefreshAll(false, false);
-                    return;   // one notification at a time
-                }
-            }
-            catch (Exception ex) { Log.Error("limit check failed", ex); }
 
             // the daily backup copies every data file: do it off the UI thread so the window never stalls
             if (System.Threading.Interlocked.CompareExchange(ref _backupRunning, 1, 0) == 0)
@@ -356,70 +341,22 @@ namespace TimeTracker
                 });
             }
 
+            // limits, recap, day summary, year in review, level-ups and badges, milestones: one at a time (CoreNotices.cs)
+            Notice n = _svc.NextNotice(now);
+            if (n != null) Show(n);
+        }
+
+        static void Show(Notice n)
+        {
+            if (n.Kind == "recap") _pendingRecap = n.Recap;
+            if (n.Kind == "year") _pendingYear = n.Year;
+            Notify(n.Kind, n.Title, n.Text, n.Warning ? ToolTipIcon.Warning : ToolTipIcon.Info);
             try
             {
-                Recap r = _svc.DueRecap(now);
-                if (r != null)
-                {
-                    _svc.MarkRecapShown(now);
-                    _pendingRecap = r;
-                    string top = r.TopApps.Count > 0 ? " Top app: " + r.TopApps[0].Name + "." : "";
-                    Notify("recap", "Your week in review", Fmt.Dur(r.Total) + " last week. " +
-                           DialogUi.Delta(r.Total, r.PrevTotal, "vs the week before") + "." + top + " Click for details.", ToolTipIcon.Info);
-                    return;
-                }
+                if (n.Kind == "limit") _form.RefreshAll(false, false);
+                else if (n.Kind == "game") _form.Celebrate(n.Events);   // confetti if the window is up
             }
-            catch (Exception ex) { Log.Error("recap failed", ex); }
-
-            try
-            {
-                string sum = _svc.DueDaySummary(now);
-                if (sum != null)
-                {
-                    _svc.MarkDaySummaryShown(now);
-                    Notify("summary", "Your day", sum, ToolTipIcon.Info);
-                    return;
-                }
-            }
-            catch (Exception ex) { Log.Error("day summary failed", ex); }
-
-            try
-            {
-                int year = _svc.DueYearReview(now);
-                if (year > 0)
-                {
-                    _svc.MarkYearReviewShown(year);
-                    _pendingYear = year;
-                    Notify("year", "Your " + year + " in review is ready", "Top apps, games, sites and records of the year. Click to open it.", ToolTipIcon.Info);
-                    return;
-                }
-            }
-            catch (Exception ex) { Log.Error("year review failed", ex); }
-
-            try
-            {
-                // level-ups and new badges: one notification at a time, with confetti if the window is up
-                List<GameEvent> evs = _svc.NewGameEvents();
-                if (evs.Count > 0)
-                {
-                    GameEvent ev = evs[0];
-                    Notify("game", ev.Title, ev.Text + (evs.Count > 1 ? " (+" + (evs.Count - 1) + " more)" : ""), ToolTipIcon.Info);
-                    _form.Celebrate(evs);
-                    return;
-                }
-            }
-            catch (Exception ex) { Log.Error("game check failed", ex); }
-
-            if (_choreCount % 10 == 1)   // every ~5 minutes
-            {
-                try
-                {
-                    var ms = _svc.NewMilestones();
-                    if (ms.Count > 0)
-                        Notify("milestone", "Milestone reached", ms[0].Value + " hours in " + ms[0].Key + (ms.Count > 1 ? " (and " + (ms.Count - 1) + " more)" : "") + ".", ToolTipIcon.Info);
-                }
-                catch (Exception ex) { Log.Error("milestones failed", ex); }
-            }
+            catch (Exception ex) { Log.Error("notice follow-up failed", ex); }
         }
 
         static void OnHidden()

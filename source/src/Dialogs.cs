@@ -385,13 +385,6 @@ namespace TimeTracker
             row++;
         }
 
-        public static string Delta(double cur, double prev, string label)
-        {
-            double d = cur - prev;
-            if (prev <= 0 && cur <= 0) return "";
-            if (Math.Abs(d) < 60) return "About the same " + label;
-            return (d > 0 ? "+" : "−") + Fmt.Dur(Math.Abs(d)) + " " + label;
-        }
     }
 
     /// <summary>

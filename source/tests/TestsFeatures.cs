@@ -713,6 +713,41 @@ static partial class T
         Eq(2026, quiet.GetSettings().YearReviewShown, "and it is marked, so it isn't checked again");
     }
 
+    static List<string> DrainNotices(Service svc, DateTime now)
+    {
+        var kinds = new List<string>();
+        for (int i = 0; i < 20; i++) { Notice n = svc.NextNotice(now); if (n == null) break; kinds.Add(n.Kind); }
+        return kinds;
+    }
+
+    static void TestNotices()
+    {
+        // one notice per call, the most important first; each is marked shown, so the next call gives the next one
+        var st = new UsageStore(NewDir());
+        st.EditSettings(x => x.DayStartHour = 0);
+        DateTime now = new DateTime(2026, 12, 2, 22, 30, 0);   // a Wednesday, after the 10 PM day summary
+        Service svc = Svc(st, now.Date);
+        svc.NewGameEvents(); svc.NewMilestones();               // an empty history is remembered quietly
+        st.AddUsage("2026-11-24", 9, "chrome.exe", "", 3600);   // last week: a recap is due
+        svc.SetLimit("chrome.exe", "1h");
+        st.AddUsage("2026-12-02", 21, "chrome.exe", "", 3700);  // today: over the limit, and a day to sum up
+        Notice first = svc.NextNotice(now);
+        Check(first != null && first.Kind == "limit" && first.Warning && first.Text.StartsWith("Chrome") && first.Text.Contains("limit 1h"),
+              "the limit comes first, as a warning: " + (first == null ? "none" : first.Text));
+        Notice recap = svc.NextNotice(now);
+        Check(recap != null && recap.Kind == "recap" && recap.Recap != null && recap.Text.StartsWith("1h 00m last week."), "then the weekly recap");
+        Notice sum = svc.NextNotice(now);
+        Check(sum != null && sum.Kind == "summary" && sum.Title == "Your day", "then the day summary");
+        List<string> rest = DrainNotices(svc, now);
+        Check(!rest.Contains("limit") && !rest.Contains("recap") && !rest.Contains("summary"), "each shown once: " + string.Join(",", rest.ToArray()));
+        Check(svc.NextNotice(now) == null, "then nothing");
+
+        // milestones are looked at every 5 minutes, not on every 30-second chore
+        st.AddUsage("2026-12-02", 22, "a.exe", "", 60 * 3600);
+        Check(!DrainNotices(svc, now.AddMinutes(1)).Contains("milestone"), "a minute later: milestones not looked at yet");
+        Check(DrainNotices(svc, now.AddMinutes(6)).Contains("milestone"), "after 5 minutes: the milestone");
+    }
+
     static void TestTrends()
     {
         // from Oct 15 2025: Code 2h a day, then 1h a day for the last 91 days; Chrome 30 min a day, plus 20 min a day of

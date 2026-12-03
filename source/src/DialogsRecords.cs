@@ -203,7 +203,7 @@ namespace TimeTracker
             var big = UI.MakeLabel(Fmt.Dur(r.Total), Theme.Big, Theme.Fg);
             big.Margin = new Padding(0, Theme.Px(8), 0, 0);
             g.Controls.Add(big, 0, row); g.SetColumnSpan(big, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
-            var delta = UI.MakeLabel(DialogUi.Delta(r.Total, r.PrevTotal, "vs the week before"), Theme.Small, Theme.Muted);
+            var delta = UI.MakeLabel(Fmt.Delta(r.Total, r.PrevTotal, "vs the week before"), Theme.Small, Theme.Muted);
             delta.Margin = new Padding(Theme.Px(1), 0, 0, Theme.Px(8));
             g.Controls.Add(delta, 0, row); g.SetColumnSpan(delta, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
 
