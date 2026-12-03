@@ -59,6 +59,8 @@ VIEWS
     Arrows are green when the change is good news (more Work time, or less Social / Entertainment
     time), red when it is not, and grey for everything else (games included: playing isn't bad news).
   - Each category has its own colour everywhere: Work blue, Games orange, Browsing green, ...
+  - Keyboard: 1 / 2 / 3 / 4 pick Today, 7 days, 30 days, All time; Left / Right go a day back or on
+    (in Today); C switches Apps / Categories; Ctrl+F opens Search; Ctrl+, opens Settings.
 
 MORE FEATURES  - at the bottom of the window: Insights ▾ and Tools ▾ menus, Settings, Quit
   Tools > Focus     A Pomodoro-style focus session (15-90 min). Switching to an app in a category you

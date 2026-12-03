@@ -66,6 +66,14 @@ static partial class UiTests
             NoThrow(() => form.SetGrouping(true), "group by category");
             NoThrow(() => form.SetGrouping(false), "group by app");
 
+            // keyboard shortcuts: 2 = 7 days, 1 = today, Left = yesterday, Right = back to today, C = categories and back
+            Check(form.Shortcut(Keys.D2) && form.Mode == "7", "key 2 picks 7 days");
+            Check(form.Shortcut(Keys.D1) && form.Mode == "today", "key 1 picks today");
+            Check(form.Shortcut(Keys.Left) && form.Mode == "day", "Left goes a day back");
+            Check(form.Shortcut(Keys.Right) && form.Mode == "today", "Right comes back to today");
+            Check(form.Shortcut(Keys.C) && form.Shortcut(Keys.C), "C switches apps and categories");
+            Check(!form.Shortcut(Keys.X), "other keys are left alone");
+
             // the timeline row folds to 0 outside Today; hiding the control instead would give up its cell in _root and
             // shift every row below it up (the list shrank to two rows and the footer floated mid-window in All time)
             NoThrow(() =>

@@ -213,6 +213,40 @@ namespace TimeTracker
             f.Show(this);
         }
 
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            return Shortcut(keyData) || base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        /// <summary>The main window's shortcuts (README, "Keyboard"): 1-4 the period, Left/Right a day back or on, C apps or
+        /// categories, Ctrl+F search, Ctrl+, settings. Text boxes keep their keys; the list and the pill switches keep their arrows.</summary>
+        public bool Shortcut(Keys k)
+        {
+            if (k == (Keys.Control | Keys.F)) { Open("search"); return true; }
+            if (k == (Keys.Control | Keys.Oemcomma)) { OpenSettings(); return true; }
+            Control f = FocusedControl();
+            if (f is TextBoxBase || f is ComboBox || f is UpDownBase) return false;
+            if (k >= Keys.D1 && k <= Keys.D4) { PickRange(RangeKeys[k - Keys.D1]); return true; }
+            if (k == Keys.C) { SetGrouping(!_byCategory); return true; }
+            if ((k == Keys.Left || k == Keys.Right) && DayMode && !(f is AppList) && !(f is Segmented))
+            {
+                Step(k == Keys.Left ? -1 : 1);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>The control that has the keyboard, inside nested containers; null when none.</summary>
+        Control FocusedControl()
+        {
+            Control c = ActiveControl;
+            while (c is ContainerControl && ((ContainerControl)c).ActiveControl != null) c = ((ContainerControl)c).ActiveControl;
+            return c;
+        }
+
+        /// <summary>The period shown: today, day (a past day), 7, 30 or all.</summary>
+        public string Mode { get { return _mode; } }
+
         public void OpenSettings()
         {
             Form d;
