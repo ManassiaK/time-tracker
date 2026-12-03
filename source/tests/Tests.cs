@@ -51,46 +51,59 @@ static partial class T
         return t;
     }
 
+    static readonly HashSet<string> ran = new HashSet<string>();
+    static void Run(Action test) { ran.Add(test.Method.Name); test(); }
+
+    /// <summary>Fails for every parameterless static Test* method that nothing ran through Run: a new test can't
+    /// silently not run.</summary>
+    static void CheckAllRan(Type type)
+    {
+        foreach (var m in type.GetMethods(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+            if (m.Name.StartsWith("Test", StringComparison.Ordinal) && m.GetParameters().Length == 0 && m.ReturnType == typeof(void) && !ran.Contains(m.Name))
+            { failed++; Console.WriteLine("FAIL: " + m.Name + " is never run (call it with Run from Main)"); }
+    }
+
     static void Main()
     {
-        TestParseDuration();
-        TestFmt();
-        TestTracker();
-        TestTitles();
-        TestPad();
-        TestStore();
-        TestService();
-        TestCategories();
-        TestSegments();
-        TestComparison();
-        TestLimits();
-        TestRecapRecords();
-        TestBackups();
-        TestExtract();
-        TestCalendar();
-        TestRulesShift();
-        TestFocusInput();
-        TestSearchGamesDay();
-        TestMilestonesSummaryReport();
-        TestUiScale();
-        TestOnlyCategoryAndView();
-        TestHourAxis();
-        TestCategoryApps();
-        TestDetailsByApp();
-        TestChangeAndTone();
-        TestStressFixes();
-        TestOtherVersions();
-        TestSampleFiles();
-        TestSummaryCache();
-        TestTrends();
-        TestBreaks();
-        TestOtherScreens();
-        TestGame();
-        TestBadges();
-        TestBadges2();
-        TestGameResume();
-        TestDocs();
-        TestRewards();
+        Run(TestParseDuration);
+        Run(TestFmt);
+        Run(TestTracker);
+        Run(TestTitles);
+        Run(TestPad);
+        Run(TestStore);
+        Run(TestService);
+        Run(TestCategories);
+        Run(TestSegments);
+        Run(TestComparison);
+        Run(TestLimits);
+        Run(TestRecapRecords);
+        Run(TestBackups);
+        Run(TestExtract);
+        Run(TestCalendar);
+        Run(TestRulesShift);
+        Run(TestFocusInput);
+        Run(TestSearchGamesDay);
+        Run(TestMilestonesSummaryReport);
+        Run(TestUiScale);
+        Run(TestOnlyCategoryAndView);
+        Run(TestHourAxis);
+        Run(TestCategoryApps);
+        Run(TestDetailsByApp);
+        Run(TestChangeAndTone);
+        Run(TestStressFixes);
+        Run(TestOtherVersions);
+        Run(TestSampleFiles);
+        Run(TestSummaryCache);
+        Run(TestTrends);
+        Run(TestBreaks);
+        Run(TestOtherScreens);
+        Run(TestGame);
+        Run(TestBadges);
+        Run(TestBadges2);
+        Run(TestGameResume);
+        Run(TestDocs);
+        Run(TestRewards);
+        CheckAllRan(typeof(T));
         Console.WriteLine(failed == 0 ? "ALL " + passed + " CHECKS PASSED" : failed + " FAILED, " + passed + " passed");
         Environment.Exit(failed == 0 ? 0 : 1);
     }
@@ -1087,7 +1100,7 @@ static partial class T
         st.ClearUsage();
         Near(0, day5(), "cache is cleared with the data");
 
-        TestSlowDiskDoesNotStallTicks();
+        Run(TestSlowDiskDoesNotStallTicks);
     }
 
     // A save stuck on the disk (antivirus, a waking drive) must not hold up ticking: the tracker drops gaps over

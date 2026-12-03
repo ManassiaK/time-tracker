@@ -69,19 +69,32 @@ static class UiTests
         return bmp;
     }
 
+    static readonly HashSet<string> ran = new HashSet<string>();
+    static void Run(Action test) { ran.Add(test.Method.Name); test(); }
+
+    /// <summary>Fails for every parameterless static Test* method that nothing ran through Run: a new test can't
+    /// silently not run.</summary>
+    static void CheckAllRan(Type type)
+    {
+        foreach (var m in type.GetMethods(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+            if (m.Name.StartsWith("Test", StringComparison.Ordinal) && m.GetParameters().Length == 0 && m.ReturnType == typeof(void) && !ran.Contains(m.Name))
+            { failed++; Console.WriteLine("FAIL: " + m.Name + " is never run (call it with Run from Main)"); }
+    }
+
     [STAThread]
     static void Main()
     {
         Application.EnableVisualStyles();
         Theme.Init(false);
-        TestWin32();
-        TestControls();
-        TestMainFormAndDialogs();
-        TestReadOnlyWindow();
+        Run(TestWin32);
+        Run(TestControls);
+        Run(TestMainFormAndDialogs);
+        Run(TestReadOnlyWindow);
         Theme.Init(true);
-        TestControls();   // dark theme draws with different colours
-        TestScale();
+        Run(TestControls);   // dark theme draws with different colours
+        Run(TestScale);
         Theme.Init(false, 100);
+        CheckAllRan(typeof(UiTests));
         Console.WriteLine((failed == 0 ? "ALL " + passed + " UI CHECKS PASSED" : failed + " FAILED, " + passed + " passed") + (skipped > 0 ? " (" + skipped + " skipped: screen too small)" : ""));
         Environment.Exit(failed == 0 ? 0 : 1);
     }
