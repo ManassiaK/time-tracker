@@ -1,0 +1,398 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Windows.Forms;
+
+namespace TimeTracker
+{
+    /// <summary>Every achievement as a card (best tier earned, tier pips, progress toward the next tier), under
+    /// foldable section headings, with a "Closest to unlocking" row on top. Secret badges show as "???" until earned.</summary>
+    public sealed class BadgeGrid : Control
+    {
+        public sealed class FamilyView
+        {
+            public string Family, Name, Glyph, Section;
+            public bool Secret, NoDate;
+            public List<Badge> Tiers = new List<Badge>();
+            public Badge Best { get { Badge b = null; foreach (Badge t in Tiers) if (t.Earned) b = t; return b; } }
+            public Badge Next { get { foreach (Badge t in Tiers) if (!t.Earned) return t; return null; } }
+            public bool Hidden { get { return Secret && Best == null; } }   // a secret not found yet
+        }
+
+        /// <summary>One thing on the grid: a section heading or a card.</summary>
+        sealed class Item { public string Section; public int Family = -1; public Rectangle Rect; }
+
+        public const string ClosestSection = "Closest to unlocking";
+        static readonly HashSet<string> Folded = new HashSet<string>();   // remembered while the app runs
+
+        List<FamilyView> _families = new List<FamilyView>();
+        readonly List<int> _closest = new List<int>();
+        List<Item> _items = new List<Item>();
+        int _layoutWidth = -1, _contentH = 1, _offset;
+        bool _syncing;   // Items() is setting the bar up: its ValueChanged is not the user scrolling
+        readonly VScrollBar _bar = new VScrollBar { Dock = DockStyle.Right, Visible = false, TabStop = false };
+        readonly ToolTip _tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 20000, ShowAlways = true };
+        int _tipFor = -2;
+
+        /// <summary>The grid is only as tall as its view and scrolls its cards itself: with every badge unfolded at a big
+        /// window size they come to more than 64K px, past what a window (and so a scrolling panel's child) can be.</summary>
+        public BadgeGrid()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            TabStop = false;
+            BackColor = Theme.Bg;
+            Controls.Add(_bar);
+            _bar.ValueChanged += delegate { if (!_syncing && _bar.Value != _offset) { _offset = _bar.Value; Scrolled(); } };
+            _bar.HandleCreated += delegate { Theme.DarkControl(_bar); };
+        }
+
+        /// <summary>The height of all the headings and cards at the current width.</summary>
+        public int ContentHeight { get { Items(); return _contentH; } }
+        /// <summary>How far down the cards are scrolled (0 = top), clamped to the content.</summary>
+        public int ScrollOffset
+        {
+            get { return _offset; }
+            set
+            {
+                Items();
+                int v = Math.Max(0, Math.Min(value, MaxScroll));
+                if (v == _offset) return;
+                _offset = v;
+                if (_bar.Visible) _bar.Value = v;
+                Scrolled();
+            }
+        }
+        public int MaxScroll { get { Items(); return Math.Max(0, _contentH - ClientSize.Height); } }
+        /// <summary>The width the cards are laid out in (the client width less the scroll bar when it shows).</summary>
+        public int CardsWidth { get { Items(); return _layoutWidth; } }
+
+        void Scrolled()
+        {
+            _tipFor = -2;
+            _tip.SetToolTip(this, null);
+            Invalidate();
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            int lines = SystemInformation.MouseWheelScrollLines;
+            int step = lines < 0 ? ClientSize.Height : Math.Max(1, lines) * Theme.Px(20);   // -1 = a page per notch
+            ScrollOffset = _offset - e.Delta * step / 120;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _tip.Dispose();
+            base.Dispose(disposing);
+        }
+
+        public List<FamilyView> Families { get { return _families; } }
+        /// <summary>Indexes into Families of the cards in the "Closest to unlocking" row.</summary>
+        public List<int> Closest { get { return _closest; } }
+
+        public static List<FamilyView> Group(List<Badge> badges)
+        {
+            var list = new List<FamilyView>();
+            var byId = new Dictionary<string, FamilyView>();
+            foreach (Badge b in badges)
+            {
+                FamilyView f;
+                if (!byId.TryGetValue(b.Family, out f))
+                {
+                    f = new FamilyView { Family = b.Family, Name = b.Name, Glyph = b.Glyph, Section = b.Section ?? "Other", Secret = b.Secret, NoDate = b.NoDate };
+                    byId[b.Family] = f; list.Add(f);
+                }
+                f.Tiers.Add(b);
+            }
+            return list;
+        }
+
+        public void SetBadges(List<Badge> badges)
+        {
+            _families = Group(badges);
+            _closest.Clear();
+            var near = new List<int>();
+            for (int i = 0; i < _families.Count; i++)
+            {
+                FamilyView f = _families[i];
+                Badge n = f.Next;
+                if (f.Secret || f.NoDate || n == null || n.Fraction <= 0 || n.Fraction >= 1) continue;
+                near.Add(i);
+            }
+            near.Sort((a, b) => _families[b].Next.Fraction.CompareTo(_families[a].Next.Fraction));
+            for (int i = 0; i < near.Count && i < 4; i++) _closest.Add(near[i]);
+            _tipFor = -2;
+            Relayout();
+        }
+
+        static int CardH() { return Theme.Px(82); }
+        static int Gap() { return Theme.Px(10); }
+        static int HeadH() { return TextRenderer.MeasureText("Ag", Theme.BaseBold, Size.Empty, GamePaint.Flags).Height + Theme.Px(14); }
+        static int Columns(int width) { return Math.Max(1, (width + Gap()) / (Theme.Px(250) + Gap())); }
+
+        public bool IsFolded(string section) { return Folded.Contains(section); }
+
+        public void ToggleSection(string section)
+        {
+            if (!Folded.Remove(section)) Folded.Add(section);
+            Relayout();
+        }
+
+        /// <summary>The sections in order, each with the indexes of its families.</summary>
+        List<KeyValuePair<string, List<int>>> Sections()
+        {
+            var r = new List<KeyValuePair<string, List<int>>>();
+            if (_closest.Count > 0) r.Add(new KeyValuePair<string, List<int>>(ClosestSection, new List<int>(_closest)));
+            var order = new List<string>(Game.Sections);
+            foreach (FamilyView f in _families) if (!order.Contains(f.Section)) order.Add(f.Section);
+            foreach (string s in order)
+            {
+                var ids = new List<int>();
+                for (int i = 0; i < _families.Count; i++) if (_families[i].Section == s) ids.Add(i);
+                if (ids.Count > 0) r.Add(new KeyValuePair<string, List<int>>(s, ids));
+            }
+            return r;
+        }
+
+        List<Item> LayoutItems(int width, out int height)
+        {
+            var items = new List<Item>();
+            int cols = Columns(width), cw = (width - (cols - 1) * Gap()) / cols, y = 0;
+            foreach (var sec in Sections())
+            {
+                items.Add(new Item { Section = sec.Key, Rect = new Rectangle(0, y, width, HeadH()) });
+                y += HeadH();
+                if (!Folded.Contains(sec.Key))
+                {
+                    for (int k = 0; k < sec.Value.Count; k++)
+                        items.Add(new Item { Section = sec.Key, Family = sec.Value[k], Rect = new Rectangle(k % cols * (cw + Gap()), y + k / cols * (CardH() + Gap()), cw, CardH()) });
+                    int rows = (sec.Value.Count + cols - 1) / cols;
+                    y += rows * CardH() + Math.Max(0, rows - 1) * Gap() + Theme.Px(14);
+                }
+                else y += Theme.Px(4);
+            }
+            height = Math.Max(1, y);
+            return items;
+        }
+
+        public int HeightFor(int width)
+        {
+            int h;
+            LayoutItems(Math.Max(1, width), out h);
+            return h;
+        }
+
+        Size _layoutFor = Size.Empty;
+
+        /// <summary>Lays the cards out for the current size (once per size or change), showing the scroll bar when they
+        /// don't fit and keeping the scroll position inside the content.</summary>
+        List<Item> Items()
+        {
+            Size cs = ClientSize;
+            if (_layoutWidth > 0 && cs == _layoutFor) return _items;
+            int full = Math.Max(1, cs.Width), h;
+            List<Item> items = LayoutItems(full, out h);
+            bool need = cs.Height > 0 && h > cs.Height;
+            int w = full;
+            if (need) { w = Math.Max(1, full - SystemInformation.VerticalScrollBarWidth); items = LayoutItems(w, out h); }
+            _items = items; _contentH = h; _layoutWidth = w; _layoutFor = cs;
+            _offset = Math.Max(0, Math.Min(_offset, h - cs.Height));
+            if (need)
+            {
+                _syncing = true;
+                _bar.Minimum = 0;
+                _bar.Maximum = h - 1;                       // the reachable top is Maximum - LargeChange + 1 = h - view
+                _bar.LargeChange = Math.Max(1, cs.Height);
+                _bar.SmallChange = Theme.Px(40);
+                _bar.Value = _offset;
+                _syncing = false;
+            }
+            if (_bar.Visible != need) _bar.Visible = need;
+            return _items;
+        }
+
+        void Relayout()
+        {
+            _layoutWidth = -1;
+            Items();
+            Invalidate();
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            Relayout();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Theme.Bg);
+            int sh = TextRenderer.MeasureText(g, "Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height;
+            int bh = TextRenderer.MeasureText(g, "Ag", Theme.BaseBold, Size.Empty, GamePaint.Flags).Height;
+            foreach (Item it in Items())
+            {
+                Rectangle r = it.Rect;
+                r.Offset(0, -_offset);
+                if (!r.IntersectsWith(e.ClipRectangle)) continue;
+                if (it.Family < 0) PaintHeading(g, it, r, bh, sh);
+                else PaintCard(g, r, _families[it.Family], bh, sh);
+            }
+        }
+
+        void PaintHeading(Graphics g, Item it, Rectangle r, int bh, int sh)
+        {
+            bool folded = Folded.Contains(it.Section);
+            int earned = 0, total = 0;
+            foreach (FamilyView f in _families)
+            {
+                if (it.Section != ClosestSection && f.Section != it.Section) continue;
+                foreach (Badge b in f.Tiers) { total++; if (b.Earned) earned++; }
+            }
+            int cy = r.Top + (r.Height - Theme.Px(4)) / 2;
+            DrawChevronAt(g, r.Left + Theme.Px(6), cy, Theme.Px(4), !folded, Theme.Muted);
+            int x = r.Left + Theme.Px(18);
+            Size ns = TextRenderer.MeasureText(g, it.Section, Theme.BaseBold, Size.Empty, GamePaint.Flags);
+            TextRenderer.DrawText(g, it.Section, Theme.BaseBold, new Point(x, cy - bh / 2), Theme.Fg, GamePaint.Flags);
+            string count = it.Section == ClosestSection ? "almost there" : earned + " of " + total;
+            TextRenderer.DrawText(g, count, Theme.Small, new Point(x + ns.Width + Theme.Px(8), cy - sh / 2 + Theme.Px(1)), Theme.Muted, GamePaint.Flags);
+            using (var pen = new Pen(Theme.Grid, Math.Max(1f, Theme.S)))
+            {
+                Size cs = TextRenderer.MeasureText(g, count, Theme.Small, Size.Empty, GamePaint.Flags);
+                int lx = x + ns.Width + Theme.Px(8) + cs.Width + Theme.Px(10);
+                if (lx < r.Right) g.DrawLine(pen, lx, cy, r.Right, cy);
+            }
+        }
+
+        static void DrawChevronAt(Graphics g, int x, int cy, int s, bool open, Color c)
+        {
+            SmoothingMode old = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var pen = new Pen(c, Math.Max(1.5f, 1.6f * Theme.S)))
+            {
+                if (open) g.DrawLines(pen, new[] { new PointF(x - s, cy - s / 2f), new PointF(x, cy + s / 2f), new PointF(x + s, cy - s / 2f) });
+                else g.DrawLines(pen, new[] { new PointF(x - s / 2f, cy - s), new PointF(x + s / 2f, cy), new PointF(x - s / 2f, cy + s) });
+            }
+            g.SmoothingMode = old;
+        }
+
+        void PaintCard(Graphics g, Rectangle r, FamilyView f, int bh, int sh)
+        {
+            Badge best = f.Best, next = f.Next;
+            bool hidden = f.Hidden;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var b = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.06 : 0.04)))
+            using (GraphicsPath p = HeroPanel.Rounded(r, Theme.Px(8)))
+                g.FillPath(b, p);
+            g.SmoothingMode = SmoothingMode.None;
+            int ms = Theme.Px(46);
+            GamePaint.DrawMedal(g, new RectangleF(r.Left + Theme.Px(12), r.Top + (r.Height - ms) / 2f, ms, ms), hidden ? "question" : f.Glyph, best == null ? 0 : best.Tier, true);
+
+            int x = r.Left + Theme.Px(12) + ms + Theme.Px(12), right = r.Right - Theme.Px(12);
+            int y = r.Top + Theme.Px(10);
+            // tier pips on the right of the name line
+            int pip = Theme.Px(8), pg = Theme.Px(4);
+            int pipsW = f.Tiers.Count * pip + (f.Tiers.Count - 1) * pg;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            for (int t = 0; t < f.Tiers.Count; t++)
+            {
+                var pr = new RectangleF(right - pipsW + t * (pip + pg), y + (bh - pip) / 2f, pip, pip);
+                if (f.Tiers[t].Earned) using (var b = new SolidBrush(GamePaint.TierColor(f.Tiers[t].Tier))) g.FillEllipse(b, pr);
+                else using (var p = new Pen(Theme.Border, Math.Max(1f, Theme.S))) g.DrawEllipse(p, pr.X + 0.5f, pr.Y + 0.5f, pr.Width - 1, pr.Height - 1);
+            }
+            g.SmoothingMode = SmoothingMode.None;
+            string name = hidden ? "???" : f.Name;
+            Size ns = TextRenderer.MeasureText(g, name, Theme.BaseBold, Size.Empty, GamePaint.Flags);
+            TextRenderer.DrawText(g, name, Theme.BaseBold, new Rectangle(x, y, Math.Max(0, right - pipsW - Theme.Px(8) - x), bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+            if (best != null && best.Tier != Game.SpecialTier && x + ns.Width + Theme.Px(8) < right - pipsW - Theme.Px(40))
+                TextRenderer.DrawText(g, best.TierName, Theme.Small, new Point(x + ns.Width + Theme.Px(6), y + (bh - sh) / 2 + Theme.Px(1)), GamePaint.TierColor(best.Tier), GamePaint.Flags);
+
+            y += bh + Theme.Px(3);
+            Badge shown = next ?? best;
+            string text = hidden ? "A secret badge. Keep going to find it" : shown.Text;
+            TextRenderer.DrawText(g, text, Theme.Small, new Rectangle(x, y, Math.Max(0, right - x), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+            y += sh + Theme.Px(6);
+            if (hidden) return;
+            if (next != null)
+            {
+                if (next.Tier == Game.SpecialTier && next.Target <= 1) return;   // a yes/no one-off: no bar to fill
+                string prog = next.ProgressText;
+                Size ps = TextRenderer.MeasureText(g, prog, Theme.Small, Size.Empty, GamePaint.Flags);
+                GamePaint.Bar(g, new RectangleF(x, y + (sh - Theme.Px(5)) / 2f, Math.Max(Theme.Px(16), right - ps.Width - Theme.Px(8) - x), Theme.Px(5)),
+                              next.Fraction, GamePaint.TierColor(next.Tier));
+                TextRenderer.DrawText(g, prog, Theme.Small, new Point(right - ps.Width, y), Theme.Muted, GamePaint.Flags);
+            }
+            else
+            {
+                string when = f.NoDate || best.EarnedDay == null ? "" : " \u00b7 " + Fmt.ShortDay(Fmt.ParseDay(best.EarnedDay));
+                string done = (best.Tier == Game.SpecialTier ? "Unlocked" : "All tiers earned") + when;
+                TextRenderer.DrawText(g, done, Theme.Small, new Point(x, y), GamePaint.TierColor(best.Tier), GamePaint.Flags);
+            }
+        }
+
+        /// <summary>Every tier of a family, earned or not (index into Families).</summary>
+        public string TipFor(int i)
+        {
+            if (i < 0 || i >= _families.Count) return null;
+            FamilyView f = _families[i];
+            if (f.Hidden) return "Secret badge\nIt shows itself when you earn it.";
+            var sb = new System.Text.StringBuilder(f.Name);
+            foreach (Badge b in f.Tiers)
+            {
+                sb.Append("\n").Append(b.Earned ? "\u2713 " : "\u25CB ");
+                if (b.Tier != Game.SpecialTier) sb.Append(b.TierName).Append(": ");
+                sb.Append(b.Text);
+                if (b.Earned) sb.Append(f.NoDate ? "" : " (" + Fmt.ShortDay(Fmt.ParseDay(b.EarnedDay)) + ")");
+                else if (!(b.Tier == Game.SpecialTier && b.Target <= 1)) sb.Append(" (" + b.ProgressText + ")");
+                sb.Append("  +").Append(Game.Num(b.Xp)).Append(" XP");
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>The family of the card at a point on the control (index into Families), or -1.</summary>
+        public int CardAt(Point p)
+        {
+            if (p.X >= _layoutWidth) return -1;   // the scroll bar
+            p.Offset(0, _offset);
+            foreach (Item it in Items()) if (it.Family >= 0 && it.Rect.Contains(p)) return it.Family;
+            return -1;
+        }
+
+        /// <summary>The section heading at a point on the control, or null.</summary>
+        public string SectionAt(Point p)
+        {
+            if (p.X >= _layoutWidth) return null;
+            p.Offset(0, _offset);
+            foreach (Item it in Items()) if (it.Family < 0 && it.Rect.Contains(p)) return it.Section;
+            return null;
+        }
+
+        /// <summary>Where a section's heading sits in the content (for tests and scrolling), or -1.</summary>
+        public int SectionTop(string section)
+        {
+            foreach (Item it in Items()) if (it.Family < 0 && it.Section == section) return it.Rect.Top;
+            return -1;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            Cursor = SectionAt(e.Location) != null ? Cursors.Hand : Cursors.Default;
+            int i = CardAt(e.Location);
+            if (i == _tipFor) return;
+            _tipFor = i;
+            _tip.SetToolTip(this, i < 0 ? null : TipFor(i));
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            string s = SectionAt(e.Location);
+            if (s != null && e.Button == MouseButtons.Left) ToggleSection(s);
+        }
+    }
+}

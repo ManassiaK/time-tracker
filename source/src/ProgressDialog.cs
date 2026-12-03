@@ -1,0 +1,339 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Windows.Forms;
+
+namespace TimeTracker
+{
+    /// <summary>The player card: level ring, title, XP, streak, hours, top app and three badges. Also saved as a PNG.</summary>
+    public sealed class PlayerCardPanel : Control
+    {
+        PlayerCard _card;
+        GameState _state;
+
+        public PlayerCardPanel()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            TabStop = false;
+            Height = PreferredHeight();
+        }
+
+        public PlayerCard Card { get { return _card; } }
+        /// <summary>The card frame (a Reward key of kind "frame", checked against the level).</summary>
+        public string Frame = "plain";
+
+        public static int PreferredHeight()
+        {
+            int bh = TextRenderer.MeasureText("Ag", Theme.BaseBold, Size.Empty, GamePaint.Flags).Height;
+            int sh = TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height;
+            int mh = TextRenderer.MeasureText("Ag", Theme.Mid, Size.Empty, GamePaint.Flags).Height;
+            int top = Theme.Px(18) + mh + Theme.Px(2) + sh + Theme.Px(8) + Theme.Px(8);
+            int stats = Theme.Px(16) + bh + Theme.Px(2) + sh;
+            int show = Theme.Px(16) + Theme.Px(30);
+            return Math.Max(Theme.Px(150), top + stats + show + Theme.Px(18));
+        }
+
+        public void SetCard(PlayerCard card, GameState state)
+        {
+            _card = card; _state = state;
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            PaintCard(e.Graphics, new Rectangle(0, 0, ClientSize.Width, ClientSize.Height), Theme.Bg);
+        }
+
+        /// <summary>The card as an image, for "Save card as image".</summary>
+        public Bitmap Render()
+        {
+            int w = Math.Max(Theme.Px(520), Width), h = PreferredHeight() + Theme.Px(24);
+            var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Theme.Bg);
+                PaintCard(g, new Rectangle(Theme.Px(12), Theme.Px(12), w - Theme.Px(24), h - Theme.Px(24)), Theme.Bg);
+            }
+            return bmp;
+        }
+
+        void PaintCard(Graphics g, Rectangle r, Color bg)
+        {
+            using (var b = new SolidBrush(bg)) g.FillRectangle(b, r);
+            if (_card == null || _state == null || r.Width < Theme.Px(200)) return;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            Rectangle box = new Rectangle(r.Left, r.Top, r.Width - 1, r.Height - 1);
+            Color tint = GamePaint.Xp;
+            Color c1 = Theme.Blend(tint, Theme.Bg, Theme.Dark ? 0.22 : 0.12), c2 = Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.05 : 0.0);
+            using (var lg = new LinearGradientBrush(box, c1, c2, LinearGradientMode.ForwardDiagonal))
+            using (GraphicsPath p = HeroPanel.Rounded(box, Theme.Px(14)))
+            {
+                g.FillPath(lg, p);
+                using (var pen = new Pen(Theme.Blend(tint, Theme.Bg, Theme.Dark ? 0.35 : 0.25), Math.Max(1f, Theme.S))) g.DrawPath(pen, p);
+            }
+            GamePaint.DrawFrame(g, box, Theme.Px(14), Frame);
+
+            int pad = Theme.Px(18);
+            int bh = TextRenderer.MeasureText(g, "Ag", Theme.BaseBold, Size.Empty, GamePaint.Flags).Height;
+            int sh = TextRenderer.MeasureText(g, "Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height;
+            int mh = TextRenderer.MeasureText(g, "Ag", Theme.Mid, Size.Empty, GamePaint.Flags).Height;
+
+            // level ring
+            int D = Theme.Px(92), th = Theme.Px(8);
+            var ring = new RectangleF(box.Left + pad + th / 2f, box.Top + pad + th / 2f, D - th, D - th);
+            using (var track = new Pen(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.16 : 0.10), th)) g.DrawEllipse(track, ring);
+            float sweep = (float)(360 * _state.LevelFraction);
+            if (sweep > 0.5f)
+                using (Pen arc = GamePaint.XpPen(ring, th))
+                {
+                    arc.StartCap = arc.EndCap = LineCap.Round;
+                    g.DrawArc(arc, ring, -90, sweep);
+                }
+            g.SmoothingMode = SmoothingMode.None;
+            string lv = _state.Level.ToString();
+            Size ls = TextRenderer.MeasureText(g, lv, Theme.Big, Size.Empty, GamePaint.Flags);
+            Size cap = TextRenderer.MeasureText(g, "LEVEL", Theme.Small, Size.Empty, GamePaint.Flags);
+            int cx = box.Left + pad + D / 2, cy = box.Top + pad + D / 2;
+            int stack = cap.Height + ls.Height - Theme.Px(4);
+            TextRenderer.DrawText(g, "LEVEL", Theme.Small, new Point(cx - cap.Width / 2, cy - stack / 2), Theme.Muted, GamePaint.Flags);
+            TextRenderer.DrawText(g, lv, Theme.Big, new Point(cx - ls.Width / 2, cy - stack / 2 + cap.Height - Theme.Px(4)), Theme.Fg, GamePaint.Flags);
+
+            // title, XP line and bar
+            int x0 = box.Left + pad + D + Theme.Px(20), right = box.Right - pad;
+            int y = box.Top + pad;
+            TextRenderer.DrawText(g, _card.Title, Theme.Mid, new Rectangle(x0, y, right - x0, mh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+            y += mh + Theme.Px(2);
+            string xp = Game.Num(_state.Xp - _state.LevelStart) + " / " + Game.Num(_state.NextLevel - _state.LevelStart) + " XP to level " + (_state.Level + 1);
+            string today = "+" + Game.Num(_state.TodayXp) + " XP today";
+            Size tsz = TextRenderer.MeasureText(g, today, Theme.Small, Size.Empty, GamePaint.Flags);
+            TextRenderer.DrawText(g, xp, Theme.Small, new Rectangle(x0, y, right - x0 - tsz.Width - Theme.Px(8), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(g, today, Theme.Small, new Point(right - tsz.Width, y), Theme.Good, GamePaint.Flags);
+            y += sh + Theme.Px(8);
+            GamePaint.BarXp(g, new RectangleF(x0, y, right - x0, Theme.Px(8)), _state.LevelFraction);
+            y += Theme.Px(8) + Theme.Px(16);
+
+            // stats: streak, hours, top app, badges
+            string[] vals =
+            {
+                GamePaint.Days(_state.Streak),
+                _card.TotalSeconds >= 36000 ? Game.Num(_card.TotalSeconds / 3600) + "h" : Fmt.Dur(_card.TotalSeconds),
+                _card.TopApp ?? "—",
+                _card.BadgesEarned + " of " + _card.BadgesTotal
+            };
+            string[] labels = { "streak · best " + _state.BestStreak, "tracked", "top app", "badges" };
+            int cols = vals.Length, cw = (right - x0) / cols;
+            for (int i = 0; i < cols; i++)
+            {
+                int sx = x0 + i * cw, tx = sx;
+                if (i == 0)
+                {
+                    Color o, inn;
+                    int tier = Game.FlameTier(Math.Max(_state.Streak, _state.TodayCounts ? 1 : 0));
+                    GamePaint.FlameColors(tier, _state.TodayCounts || _state.Streak > 0, out o, out inn);
+                    GamePaint.DrawFlame(g, new RectangleF(sx, y + Theme.Px(1), Theme.Px(14), Theme.Px(17)), o, inn);
+                    tx += Theme.Px(19);
+                }
+                TextRenderer.DrawText(g, vals[i], Theme.BaseBold, new Rectangle(tx, y, cw - (tx - sx) - Theme.Px(6), bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(g, labels[i], Theme.Small, new Rectangle(sx, y + bh + Theme.Px(2), cw - Theme.Px(6), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+            }
+
+            // showcase badges along the bottom, under the ring
+            int by = Math.Max(y + bh + sh + Theme.Px(16), box.Top + pad + D + Theme.Px(14));
+            int msz = Theme.Px(30), bx = box.Left + pad;
+            if (_card.Showcase.Count == 0)
+            {
+                TextRenderer.DrawText(g, "Badges you earn show up here", Theme.Small, new Point(bx, by + (msz - sh) / 2), Theme.Muted, GamePaint.Flags);
+            }
+            else
+            {
+                int slot = (right - bx) / 3;
+                for (int i = 0; i < _card.Showcase.Count; i++)
+                {
+                    Badge b = _card.Showcase[i];
+                    int sx = bx + i * slot;
+                    GamePaint.DrawMedal(g, new RectangleF(sx, by, msz, msz), b.Glyph, b.Tier);
+                    int tx = sx + msz + Theme.Px(8);
+                    TextRenderer.DrawText(g, b.Name, Theme.BaseBold, new Rectangle(tx, by + (msz - bh - sh) / 2, slot - msz - Theme.Px(14), bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+                    TextRenderer.DrawText(g, b.TierName, Theme.Small, new Point(tx, by + (msz - bh - sh) / 2 + bh), GamePaint.TierColor(b.Tier), GamePaint.Flags);
+                }
+            }
+            string brand = "Time Tracker" + (_card.Since != null ? " · since " + Fmt.ShortDay(Fmt.ParseDay(_card.Since)) : "");
+            Size brs = TextRenderer.MeasureText(g, brand, Theme.Small, Size.Empty, GamePaint.Flags);
+            if (_card.Showcase.Count < 3)
+                TextRenderer.DrawText(g, brand, Theme.Small, new Point(right - brs.Width, by + (msz - sh) / 2), Theme.Blend(Theme.Fg, Theme.Bg, 0.40), GamePaint.Flags);
+        }
+    }
+
+    /// <summary>Insights → Progress & badges: the player card, today's quests, every achievement.</summary>
+    public sealed class ProgressDialog : DialogBase
+    {
+        readonly PlayerCardPanel _card;
+        readonly QuestList _quests;
+        readonly BadgeGrid _badges;
+        readonly Label _questHead, _badgeHead, _rewardHead;
+        readonly RewardTrack _track;
+        readonly RowStyle _trackRow;
+        readonly Button _customize;
+        readonly Timer _timer = new Timer { Interval = 5000 };
+
+        public PlayerCardPanel CardPanel { get { return _card; } }
+        public QuestList QuestControl { get { return _quests; } }
+        public BadgeGrid BadgeControl { get { return _badges; } }
+        public RewardTrack RewardControl { get { return _track; } }
+        public Label RewardHead { get { return _rewardHead; } }
+
+        public ProgressDialog(MainForm app) : base(app, "Progress")
+        {
+            var g = Grid(1);
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            int row = 0;
+            Action<Control, SizeType, float> add = (c, t, v) => { g.Controls.Add(c, 0, row++); g.RowStyles.Add(new RowStyle(t, v)); };
+
+            _card = new PlayerCardPanel { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            add(_card, SizeType.Absolute, PlayerCardPanel.PreferredHeight());
+
+            // rewards: the next few things a level unlocks, and the way to the Customize dialog (GameRewards.cs)
+            var rh = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Margin = new Padding(0, Theme.Px(14), 0, Theme.Px(4)), BackColor = Theme.Bg };
+            rh.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            rh.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _rewardHead = UI.MakeLabel("Rewards", Theme.Head, Theme.Fg);
+            _rewardHead.Anchor = AnchorStyles.Left;
+            _rewardHead.AutoEllipsis = true;
+            _customize = UI.MakeButton("Customize…", delegate { App.OpenRewards(); }, false);
+            _customize.Anchor = AnchorStyles.Right;
+            _customize.Margin = new Padding(Theme.Px(8), 0, 0, 0);
+            rh.Controls.Add(_rewardHead, 0, 0);
+            rh.Controls.Add(_customize, 1, 0);
+            add(rh, SizeType.AutoSize, 0);
+            _track = new RewardTrack { Dock = DockStyle.Top, Margin = new Padding(0) };
+            add(_track, SizeType.Absolute, RewardTrack.PreferredHeight());
+            _trackRow = g.RowStyles[g.RowStyles.Count - 1];
+
+            _questHead = UI.MakeLabel("Today's quests", Theme.Head, Theme.Fg);
+            _questHead.Margin = new Padding(0, Theme.Px(16), 0, Theme.Px(6));
+            add(_questHead, SizeType.AutoSize, 0);
+            _quests = new QuestList(false) { Dock = DockStyle.Top, Margin = new Padding(0) };
+            add(_quests, SizeType.AutoSize, 0);
+
+            _badgeHead = UI.MakeLabel("Badges", Theme.Head, Theme.Fg);
+            _badgeHead.Margin = new Padding(0, Theme.Px(14), 0, Theme.Px(8));
+            add(_badgeHead, SizeType.AutoSize, 0);
+            // the grid scrolls itself: at big sizes all the cards together are taller than a window can be (64K px)
+            _badges = new BadgeGrid { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            _badges.Resize += delegate { FitTrack(); };
+            add(_badges, SizeType.Percent, 100);
+
+            var note = DialogUi.Note("XP: 1 a minute (Work 2) · quests 50–75, all three +" + Game.AllQuestsBonus + " · badges " + Game.TierXp[1] + "–" + Game.TierXp[Game.TopTier] + " (one-offs " + Game.TierXp[Game.SpecialTier] + ")"
+                + " · focus sessions " + Game.FocusXpPerMinute + " a minute · streaks of 3, 7, 30 and 100 days. A day with a quest done keeps your streak."
+                + " Levels unlock looks (Customize…), more streak freezes and, from level " + Game.BonusQuestLevel + ", an optional bonus quest.", Theme.Px(560));
+            note.Margin = new Padding(0, Theme.Px(10), 0, 0);
+            add(note, SizeType.AutoSize, 0);
+
+            var save = UI.MakeButton("Save card as image…", delegate { SaveCard(); }, false);
+            add(DialogUi.Buttons(save, UI.MakeButton("Close", delegate { Close(); }, false)), SizeType.AutoSize, 0);
+            Controls.Add(g);
+
+            _timer.Tick += delegate { Fill(); };
+            Activated += delegate { Fill(); };
+            Fill();
+            Rectangle wa = Screen.FromControl(app).WorkingArea;
+            // tall enough that the badges keep a good share under the card, rewards and quests
+            Place(640, Math.Max(420, Math.Min(900, (int)(wa.Height / Theme.S) - 60)));
+            RestoreSize(app.Svc.ProgressSize);
+            FormClosing += delegate
+            {
+                string s = SizeText();
+                if (s != null) try { App.Svc.SetProgressSize(s); } catch (Exception ex) { Log.Error("saving progress size failed", ex); }
+            };
+            _timer.Start();
+        }
+
+        /// <summary>The reward track folds away (its row goes to 0; the heading stays) when the badges would get
+        /// too little room, as on a short screen at a big window size.</summary>
+        public bool TrackShown { get { return _trackRow.Height > 0; } }
+
+        void FitTrack()
+        {
+            int th = RewardTrack.PreferredHeight(), room = Theme.Px(150);
+            if (TrackShown && _badges.Height < room) _trackRow.Height = 0;
+            else if (!TrackShown && _badges.Height >= room + th) _trackRow.Height = th;
+        }
+
+        public void Fill()
+        {
+            try
+            {
+                GameState s = App.Svc.GetGame();
+                Look look = App.Svc.GetLook(s);
+                GamePaint.ColorKey = look.Color;
+                _card.Frame = look.Frame;
+                _card.SetCard(App.Svc.GetPlayerCard(s), s);
+                _track.SetState(s);
+                Reward next = s.NextReward;
+                _rewardHead.Text = next != null ? "Rewards · next: " + next.Name + " at level " + next.Level : "Rewards · all " + (Game.Rewards.Length - Game.LookKinds.Length) + " unlocked";
+                _quests.SetQuests(s.Quests);
+                _questHead.Text = "Today's quests · " + s.QuestsDoneToday + " of " + s.MainQuestCount + " done"
+                    + (s.BonusQuest != null && s.BonusQuest.Done ? " · bonus done" : "");
+                _badges.SetBadges(s.Badges);
+                _badgeHead.Text = "Badges · " + s.BadgesEarned + " of " + s.Badges.Count;
+                FitTrack();
+            }
+            catch (Exception ex) { Log.Error("progress refresh failed", ex); }
+        }
+
+        void SaveCard()
+        {
+            try
+            {
+                using (var dlg = new SaveFileDialog { Filter = "PNG image (*.png)|*.png", FileName = "TimeTracker-card.png", Title = "Save your player card" })
+                {
+                    if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                    using (Bitmap b = _card.Render()) b.Save(dlg.FileName, ImageFormat.Png);
+                    App.Svc.NoteCardSaved();
+                }
+            }
+            catch (Exception ex) { Fail(ex); }
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            _timer.Stop();
+            _timer.Dispose();
+            base.OnFormClosed(e);
+        }
+    }
+
+    /// <summary>App details: how far the app is toward its next hour milestone (10, 20, 50, 100, 200... hours).</summary>
+    public sealed class MilestoneBar : Control
+    {
+        double _total; int _prev, _next;
+
+        public MilestoneBar()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            TabStop = false;
+            Height = TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height + Theme.Px(12);
+        }
+
+        public void Set(double total, int prev, int next) { _total = total; _prev = prev; _next = next; Invalidate(); }
+
+        public string Caption { get { return _next > 0 ? "Next milestone: " + Game.Num(_next) + " hours" : "Every milestone passed (" + Game.Num(_prev) + " hours)"; } }
+        public string Detail { get { return _next > 0 ? Fmt.Dur(_total) + " of " + Game.Num(_next) + "h" : Fmt.Dur(_total); } }
+        public double Fraction { get { return _next > 0 ? Math.Min(1, _total / (_next * 3600.0)) : 1; } }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Theme.Bg);
+            int sh = TextRenderer.MeasureText(g, "Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height;
+            Size ds = TextRenderer.MeasureText(g, Detail, Theme.Small, Size.Empty, GamePaint.Flags);
+            int W = ClientSize.Width;
+            TextRenderer.DrawText(g, Caption, Theme.Small, new Rectangle(0, 0, Math.Max(0, W - ds.Width - Theme.Px(8)), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(g, Detail, Theme.Small, new Point(W - ds.Width, 0), Theme.Muted, GamePaint.Flags);
+            GamePaint.Bar(g, new RectangleF(0, sh + Theme.Px(5), Math.Max(1, W - 1), Theme.Px(5)), Fraction, _next > 0 ? Theme.Accent : GamePaint.TierColor(3));
+        }
+    }
+}
