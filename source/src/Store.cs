@@ -95,7 +95,42 @@ namespace TimeTracker
         /// category and ignore changes, a reload, the day rolling over. Lets callers cache work on past days.</summary>
         public int Epoch { get { lock (_lock) { return _epoch; } } }
 
-        void Touch(string day) { if (day != _writeDay) { _writeDay = day; _epoch++; } }
+        void Touch(string day) { if (day != _writeDay) { _writeDay = day; BumpFrom(day); } }
+
+        // epoch -> the earliest day that bump can reach, for the bumps that know it (a day written, a focus session);
+        // every other bump (edits, categories, rules, a reload...) isn't logged and so means "every day"
+        readonly Dictionary<int, string> _bumpDay = new Dictionary<int, string>();
+
+        void BumpFrom(string day)
+        {
+            _epoch++;
+            _bumpDay[_epoch] = day;
+            if (_bumpDay.Count > 4000)   // keep it small: an old epoch just means a full replay
+            {
+                var old = new List<int>();
+                foreach (int e in _bumpDay.Keys) if (e < _epoch - 2000) old.Add(e);
+                foreach (int e in old) _bumpDay.Remove(e);
+            }
+        }
+
+        /// <summary>The earliest day the changes made since <paramref name="epoch"/> can reach: null if nothing changed,
+        /// "" (before every day) if a change can reach any day or isn't known. Lets the game replay only from there.</summary>
+        public string EarliestChangeSince(int epoch)
+        {
+            lock (_lock)
+            {
+                if (epoch == _epoch) return null;
+                if (epoch > _epoch || _epoch - epoch > 2000) return "";
+                string first = null;
+                for (int e = epoch + 1; e <= _epoch; e++)
+                {
+                    string d;
+                    if (!_bumpDay.TryGetValue(e, out d)) return "";
+                    if (first == null || string.CompareOrdinal(d, first) < 0) first = d;
+                }
+                return first;
+            }
+        }
 
         void Load()
         {
@@ -301,7 +336,8 @@ namespace TimeTracker
         public void AddMilestone(string key) { lock (_lock) { if (_milestones.Add(key)) _dirtyMilestones = true; } }
         public int CountMilestones(string prefix) { lock (_lock) { int n = 0; foreach (string m in _milestones) if (m.StartsWith(prefix, StringComparison.Ordinal)) n++; return n; } }
 
-        public void AddFocus(FocusRecord r) { lock (_lock) { _focus.Add(r); _dirtyFocus = true; _epoch++; } }
+        // a session belongs to its logical day, which can be the calendar day before (before the day-start hour)
+        public void AddFocus(FocusRecord r) { lock (_lock) { _focus.Add(r); _dirtyFocus = true; BumpFrom(Fmt.Iso(r.Start.Date.AddDays(-1))); } }
         public List<FocusRecord> GetFocus() { lock (_lock) { return new List<FocusRecord>(_focus); } }
 
         // ---------------------------------------------------------------- per-day stats (sites, documents, input, PC-on)

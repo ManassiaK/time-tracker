@@ -82,6 +82,7 @@ static class T
         TestGame();
         TestBadges();
         TestBadges2();
+        TestGameResume();
         TestRewards();
         Console.WriteLine(failed == 0 ? "ALL " + passed + " CHECKS PASSED" : failed + " FAILED, " + passed + " passed");
         Environment.Exit(failed == 0 ? 0 : 1);
@@ -1344,6 +1345,92 @@ static class T
     }
 
     /// <summary>The round 3 and 4 badges: window-title flags, more keys, timeline facts, odd dates, setup and badges about badges.</summary>
+    /// <summary>Everything the game shows, as one string, to compare a resumed replay with a full one.</summary>
+    static string GameFingerprint(GameState g)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.Append(g.Xp).Append('|').Append(g.TodayXp).Append('|').Append(g.Level).Append('|').Append(g.TimeXp).Append('|').Append(g.QuestXp)
+          .Append('|').Append(g.BadgeXp).Append('|').Append(g.FocusXp).Append('|').Append(g.StreakXp).Append('|').Append(g.Streak).Append('|')
+          .Append(g.BestStreak).Append('|').Append(g.Freezes).Append('|').Append(g.FreezesUsed).Append('|').Append(g.QuestsDone).Append('\n');
+        foreach (Quest q in g.Quests) sb.Append(q.Done).Append(' ');
+        foreach (Badge b in g.Badges) sb.Append(b.Id).Append('=').Append(b.EarnedDay).Append('/').Append(b.Progress.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
+        foreach (MilestoneHit h in g.Milestones) sb.Append(h.Exe).Append(h.Hours).Append(h.Day).Append(';');
+        return sb.ToString();
+    }
+
+    static void TestGameResume()
+    {
+        // 14 months of varied days: work, games, browsing, late nights, keys, sites, focus sessions
+        var st = new UsageStore(NewDir());
+        st.SetCategory("game.exe", "Games");
+        var rnd = new Random(42);
+        DateTime start = new DateTime(2025, 10, 6), today = new DateTime(2026, 12, 10);
+        string sitesKey = "site" + UsageStore.Sep + "chrome.exe" + UsageStore.Sep;
+        for (DateTime d = start; d < today.AddDays(1); d = d.AddDays(1))
+        {
+            if (rnd.Next(9) == 0) continue;   // a missed day now and then
+            string ds = Fmt.Iso(d);
+            WorkDay(st, ds, 1 + rnd.NextDouble() * 8);
+            if (rnd.Next(3) == 0) { st.AddUsage(ds, 20, "game.exe", "", 1200 + rnd.Next(2400)); st.AddSegment(ds, "game.exe", 20 * 3600, 20.9 * 3600); }
+            if (rnd.Next(4) == 0) st.AddUsage(ds, 1, "chrome.exe", "", 900 + rnd.Next(1800));
+            st.AddUsage(ds, 18, "chrome.exe", "", 600 + rnd.Next(3000));
+            st.AddStat(ds, sitesKey + (rnd.Next(2) == 0 ? "YouTube" : "GitHub"), 300 + rnd.Next(900));
+            st.AddStat(ds, "in.keys", 1000 + rnd.Next(9000));
+            if (rnd.Next(5) == 0) st.AddFocus(new FocusRecord { Start = d.AddHours(10), Minutes = 25, Focused = 1500, Completed = true });
+        }
+        DateTime now = today;
+        var svc = new Service(st, MakeTracker(st), () => now);
+        Func<string> fresh = () => GameFingerprint(new Service(st, MakeTracker(st), () => now).GetGame());
+
+        string a = GameFingerprint(svc.GetGame());
+        Check(svc.GameDaysReplayed > 400, "resume: the first look replays everything (" + svc.GameDaysReplayed + " days)");
+        Eq(fresh(), a, "resume: the first look matches a full replay");
+        svc.GetGame();
+        Eq(0, svc.GameDaysReplayed, "resume: nothing new, nothing replayed");
+
+        st.AddUsage(Fmt.Iso(now), 15, "code.exe", "", 600);
+        svc.GetGame();
+        Eq(0, svc.GameDaysReplayed, "resume: more time today replays no past day");
+
+        now = now.AddDays(1); st.AddUsage(Fmt.Iso(now), 9, "code.exe", "", 1800);
+        a = GameFingerprint(svc.GetGame());
+        Eq(1, svc.GameDaysReplayed, "resume: a new day adds just yesterday");
+        Eq(fresh(), a, "resume: and matches a full replay");
+
+        now = now.AddDays(3);
+        a = GameFingerprint(svc.GetGame());
+        Eq(3, svc.GameDaysReplayed, "resume: three days away adds three");
+        Eq(fresh(), a, "resume: and matches a full replay after the gap");
+
+        // a change to a past day replays from the start of its month, and gets the same answer as replaying everything
+        DateTime past = new DateTime(2026, 3, 17);
+        WorkDay(st, Fmt.Iso(past), 10);
+        st.AddUsage(Fmt.Iso(now), 10, "code.exe", "", 60);   // the tracker writing today again
+        a = GameFingerprint(svc.GetGame());
+        int span = (int)(now - new DateTime(2026, 3, 1)).TotalDays;
+        Eq(span, svc.GameDaysReplayed, "resume: an edit in March replays from March 1");
+        Eq(fresh(), a, "resume: and matches a full replay after the edit");
+
+        st.AddFocus(new FocusRecord { Start = new DateTime(2026, 9, 2, 11, 0, 0), Minutes = 90, Focused = 5400, Completed = true });
+        a = GameFingerprint(svc.GetGame());
+        Check(svc.GameDaysReplayed > 0 && svc.GameDaysReplayed <= (int)(now - new DateTime(2026, 9, 1)).TotalDays, "resume: a focus session replays from its month (" + svc.GameDaysReplayed + ")");
+        Eq(fresh(), a, "resume: and matches a full replay after a focus session");
+
+        st.SetCategory("chrome.exe", "Work");
+        a = GameFingerprint(svc.GetGame());
+        Check(svc.GameDaysReplayed > 400, "resume: a category change replays everything");
+        Eq(fresh(), a, "resume: and matches a full replay");
+
+        st.EditSettings(x => x.TrackSites = !x.TrackSites);
+        a = GameFingerprint(svc.GetGame());
+        Check(svc.GameDaysReplayed > 400, "resume: a settings change replays everything");
+        Eq(fresh(), a, "resume: and matches a full replay with the new settings");
+
+        now = now.AddDays(-2);
+        a = GameFingerprint(svc.GetGame());
+        Eq(fresh(), a, "resume: the clock going back still gives the right answer");
+    }
+
     static void TestBadges2()
     {
         // ---- window-title flags: only these words are ever stored

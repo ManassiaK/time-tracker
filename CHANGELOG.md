@@ -18,4 +18,6 @@ history wasn't kept.
   were taller than Windows allows a window to be, and the last sections were cut off).
 - Progress remembers its size. Earned medals have a stronger glow.
 - App list: all-time milestones (a ring and "42h / 50h") next to each app.
+- Faster game updates: a new day or a change to a recent day no longer replays all your history (a new day went from
+  about 190 ms to about 1 ms on 3 years of data).
 - Tests: checks that need a bigger screen are skipped, not failed, so `test.bat` passes on any monitor.

@@ -29,7 +29,7 @@ A native Windows time tracker: .NET Framework 4.x WinForms in a single exe with 
 .\build.bat
 ```
 - `test.bat` builds `build\core.dll` + `tests.exe` and `app.dll` + `uitests.exe`, runs both, and exits 0 only if both pass
-  (currently `ALL 747 CHECKS PASSED` and `ALL 924 UI CHECKS PASSED`; on a screen too small for a test window, such checks print `SKIP:` and count as skipped, not failed: use `Skip(what, why)` for that, never to hide a real failure). `build.bat` doesn't run the tests. Delete `build\` afterwards.
+  (currently `ALL 764 CHECKS PASSED` and `ALL 924 UI CHECKS PASSED`; on a screen too small for a test window, such checks print `SKIP:` and count as skipped, not failed: use `Skip(what, why)` for that, never to hide a real failure). `build.bat` doesn't run the tests. Delete `build\` afterwards.
 - From a tool shell, call it by full path from **PowerShell**: `& "<path>\source\test.bat"` (`cmd //c` from Git Bash fails).
   Expected warnings: CS0108 in `Dialogs3.cs` only. A new CS0108 usually means a method named like a `Control` member
   (`Paint`, `Layout`, `Select`...): rename it (e.g. `PaintRows`) instead of using `new`.
@@ -132,7 +132,7 @@ Threads: the tracker (1 s), the UI (`MainForm` polls every 2 s), the input hooks
 - Game tests: `WorkDay(st, day, hours)` writes a day that passes every Work quest; use a mutable "today" closure for rollovers.
   UI: `GameStrip.FlameZone`/`LevelZone`/`QuestZone` + `TipAt(p)` stand in for hover; `ConfettiForm.Step()` runs frames headless.
 - Stress test: `tests\stress\stress.bat [volume [years] | conc | edges | long | all]` (temp dirs only; `long` takes minutes). Keep all-time `RefreshAll` under ~100 ms on 3 years of data
-  (`GetGame` full replay is ~190 ms with 269 families, cached ~0.5 ms; keep them under 400 / 20 ms); slow work (backups) goes on a worker thread, never the UI thread.
+  (`GetGame` full replay is ~190 ms with 269 families, a new day ~1 ms, an edit last week ~7 ms, cached ~0.5 ms; keep them under 400 / 20 ms); slow work (backups) goes on a worker thread, never the UI thread.
 - Not covered: real clicks and hover, MessageBoxes, the tray, `Program.Main`, the live resize. Tell the user to try these by hand.
 - To look at the UI, write a scratch exe that references `build\app.dll`, calls `Theme.MakeDpiAware()` and `Theme.Init(dark, scale)`,
   builds `MainForm` on a temp `UsageStore` with fake data, shows it off-screen and saves `DrawToBitmap` PNGs.
@@ -145,7 +145,11 @@ Threads: the tracker (1 s), the UI (`MainForm` polls every 2 s), the input hooks
 
 ## The game (XP, quests, streaks, badges)
 - Everything is derived from history: `GetGame` replays every day from `FirstDay` (`GameRun.Apply`), so past data counts and edits re-score.
-  The replay up to yesterday is cached by `today + UsageStore.Epoch + settings`; only today is recomputed each refresh.
+  The replay up to yesterday is cached, with a snapshot (`_gameMarks`) at each month's first day; only today is recomputed each refresh.
+  A new day applies just yesterday; a change resumes from the snapshot before `UsageStore.EarliestChangeSince(epoch)` (day writes
+  via `Touch` and focus sessions log their day; any other `_epoch++` means every day, so a full replay: safe by default).
+  Settings in the key (sites, input, day start) or the first day changing also replay everything. `TestGameResume` checks a
+  resumed replay equals a full one.
   `Epoch` bumps on edits, category/ignore changes, reloads and any write to a day other than the last one written: a new
   mutation that can change past days must bump it.
 - Quests are picked from the date (`Game.Hash`), never random, so a day's quests are stable and checkable later. The user wants

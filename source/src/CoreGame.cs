@@ -470,22 +470,34 @@ namespace TimeTracker
     public sealed partial class Service
     {
         readonly object _gameLock = new object();
-        string _gameKey;
-        GameRun _gamePast;   // everything up to yesterday, replayed once a day or after an edit
+        string _gameKey;          // the settings the cache was replayed with
+        int _gameEpoch;           // the store's epoch when it was
+        GameRun _gamePast;        // everything up to yesterday
+        DateTime _gameThrough;    // the last day in _gamePast (DateTime.MinValue = none)
+        // the run as it stood at the start of each month's first day (and the first day), to resume a replay from
+        readonly SortedList<DateTime, GameRun> _gameMarks = new SortedList<DateTime, GameRun>();
+
+        /// <summary>For tests: how many days the last GetGame replayed (0 = the cache was current).</summary>
+        public int GameDaysReplayed { get; private set; }
 
         /// <summary>The game as of now. Past days are replayed only when the day or the data changes, so this is
-        /// cheap enough for the 2-second refresh: only today is worked out each time.</summary>
+        /// cheap enough for the 2-second refresh: only today is worked out each time. A new day adds just yesterday,
+        /// and a change to a past day replays from the start of that day's month (or everything, for a change that
+        /// can reach any day, like a category).</summary>
         public GameState GetGame()
         {
             _tracker.Commit();
             DateTime today = Today;
             Settings s = _store.GetSettings();
             var meta = _store.GetApps();
-            string key = Fmt.Iso(today) + "|" + _store.Epoch + "|" + s.TrackSites + "|" + s.InputStats + "|" + s.DayStartHour;
+            string key = s.TrackSites + "|" + s.InputStats + "|" + s.DayStartHour;
             GameRun past;
             lock (_gameLock)
             {
-                if (_gamePast == null || key != _gameKey) { _gamePast = Replay(today, meta, s); _gameKey = key; }
+                int epoch = _store.Epoch;   // read before the data: a change made meanwhile is caught next time
+                GameDaysReplayed = 0;
+                if (_gamePast == null || key != _gameKey || !Resume(today, epoch, meta, s)) FullReplay(today, meta, s);
+                _gameKey = key; _gameEpoch = epoch;
                 past = _gamePast;
             }
             GameRun run = past.Clone();
@@ -524,31 +536,83 @@ namespace TimeTracker
             return Facts(day, _store.Rows(day, day), _store.GetApps(), s, Sources(day, day, s));
         }
 
-        GameRun Replay(DateTime today, Dictionary<string, AppInfo> meta, Settings s)
+        /// <summary>The first day to replay from, or MinValue when there is nothing before today.</summary>
+        DateTime FirstGameDay(DateTime today)
         {
-            var run = new GameRun();
             string first = _store.FirstDay();
             DateTime d0;
-            if (first == null || !Fmt.TryParseDay(first, out d0) || d0 >= today) return run;
+            if (first == null || !Fmt.TryParseDay(first, out d0) || d0 >= today) return DateTime.MinValue;
             if (d0 < today.AddYears(-30)) d0 = today.AddYears(-30);   // a bogus date in a file shouldn't mean a million-day loop
+            return d0;
+        }
+
+        void FullReplay(DateTime today, Dictionary<string, AppInfo> meta, Settings s)
+        {
+            _gameMarks.Clear();
+            var run = new GameRun();
+            DateTime d0 = FirstGameDay(today);
+            _gamePast = run; _gameThrough = DateTime.MinValue;
+            if (d0 == DateTime.MinValue) return;
             run.FirstDay = d0;
-            string from = Fmt.Iso(d0), last = Fmt.Iso(today.AddDays(-1));
+            ReplayDays(run, d0, today, meta, s);
+        }
+
+        /// <summary>Brings the cache up to yesterday from the latest month mark before anything changed. False when
+        /// it can't (a change that can reach every day, or one before the first mark): then everything is replayed.</summary>
+        bool Resume(DateTime today, int epoch, Dictionary<string, AppInfo> meta, Settings s)
+        {
+            DateTime d0 = FirstGameDay(today);
+            if (d0 == DateTime.MinValue || _gamePast.FirstDay != d0 || today <= _gameThrough) return false;
+            DateTime next = _gameThrough == DateTime.MinValue ? d0 : _gameThrough.AddDays(1);   // the first day not in the cache
+            string changed = epoch == _gameEpoch ? null : _store.EarliestChangeSince(_gameEpoch);
+            DateTime from = next;
+            if (changed != null)
+            {
+                DateTime c;
+                if (!Fmt.TryParseDay(changed, out c)) return false;   // "" = any day
+                if (c < from) from = c;
+            }
+            if (from == next && from >= today) return true;           // nothing new and no change in the past
+            GameRun run;
+            if (from == next && _gameThrough != DateTime.MinValue) run = _gamePast.Clone();   // just the new days: carry on (a copy: a caller may be cloning the old one)
+            else
+            {
+                int i = _gameMarks.Count - 1;
+                while (i >= 0 && _gameMarks.Keys[i] > from) i--;
+                if (i < 0) return false;
+                from = _gameMarks.Keys[i];
+                run = _gameMarks.Values[i].Clone();
+                while (_gameMarks.Count > i + 1) _gameMarks.RemoveAt(_gameMarks.Count - 1);
+                _gameMarks.RemoveAt(i);   // ReplayDays sets it again (the same state)
+            }
+            _gamePast = run;
+            ReplayDays(run, from, today, meta, s);
+            return true;
+        }
+
+        /// <summary>Applies the days from <paramref name="from"/> to yesterday, leaving a mark at each month's start.</summary>
+        void ReplayDays(GameRun run, DateTime from, DateTime today, Dictionary<string, AppInfo> meta, Settings s)
+        {
+            if (from >= today) return;
+            string first = Fmt.Iso(from), last = Fmt.Iso(today.AddDays(-1));
             var rows = new Dictionary<string, List<UsageRow>>(StringComparer.Ordinal);
-            foreach (UsageRow r in _store.Rows(from, last))
+            foreach (UsageRow r in _store.Rows(first, last))
             {
                 List<UsageRow> list;
                 if (!rows.TryGetValue(r.Day, out list)) { list = new List<UsageRow>(); rows[r.Day] = list; }
                 list.Add(r);
             }
-            DaySources src = Sources(from, last, s);
+            DaySources src = Sources(first, last, s);
             var none = new List<UsageRow>();
-            for (DateTime d = d0; d < today; d = d.AddDays(1))
+            for (DateTime d = from; d < today; d = d.AddDays(1))
             {
+                if (d.Day == 1 || d == run.FirstDay) _gameMarks[d] = run.Clone();
                 string k = Fmt.Iso(d);
                 List<UsageRow> dayRows;
                 run.Apply(Facts(k, rows.TryGetValue(k, out dayRows) ? dayRows : none, meta, s, src), false, s.TrackSites, s.InputStats);
+                GameDaysReplayed++;
             }
-            return run;
+            _gameThrough = today.AddDays(-1);
         }
 
         /// <summary>The per-day extras for a range of days: input counts, websites, documents, focus sessions, limits.</summary>

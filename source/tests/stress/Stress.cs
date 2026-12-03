@@ -127,10 +127,17 @@ static class Stress
         Time("DaySummaryText", () => svc.DaySummaryText(today, DateTime.Now), 200);
         Time("GetRecap", () => svc.GetRecap(today.AddDays(-7)), 300);
         Console.WriteLine(" game (XP, quests, streak, badges):");
-        Time("GetGame, replaying all history (once a day / after an edit)", () => svc.GetGame(), 400);
+        Time("GetGame, replaying all history (first look, or a change that reaches every day)", () => svc.GetGame(), 400);
         Time("GetGame, cached past x5 (every 2 s)", () => { for (int i = 0; i < 5; i++) svc.GetGame(); }, 5 * 20);
         Time("GetPlayerCard", () => svc.GetPlayerCard(svc.GetGame()), 600);
         Time("NewGameEvents", () => svc.NewGameEvents(), 100);
+        DateTime realToday = today;
+        today = today.AddDays(1);
+        Time("GetGame, a new day (adds yesterday only)", () => svc.GetGame(), 60);
+        st.AddUsage(Fmt.Iso(today.AddDays(-7)), 10, "code.exe", "", 600);
+        st.AddUsage(Fmt.Iso(today), 10, "code.exe", "", 60);
+        Time("GetGame, after an edit last week (from its month)", () => svc.GetGame(), 150);
+        today = realToday;
 
         Console.WriteLine(" tracker flush with a full current month (every 10 s while tracking):");
         var rnd = new Random(1);
