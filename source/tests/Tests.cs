@@ -80,6 +80,7 @@ static partial class T
         TestChangeAndTone();
         TestStressFixes();
         TestOtherVersions();
+        TestSampleFiles();
         TestGame();
         TestBadges();
         TestBadges2();
@@ -1303,5 +1304,113 @@ static partial class T
         Eq(before, Snapshot(nd), "read-only data is left byte for byte as it was");
         File.WriteAllText(Path.Combine(nd, "settings.ini"), "data_version=banana\n");
         Check(!new UsageStore(nd).ReadOnly, "an unreadable data_version doesn't lock the data");
+    }
+
+    // ------------------------------------------------------------------ pinned sample files (tests\samples)
+    /// <summary>One of everything the data files hold, written through the store. tests\samples has the files this wrote
+    /// when the samples were made: see TestSampleFiles.</summary>
+    static void WriteSampleData(UsageStore st)
+    {
+        string sep = UsageStore.Sep.ToString();
+        st.UpsertApp("code.exe", @"C:\Apps\Code\code.exe", "Visual Studio Code");
+        st.UpsertApp("chrome.exe", @"C:\Apps\Chrome\chrome.exe", "Google Chrome");
+        st.UpsertApp("game.exe", @"D:\Games\game.exe", "Some Game");
+        st.SetCustomName("code.exe", "VS Code");
+        st.SetCategory("game.exe", "Games");
+        st.SetIgnored("noise.exe", true);
+        st.AddUsage("2026-11-02", 9, "code.exe", "Program.cs - TimeTracker", 3600);
+        st.AddUsage("2026-11-02", 10, "chrome.exe", "GitHub - Chrome", 1800.5);
+        st.AddUsage("2026-11-02", 10, "chrome.exe", "Docs - Chrome", "Work", 600);      // a title rule's category
+        st.AddUsage("2026-11-03", 21, "game.exe", "", 5400);
+        st.AddUsage("2026-12-01", 2, "code.exe", "late", 120);                           // a second month
+        st.AddSegment("2026-11-02", "code.exe", 9 * 3600, 10 * 3600);
+        st.AddSegment("2026-11-02", "chrome.exe", "Work", 10 * 3600, 10.5 * 3600);
+        st.AddSegment("2026-11-03", "game.exe", 21 * 3600, 25.5 * 3600);                 // past the logical midnight
+        st.AddStat("2026-11-02", "site" + sep + "chrome.exe" + sep + "github.com", 1800);
+        st.AddStat("2026-11-02", "doc" + sep + "code.exe" + sep + "Program.cs", 3600);
+        st.AddStat("2026-11-02", "in.keys", 12345);
+        st.AddStat("2026-11-02", "tf" + sep + "chrome.exe" + sep + "404", 2);
+        st.SetLimit("game.exe", 7200);
+        st.SetLimit("cat:Social", 1800);
+        st.SetRules(new List<TitleRule> { new TitleRule { Contains = "Docs", Exe = "chrome.exe", Category = "Work" } });
+        st.AddMilestone("code.exe|50");
+        st.AddMilestone("badge|regular|1");
+        st.AddMilestone("flag|card");
+        st.AddFocus(new FocusRecord { Start = new DateTime(2026, 11, 2, 9, 0, 0), Minutes = 25, Focused = 1500, Distracted = 30, Completed = true });
+        st.EditSettings(s =>
+        {
+            s.IdleMinutes = 4; s.TrackSites = true; s.InputStats = true; s.GameLevel = 7; s.GameColor = "blue";
+            s.WindowPlacement = "10,20,900,800,1.5,0"; s.LastBackup = "2026-11-30";
+        });
+    }
+
+    /// <summary>Files from older versions must keep reading (a change that breaks them fails here), and today's format
+    /// mustn't drift by accident: older builds read what this one writes. A deliberate format change: update the
+    /// samples from the copy this test leaves in tools\out\samples-now, and think about data_version.</summary>
+    static void TestSampleFiles()
+    {
+        string source = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
+        string samples = Path.Combine(Path.Combine(source, "tests"), "samples");
+        if (!Directory.Exists(Path.Combine(source, "tests"))) { Console.WriteLine("(sample files not found next to the tests: skipped)"); return; }
+
+        // 1. writing the same data today gives the same bytes
+        string fresh = NewDir();
+        var w = new UsageStore(fresh);
+        WriteSampleData(w);
+        w.Save();
+        bool same = true;
+        foreach (string f in Directory.GetFiles(fresh))
+        {
+            string name = Path.GetFileName(f), pinned = Path.Combine(samples, name);
+            bool ok = File.Exists(pinned) && Convert.ToBase64String(File.ReadAllBytes(pinned)) == Convert.ToBase64String(File.ReadAllBytes(f));
+            Check(ok, "samples: " + name + " is written exactly as pinned in tests\\samples");
+            same &= ok;
+        }
+        if (Directory.Exists(samples))
+            foreach (string f in Directory.GetFiles(samples))
+                Check(File.Exists(Path.Combine(fresh, Path.GetFileName(f))), "samples: " + Path.GetFileName(f) + " is still written");
+        if (!same)
+        {
+            string now = Path.Combine(Path.Combine(Path.Combine(source, "tools"), "out"), "samples-now");
+            Directory.CreateDirectory(now);
+            foreach (string f in Directory.GetFiles(fresh)) File.Copy(f, Path.Combine(now, Path.GetFileName(f)), true);
+            Console.WriteLine("(the files written now are in " + now + ")");
+        }
+        if (!Directory.Exists(samples)) return;
+
+        // 2. the pinned files read back into the same data
+        string dir = NewDir();
+        foreach (string f in Directory.GetFiles(samples)) File.Copy(f, Path.Combine(dir, Path.GetFileName(f)));
+        var st = new UsageStore(dir);
+        string sep = UsageStore.Sep.ToString();
+        Check(!st.ReadOnly, "samples: open read-write");
+        Near(3600 + 1800.5 + 600, Secs(st, "2026-11-02", "2026-11-02"), "samples: a day's usage");
+        Near(120, Secs(st, "2026-12-01", "2026-12-01"), "samples: the second month");
+        Check(st.Rows("2026-11-02", "2026-11-02").Exists(r => r.Exe == "chrome.exe" && r.Cat == "Work" && Math.Abs(r.Seconds - 600) < 0.01), "samples: a rule's category on usage");
+        Check(st.Titles("chrome.exe", "2026-11-02", "2026-11-02", 10).Exists(t => t.Title == "GitHub - Chrome"), "samples: window titles");
+        List<Segment> segs = st.Segments("2026-11-03");
+        Check(segs.Count == 1 && Math.Abs(segs[0].End - 25.5 * 3600) < 1, "samples: a timeline past midnight");
+        Check(st.Segments("2026-11-02").Exists(g => g.Exe == "chrome.exe" && g.Cat == "Work"), "samples: a rule's category on the timeline");
+        var stats = st.StatSums("2026-11-02", "2026-11-02", "");
+        Check(stats.ContainsKey("site" + sep + "chrome.exe" + sep + "github.com") && stats.ContainsKey("doc" + sep + "code.exe" + sep + "Program.cs")
+              && Math.Abs(stats["in.keys"] - 12345) < 0.01 && stats.ContainsKey("tf" + sep + "chrome.exe" + sep + "404"), "samples: sites, documents, input and title flags");
+        Dictionary<string, AppInfo> apps = st.GetApps();
+        Check(apps["code.exe"].CustomName == "VS Code" && apps["code.exe"].Path == @"C:\Apps\Code\code.exe", "samples: app names and paths");
+        Check(apps["game.exe"].Category == "Games" && apps["noise.exe"].Ignored, "samples: categories and ignored apps");
+        Dictionary<string, double> lim = st.GetLimits();
+        Check(lim.Count == 2 && lim["game.exe"] == 7200 && lim["cat:Social"] == 1800, "samples: app and category limits");
+        List<TitleRule> rules = st.GetRules();
+        Check(rules.Count == 1 && rules[0].Contains == "Docs" && rules[0].Exe == "chrome.exe" && rules[0].Category == "Work", "samples: title rules");
+        Check(st.HasMilestone("code.exe|50") && st.HasMilestone("badge|regular|1") && st.CountMilestones("flag|") == 1, "samples: milestones and flags");
+        List<FocusRecord> focus = st.GetFocus();
+        Check(focus.Count == 1 && focus[0].Minutes == 25 && focus[0].Completed && focus[0].Distracted == 30, "samples: focus sessions");
+        Settings set = st.GetSettings();
+        Check(set.IdleMinutes == 4 && set.TrackSites && set.InputStats && set.GameLevel == 7 && set.GameColor == "blue"
+              && set.WindowPlacement == "10,20,900,800,1.5,0" && set.LastBackup == "2026-11-30", "samples: settings");
+        var svc = Svc(st, new DateTime(2026, 12, 3));
+        string err = null;
+        try { svc.GetGame(); svc.GetSummary("2026-11-01", "2026-12-03", false); }
+        catch (Exception ex) { err = ex.GetType().Name + ": " + ex.Message; }
+        Check(err == null, "samples: the game and a summary run on them " + err);
     }
 }
