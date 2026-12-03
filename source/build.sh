@@ -9,7 +9,7 @@ mkdir -p build dist
 
 # 1. core logic + tests (run on any OS with mono)
 mcs -nologo -langversion:5 -target:library -out:build/core.dll $FW src/Model.cs src/Store.cs src/Tracker.cs src/Service.cs src/Extract.cs src/Core*.cs
-mcs -nologo -langversion:5 -out:build/tests.exe -r:build/core.dll tests/Tests.cs
+mcs -nologo -langversion:5 -out:build/tests.exe -r:build/core.dll tests/Tests*.cs
 (cd build && mono tests.exe)
 
 # 2. the Windows app
