@@ -14,48 +14,6 @@ namespace TimeTracker
         public override string ToString() { return Text; }
     }
 
-    static class DialogUi
-    {
-        public static Label Note(string text, int maxWidthPx)
-        {
-            var l = UI.MakeLabel(text, Theme.Small, Theme.Muted);
-            l.MaximumSize = new Size(maxWidthPx, 0);
-            return l;
-        }
-
-        public static TableLayoutPanel Buttons(Control left, Button close)
-        {
-            var bottom = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, Theme.Px(14), 0, 0) };
-            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            if (left != null) bottom.Controls.Add(left, 0, 0);
-            close.Margin = new Padding(0);
-            bottom.Controls.Add(close, 1, 0);
-            return bottom;
-        }
-
-        /// <summary>Label/value rows for the records and recap windows.</summary>
-        public static void Fact(TableLayoutPanel g, ref int row, string label, string value)
-        {
-            var l = UI.MakeLabel(label, Theme.Base, Theme.Muted);
-            l.Margin = new Padding(0, Theme.Px(5), Theme.Px(16), Theme.Px(5));
-            var v = UI.MakeLabel(value, new Font(Theme.Base, FontStyle.Bold), Theme.Fg);
-            v.Margin = new Padding(0, Theme.Px(5), 0, Theme.Px(5));
-            v.MaximumSize = new Size(Theme.Px(380), 0);
-            g.Controls.Add(l, 0, row); g.Controls.Add(v, 1, row);
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            row++;
-        }
-
-        public static string Delta(double cur, double prev, string label)
-        {
-            double d = cur - prev;
-            if (prev <= 0 && cur <= 0) return "";
-            if (Math.Abs(d) < 60) return "About the same " + label;
-            return (d > 0 ? "+" : "−") + Fmt.Dur(Math.Abs(d)) + " " + label;
-        }
-    }
-
     // ===================================================================== daily limits
     public sealed class LimitsDialog : DialogBase
     {
@@ -431,4 +389,5 @@ namespace TimeTracker
             catch (Exception ex) { Fail(ex); }
         }
     }
+
 }

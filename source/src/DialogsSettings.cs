@@ -1,0 +1,243 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace TimeTracker
+{
+    public sealed class SettingsDialog : DialogBase
+    {
+        TextBox _idle;
+        Toggle _titles, _auto;
+        /// <summary>"Time Tracker 2026.12.3" at the bottom.</summary>
+        public Label VersionLabel { get; private set; }
+        int _idleSaved;
+
+        public SettingsDialog(MainForm app) : base(app, "Settings")
+        {
+            SettingsView s = app.Svc.GetSettings();
+            _idleSaved = s.IdleMinutes;
+            var g = Grid(2);
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            int row = 0;
+
+            _idle = UI.MakeTextBox(Theme.Px(56));
+            _idle.Text = s.IdleMinutes.ToString(Fmt.Inv);
+            _idle.TextAlign = HorizontalAlignment.Right;
+            _idle.KeyDown += delegate(object o, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveIdle(); } };
+            _idle.Leave += delegate { SaveIdle(); };
+            AddSetting(g, ref row, "Pause when away (minutes)",
+                "Stop counting after this many minutes without keyboard, mouse or controller input. 0 = never.", _idle);
+
+            _titles = new Toggle { Checked = s.TrackTitles, BackColor = Theme.Bg };
+            _titles.CheckedChanged += delegate { Save(null, _titles.Checked, null); };
+            AddSetting(g, ref row, "Track window titles", "Also record tab / document titles. Applies from now on.", _titles);
+
+            _auto = new Toggle { Checked = s.Autostart, BackColor = Theme.Bg };
+            _auto.CheckedChanged += delegate { Save(null, null, _auto.Checked); };
+            AddSetting(g, ref row, "Start with Windows", "Launch quietly in the tray when you sign in.", _auto);
+
+            Settings s2 = app.Svc.Store.GetSettings();
+            var size = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
+            int[] scales = Service.UiScales;
+            int cur = Array.IndexOf(scales, s2.UiScale);
+            foreach (int p in scales) size.Items.Add(p + "%");
+            if (cur < 0) { size.Items.Add(s2.UiScale + "%"); cur = size.Items.Count - 1; }   // a value typed into settings.ini by hand
+            size.SelectedIndex = cur;
+            size.SelectedIndexChanged += delegate
+            {
+                if (size.SelectedIndex < scales.Length) Save2(delegate { App.Svc.SetUiScale(scales[size.SelectedIndex]); });
+            };
+            AddSetting(g, ref row, "Window size", "Make text and controls bigger or smaller (on top of Windows' display scaling). The window redraws at the new size.", size);
+
+            var dayStart = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
+            for (int h = 0; h <= 6; h++) dayStart.Items.Add(Fmt.HourLabel(h, false));
+            dayStart.SelectedIndex = Math.Max(0, Math.Min(6, s2.DayStartHour));
+            dayStart.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(dayStart.SelectedIndex, null, null, null, null, null); }); };
+            AddSetting(g, ref row, "New day starts at", "Late nights count toward the day before, until this time. Applies from now on.", dayStart);
+
+            // night hours: [Off | 12 AM..11 PM] to [12 AM..11 PM]
+            Func<ComboBox> hourCombo = () => new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(86), Margin = new Padding(0) };
+            ComboBox nFrom = hourCombo(), nTo = hourCombo();
+            nFrom.Items.Add("Off");
+            for (int h = 0; h < 24; h++) { nFrom.Items.Add(Fmt.HourLabel(h, false)); nTo.Items.Add(Fmt.HourLabel(h, false)); }
+            nFrom.SelectedIndex = s2.NightStart < 0 ? 0 : s2.NightStart + 1;
+            nTo.SelectedIndex = Math.Max(0, Math.Min(23, s2.NightEnd));
+            nTo.Enabled = s2.NightStart >= 0;
+            var toLabel = UI.MakeLabel("to", Theme.Base, Theme.Muted);
+            toLabel.Margin = new Padding(Theme.Px(6), Theme.Px(4), Theme.Px(6), 0);
+            var night = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), BackColor = Theme.Bg };
+            night.Controls.Add(nFrom); night.Controls.Add(toLabel); night.Controls.Add(nTo);
+            bool settingNight = false;
+            EventHandler nightChanged = delegate
+            {
+                if (settingNight) return;
+                int from = nFrom.SelectedIndex - 1, to = nTo.SelectedIndex;
+                nTo.Enabled = from >= 0;
+                if (from >= 0 && from == to)
+                {
+                    settingNight = true; nTo.SelectedIndex = (to + 8) % 24; settingNight = false;   // keep start and end apart
+                    to = nTo.SelectedIndex;
+                }
+                Save2(delegate { App.Svc.SetNightHours(from, to); });
+            };
+            nFrom.SelectedIndexChanged += nightChanged;
+            nTo.SelectedIndexChanged += nightChanged;
+            AddSetting(g, ref row, "Night hours on the chart", "Shown narrower on today's chart and timeline, so the rest of the day gets more room. Time you use in them still shows.", night);
+
+            var media = new Toggle { Checked = s2.MediaActive, BackColor = Theme.Bg };
+            media.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, media.Checked, null, null, null, null); }); };
+            AddSetting(g, ref row, "Media keeps me active", "Don't pause while the app in front is playing sound or is full-screen (videos, games).", media);
+
+            var sites = new Toggle { Checked = s2.TrackSites, BackColor = Theme.Bg };
+            sites.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, sites.Checked, null, null, null); }); };
+            AddSetting(g, ref row, "Track websites", "Time per site (YouTube, Reddit…), read from browser tab titles.", sites);
+
+            var docs = new Toggle { Checked = s2.TrackDocs, BackColor = Theme.Bg };
+            docs.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, null, docs.Checked, null, null); }); };
+            AddSetting(g, ref row, "Track documents", "Which files you work on in Word, Excel, VS Code and similar.", docs);
+
+            var input = new Toggle { Checked = s2.InputStats, BackColor = Theme.Bg };
+            input.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, null, null, input.Checked, null); }); };
+            AddSetting(g, ref row, "Keyboard & mouse stats", "Count keys, clicks, scrolls and mouse distance (never what you type). Some antivirus tools flag this kind of counting.", input);
+
+            var summary = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
+            int[] hours = { -1, 18, 19, 20, 21, 22, 23 };
+            foreach (int h in hours) summary.Items.Add(h < 0 ? "Off" : Fmt.HourLabel(h, false));
+            summary.SelectedIndex = Math.Max(0, Array.IndexOf(hours, s2.SummaryHour));
+            summary.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, null, null, null, hours[summary.SelectedIndex]); }); };
+            AddSetting(g, ref row, "End-of-day summary", "A notification with today's total, top apps and limits.", summary);
+
+            var party = new Toggle { Checked = App.Svc.Celebrate, BackColor = Theme.Bg };
+            party.CheckedChanged += delegate { Save2(delegate { App.Svc.SetCelebrate(party.Checked); }); };
+            AddSetting(g, ref row, "Celebrations", "A burst of confetti in the window when you level up or earn a badge.", party);
+
+            var rules = UI.MakeButton("Title rules…", delegate { App.OpenRules(); }, false);
+            AddSetting(g, ref row, "Title rules", "Count time by window title, e.g. YouTube in Chrome as Entertainment.", rules);
+
+            var backups = UI.MakeButton("Backups…", delegate { App.OpenBackups(); }, false);
+            AddSetting(g, ref row, "Backups", "Your data is copied automatically once a day; the last " + UsageStore.KeepBackups + " days are kept.", backups);
+
+            var ignored = new List<AppTotal>();
+            foreach (AppTotal a in s.IgnoredApps)
+                if (a.Exe != "lockapp.exe" && a.Exe != "logonui.exe") ignored.Add(a);
+            if (ignored.Count > 0)
+            {
+                var sep = new Panel { Height = 1, Dock = DockStyle.Fill, BackColor = Theme.Grid, Margin = new Padding(0, Theme.Px(10), 0, Theme.Px(10)) };
+                g.Controls.Add(sep, 0, row); g.SetColumnSpan(sep, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+                var nt = UI.MakeLabel("Not tracked", Theme.Head, Theme.Fg);
+                g.Controls.Add(nt, 0, row); g.SetColumnSpan(nt, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+                foreach (AppTotal a in ignored)
+                {
+                    string exe = a.Exe;
+                    var l = UI.MakeLabel(Fmt.Clip(a.Name, 30) + "  (" + a.Exe + ")", Theme.Base, Theme.Fg);
+                    l.Anchor = AnchorStyles.Left;
+                    var b = UI.MakeButton("Track again", delegate { Untrack(exe); }, false);
+                    b.Margin = new Padding(0, Theme.Px(2), 0, Theme.Px(2));
+                    g.Controls.Add(l, 0, row); g.Controls.Add(b, 1, row);
+                    g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+                }
+            }
+
+            var line = new Panel { Height = 1, Dock = DockStyle.Fill, BackColor = Theme.Grid, Margin = new Padding(0, Theme.Px(12), 0, Theme.Px(12)) };
+            g.Controls.Add(line, 0, row); g.SetColumnSpan(line, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+
+            var bottom = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0) };
+            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var bl = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+            bl.Controls.Add(UI.MakeButton("Export CSV…", delegate { App.ExportCsv(this); }, false));
+            bl.Controls.Add(UI.MakeButton("Delete all data…", delegate { ClearAll(); }, false));
+            var close = UI.MakeButton("Close", delegate { Close(); }, false);
+            close.Margin = new Padding(0);
+            bottom.Controls.Add(bl, 0, 0); bottom.Controls.Add(close, 1, 0);
+            g.Controls.Add(bottom, 0, row); g.SetColumnSpan(bottom, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+
+            VersionLabel = UI.MakeLabel("Time Tracker " + Release.Version, Theme.Small, Theme.Muted);
+            VersionLabel.Margin = new Padding(0, Theme.Px(10), 0, 0);
+            g.Controls.Add(VersionLabel, 0, row); g.SetColumnSpan(VersionLabel, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+
+            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));   // absorbs spare height
+            Controls.Add(g);
+            g.AutoScroll = true;
+            Rectangle wa = Screen.FromControl(app).WorkingArea;
+            Place(620, Math.Min((int)(wa.Height / Theme.S) - 40, 950 + 34 * ignored.Count + (ignored.Count > 0 ? 50 : 0)));
+        }
+
+        static void AddSetting(TableLayoutPanel g, ref int row, string title, string desc, Control widget)
+        {
+            var box = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(6), 0, Theme.Px(6)) };
+            box.Controls.Add(UI.MakeLabel(title, Theme.Base, Theme.Fg));
+            var d = UI.MakeLabel(desc, Theme.Small, Theme.Muted);
+            d.AutoSize = true;
+            d.MaximumSize = new Size(Theme.Px(370), 0);
+            box.Controls.Add(d);
+            g.Controls.Add(box, 0, row);
+            widget.Anchor = AnchorStyles.Right;
+            widget.Margin = new Padding(Theme.Px(12), 0, 0, 0);
+            g.Controls.Add(widget, 1, row);
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            row++;
+        }
+
+        void Save2(Action a)
+        {
+            try { a(); App.RefreshAll(true, false); }
+            catch (Exception ex) { Fail(ex); }
+        }
+
+        void Save(int? idle, bool? titles, bool? autostart)
+        {
+            try
+            {
+                App.Svc.UpdateSettings(idle, titles, autostart);
+                if (idle.HasValue) _idleSaved = idle.Value;
+                App.RefreshAll(false, false);
+            }
+            catch (Exception ex)
+            {
+                Fail(ex);
+                SettingsView s = App.Svc.GetSettings();   // show what is really stored
+                _titles.SetSilently(s.TrackTitles);
+                _auto.SetSilently(s.Autostart);
+                _idle.Text = s.IdleMinutes.ToString(Fmt.Inv);
+                _idleSaved = s.IdleMinutes;
+            }
+        }
+
+        void SaveIdle()
+        {
+            if (IsDisposed) return;
+            int v;
+            if (!int.TryParse(_idle.Text.Trim(), System.Globalization.NumberStyles.Integer, Fmt.Inv, out v) || v < 0 || v > 240)
+            {
+                _idle.Text = _idleSaved.ToString(Fmt.Inv);
+                MessageBox.Show(this, "Enter a whole number of minutes (0 to 240).", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (v != _idleSaved) Save(v, null, null);
+        }
+
+        void Untrack(string exe)
+        {
+            try
+            {
+                App.Svc.SetIgnored(exe, false);
+                App.RefreshAll(false, false);
+                Close();
+                App.OpenSettings();
+            }
+            catch (Exception ex) { Fail(ex); }
+        }
+
+        void ClearAll()
+        {
+            if (MessageBox.Show(this, "Permanently delete ALL recorded usage? This cannot be undone.", "Delete all data",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            try { App.Svc.ClearAll(); App.RefreshAll(true, false); }
+            catch (Exception ex) { Fail(ex); }
+        }
+    }
+
+}

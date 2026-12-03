@@ -61,9 +61,9 @@ Skills for recurring jobs: `release`, `add-badge`, `add-setting`, `screenshots`.
 | `MainFormRender.cs` | `RefreshAll` → `RenderGame`/`RenderHero`/`RenderList`/..., news and `Celebrate`, `FitHeader` |
 | `MainFormMenus.cs` | List actions, `BuildCategoryMenu`, `Open*` dialogs, `ExportCsv` |
 | `Hero.cs` | `HeroPanel` (total, "vs before" chip, facts, category bar) and `Segmented` (pill switch) |
-| `Controls.cs` | `ChartControl`, `TimelineControl`, `AppList` (+`AppRow`), `Toggle`, `SimpleList`, `UI` factory |
+| `ChartControl.cs`, `TimelineControl.cs`, `AppList.cs`, `Controls.cs` | The hourly chart (+ `LegendControl`), the timeline strip, the app list (+`AppRow`); `Controls.cs`: `Toggle`, `SimpleList`, the `UI` factory |
 | `Calendar.cs` | Insights > Calendar: `CalendarStrip` (a column per week, a year always fits), `CalendarDialog` |
-| `Dialogs*.cs` | `AppDialog`, `SettingsDialog`, Limits, Records, Recap, Backups, Focus, Games, Sites, Input, Search, Rules, Report, Trends (`DialogsTrends.cs`: `TrendChart`, `TrendList`, `TrendNotesView`), Breaks and Other screens (`DialogsBreaks.cs`) |
+| `Dialogs*.cs` | By topic: `Dialogs.cs` (`DialogBase`, `DialogUi`, `RangePicker`, `Ui3`, `AppDialog`), `DialogsSettings.cs`, `DialogsRecords.cs` (Limits, Records, Recap, Backups), `DialogsInsights.cs` (Games, Sites, Input + heatmaps, Search), `DialogsTools.cs` (Focus, Rules, Report), `DialogsTrends.cs` (`TrendChart`, `TrendList`, `TrendNotesView`), `DialogsBreaks.cs` (Breaks, Other screens) |
 | `Theme.cs` | Colours (`Good`/`Bad`/`Warn`), fonts (`Base`, `BaseBold`, `Hero`...), `Px`/`Pt` scaling |
 
 Data flow: `SampleForeground` → `Tracker.Tick` → `Commit` → `UsageStore` → `Save()`, through `FlushInBackground` (a worker

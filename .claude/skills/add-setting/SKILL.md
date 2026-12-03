@@ -32,7 +32,7 @@ keep keys they don't know. `celebrate` is a short example to copy (grep for it).
 Then:
 - **Game?** If the setting changes what the game counts, add it to the `key` string in `Service.GetGame` (`CoreGameRun.cs`, kept as `_gameKey`): a change then replays everything.
   Look settings for rewards stay out of the key (see `docs/GAME.md`).
-- **UI**: the control goes in `SettingsDialog` (`src\Dialogs.cs`) or the feature's dialog, calling the setter through
+- **UI**: the control goes in `SettingsDialog` (`src\DialogsSettings.cs`) or the feature's dialog, calling the setter through
   `App.Svc`. Follow the UI rules in CLAUDE.md (`Theme.Px`, light/dark, 90%/200%) and check it with the `screenshots` skill.
 - **Test** in `tests\Tests.cs` (or `TestsGame.cs`): default value, set it, then load a new `UsageStore` on the same dir and
   check it survived. Call the test from `Main`.

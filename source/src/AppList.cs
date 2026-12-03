@@ -1,0 +1,399 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.Windows.Forms;
+
+namespace TimeTracker
+{
+    /// <summary>One row of the app list.</summary>
+    public sealed class AppRow
+    {
+        public string Exe, Name;   // on a detail row, Exe is a unique key (parent exe + separator + name), not an app
+        public double Seconds, Share;
+        public double Limit;     // daily limit in seconds, 0 = none
+        public bool Ignored;
+        public bool Over { get { return Limit > 0 && Seconds >= Limit; } }
+
+        // expandable apps (browsers -> websites, editors -> documents)
+        public bool Expandable, Expanded;
+        public string DetailHint;      // e.g. "12 sites", shown after the name of an expandable app
+        public string Parent;          // set on a detail row: the exe of the app it belongs to
+        public bool MoreRow;           // the "+N more" row at the end of an expanded app's details
+        public bool IsDetail { get { return Parent != null; } }
+
+        // change vs the previous period of the same length (the "Change" column)
+        public bool HasChange;         // false: no comparison (e.g. All time)
+        public double Change;          // seconds, + = more than before
+        public bool IsNew;             // nothing at all in the previous period
+        public int Tone;               // Categories.Tone of the app's category: colours the arrow
+
+        // all-time hour milestones (10, 20, 50... hours), shown at the right of the name line
+        public double Lifetime;        // all-time seconds; 0 = not shown
+        public int MsPrev, MsNext;     // milestones either side (MsNext 0 = all passed)
+        /// <summary>Shown from 1 hour in all, so apps used for a few minutes don't get clutter.</summary>
+        public bool HasMilestone { get { return !IsDetail && !MoreRow && Lifetime >= 3600; } }
+        public double MsFraction { get { return MsNext > 0 ? Math.Min(1, Lifetime / (MsNext * 3600.0)) : 1; } }
+        /// <summary>"42h / 50h", or "5,000h" when every milestone is passed.</summary>
+        public string MsText
+        {
+            get { string h = Game.Num(Lifetime / 3600) + "h"; return MsNext > 0 ? h + " / " + Game.Num(MsNext) + "h" : h; }
+        }
+        public string MsTip
+        {
+            get
+            {
+                if (!HasMilestone) return "";
+                string s = MsNext > 0 ? "Next milestone: " + Game.Num(MsNext) + " hours (" + Fmt.Dur(MsNext * 3600.0 - Lifetime) + " to go)"
+                                      : "Every milestone passed";
+                return s + (MsPrev > 0 ? "\nReached " + Game.Num(MsPrev) + " hours in all" : "\n" + Fmt.Dur(Lifetime) + " in all so far");
+            }
+        }
+    }
+
+    /// <summary>Owner-drawn, double-buffered list of apps with a colour dot, icon, time and share.</summary>
+    public sealed class AppList : ListView
+    {
+        public Func<string, Color> ColorFor;
+        public Func<string, string, Bitmap> IconFor;       // exe, name -> icon or letter badge (cached by the owner)
+        readonly Label _empty = new Label();
+        int _hot = -1;   // expandable row under the mouse (highlighted, hand cursor)
+
+        /// <summary>The row at a point in client coordinates, or null.</summary>
+        public AppRow RowAt(int x, int y)
+        {
+            ListViewItem it = GetItemAt(x, y);
+            return it != null ? (AppRow)it.Tag : null;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            ListViewItem it = GetItemAt(e.X, e.Y);
+            AppRow r = it != null ? (AppRow)it.Tag : null;
+            int hot = r != null && (r.Expandable || r.MoreRow) ? it.Index : -1;
+            Cursor = hot >= 0 ? Cursors.Hand : Cursors.Default;
+            if (hot == _hot) return;
+            int old = _hot;
+            _hot = hot;
+            if (old >= 0 && old < Items.Count) Invalidate(Items[old].Bounds);
+            if (hot >= 0) Invalidate(Items[hot].Bounds);
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (_hot >= 0 && _hot < Items.Count) Invalidate(Items[_hot].Bounds);
+            _hot = -1;
+            Cursor = Cursors.Default;
+        }
+
+        public AppList()
+        {
+            View = View.Details;
+            FullRowSelect = true;
+            HideSelection = false;
+            ShowItemToolTips = true;   // the milestone hover text
+            MultiSelect = false;
+            HeaderStyle = ColumnHeaderStyle.Nonclickable;
+            OwnerDraw = true;
+            BorderStyle = BorderStyle.None;
+            BackColor = Theme.Bg;
+            ForeColor = Theme.Fg;
+            DoubleBuffered = true;
+            Font = Theme.Base;
+            Columns.Add("App", 300);
+            Columns.Add("Time", Theme.Px(130), HorizontalAlignment.Right);
+            Columns.Add("Share", Theme.Px(64), HorizontalAlignment.Right);
+            Columns.Add("Change", Theme.Px(104), HorizontalAlignment.Right);
+            // a 1px-wide image list is the standard trick to set the row height
+            SmallImageList = new ImageList { ImageSize = new Size(1, Theme.Px(38)) };   // room for the name and its share bar
+
+            _empty.Text = "Nothing yet. Use your PC and apps will show up here.";
+            _empty.ForeColor = Theme.Muted;
+            _empty.BackColor = Theme.Bg;
+            _empty.AutoSize = true;
+            _empty.Font = Theme.Base;
+            Controls.Add(_empty);
+            SizeChanged += delegate { FitColumns(); CenterEmpty(); };
+        }
+
+        HeaderFiller _filler;
+
+        /// <summary>The header's empty end that HeaderFiller paints (for tests).</summary>
+        public Rectangle HeaderStrip { get { return _filler != null ? _filler.EmptyStrip : Rectangle.Empty; } }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Theme.DarkControl(this);
+            _filler = HeaderFiller.Attach(this);
+            FitColumns();
+        }
+
+        void CenterEmpty()
+        {
+            _empty.Location = new Point(Math.Max(0, (ClientSize.Width - _empty.Width) / 2), Math.Max(0, (ClientSize.Height - _empty.Height) / 2));
+        }
+
+        void FitColumns()
+        {
+            if (Columns.Count < 4) return;
+            // always leave room for the vertical scrollbar so a horizontal one never appears
+            // (ClientSize already excludes a visible scrollbar; when there is none yet, keep room for one)
+            int rowsH = Items.Count * (SmallImageList != null ? SmallImageList.ImageSize.Height : 30) + Theme.Px(30);
+            int sb = rowsH > ClientSize.Height ? 0 : SystemInformation.VerticalScrollBarWidth;
+            int w = ClientSize.Width - Columns[1].Width - Columns[2].Width - Columns[3].Width - sb;
+            if (w > 100 && Columns[0].Width != w) Columns[0].Width = w;
+        }
+
+        public string SelectedExe
+        {
+            get { return SelectedItems.Count > 0 ? ((AppRow)SelectedItems[0].Tag).Exe : null; }
+        }
+
+        public AppRow SelectedRow
+        {
+            get { return SelectedItems.Count > 0 ? (AppRow)SelectedItems[0].Tag : null; }
+        }
+
+        static string Text0(AppRow r) { return r.Name + (r.Ignored ? "  (not tracked)" : ""); }
+        static string Text1(AppRow r) { return r.MoreRow ? "" : Fmt.Dur(r.Seconds) + (r.Limit > 0 ? " / " + Fmt.Dur(r.Limit) : ""); }
+        static string Text2(AppRow r) { return r.MoreRow ? "" : Math.Round(r.Share * 100).ToString(Fmt.Inv) + "%"; }
+        public static string Text3(AppRow r)
+        {
+            if (!r.HasChange || r.IsDetail) return "";
+            if (r.IsNew) return "new";
+            if (Math.Abs(r.Change) < 60) return "\u2013";
+            return (r.Change > 0 ? "\u25B2 " : "\u25BC ") + Fmt.Dur(Math.Abs(r.Change));
+        }
+        /// <summary>Colour of the change text: green when it's good news (more productive / less distracting time), red when not.</summary>
+        public static Color ChangeColor(AppRow r)
+        {
+            if (!r.HasChange || r.IsNew || Math.Abs(r.Change) < 60) return Theme.Muted;
+            int s = Math.Sign(r.Change) * r.Tone;
+            return s > 0 ? Theme.Good : s < 0 ? Theme.Bad : Theme.Muted;
+        }
+
+        public void SetRows(List<AppRow> rows)
+        {
+            string selected = SelectedExe;
+            int top = 0;
+            bool sameOrder = rows.Count == Items.Count;
+            for (int i = 0; sameOrder && i < rows.Count; i++)
+                sameOrder = ((AppRow)Items[i].Tag).Exe == rows[i].Exe;
+
+            BeginUpdate();
+            try
+            {
+                if (sameOrder)
+                {
+                    for (int i = 0; i < rows.Count; i++)
+                    {
+                        ListViewItem it = Items[i];
+                        it.Tag = rows[i];
+                        it.Text = Text0(rows[i]);
+                        it.SubItems[1].Text = Text1(rows[i]);
+                        it.SubItems[2].Text = Text2(rows[i]);
+                        it.SubItems[3].Text = Text3(rows[i]);
+                        it.ToolTipText = rows[i].MsTip;
+                    }
+                }
+                else
+                {
+                    // the order changed (an app overtook another): rebuild, but keep the scroll position
+                    top = TopItem != null ? TopItem.Index : 0;
+                    Items.Clear();
+                    _hot = -1;
+                    var items = new ListViewItem[rows.Count];
+                    for (int i = 0; i < rows.Count; i++)
+                    {
+                        AppRow r = rows[i];
+                        var it = new ListViewItem(Text0(r)) { Tag = r };
+                        it.SubItems.Add(Text1(r));
+                        it.SubItems.Add(Text2(r));
+                        it.SubItems.Add(Text3(r));
+                        it.ToolTipText = r.MsTip;
+                        items[i] = it;
+                    }
+                    Items.AddRange(items);
+                    if (selected != null)
+                    {
+                        foreach (ListViewItem it in Items)
+                            if (((AppRow)it.Tag).Exe == selected) { it.Selected = true; it.Focused = true; break; }
+                    }
+                }
+            }
+            finally { EndUpdate(); }
+            if (top > 0 && top < Items.Count) { try { TopItem = Items[top]; } catch (Exception) { } }
+            _empty.Visible = rows.Count == 0;
+            FitColumns();
+            CenterEmpty();
+            Invalidate();
+        }
+
+        protected override void OnDrawColumnHeader(DrawListViewColumnHeaderEventArgs e)
+        {
+            using (var br = new SolidBrush(Theme.Bg)) e.Graphics.FillRectangle(br, e.Bounds);
+            using (var pen = new Pen(Theme.Grid)) e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding
+                        | (e.Header.TextAlign == HorizontalAlignment.Right ? TextFormatFlags.Right : TextFormatFlags.Left);
+            Rectangle r = Rectangle.Inflate(e.Bounds, -Theme.Px(8), 0);
+            TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.Small, r, Theme.Muted, flags);
+        }
+
+        protected override void OnDrawItem(DrawListViewItemEventArgs e) { /* drawn per sub item */ }
+
+        protected override void OnDrawSubItem(DrawListViewSubItemEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            var row = (AppRow)e.Item.Tag;
+            bool sel = e.Item.Selected;
+            Rectangle b = e.Bounds;
+            Color back = sel ? Theme.Blend(Theme.Accent, Theme.Bg, 0.22)
+                       : e.Item.Index == _hot ? Theme.Hover
+                       : row.IsDetail ? DetailBack : Theme.Bg;
+            using (var br = new SolidBrush(back)) g.FillRectangle(br, b);
+            Color fore = row.Ignored ? Theme.Muted : Theme.Fg;
+            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine
+                        | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding;
+
+            if (e.ColumnIndex == 0 && row.IsDetail)
+            {
+                // a website / document under its app: indented to the app's icon, with a guide line on the left
+                int x = b.Left + Theme.Px(8) + Theme.Px(8) + Theme.Px(8);
+                using (var pen = new Pen(Theme.Border, Math.Max(1f, Theme.S)))
+                    g.DrawLine(pen, x + Theme.Px(8), b.Top, x + Theme.Px(8), b.Bottom);
+                x += Theme.Px(18) + Theme.Px(8);
+                int right = Math.Min(b.Right, b.Left + Columns[0].Width);
+                var tr = new Rectangle(x, b.Top, Math.Max(0, right - x - Theme.Px(6)), b.Height - (row.MoreRow ? 0 : BarSpace));
+                TextRenderer.DrawText(g, e.SubItem.Text, Theme.Base, tr, row.MoreRow ? Theme.Accent : fore, flags | TextFormatFlags.Left);
+                if (!row.MoreRow)
+                {
+                    Color pc = ColorFor != null ? ColorFor(row.Parent) : Theme.Other;
+                    DrawShareBar(g, x, right - Theme.Px(16), b.Bottom - BarSpace, Theme.Px(3), row.Share, Theme.Blend(pc, back, 0.6));
+                }
+            }
+            else if (e.ColumnIndex == 0)
+            {
+                int dot = Theme.Px(8), icon = Theme.Px(18), gap = Theme.Px(8);
+                int x = b.Left + Theme.Px(8);
+                int cy = b.Top + (b.Height - BarSpace) / 2;   // dot, icon, name, hint and chevron share the line above the share bar
+                Color c = ColorFor != null ? ColorFor(row.Exe) : Theme.Other;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var br = new SolidBrush(c)) g.FillEllipse(br, x, cy - dot / 2, dot, dot);
+                g.SmoothingMode = SmoothingMode.Default;
+                x += dot + gap;
+                Bitmap bmp = IconFor != null ? IconFor(row.Exe, row.Name) : null;
+                if (bmp != null)
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(bmp, new Rectangle(x, cy - icon / 2, icon, icon));
+                }
+                x += icon + gap;
+                int right = Math.Min(b.Right, b.Left + Columns[0].Width);   // never paint over the Time column
+                int nameRight = right;
+                if (row.HasMilestone)
+                {
+                    int w = MilestoneWidth(g, row);
+                    if (right - Theme.Px(16) - w - x >= Theme.Px(90))   // only when the name keeps room
+                    {
+                        DrawMilestone(g, row, right - Theme.Px(16) - w, cy, back);
+                        nameRight = right - Theme.Px(16) - w - Theme.Px(4);
+                    }
+                }
+                var tr = new Rectangle(x, b.Top, Math.Max(0, nameRight - x - Theme.Px(6)), b.Height - BarSpace);
+                TextRenderer.DrawText(g, e.SubItem.Text, Theme.Base, tr, fore, flags | TextFormatFlags.Left);
+                DrawShareBar(g, x, right - Theme.Px(16), b.Bottom - BarSpace, Theme.Px(4), row.Share, row.Ignored ? Theme.Muted : c);
+                right = nameRight;   // the hint and chevron stop before the milestone
+                if (row.Expandable)
+                {
+                    // after the name: "12 sites" and a chevron (› closed, ⌄ open), so it reads as clickable
+                    Size ns = TextRenderer.MeasureText(g, e.SubItem.Text, Theme.Base, new Size(int.MaxValue, b.Height), TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                    int hx = x + Math.Min(ns.Width, tr.Width) + Theme.Px(10);
+                    Color hc = e.Item.Index == _hot ? Theme.Accent : Theme.Muted;
+                    if (!string.IsNullOrEmpty(row.DetailHint) && hx < right - Theme.Px(60))
+                    {
+                        Size hs = TextRenderer.MeasureText(g, row.DetailHint, Theme.Small, new Size(int.MaxValue, b.Height), TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                        TextRenderer.DrawText(g, row.DetailHint, Theme.Small, new Rectangle(hx, tr.Top, hs.Width + Theme.Px(4), tr.Height), hc, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.Left);
+                        hx += hs.Width + Theme.Px(6);
+                    }
+                    if (hx < right - Theme.Px(14)) DrawChevron(g, hx + Theme.Px(5), cy, Theme.Px(4), row.Expanded, hc);
+                }
+            }
+            else
+            {
+                var tr = new Rectangle(b.Left, b.Top, b.Width - Theme.Px(8), b.Height - (row.MoreRow ? 0 : BarSpace));
+                Color c = e.ColumnIndex == 3 ? ChangeColor(row)
+                        : e.ColumnIndex == 2 || row.IsDetail ? Theme.Muted : (e.ColumnIndex == 1 && row.Over ? Theme.Warn : fore);
+                TextRenderer.DrawText(g, e.SubItem.Text, e.ColumnIndex == 3 ? Theme.Small : Theme.Base, tr, c, flags | TextFormatFlags.Right);
+            }
+        }
+
+        const TextFormatFlags MsFlags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
+        static int MsRing { get { return Theme.Px(12); } }
+
+        /// <summary>Width of the milestone marker: a progress ring and "42h / 50h".</summary>
+        public static int MilestoneWidth(Graphics g, AppRow r)
+        {
+            return MsRing + Theme.Px(5) + TextRenderer.MeasureText(g, r.MsText, Theme.Small, Size.Empty, MsFlags).Width;
+        }
+
+        /// <summary>The ring fills toward the next milestone in the colour of the last one reached (grey before the
+        /// first, then bronze 10h, silver 20h, gold 50h, platinum 100h, diamond 200h); the text turns accent when the next one is close.</summary>
+        static void DrawMilestone(Graphics g, AppRow r, int x, int cy, Color back)
+        {
+            int d = MsRing;
+            float pw = Math.Max(1.5f, 2f * Theme.S);
+            var rc = new RectangleF(x + pw / 2, cy - d / 2f + pw / 2, d - pw, d - pw);
+            int tier = Service.MilestoneTier(r.Lifetime / 3600);
+            Color fill = tier > 0 ? GamePaint.TierColor(tier) : Theme.Accent;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var track = new Pen(Theme.Blend(Theme.Fg, back, Theme.Dark ? 0.16 : 0.12), pw)) g.DrawEllipse(track, rc);
+            float sweep = (float)(r.MsFraction * 360);
+            if (r.MsNext == 0)
+                using (var br = new SolidBrush(fill)) g.FillEllipse(br, rc);
+            else if (sweep >= 1)
+                using (var pen = new Pen(fill, pw)) g.DrawArc(pen, rc, -90, sweep);
+            g.SmoothingMode = SmoothingMode.Default;
+            bool close = r.MsNext > 0 && r.MsFraction >= 0.9;
+            int th = TextRenderer.MeasureText(g, r.MsText, Theme.Small, Size.Empty, MsFlags).Height;
+            TextRenderer.DrawText(g, r.MsText, Theme.Small, new Point(x + d + Theme.Px(5), cy - th / 2), close ? Theme.Accent : Theme.Muted, MsFlags);
+        }
+
+        /// <summary>Space under the name for the share bar (the bar sits at the top of it).</summary>
+        static int BarSpace { get { return Theme.Px(12); } }
+
+        /// <summary>A rounded track from x0 to x1 with the share filled in the app's colour.</summary>
+        static void DrawShareBar(Graphics g, int x0, int x1, int y, int h, double share, Color c)
+        {
+            int w = x1 - x0;
+            if (w < Theme.Px(20)) return;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (GraphicsPath tp = HeroPanel.Rounded(new RectangleF(x0, y, w, h), h / 2f))
+            using (var br = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.08 : 0.06))) g.FillPath(br, tp);
+            float fw = (float)(Math.Max(0, Math.Min(1, share)) * w);
+            if (fw >= 1)
+                using (GraphicsPath fp = HeroPanel.Rounded(new RectangleF(x0, y, Math.Max(fw, h), h), h / 2f))
+                using (var br = new SolidBrush(c)) g.FillPath(br, fp);
+            g.SmoothingMode = SmoothingMode.Default;
+        }
+
+        /// <summary>Background of website / document rows: a faint tint that groups them under their app.</summary>
+        public static Color DetailBack { get { return Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.05 : 0.03); } }
+
+        /// <summary>A small chevron centred on (cx, cy): pointing right when closed, down when open.</summary>
+        static void DrawChevron(Graphics g, int cx, int cy, int r, bool open, Color c)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var pen = new Pen(c, Math.Max(1.5f, 1.6f * Theme.S)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            {
+                if (open) g.DrawLines(pen, new[] { new Point(cx - r, cy - r / 2), new Point(cx, cy + r / 2), new Point(cx + r, cy - r / 2) });
+                else g.DrawLines(pen, new[] { new Point(cx - r / 2, cy - r), new Point(cx + r / 2, cy), new Point(cx - r / 2, cy + r) });
+            }
+            g.SmoothingMode = SmoothingMode.Default;
+        }
+    }
+
+}
