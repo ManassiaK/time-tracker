@@ -1,0 +1,509 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.IO;
+using System.Text;
+using System.Windows.Forms;
+
+namespace TimeTracker
+{
+    /// <summary>The main window, part 2: refreshing and painting the header, hero, list and timeline (MainForm.cs has the layout).</summary>
+    public sealed partial class MainForm
+    {
+        // ------------------------------------------------------------ refresh
+        public void RefreshAll(bool forceSlots, bool light)
+        {
+            if (IsDisposed) return;
+            try
+            {
+                Status st = _svc.GetStatus();
+                var cb = StatusChanged;
+                if (cb != null) cb(st);
+                RenderStatus(st);
+                if (_pause.Checked != _tracker.Paused) _pause.SetSilently(_tracker.Paused);
+                if (light) return;
+
+                string start, end;
+                GetRange(out start, out end);
+                Summary data = _svc.GetSummary(start, end, _byCategory);
+                _meta = _svc.Store.GetApps();
+                _limits = _svc.Store.GetLimits();
+                double now = _clock.Elapsed.TotalSeconds;
+                if (forceSlots || _slots.Count == 0 || now - _slotsAt > 30)
+                {
+                    Summary ranked = _mode == "all" ? data : _svc.GetSummary(null, end, _byCategory);
+                    var slots = new Dictionary<string, int>();
+                    if (_byCategory)
+                        foreach (AppTotal a in ranked.Apps) slots[a.Exe] = CategorySlot(Categories.NameOf(a.Exe));   // fixed colour per category
+                    else
+                        for (int i = 0; i < ranked.Apps.Count && i < Theme.Slots; i++) slots[ranked.Apps[i].Exe] = i;
+                    _slots = slots;
+                    _slotsAt = now;
+                }
+                _data = data;
+                // a category picked in the hero narrows the chart, legend and list; the hero keeps the whole period
+                Summary view = _filterCat != null && !_byCategory ? _svc.GetSummary(start, end, false, _filterCat) : data;
+                int sel = -1;
+                if (_filterBucket != null)
+                {
+                    for (int i = 0; i < view.Buckets.Count; i++) if (view.Buckets[i].Key == _filterBucket) { sel = i; break; }
+                    if (sel < 0 || view.Kind == "day") { _filterBucket = null; sel = -1; }   // e.g. the day rolled over
+                }
+                _view = view;
+                RenderPeriod();
+                _cmp = _svc.GetComparison(start, end, DateTime.Now);
+                RenderHero(start, end);
+                RenderLegend();
+                HourAxis axis = _svc.GetHourAxis();   // the chart and the timeline must share one axis
+                _chart.Axis = axis;
+                _timeline.Axis = axis;
+                _chart.SetData(view, _slots);
+                _chart.Selected = sel;
+                RenderFilterHint();
+                if (_info.Text.StartsWith("Hover over", StringComparison.Ordinal)) _info.Text = HoverHint;
+                RenderGame();   // before the list: its rows show each app's milestone from the game's all-time totals
+                RenderList();
+                RenderTimeline();
+                _lastRefreshError = null;
+            }
+            catch (Exception ex)
+            {
+                if (ex.ToString() != _lastRefreshError) Log.Error("refresh failed", ex);
+                _lastRefreshError = ex.ToString();
+                try { _status.Text = "Error: " + Fmt.Clip(ex.Message, 60); } catch { }
+            }
+        }
+
+        // ------------------------------------------------------------ game: XP, quests, streak
+        void RenderGame()
+        {
+            _gameState = _svc.GetGame();
+            GamePaint.ColorKey = _svc.GetLook(_gameState).Color;   // the level-reward colour of the pill and XP bars
+            FitHeader();
+        }
+
+        /// <summary>Keep the header on one line: the game strip drops its XP bar when space is tight, and the status
+        /// text gets an ellipsis rather than running under the strip.</summary>
+        void FitHeader()
+        {
+            if (_game == null || _status == null || _pauseBox == null || _root == null) return;
+            int inner = _root.ClientSize.Width - _root.Padding.Horizontal;
+            int right = _pauseBox.Width + _game.Margin.Horizontal;
+            int leftFixed = _titleLabel.PreferredWidth + _dot.PreferredWidth + _dot.Margin.Horizontal + _status.Margin.Horizontal;
+            int statusWant = TextRenderer.MeasureText(_status.Text, _status.Font).Width + Theme.Px(4);
+            bool compact = _gameState != null && leftFixed + Math.Min(statusWant, Theme.Px(170)) + _game.WidthFor(_gameState, false) + right > inner;
+            int strip = _gameState == null ? 0 : _game.WidthFor(_gameState, compact);
+            var max = new Size(Math.Max(Theme.Px(60), inner - right - strip - leftFixed), _status.Font.Height + Theme.Px(4));
+            if (_status.MaximumSize != max) _status.MaximumSize = max;
+            if (_gameState != null) _game.SetState(_gameState, compact);
+        }
+
+        // news waiting for you to look: the burst fires when the window is next in front, not while you're elsewhere
+        readonly List<GameEvent> _pendingNews = new List<GameEvent>();
+        Timer _newsDelay;
+
+        /// <summary>Events waiting for the window to come to the front (for tests).</summary>
+        public int PendingNews { get { return _pendingNews.Count; } }
+
+        /// <summary>A confetti burst for a level-up or new badges, naming them. If celebrations are on, it waits until the
+        /// window is in front (it never pulls the window up), so you see it when you switch to the app.</summary>
+        public void Celebrate(List<GameEvent> news = null)
+        {
+            try
+            {
+                if (!_svc.Celebrate) { _pendingNews.Clear(); return; }
+                if (news != null) _pendingNews.AddRange(news);
+                if (InFront()) ShowNews(); else _hasPending = true;
+            }
+            catch (Exception ex) { Log.Error("confetti failed", ex); }
+        }
+        bool _hasPending;
+
+        /// <summary>Hand waiting news to the window that replaces this one (a size change rebuilds the window).</summary>
+        public void HandOverNews(MainForm next)
+        {
+            if (!_hasPending || next == null) return;
+            var news = new List<GameEvent>(_pendingNews);
+            _pendingNews.Clear();
+            _hasPending = false;
+            next.Celebrate(news);
+        }
+
+        /// <summary>True when the window is up and you're using it (it or one of its dialogs is the active window).</summary>
+        bool InFront()
+        {
+            if (!Visible || WindowState == FormWindowState.Minimized) return false;
+            Form a = Form.ActiveForm;
+            while (a != null && a != this) a = a.Owner;
+            return a == this;
+        }
+
+        void ShowNews()
+        {
+            _hasPending = false;
+            List<GameEvent> news = new List<GameEvent>(_pendingNews);
+            _pendingNews.Clear();
+            if (!_svc.Celebrate || !Visible || WindowState == FormWindowState.Minimized) return;
+            var c = new ConfettiForm(RectangleToScreen(ClientRectangle), Environment.TickCount, _svc.GetLook(_gameState ?? _svc.GetGame()).Confetti, GamePaint.Xp);
+            c.SetNews(news);
+            c.FormClosed += delegate { c.Dispose(); };
+            c.Show(this);
+            _game.Pop(false, true);
+        }
+
+        /// <summary>Fire waiting news if the window is now in front (on activation, after a short beat so a restored
+        /// window has painted, and from the poll as a fallback).</summary>
+        void CheckPendingNews(bool soon)
+        {
+            if (!_hasPending || IsDisposed) return;
+            if (!soon) { if (InFront()) { try { ShowNews(); } catch (Exception ex) { Log.Error("confetti failed", ex); } } return; }
+            if (_newsDelay == null)
+            {
+                _newsDelay = new Timer { Interval = 400 };
+                _newsDelay.Tick += delegate { _newsDelay.Stop(); CheckPendingNews(false); };
+            }
+            _newsDelay.Stop();
+            _newsDelay.Start();
+        }
+
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            CheckPendingNews(true);
+        }
+
+        void RenderStatus(Status st)
+        {
+            string text;
+            switch (st.State)
+            {
+                case "active": text = "Tracking · " + Fmt.Clip(st.Name ?? "", 40); break;
+                case "idle": text = "Paused · you're away"; break;
+                case "paused": text = "Paused"; break;
+                case "ignored": text = "Not tracking · ignored app"; break;
+                default: text = "Waiting for a window"; break;
+            }
+            FocusSession f = _svc.Focus;
+            if (f != null)
+            {
+                int left = (int)Math.Ceiling(f.Remaining(DateTime.Now));
+                text += "  ·  Focus " + (left / 60) + ":" + (left % 60).ToString("00") + " left";
+            }
+            _status.Text = text;
+            _dot.ForeColor = st.State == "active" ? Theme.Good : (st.State == "idle" || st.State == "paused") ? Theme.Warn : Theme.Muted;
+        }
+
+        void RenderPeriod()
+        {
+            Summary d = _data;
+            DateTime today = _svc.Today;
+            if (DayMode)
+                _period.Text = _day == today ? "Today" : Fmt.DayLabel(_day, _day.Year != today.Year);
+            else
+                _period.Text = Fmt.ShortDay(Fmt.ParseDay(d.Start)) + " – " + Fmt.ShortDay(Fmt.ParseDay(d.End));
+            _prev.Enabled = DayMode;
+            _next.Enabled = DayMode && _day < today;
+        }
+
+        // categories keep one colour everywhere (hero bar, Categories chart and list): Work blue, Games orange, ...
+        readonly Dictionary<string, int> _customCats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Colour slot of a category (Theme.Slots = the grey "other" colour).</summary>
+        int CategorySlot(string name)
+        {
+            switch ((name ?? "").ToLowerInvariant())
+            {
+                case "work": return 0;
+                case "games": return 1;
+                case "browsing": return 2;
+                case "entertainment": return 3;
+                case "social": return 4;
+                case "system": case "other": return Theme.Slots;
+            }
+            int s;
+            if (_customCats.TryGetValue(name, out s)) return s;
+            s = _customCats.Count == 0 ? 5 : _customCats.Count == 1 ? 6 : Theme.Slots;   // first two custom categories get green / purple
+            _customCats[name] = s;
+            return s;
+        }
+
+        Color CategoryColor(string name)
+        {
+            int s = CategorySlot(name);
+            return s < Theme.Slots ? Theme.Series[s] : Theme.Other;
+        }
+
+        void RenderHero(string start, string end)
+        {
+            Summary d = _data;
+            DateTime today = _svc.Today;
+            _hero.Caption = DayMode ? (_day == today ? "Today" : Fmt.DayLabel(_day, _day.Year != today.Year))
+                          : _mode == "7" ? "Last 7 days" : _mode == "30" ? "Last 30 days" : "All time";
+            _hero.Total = Fmt.Dur(d.Total);
+
+            // the split bar is always by category
+            Summary cats = _byCategory ? d : _svc.GetSummary(start, end, true);
+            var parts = new List<SplitPart>();
+            foreach (AppTotal a in cats.Apps)
+                if (a.Seconds >= 1) parts.Add(new SplitPart { Name = Categories.NameOf(a.Exe), Seconds = a.Seconds, Color = CategoryColor(Categories.NameOf(a.Exe)) });
+            _hero.Parts = parts;
+            _hero.Selected = -1;
+            if (_filterCat != null) for (int i = 0; i < parts.Count; i++) if (string.Equals(Categories.KeyOf(parts[i].Name), _filterCat, StringComparison.OrdinalIgnoreCase)) _hero.Selected = i;
+
+            // "vs before" chip; its colour says whether the change is good news (Categories.Tone)
+            int tone;
+            _hero.Chip = ChipFor(_cmp, cats, out tone);
+            _hero.ChipTone = tone;
+
+            // facts on the right
+            var facts = new List<KeyValuePair<string, string>>();
+            string top = d.Apps.Count > 0 ? Fmt.Clip(d.Apps[0].Name, 24) : "\u2014";
+            Bucket busiest = null;
+            if (d.Total > 0) foreach (Bucket b in d.Buckets) if (busiest == null || b.Total > busiest.Total) busiest = b;
+            if (DayMode)
+            {
+                if (busiest != null) facts.Add(new KeyValuePair<string, string>("Busiest hour", Fmt.HourLabel(int.Parse(busiest.Key, Fmt.Inv), false) + " \u00b7 " + Fmt.Dur(busiest.Total)));
+                facts.Add(new KeyValuePair<string, string>("Most used", top));
+                DayLength dl = _svc.GetDayLength(Fmt.Iso(_day));
+                var cul = System.Globalization.CultureInfo.CurrentCulture;
+                if (dl.First.HasValue) facts.Add(new KeyValuePair<string, string>("First \u2013 last", dl.First.Value.ToString("h:mm tt", cul) + " \u2013 " + dl.Last.Value.ToString("h:mm tt", cul)));
+                if (dl.OnSeconds >= 60) facts.Add(new KeyValuePair<string, string>("PC on", Fmt.Dur(dl.OnSeconds)));
+                else facts.Add(new KeyValuePair<string, string>(_byCategory ? "Categories" : "Apps", d.Apps.Count.ToString(Fmt.Inv)));
+            }
+            else
+            {
+                facts.Add(new KeyValuePair<string, string>("Daily average", Fmt.Dur(d.DailyAvg)));
+                if (busiest != null) facts.Add(new KeyValuePair<string, string>(d.Kind == "week" ? "Busiest week" : "Busiest day", ChartControl.BucketLabel(d.Kind, busiest.Key, true) + " \u00b7 " + Fmt.Dur(busiest.Total)));
+                facts.Add(new KeyValuePair<string, string>("Most used", top));
+                facts.Add(new KeyValuePair<string, string>(_byCategory ? "Categories" : "Apps", d.Apps.Count.ToString(Fmt.Inv)));
+            }
+            _hero.Facts = facts;
+            _hero.Changed();
+        }
+
+        /// <summary>The "vs before" chip ("▲ 1h 05m more than yesterday at this time") and whether that is good news
+        /// (+1), bad (-1) or neither (0), weighed by category (Categories.Tone). Null when there is too little to compare.
+        /// cats is the period's summary by category.</summary>
+        public static string ChipFor(Comparison c, Summary cats, out int tone)
+        {
+            tone = 0;
+            if (c == null || (c.Previous < 60 && c.Current < 60)) return null;
+            string rest = c.Label.StartsWith("vs ") ? c.Label.Substring(3) : c.Label;
+            double delta = c.Delta;
+            string chip = Math.Abs(delta) < 60 ? "About the same as " + rest
+                        : (delta > 0 ? "▲ " : "▼ ") + Fmt.Dur(Math.Abs(delta)) + (delta > 0 ? " more than " : " less than ") + rest;
+            double toned = 0;
+            var seen = new HashSet<string>();
+            foreach (AppTotal a in cats.Apps) { toned += Categories.Tone(a.Exe) * (a.Seconds - c.PreviousOf(a.Exe)); seen.Add(a.Exe); }
+            foreach (var kv in c.PrevCats) if (!seen.Contains(kv.Key)) toned -= Categories.Tone(kv.Key) * kv.Value;
+            tone = Math.Abs(toned) < 5 * 60 ? 0 : Math.Sign(toned);
+            return chip;
+        }
+
+        /// <summary>A category's fixed colour (Work blue, Games orange, ...), for the tray's quick glance.</summary>
+        public Color ColorOfCategory(string name) { return CategoryColor(name); }
+
+        /// <summary>An app's icon (cached by this window; don't dispose it).</summary>
+        public Bitmap IconFor(string exe, string name) { return IconOf(exe, name); }
+
+        void OnHeroHover(int i)
+        {
+            List<SplitPart> parts = _hero.Parts;
+            if (i < 0 || i >= parts.Count) { _info.Text = HoverHint; return; }
+            double total = 0;
+            foreach (SplitPart p in parts) total += p.Seconds;
+            _info.Text = parts[i].Name + " \u00b7 " + Fmt.Dur(parts[i].Seconds) + " \u00b7 " + Math.Round(parts[i].Seconds / Math.Max(1, total) * 100).ToString(Fmt.Inv) + "% of the time";
+        }
+        void RenderLegend()
+        {
+            var entries = new List<KeyValuePair<Color, string>>();
+            Summary d = _view;
+            if (d != null && d.Total > 0)
+            {
+                bool other = false;
+                foreach (AppTotal a in d.Apps)
+                {
+                    if (_slots.ContainsKey(a.Exe)) entries.Add(new KeyValuePair<Color, string>(ColorOf(a.Exe), Fmt.Clip(a.Name, 22)));
+                    else other = true;
+                }
+                if (other) entries.Add(new KeyValuePair<Color, string>(Theme.Other, "Other"));
+            }
+            _legend.SetEntries(entries);
+        }
+
+        // apps whose websites / documents are shown under them (kept while the window is open)
+        readonly HashSet<string> _expanded = new HashSet<string>(StringComparer.Ordinal);
+        public const int DetailRows = 8;   // children shown under an expanded app before "+N more"
+        string _lastToggle; DateTime _lastToggleAt;
+
+        void RenderList()
+        {
+            var rows = new List<AppRow>();
+            Summary view = _view ?? _data;
+
+            // narrowed to one bar (an hour or a week): that bucket's apps, shares of the bucket, nothing to compare with
+            Bucket only = null;
+            if (_filterBucket != null) foreach (Bucket b in view.Buckets) if (b.Key == _filterBucket) only = b;
+            if (only != null)
+            {
+                var names = new Dictionary<string, AppTotal>(StringComparer.Ordinal);
+                foreach (AppTotal a in view.Apps) names[a.Exe] = a;
+                var items = new List<KeyValuePair<string, double>>(only.Apps);
+                items.Sort((x, y) => y.Value.CompareTo(x.Value));
+                double bt = only.Total > 0 ? only.Total : 1;
+                foreach (var kv in items)
+                {
+                    if (kv.Value < 1) continue;
+                    AppTotal a;
+                    bool known = names.TryGetValue(kv.Key, out a);
+                    rows.Add(new AppRow { Exe = kv.Key, Name = known ? a.Name : Categories.IsKey(kv.Key) ? Categories.NameOf(kv.Key) : NameOf(kv.Key),
+                                          Seconds = kv.Value, Share = kv.Value / bt, Ignored = known && a.Ignored });
+                }
+                AddMilestones(rows);
+                _list.SetRows(rows);
+                return;
+            }
+
+            // narrowed to a category: an app split by title rules has only part of its time here, so its change vs
+            // before (which is for the whole app) would mislead; show change only for apps wholly in the category
+            Dictionary<string, double> whole = null;
+            if (view != _data)
+            {
+                whole = new Dictionary<string, double>(StringComparer.Ordinal);
+                foreach (AppTotal a in _data.Apps) whole[a.Exe] = a.Seconds;
+            }
+            double total = view.Total > 0 ? view.Total : 1;
+            Dictionary<string, List<NameTime>> details = null;
+            if (!_byCategory)
+            {
+                string start, end;
+                GetRange(out start, out end);
+                details = _svc.DetailsByApp(start, end);
+            }
+            foreach (AppTotal a in view.Apps)
+            {
+                double lim = 0;
+                if (DayMode) _limits.TryGetValue(a.Exe, out lim);   // limits are per day
+                var row = new AppRow { Exe = a.Exe, Name = a.Name, Seconds = a.Seconds, Share = a.Seconds / total, Ignored = a.Ignored, Limit = lim };
+                double w;
+                bool partial = whole != null && whole.TryGetValue(a.Exe, out w) && Math.Abs(w - a.Seconds) > 1;
+                if (_cmp != null && !partial)
+                {
+                    double prev = _cmp.PreviousOf(a.Exe);
+                    row.HasChange = true;
+                    row.Change = a.Seconds - prev;
+                    row.IsNew = prev < 1 && a.Seconds >= 60;
+                    row.Tone = Categories.Tone(_byCategory ? a.Exe : Service.CategoryOf(_meta, a.Exe));
+                }
+                rows.Add(row);
+                List<NameTime> kids;
+                if (details == null || !details.TryGetValue(a.Exe, out kids) || kids.Count == 0) continue;
+                row.Expandable = true;
+                row.Expanded = _expanded.Contains(a.Exe);
+                row.DetailHint = DetailHint(kids);
+                if (!row.Expanded) continue;
+                double appSecs = a.Seconds > 0 ? a.Seconds : 1;
+                for (int k = 0; k < kids.Count && k < DetailRows; k++)
+                {
+                    NameTime n = kids[k];
+                    rows.Add(new AppRow { Exe = a.Exe + UsageStore.Sep + n.Detail + UsageStore.Sep + n.Name, Parent = a.Exe,
+                                          Name = n.Name, Seconds = n.Seconds, Share = Math.Min(1, n.Seconds / appSecs) });
+                }
+                if (kids.Count > DetailRows)
+                    rows.Add(new AppRow { Exe = a.Exe + UsageStore.Sep + "+more", Parent = a.Exe, MoreRow = true,
+                                          Name = "+" + (kids.Count - DetailRows) + " more  ·  open Sites & docs" });
+            }
+            AddMilestones(rows);
+            _list.SetRows(rows);
+        }
+
+        /// <summary>Each app row gets its all-time total and the milestones around it (not category rows or details).</summary>
+        void AddMilestones(List<AppRow> rows)
+        {
+            if (_byCategory || _gameState == null) return;
+            foreach (AppRow r in rows)
+            {
+                double t;
+                if (r.IsDetail || r.Ignored || !_gameState.AppTotals.TryGetValue(r.Exe, out t)) continue;
+                r.Lifetime = t;
+                Service.MilestoneAround(t, out r.MsPrev, out r.MsNext);
+            }
+        }
+
+        /// <summary>"12 sites", "3 documents" or "5 sites, 2 documents".</summary>
+        public static string DetailHint(List<NameTime> kids)
+        {
+            int s = 0, d = 0;
+            foreach (NameTime n in kids) { if (n.Detail == "doc") d++; else s++; }
+            var parts = new List<string>();
+            if (s > 0) parts.Add(s + (s == 1 ? " site" : " sites"));
+            if (d > 0) parts.Add(d + (d == 1 ? " document" : " documents"));
+            return string.Join(", ", parts.ToArray());
+        }
+
+        /// <summary>Shows or hides an app's websites / documents in the list.</summary>
+        public void ToggleExpand(string exe)
+        {
+            if (!_expanded.Remove(exe)) _expanded.Add(exe);
+            _lastToggle = exe; _lastToggleAt = DateTime.Now;
+            if (_data != null) RenderList();
+        }
+
+        void OnListMouseClick(object sender, MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left) return;
+            AppRow r = _list.RowAt(e.X, e.Y);
+            if (r == null) return;
+            if (r.Expandable) ToggleExpand(r.Exe);
+            else if (r.MoreRow) OpenSites();
+        }
+
+        void OnListKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Escape && Filtering) { ClearFilters(); e.Handled = true; return; }
+            AppRow r = _list.SelectedRow;
+            if (r == null) return;
+            if (e.KeyCode == Keys.Right && r.Expandable && !r.Expanded) { ToggleExpand(r.Exe); e.Handled = true; }
+            else if (e.KeyCode == Keys.Left && (r.Expanded || r.IsDetail))
+            {
+                string exe = r.IsDetail ? r.Parent : r.Exe;
+                if (_expanded.Contains(exe)) ToggleExpand(exe);
+                e.Handled = true;
+            }
+        }
+
+        void RenderTimeline()
+        {
+            bool show = DayMode;
+            float want = show ? Theme.Px(22) : 0;
+            if (Math.Abs(_root.RowStyles[_timelineRow].Height - want) > 0.5f) _root.RowStyles[_timelineRow].Height = want;
+            _timeline.Visible = show;
+            if (show) { _timeline.Origin = _svc.DayStartHour * 3600.0; _timeline.SetSegments(_svc.GetTimeline(Fmt.Iso(_day))); }
+        }
+
+        void OnChartHover(int i)
+        {
+            Summary d = _view;
+            if (i < 0 || d == null || i >= d.Buckets.Count) { _info.Text = HoverHint; return; }
+            Bucket b = d.Buckets[i];
+            string label = ChartControl.BucketLabel(d.Kind, b.Key, false);
+            if (b.Total <= 0) { _info.Text = label + " · no usage"; return; }
+            var names = new Dictionary<string, string>();
+            foreach (AppTotal a in d.Apps) names[a.Exe] = a.Name;
+            var parts = new List<KeyValuePair<string, double>>(b.Apps);
+            parts.Sort((x, y) => y.Value.CompareTo(x.Value));
+            var sb = new StringBuilder(label + " · " + Fmt.Dur(b.Total) + "  —  ");
+            for (int k = 0; k < parts.Count && k < 4; k++)
+            {
+                string nm;
+                if (!names.TryGetValue(parts[k].Key, out nm)) nm = parts[k].Key;
+                if (k > 0) sb.Append("  ·  ");
+                sb.Append(Fmt.Clip(nm, 20)).Append(' ').Append(Fmt.Dur(parts[k].Value));
+            }
+            _info.Text = sb.ToString();
+        }
+    }
+}
