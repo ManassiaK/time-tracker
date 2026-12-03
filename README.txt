@@ -74,6 +74,10 @@ MORE FEATURES  - at the bottom of the window: Insights ▾ and Tools ▾ menus, 
   Insights > Calendar   The year at a glance: a square per day, shaded by hours (All, Work or Games).
                     Hover a day for its time, click it to open it. Days used, total, best day and the
                     longest run of days in a row are underneath; the arrows switch years.
+  Insights > Trends     Month by month, as an average a day: a chart by category (or top apps), a few
+                    lines on what changed most ("Excel: 49m a day lately, down 30% from 1h 10m"), and
+                    per app or category the last 3 months against the 3 before and the last 30 days
+                    against a year ago. Green is good news (more Work, less Social/Entertainment).
   Insights > Printable report / Year in review
                     Clean reports that open in your browser; print them to save a PDF. A "year in
                     review" notice appears on Dec 31 evening / in the first week of January.

@@ -414,6 +414,7 @@ namespace TimeTracker
             AddItem(_insights, "Sites && docs", OpenSites);
             AddItem(_insights, "Records && streaks", OpenRecords);
             AddItem(_insights, "Calendar", OpenCalendar);
+            AddItem(_insights, "Trends", OpenTrends);
             AddItem(_insights, "Keyboard && mouse", OpenInput);
             AddItem(_insights, "Search titles…", OpenSearch);
             _insights.Items.Add(new ToolStripSeparator());

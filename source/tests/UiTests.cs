@@ -924,6 +924,7 @@ static class UiTests
             var makers = new List<KeyValuePair<string, Func<Form>>>
             {
                 new KeyValuePair<string, Func<Form>>("calendar", () => new CalendarDialog(form)),
+                new KeyValuePair<string, Func<Form>>("trends", () => new TrendsDialog(form)),
                 new KeyValuePair<string, Func<Form>>("app details", () => new AppDialog(form, "code.exe")),
                 new KeyValuePair<string, Func<Form>>("app details (unknown app)", () => new AppDialog(form, "never-seen.exe")),
                 new KeyValuePair<string, Func<Form>>("settings", () => new SettingsDialog(form)),
@@ -956,6 +957,34 @@ static class UiTests
                     }
                 }, "dialog builds and paints: " + mk.Key);
             }
+
+            NoThrow(() =>
+            {
+                using (var td = new TrendsDialog(form))
+                {
+                    td.Location = new Point(-30000, -30000); td.Show(form); Application.DoEvents();
+                    Check(td.Data.Months.Count >= 1, "trends: at least the current month");
+                    Eq(td.Data.Months.Count, td.Chart.BarCount, "trends: a bar per month");
+                    Eq(td.Data.Categories.Count, td.List.Count, "trends: categories listed first");
+                    Check(td.List.Count > 0 && td.List.Row(0).Key.StartsWith("cat:"), "trends: category rows");
+                    td.Pick(true, 2); Application.DoEvents();
+                    Eq(td.Data.Apps.Count, td.List.Count, "trends: the Apps switch lists apps");
+                    Check(td.Chart.SeriesCount <= Theme.Slots + 1, "trends: the top apps and one grey 'other' in the chart");
+                    using (Bitmap b = new Bitmap(td.Width, td.Height))
+                    {
+                        td.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+                        Check(HasColour(b, Theme.Series[0]), "trends: the top app's colour is drawn");
+                    }
+                    Eq("–", TrendList.ChangeTextFor(double.NaN, 3600, double.NaN), "trends: nothing to compare with");
+                    Eq("new", TrendList.ChangeTextFor(double.NaN, 3600, 0), "trends: new");
+                    Check(TrendList.ChangeTextFor(-0.5, 1800, 3600).EndsWith("50%"), "trends: a percentage");
+                    Eq(Theme.Bad, TrendNotesView.ToneColor(-1, 1), "trends: less Work is red");
+                    Eq(Theme.Good, TrendNotesView.ToneColor(-1, -1), "trends: less Social is green");
+                    Eq(Theme.Muted, TrendNotesView.ToneColor(1, 0), "trends: Games are neutral");
+                    Eq(3600.0, TrendChart.Step(4 * 3600), "trends: axis lines at round hours");
+                    td.Close();
+                }
+            }, "trends dialog");
         }
         finally
         {

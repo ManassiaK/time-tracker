@@ -82,6 +82,7 @@ static partial class T
         TestOtherVersions();
         TestSampleFiles();
         TestSummaryCache();
+        TestTrends();
         TestGame();
         TestBadges();
         TestBadges2();
@@ -1432,6 +1433,82 @@ static partial class T
             sb.Append('\n');
         }
         return sb.ToString();
+    }
+
+    static void TestTrends()
+    {
+        // from Oct 15 2025: Code 2h a day, then 1h a day for the last 91 days; Chrome 30 min a day, plus 20 min a day of
+        // YouTube (a title rule: Entertainment) in the last 91 days
+        var st = new UsageStore(NewDir());
+        DateTime today = new DateTime(2026, 11, 18), first = new DateTime(2025, 10, 15), recent = today.AddDays(-90);
+        for (DateTime d = first; d <= today; d = d.AddDays(1))
+        {
+            string ds = Fmt.Iso(d);
+            st.AddUsage(ds, 10, "code.exe", "", d < recent ? 7200 : 3600);
+            st.AddUsage(ds, 15, "chrome.exe", "", 1800);
+            if (d >= recent) st.AddUsage(ds, 20, "chrome.exe", "YouTube", "Entertainment", 1200);
+        }
+        DateTime now = today;
+        var svc = new Service(st, MakeTracker(st), () => now);
+        Trends t = svc.GetTrends(12);
+        Eq(12, t.Months.Count, "trends: 12 months");
+        Eq("2025-12", t.Months[0], "trends: oldest month first");
+        Eq("2026-11", t.Months[11], "trends: the current month last");
+        Near(18, t.Days[11], "trends: the current month counts the days so far");
+        TrendSeries code = t.Apps.Find(s => s.Key == "code.exe"), work = t.Categories.Find(s => s.Key == "cat:Work");
+        Check(code != null && work != null, "trends: the app and its category are listed");
+        if (code == null || work == null) return;
+        Eq("code.exe", t.Apps[0].Key, "trends: apps sorted by time");
+        Near(3600, code.PerDay[11], "trends: an average a day in the current month");
+        Near(7200, code.PerDay[0], "trends: and in an old one");
+        Near(3600, code.Recent, "trends: the last 91 days");
+        Near(7200, code.Before, "trends: the 91 before");
+        Near(-0.5, code.Change, "trends: down 50%");
+        Near(-0.5, code.YearChange, "trends: and 50% down on a year ago");
+        Check(t.HasYear, "trends: a year ago was recorded");
+        Eq(1, work.Tone, "trends: Work's tone");
+        TrendSeries chrome = t.Apps.Find(s => s.Key == "chrome.exe"), ent = t.Categories.Find(s => s.Key == "cat:Entertainment");
+        Check(chrome != null && chrome.Category == "Browsing", "trends: an app split by a title rule belongs to the category with most of its time");
+        Check(ent != null && double.IsNaN(ent.Change) && Math.Abs(ent.Recent - 1200) < 1e-6, "trends: a category new lately has no percentage");
+        Near(0, t.Categories.Find(s => s.Key == "cat:Browsing").Change, "trends: unchanged Browsing");
+
+        var texts = t.Notes.ConvertAll(n => n.Text);
+        Eq(4, t.Notes.Count, "trends: four notes: " + string.Join(" | ", texts.ToArray()));
+        if (t.Notes.Count == 4)
+        {
+            Eq("Work: 1h 00m a day lately, down 50% from 2h 00m", t.Notes[0].Text, "trends: the biggest category change first");
+            Check(t.Notes[0].Direction * t.Notes[0].Tone < 0, "trends: less Work is bad news");
+            Eq("Entertainment: new lately, 20m a day", t.Notes[1].Text, "trends: a new category");
+            Check(t.Notes[1].Direction * t.Notes[1].Tone < 0, "trends: more Entertainment is bad news");
+            Check(t.Notes[2].Key == "code.exe" && t.Notes[2].Text.EndsWith("a day lately, down 50% from 2h 00m"), "trends: then the biggest app change: " + t.Notes[2].Text);
+            Eq("All apps: 1h 50m a day this past month, 27% less than a year ago (2h 30m)", t.Notes[3].Text, "trends: the year on year change of everything");
+        }
+        Trends all = svc.GetTrends(0);
+        Eq("2025-10", all.Months[0], "trends: all months from the first");
+        Near(17, all.Days[0], "trends: the first month counts from the first day");
+        Near(7200, all.Apps.Find(s => s.Key == "code.exe").PerDay[0], "trends: so its average isn't diluted");
+
+        // the past is counted once: more time today shows without recounting, an edit to a past day recounts
+        int hits = svc.TrendCacheHits;
+        st.AddUsage(Fmt.Iso(today), 11, "code.exe", "", 1800);
+        t = svc.GetTrends(12);
+        Eq(hits + 1, svc.TrendCacheHits, "trends: today's time reuses the counted past");
+        Near((18 * 3600 + 1800) / 18.0, t.Apps.Find(s => s.Key == "code.exe").PerDay[11], "trends: and shows today's new time");
+        st.AddUsage("2026-11-02", 11, "code.exe", "", 18 * 60);
+        t = svc.GetTrends(12);
+        Eq(hits + 1, svc.TrendCacheHits, "trends: a past edit recounts");
+        Near((18 * 3600 + 1800 + 1080) / 18.0, t.Apps.Find(s => s.Key == "code.exe").PerDay[11], "trends: and counts the edit");
+
+        // short history: no year, no percentages, no notes
+        var st2 = new UsageStore(NewDir());
+        for (int i = 0; i < 40; i++) st2.AddUsage(Fmt.Iso(today.AddDays(-i)), 10, "code.exe", "", 3600);
+        Trends s2 = new Service(st2, MakeTracker(st2), () => today).GetTrends(12);
+        Check(!s2.HasYear && double.IsNaN(s2.Apps[0].YearChange) && double.IsNaN(s2.Apps[0].Before), "trends: 40 days: nothing to compare with");
+        Eq(0, s2.Notes.Count, "trends: and nothing to say");
+        Eq(2, s2.Months.Count, "trends: two months shown");
+        var st3 = new UsageStore(NewDir());
+        Trends s3 = new Service(st3, MakeTracker(st3), () => today).GetTrends(12);
+        Check(s3.Months.Count == 1 && s3.Apps.Count == 0 && s3.Notes.Count == 0, "trends: no data at all");
     }
 
     static void TestSummaryCache()

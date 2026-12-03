@@ -134,6 +134,7 @@ static class Shots
                 var dialogs = new List<KeyValuePair<string, Func<Form>>>
                 {
                     new KeyValuePair<string, Func<Form>>("dlg-calendar", () => new CalendarDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-trends", () => new TrendsDialog(f)),
                     new KeyValuePair<string, Func<Form>>("dlg-app", () => new AppDialog(f, "code.exe")),
                     new KeyValuePair<string, Func<Form>>("dlg-settings", () => new SettingsDialog(f)),
                     new KeyValuePair<string, Func<Form>>("dlg-limits", () => new LimitsDialog(f)),
@@ -159,6 +160,13 @@ static class Shots
                         saved += Save(kv.Key, dlg); dlg.Close();
                     }
                 }
+                if (Want("dlg-trends-apps"))
+                    using (var td = new TrendsDialog(f))
+                    {
+                        td.ShowInTaskbar = false; td.Location = new Point(-30000, -30000); td.Show(f);
+                        td.Pick(true, 2); Application.DoEvents();
+                        saved += Save("dlg-trends-apps", td); td.Close();
+                    }
                 f.AllowClose = true;
             }
             Console.WriteLine(theme + " " + scale + "%: " + saved + " PNGs in " + _out);
@@ -219,6 +227,24 @@ static class Shots
             if (back % 2 == 0) { store.AddUsage(hd, 20, "eldenring.exe", "", 3000 + rnd.Next(2400)); store.AddSegment(hd, "eldenring.exe", 20 * 3600, 21.2 * 3600); }
             if (back % 5 == 0) store.AddUsage(hd, 1, "eldenring.exe", "", 2000);
             store.AddStat(hd, "in.keys", 3000 + rnd.Next(4000));
+        }
+        // 13 months before that, changing slowly (more work, less browsing and gaming lately), so Trends, the calendar
+        // and All time have a history to show
+        var old = new Random(11);
+        Action<string, int, string, double> hours = (day, hour, exe, secs) =>
+        {
+            for (int h = hour; secs > 0.5; h++) { store.AddUsage(day, h % 24, exe, "", Math.Min(3600, secs)); secs -= 3600; }
+        };
+        for (int back = 46; back <= 440; back++)
+        {
+            if (old.Next(7) == 0) continue;
+            string hd = Fmt.Iso(today.AddDays(-back));
+            double age = back / 440.0;   // 1 = the oldest day
+            hours(hd, 9, "code.exe", (1.5 + 2.2 * (1 - age) + old.NextDouble()) * 3600);
+            hours(hd, 15, "chrome.exe", (0.6 + 0.8 * age) * 3600 + old.Next(900));
+            if (back % 2 == 0) hours(hd, 20, "eldenring.exe", (0.4 + 1.4 * age) * 3600 + old.Next(1200));
+            if (back % 3 == 0) hours(hd, 13, "discord.exe", 900 + old.Next(900));
+            if (back % 4 == 0) hours(hd, 18, "spotify.exe", 1200 + old.Next(1200));
         }
         store.AddFocus(new FocusRecord { Start = today.AddDays(-3).AddHours(10), Minutes = 25, Focused = 1500, Completed = true });
         store.EditSettings(x => x.GameLevel = 1);

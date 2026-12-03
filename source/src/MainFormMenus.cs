@@ -188,6 +188,7 @@ namespace TimeTracker
         public void OpenLimits() { OpenSingle("__limits__", () => new LimitsDialog(this)); }
         public void OpenRecords() { OpenSingle("__records__", () => new RecordsDialog(this)); }
         public void OpenCalendar() { OpenSingle("__calendar__", () => new CalendarDialog(this)); }
+        public void OpenTrends() { OpenSingle("__trends__", () => new TrendsDialog(this)); }
         public void OpenProgress() { OpenSingle("__progress__", () => new ProgressDialog(this)); }
         public void OpenRewards() { OpenSingle("__rewards__", () => new RewardsDialog(this)); }
         /// <summary>Redraw the game strip after a look changed (the colour), without a full refresh.</summary>

@@ -129,6 +129,8 @@ static class Stress
         Time("NewMilestones", () => svc.NewMilestones(), 1000);
         Time("DaySummaryText", () => svc.DaySummaryText(today, DateTime.Now), 200);
         Time("GetRecap", () => svc.GetRecap(today.AddDays(-7)), 300);
+        Time("GetTrends all months, counting the past (opening Trends)", () => svc.GetTrends(0), 1500);
+        Time("GetTrends 12 months, past counted (switching views)", () => svc.GetTrends(12), 50, 5);
         Console.WriteLine(" game (XP, quests, streak, badges):");
         long gameBefore = MemMb();
         Time("GetGame, replaying all history (first look, or a change that reaches every day)", () => svc.GetGame(), 400);

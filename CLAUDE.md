@@ -54,7 +54,7 @@ Skills for recurring jobs: `release`, `add-badge`, `add-setting`, `screenshots`.
 | `Store.cs` | `UsageStore`: in memory, thread-safe, atomic saves, file formats, settings.ini, backups, `_merged` per-day cache |
 | `Tracker.cs` | `Tick` (credits the previous sample, drops gaps over 5 s), idle, pause, title rules, site/doc stats, title flags, `LogicalDay`; private windows store `Tracker.PrivateTitle` only |
 | `Extract.cs` | Site/doc names from window titles, `TitleFlags`, `IsPrivateWindow` |
-| `Service.cs`, `CoreFeatures.cs`, `CoreFocus.cs`, `CoreReport.cs` | The UI-free API: summaries, comparison, limits, records, sites, games, calendar, focus, reports, settings setters |
+| `Service.cs`, `CoreFeatures.cs`, `CoreFocus.cs`, `CoreReport.cs`, `CoreTrends.cs` | The UI-free API: summaries, comparison, limits, records, sites, games, calendar, focus, reports, trends (months as averages a day, past cached by Epoch), settings setters |
 | `CoreGame*.cs`, `CoreBadge*.cs`, `CoreKinds.cs`, `CoreCalendar.cs`, `CoreRewards.cs`, `Game*.cs`, `BadgeGrid.cs`, `ProgressDialog.cs`, `Confetti.cs` | The game: see `docs/GAME.md` |
 | `WinPlatform.cs`, `WinInput.cs` | Foreground sampling, idle, icons, autostart, single instance; input hooks, media detection |
 | `MainForm.cs` | Main window: fields, `Build` (layout, footer menus), placement, drill down, period state, window state |
@@ -63,7 +63,7 @@ Skills for recurring jobs: `release`, `add-badge`, `add-setting`, `screenshots`.
 | `Hero.cs` | `HeroPanel` (total, "vs before" chip, facts, category bar) and `Segmented` (pill switch) |
 | `Controls.cs` | `ChartControl`, `TimelineControl`, `AppList` (+`AppRow`), `Toggle`, `SimpleList`, `UI` factory |
 | `Calendar.cs` | Insights > Calendar: `CalendarStrip` (a column per week, a year always fits), `CalendarDialog` |
-| `Dialogs*.cs` | `AppDialog`, `SettingsDialog`, Limits, Records, Recap, Backups, Focus, Games, Sites, Input, Search, Rules, Report |
+| `Dialogs*.cs` | `AppDialog`, `SettingsDialog`, Limits, Records, Recap, Backups, Focus, Games, Sites, Input, Search, Rules, Report, Trends (`DialogsTrends.cs`: `TrendChart`, `TrendList`, `TrendNotesView`) |
 | `Theme.cs` | Colours (`Good`/`Bad`/`Warn`), fonts (`Base`, `BaseBold`, `Hero`...), `Px`/`Pt` scaling |
 
 Data flow: `SampleForeground` → `Tracker.Tick` → `Commit` → `UsageStore` → `Save()`, through `FlushInBackground` (a worker

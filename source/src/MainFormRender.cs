@@ -232,7 +232,7 @@ namespace TimeTracker
             return s;
         }
 
-        Color CategoryColor(string name)
+        public Color CategoryColor(string name)
         {
             int s = CategorySlot(name);
             return s < Theme.Slots ? Theme.Series[s] : Theme.Other;

@@ -15,10 +15,10 @@ The UI rule: every UI change is checked in **light and dark, at 90% and 200%**. 
    `test.bat` also compares all of these with the last accepted pictures (`tools\out\look`): when it reports changes, the
    diff PNGs in `tools\out\look\diff` show exactly what moved, often quicker than reading whole screenshots. Accept with
    `.\tools\tools.bat look accept` only once every change is intended.
-2. **Names**: `main`, `main-header`, `main-folded`, `main-hour`, `main-games`, `main-expanded`, `main-7days`, `main-alltime`, `main-categories`,
+2. **Names**: `main`, `main-header`, `main-folded`, `main-hour`, `main-games`, `main-expanded`, `main-7days`, `main-alltime`, `main-categories`, `dlg-trends-apps`,
    `menu-*`, `glance`, `progress`, `card`, `grid-top`, `grid-secret`, `grid-bottom`, `confetti`, and `dlg-*` for every
    dialog (`dlg-settings`, `dlg-app`, `dlg-limits`, `dlg-records`, `dlg-recap`, `dlg-backups`, `dlg-focus`, `dlg-games`,
-   `dlg-sites`, `dlg-input`, `dlg-search`, `dlg-rules`, `dlg-reports`, `dlg-rewards`, `dlg-calendar`).
+   `dlg-sites`, `dlg-input`, `dlg-search`, `dlg-rules`, `dlg-reports`, `dlg-rewards`, `dlg-calendar`, `dlg-trends`).
 3. **Read only the PNGs you need** (each costs tokens): usually the changed view at dark-200 and light-90, then the other
    two if something is close to the edge.
 4. **Look for**: text cut off or ellipsized too early, overlaps, controls off the edge at 200%, wasted space at 90%,
