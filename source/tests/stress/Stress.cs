@@ -108,6 +108,7 @@ static class Stress
         Time("GetSummary 30 days", () => svc.GetSummary(m, t, false), 150);
         Time("GetSummary all time", () => svc.GetSummary(null, t, false), 600);
         Time("GetSummary all time by category", () => svc.GetSummary(null, t, true), 600);
+        Time("GetSummary all time, past days cached (every 2 s)", () => svc.GetSummary(null, t, false), 30, 5);
         Time("GetComparison today", () => svc.GetComparison(t, t, DateTime.Now), 50);
         Time("GetComparison 30 days", () => svc.GetComparison(m, t, DateTime.Now), 200);
         Time("DetailsByApp today", () => svc.DetailsByApp(t, t), 50);

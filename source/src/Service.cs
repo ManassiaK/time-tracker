@@ -124,9 +124,11 @@ namespace TimeTracker
 
             var buckets = new Dictionary<string, Bucket>();
             var order = new List<string>();
-            Action<string> ensure = k =>
+            Func<string, Bucket> ensure = k =>
             {
-                if (!buckets.ContainsKey(k)) { buckets[k] = new Bucket { Key = k }; order.Add(k); }
+                Bucket nb;
+                if (!buckets.TryGetValue(k, out nb)) { nb = new Bucket { Key = k }; buckets[k] = nb; order.Add(k); }
+                return nb;
             };
 
             // pre-fill empty buckets so the chart has a continuous axis
@@ -143,29 +145,48 @@ namespace TimeTracker
             // per-call caches: years of rows share a few hundred apps and days, so don't redo string work per row
             var catIds = new Dictionary<string, string>(StringComparer.Ordinal);    // exe + Sep + rule category -> "cat:Name"
             var weekOf = new Dictionary<string, string>(StringComparer.Ordinal);    // day -> its week's Monday
-            foreach (UsageRow r in _store.Rows(Fmt.Iso(startD), Fmt.Iso(endD)))
+            Action<List<UsageRow>, Func<string, Bucket>, Dictionary<string, double>> add = (rows, bucketOf, tot) =>
             {
-                string id = r.Exe;
-                if (byCategory || onlyCategory != null)
+                foreach (UsageRow r in rows)
                 {
-                    string ck = r.Cat == null ? r.Exe : r.Exe + UsageStore.Sep + r.Cat, cat;
-                    if (!catIds.TryGetValue(ck, out cat)) { cat = Categories.KeyOf(RowCategory(meta, r)); catIds[ck] = cat; }
-                    if (onlyCategory != null && !string.Equals(cat, onlyCategory, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (byCategory) id = cat;
+                    string id = r.Exe;
+                    if (byCategory || onlyCategory != null)
+                    {
+                        string ck = r.Cat == null ? r.Exe : r.Exe + UsageStore.Sep + r.Cat, cat;
+                        if (!catIds.TryGetValue(ck, out cat)) { cat = Categories.KeyOf(RowCategory(meta, r)); catIds[ck] = cat; }
+                        if (onlyCategory != null && !string.Equals(cat, onlyCategory, StringComparison.OrdinalIgnoreCase)) continue;
+                        if (byCategory) id = cat;
+                    }
+                    string key;
+                    if (kind == "hour") key = r.Hour.ToString(Fmt.Inv);
+                    else if (kind == "day") key = r.Day;
+                    else if (!weekOf.TryGetValue(r.Day, out key)) { key = Fmt.Iso(MondayOf(Fmt.ParseDay(r.Day))); weekOf[r.Day] = key; }
+                    Bucket b = bucketOf(key);
+                    double cur;
+                    b.Apps.TryGetValue(id, out cur);
+                    b.Apps[id] = cur + r.Seconds;
+                    b.Total += r.Seconds;
+                    tot.TryGetValue(id, out cur);
+                    tot[id] = cur + r.Seconds;
                 }
-                string key;
-                if (kind == "hour") key = r.Hour.ToString(Fmt.Inv);
-                else if (kind == "day") key = r.Day;
-                else if (!weekOf.TryGetValue(r.Day, out key)) { key = Fmt.Iso(MondayOf(Fmt.ParseDay(r.Day))); weekOf[r.Day] = key; }
-                ensure(key);
-                Bucket b = buckets[key];
-                double cur;
-                b.Apps.TryGetValue(id, out cur);
-                b.Apps[id] = cur + r.Seconds;
-                b.Total += r.Seconds;
-                totals.TryGetValue(id, out cur);
-                totals[id] = cur + r.Seconds;
+            };
+
+            // Days before today don't change between refreshes: their part comes from SummaryPast (cached until the
+            // store's Epoch moves or the day rolls over), and only today's rows are added each time.
+            DateTime pastEnd = endD < today ? endD : today.AddDays(-1);
+            if (kind != "hour" && startD <= pastEnd)
+            {
+                SummaryPart past = SummaryPast(Fmt.Iso(startD), Fmt.Iso(pastEnd), kind, byCategory, onlyCategory, add);
+                foreach (var pb in past.Buckets)
+                {
+                    Bucket b = ensure(pb.Key);
+                    foreach (var kv in pb.Value.Apps) b.Apps[kv.Key] = kv.Value;   // a fresh bucket: past keys only
+                    b.Total = pb.Value.Total;
+                }
+                foreach (var kv in past.Totals) totals[kv.Key] = kv.Value;
+                if (endD >= today) add(_store.Rows(Fmt.Iso(today), Fmt.Iso(today)), ensure, totals);
             }
+            else add(_store.Rows(Fmt.Iso(startD), Fmt.Iso(endD)), ensure, totals);
 
             var sum = new Summary { Start = Fmt.Iso(startD), End = Fmt.Iso(endD), Kind = kind };
             foreach (var kv in totals)
@@ -200,6 +221,49 @@ namespace TimeTracker
             else order.Sort(string.CompareOrdinal);
             foreach (string k in order) sum.Buckets.Add(buckets[k]);
             return sum;
+        }
+
+        // ---------------------------------------------------------------- the past part of a summary
+        // "All time" re-added every row of every past day on each 2-second refresh: ~200 ms at 10 years of data. The
+        // part before today is kept per range and grouping; anything that can change a past day bumps the store's
+        // Epoch (the game cache relies on the same rule), and that or a new day clears it. Never changed once built.
+        sealed class SummaryPart
+        {
+            public readonly Dictionary<string, Bucket> Buckets = new Dictionary<string, Bucket>(StringComparer.Ordinal);
+            public readonly Dictionary<string, double> Totals = new Dictionary<string, double>();
+        }
+        readonly object _sumLock = new object();
+        readonly Dictionary<string, SummaryPart> _sumCache = new Dictionary<string, SummaryPart>(StringComparer.Ordinal);
+        int _sumEpoch = int.MinValue;
+        string _sumToday;
+
+        /// <summary>How many summaries reused a cached past part (for tests).</summary>
+        public int SummaryCacheHits { get; private set; }
+
+        SummaryPart SummaryPast(string start, string end, string kind, bool byCategory, string onlyCategory,
+                                Action<List<UsageRow>, Func<string, Bucket>, Dictionary<string, double>> add)
+        {
+            lock (_sumLock)
+            {
+                int epoch = _store.Epoch;   // read before the rows: a change made while building moves it, so the next call rebuilds
+                string today = Fmt.Iso(_today());
+                if (epoch != _sumEpoch || today != _sumToday) { _sumCache.Clear(); _sumEpoch = epoch; _sumToday = today; }
+                string key = start + "|" + end + "|" + kind + "|" + (byCategory ? "c" : "a") + "|" + (onlyCategory ?? "") + "|" + DayStartHour;
+                SummaryPart part;
+                if (_sumCache.TryGetValue(key, out part)) { SummaryCacheHits++; return part; }
+                part = new SummaryPart();
+                add(_store.Rows(start, end), k =>
+                {
+                    Bucket b;
+                    if (!part.Buckets.TryGetValue(k, out b)) { b = new Bucket { Key = k }; part.Buckets[k] = b; }
+                    return b;
+                }, part.Totals);
+                string writing = _store.WriteDay;   // still being written without Epoch bumps: don't keep a part that covers it
+                if (writing != null && string.CompareOrdinal(writing, start) >= 0 && string.CompareOrdinal(writing, end) <= 0) return part;
+                if (_sumCache.Count >= 16) _sumCache.Clear();   // a handful of views at most: keep it small
+                _sumCache[key] = part;
+                return part;
+            }
         }
 
         static DateTime Max(DateTime a, DateTime b) { return a > b ? a : b; }

@@ -119,6 +119,10 @@ namespace TimeTracker
         /// category and ignore changes, a reload, the day rolling over. Lets callers cache work on past days.</summary>
         public int Epoch { get { lock (_lock) { return _epoch; } } }
 
+        /// <summary>The day the last usage, timeline or stat write went to: writes to it don't bump Epoch, so a cache of
+        /// past days must not cover it (normally it's today; just after the day rolls over it can still be yesterday).</summary>
+        public string WriteDay { get { lock (_lock) { return _writeDay; } } }
+
         void Touch(string day) { if (day != _writeDay) { _writeDay = day; BumpFrom(day); } }
 
         // epoch -> the earliest day that bump can reach, for the bumps that know it (a day written, a focus session);

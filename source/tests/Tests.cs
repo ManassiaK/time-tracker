@@ -81,6 +81,7 @@ static partial class T
         TestStressFixes();
         TestOtherVersions();
         TestSampleFiles();
+        TestSummaryCache();
         TestGame();
         TestBadges();
         TestBadges2();
@@ -1412,5 +1413,78 @@ static partial class T
         try { svc.GetGame(); svc.GetSummary("2026-11-01", "2026-12-03", false); }
         catch (Exception ex) { err = ex.GetType().Name + ": " + ex.Message; }
         Check(err == null, "samples: the game and a summary run on them " + err);
+    }
+
+    // ------------------------------------------------------------------ the cached past part of long summaries
+    static string SummaryPrint(Summary s)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.Append(s.Start).Append('|').Append(s.End).Append('|').Append(s.Kind).Append('|').Append(s.Total.ToString("0.###", Fmt.Inv))
+          .Append('|').Append(s.Days).Append('\n');
+        foreach (AppTotal a in s.Apps) sb.Append(a.Exe).Append('=').Append(a.Seconds.ToString("0.###", Fmt.Inv)).Append(' ');
+        sb.Append('\n');
+        foreach (Bucket b in s.Buckets)
+        {
+            sb.Append(b.Key).Append(':').Append(b.Total.ToString("0.###", Fmt.Inv));
+            var keys = new List<string>(b.Apps.Keys);
+            keys.Sort(StringComparer.Ordinal);
+            foreach (string k in keys) sb.Append(' ').Append(k).Append('=').Append(b.Apps[k].ToString("0.###", Fmt.Inv));
+            sb.Append('\n');
+        }
+        return sb.ToString();
+    }
+
+    static void TestSummaryCache()
+    {
+        var st = new UsageStore(NewDir());
+        DateTime today = new DateTime(2026, 12, 3);
+        Func<DateTime> now = () => today;
+        var svc = new Service(st, MakeTracker(st), () => now());
+        var rnd = new Random(7);
+        string[] exes = { "code.exe", "chrome.exe", "game.exe", "discord.exe" };
+        for (int d = 400; d >= 1; d--)
+            for (int i = 0; i < 4; i++)
+                st.AddUsage(Fmt.Iso(today.AddDays(-d)), rnd.Next(24), exes[rnd.Next(exes.Length)], "t" + rnd.Next(3), i == 3 ? "Work" : "", 60 + rnd.Next(3000));
+        st.SetCategory("game.exe", "Games");
+        st.AddUsage(Fmt.Iso(today), 10, "code.exe", "", 600);   // the last write goes to today, as while tracking
+
+        // every view a long range can show, compared with a service that has nothing cached
+        Action<string> same = what =>
+        {
+            var fresh = new Service(st, MakeTracker(st), () => now());
+            string t = Fmt.Iso(now()), m = Fmt.Iso(now().AddDays(-29)), y = Fmt.Iso(now().AddDays(-200));
+            Eq(SummaryPrint(fresh.GetSummary(null, t, false)), SummaryPrint(svc.GetSummary(null, t, false)), "summary cache, all time apps: " + what);
+            Eq(SummaryPrint(fresh.GetSummary(null, t, true)), SummaryPrint(svc.GetSummary(null, t, true)), "summary cache, all time categories: " + what);
+            Eq(SummaryPrint(fresh.GetSummary(null, t, false, "cat:Work")), SummaryPrint(svc.GetSummary(null, t, false, "cat:Work")), "summary cache, one category: " + what);
+            Eq(SummaryPrint(fresh.GetSummary(m, t, false)), SummaryPrint(svc.GetSummary(m, t, false)), "summary cache, 30 days: " + what);
+            Eq(SummaryPrint(fresh.GetSummary(y, m, true)), SummaryPrint(svc.GetSummary(y, m, true)), "summary cache, a past range: " + what);
+        };
+        same("first look");
+        int hits = svc.SummaryCacheHits;
+        same("second look");
+        Check(svc.SummaryCacheHits >= hits + 5, "summary cache: the second look reuses the past part (" + (svc.SummaryCacheHits - hits) + " hits)");
+
+        st.AddUsage(Fmt.Iso(today), 11, "chrome.exe", "", 900);
+        hits = svc.SummaryCacheHits;
+        same("more time today");
+        Check(svc.SummaryCacheHits >= hits + 5, "summary cache: time added today doesn't rebuild the past");
+
+        st.SetDayTotal("code.exe", Fmt.Iso(today.AddDays(-100)), 7200);
+        same("a past day edited");
+        st.SetCategory("discord.exe", "Work");
+        same("an app's category changed");
+        st.SetRules(new List<TitleRule> { new TitleRule { Contains = "t1", Exe = "chrome.exe", Category = "Games" } });
+        same("title rules changed");
+        st.DeleteUsage("game.exe", Fmt.Iso(today.AddDays(-50)));
+        same("a day of an app deleted");
+        st.SetIgnored("discord.exe", true);
+        same("an app ignored");
+
+        today = today.AddDays(1);
+        same("the day rolled over");
+        st.AddUsage(Fmt.Iso(today.AddDays(-1)), 23, "code.exe", "", 300);   // still writing yesterday, just after the rollover
+        same("writing yesterday after the rollover");
+        st.AddUsage(Fmt.Iso(today.AddDays(-1)), 23, "code.exe", "", 300);   // again: no Epoch bump this time
+        same("writing yesterday again");
     }
 }

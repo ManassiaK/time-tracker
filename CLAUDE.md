@@ -95,7 +95,8 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
   midnight, can pass 24h); `stats-YYYY-MM.tsv` (keys joined by `\u001f`, `UsageStore.Sep`: `site␟exe␟name`, `in.*`, `tf␟...`).
 - Also `apps.tsv`, `limits.tsv` (exe or `cat:Name`), `rules.tsv`, `focus.tsv`, `milestones.tsv`, `settings.ini`, `backups\`
   (plus an optional copy in `backup_copy`: `CopyBackupOut` never creates that folder and never throws).
-- Changing a past day must `_merged.Remove(day)` **and** bump `_epoch` (or write through `Touch(day)`), or the game goes stale.
+- Changing a past day must `_merged.Remove(day)` **and** bump `_epoch` (or write through `Touch(day)`), or the game and
+  the cached past part of long summaries (`Service.SummaryPast`, checked by `TestSummaryCache`) go stale.
 - A new setting needs 4 changes plus its key in `KnownSettings`: the `add-setting` skill.
 - Other versions: settings.ini keys this build doesn't know are kept and written back. `data_version`
   (`UsageStore.DataVersion`, now 1) goes up only when a file format changes in a way older builds would misread: data with a
@@ -110,8 +111,8 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
   `TestScale` reruns at 90% and 200%. A new dialog goes in the `makers` list in `TestMainFormAndDialogs`. Tests only read
   state: never write to the registry or start the hooks.
 - `TestDocs` checks the README copy, the badge counts in the README and `docs/GAME.md`, and that every `src` file is in a file map.
-- Stress: `tests\stress\stress.bat [volume [years] | conc | edges | long | all]`. All-time `RefreshAll` stays under ~100 ms on
-  3 years of data; slow work (backups) goes on a worker thread, never the UI thread.
+- Stress: `tests\stress\stress.bat [volume [years] | conc | edges | long | all]`. All-time `RefreshAll` stays under ~20 ms on
+  3 years of data (~40 ms at 10; the past part of the summary is cached); slow work (backups) goes on a worker thread, never the UI thread.
 - Not covered: real clicks and hover, MessageBoxes, the tray, `Program.Main`, live resize. Ask the user to try these by hand.
 
 ## Conventions

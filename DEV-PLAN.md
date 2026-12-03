@@ -85,8 +85,10 @@ Result:
   - Full game replay: 526 ms (the guess was 650). Monthly snapshots: ~6 MB.
   - Loading: 2.1 s at start. Memory: ~370 MB for the data, ~400 MB in all.
   - Today / 7 / 30 days refresh: 4–7 ms.
-  - **All time, Apps: 213 ms every 2 s** while that view is open: `GetSummary` re-adds every row each time. This, not
-    the replay, is the cost to fix before data gets that big. The fix: cache all-time totals for past days, the way `_merged` does.
+  - All time, Apps: was 213 ms every 2 s, because `GetSummary` re-added every row each time. **Fixed the same day:**
+    the past part of a summary is cached until the store's Epoch moves (`Service.SummaryPast`). Now 40 ms at 10 years
+    (13.7 ms at 3), with All time Categories at 2.2 ms; a cached summary itself takes under 1 ms. Most of the 40 ms left
+    is `DetailsByApp` (the browser and editor rows, 28 ms): the next thing to cache if it ever matters.
   - The replay's worker thread was left alone: half a second, once, after a category or rule change, isn't worth the
     threading risk.
 
