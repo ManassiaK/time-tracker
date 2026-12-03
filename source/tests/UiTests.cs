@@ -388,6 +388,15 @@ static class UiTests
             // shift every row below it up (the list shrank to two rows and the footer floated mid-window in All time)
             NoThrow(() =>
             {
+                Action<string> rows = what => { string p = form.RootLayoutProblem(); Check(p == null, "every row of the window keeps its control (" + what + "): " + p); };
+                foreach (string range in new[] { "today", "7", "30", "all" })
+                    foreach (bool cats in new[] { false, true })
+                        foreach (bool folded in new[] { false, true })
+                        {
+                            form.PickRange(range); form.SetGrouping(cats); form.SetChartFolded(folded); Application.DoEvents();
+                            rows(range + (cats ? ", categories" : ", apps") + (folded ? ", chart folded" : ""));
+                        }
+                form.SetGrouping(false); form.SetChartFolded(false);
                 form.PickRange("today"); Application.DoEvents();
                 int bottom = form.ListControl.Bottom, height = form.ListControl.Height;
                 foreach (string range in new[] { "7", "all" })

@@ -184,6 +184,36 @@ static partial class T
                 Check(found, "docs: " + name + " is in the file map of CLAUDE.md or docs/GAME.md");
             }
         }
+        // UI rule (CLAUDE.md): a control placed directly in the main window's _root is never hidden, or every row below it
+        // shifts up. The UI tests check the states they visit (RootLayoutProblem); this catches code paths they don't reach.
+        string mainForm = Path.Combine(src, "MainForm.cs");
+        if (File.Exists(mainForm))
+        {
+            var children = new List<string>();
+            foreach (System.Text.RegularExpressions.Match t in System.Text.RegularExpressions.Regex.Matches(
+                         File.ReadAllText(mainForm), @"\broot\.Controls\.Add\((_?\w+)\)"))
+                children.Add(t.Groups[1].Value);
+            Check(children.Contains("_list") && children.Contains("_timeline"), "code: the main window's rows are found in MainForm.cs");
+            var hidden = new List<string>();
+            foreach (string path in Directory.GetFiles(src, "*.cs"))
+            {
+                string file = Path.GetFileName(path);
+                string[] lines = File.ReadAllLines(path);
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string code = lines[i];
+                    int comment = code.IndexOf("//", StringComparison.Ordinal);
+                    if (comment >= 0) code = code.Substring(0, comment);
+                    foreach (string c in children)
+                    {
+                        if (!c.StartsWith("_") && file != "MainForm.cs") continue;   // a local of Build: only there
+                        if (System.Text.RegularExpressions.Regex.IsMatch(code, @"(?<![\w.])" + c + @"\.Visible\s*=(?!=)"))
+                            hidden.Add(file + ":" + (i + 1) + " " + c);
+                    }
+                }
+            }
+            Check(hidden.Count == 0, "code: no control placed directly in the main window's _root is hidden (size its row to 0 instead): " + string.Join(", ", hidden.ToArray()));
+        }
     }
 
     static void TestGameResume()

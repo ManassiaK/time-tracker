@@ -109,6 +109,22 @@ namespace TimeTracker
         AppList _list;
         public AppList ListControl { get { return _list; } }   // for tests
         public string StatusText { get { return _status.Text; } }   // for tests
+
+        /// <summary>For tests: null when every row of _root holds its own visible control, else what's wrong. A hidden
+        /// control gives up its cell in _root and every row below shifts up one (size its row to 0 instead).</summary>
+        public string RootLayoutProblem()
+        {
+            if (_root.Controls.Count != _root.RowStyles.Count) return _root.Controls.Count + " controls in " + _root.RowStyles.Count + " rows";
+            for (int i = 0; i < _root.Controls.Count; i++)
+            {
+                Control c = _root.Controls[i];
+                string name = c.GetType().Name + (c.Text.Length > 0 && c.Text.Length < 30 ? " '" + c.Text + "'" : "");
+                if (!c.Visible) return name + " in row " + i + " is hidden: size its row to 0 instead";
+                int row = _root.GetPositionFromControl(c).Row;
+                if (row != i) return name + " sits in row " + row + ", not " + i;
+            }
+            return null;
+        }
         Toggle _pause;
         ContextMenuStrip _menu, _insights, _tools;
         public ContextMenuStrip InsightsMenu { get { return _insights; } }   // for tests
