@@ -11,6 +11,8 @@ HOW TO USE
      The window remembers its size, position, range and Apps/Categories choice between runs.
   3. Settings (button in the window): pause-when-away minutes, track window titles, start with Windows,
      window size (90-200%, default 120%; the window redraws at the new size straight away).
+     The version (e.g. 2026.12.3, the date of the release) is at the bottom of Settings; CHANGELOG.md lists
+     what changed in each one.
 
 REQUIREMENTS
   Windows 10 or 11 (the .NET Framework 4.x that comes with Windows is all it uses).
@@ -55,7 +57,7 @@ VIEWS
     time), red when it is not, and grey for everything else (games included: playing isn't bad news).
   - Each category has its own colour everywhere: Work blue, Games orange, Browsing green, ...
 
-MORE FEATURES (v1.3)  - at the bottom of the window: Insights ▾ and Tools ▾ menus, Settings, Quit
+MORE FEATURES  - at the bottom of the window: Insights ▾ and Tools ▾ menus, Settings, Quit
   Tools > Focus     A Pomodoro-style focus session (15-90 min). Switching to an app in a category you
                     marked as distracting gives a gentle notification; at the end you get a summary.
   Insights > Games  Every game (apps in the Games category): total, play sessions, first/last played,
@@ -115,7 +117,7 @@ LEVELS, QUESTS, STREAKS AND BADGES
                     to; click a section heading to fold it, hover a card for details. Badges your history
                     already earned unlock quietly; new ones get a notification (several at once are
                     grouped into one). Badges about window titles (a 404 page, a new tab, a frozen window...)
-                    need "Track websites" on and count only from the December 2026 update on.
+                    need "Track websites" on and count only from version 2026.12.3 on.
   Player card       In Progress: level, a title from your habits (e.g. "Seasoned Code Wizard"), hours,
                     top app and your best badges. "Save card as image" makes a PNG.
   Celebrations      A burst of confetti on a level-up or a new badge, with a card naming what you earned.

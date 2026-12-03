@@ -1,0 +1,21 @@
+# Changelog
+
+Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
+of Settings. Newest first.
+
+## 2026.12.3
+
+The first date-numbered version. Earlier builds were numbered informally (the README spoke of v1.3) and their
+history wasn't kept.
+
+- Badges: rounds 3 and 4 of new badges, now 822 badges in 269 families (42 secret). What was built, dropped or changed
+  is in `BADGE-IDEAS.md`.
+- Badge tiers: every tiered badge got a new tier just below its old top and a new, harder top (about two years of regular
+  use). The full table is in `badge-tier-changes.md`.
+- Badges about window titles (a 404 page, a new tab, a frozen window...) need "Track websites" on and count from this
+  version on.
+- Progress: the badge grid scrolls itself, so every section can be reached at large window sizes (at 200% the cards
+  were taller than Windows allows a window to be, and the last sections were cut off).
+- Progress remembers its size. Earned medals have a stronger glow.
+- App list: all-time milestones (a ring and "42h / 50h") next to each app.
+- Tests: checks that need a bigger screen are skipped, not failed, so `test.bat` passes on any monitor.

@@ -4,6 +4,9 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyTitle("Time Tracker")]
 [assembly: AssemblyProduct("Time Tracker")]
 [assembly: AssemblyDescription("Tracks how long each program is in the foreground.")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+// The version is the date of the change: year.month.day (a second release that day adds .2, .3...).
+// Bump all three lines together and add an entry to CHANGELOG.md.
+[assembly: AssemblyVersion("2026.12.3.0")]
+[assembly: AssemblyFileVersion("2026.12.3.0")]
+[assembly: AssemblyInformationalVersion("2026.12.3")]
 [assembly: ComVisible(false)]

@@ -15,6 +15,9 @@ A native Windows time tracker: .NET Framework 4.x WinForms in a single exe with 
   what changed and why. Never commit half-done work or failing tests, and never add a remote or push unless asked.
   Build output (`build\`, `dist\`, `*.exe`, `*.dll`) is ignored; `.gitattributes` has `* -text` so files stay byte for byte
   (this machine's git has `core.autocrlf=true`, and the files mix LF, CRLF and BOMs). `git diff` is the quick way to see what changed.
+- Versions are dates (`2026.12.3`; a second release that day adds `.2`), set in the three version lines of `AssemblyInfo.cs`
+  and read with `Release.Version` (Model.cs; shown at the bottom of Settings). When a build goes to the user, bump them and add
+  an entry to `CHANGELOG.md` (top level, newest first, in plain words).
 - The shipped build is `TimeTracker.exe` at the top level. `build.bat` writes `source\dist\TimeTracker.exe`.
   After a build, tell the user to quit the app from the tray and copy that exe over the top-level one.
 
@@ -26,7 +29,7 @@ A native Windows time tracker: .NET Framework 4.x WinForms in a single exe with 
 .\build.bat
 ```
 - `test.bat` builds `build\core.dll` + `tests.exe` and `app.dll` + `uitests.exe`, runs both, and exits 0 only if both pass
-  (currently `ALL 747 CHECKS PASSED` and `ALL 919 UI CHECKS PASSED`; on a screen too small for a test window, such checks print `SKIP:` and count as skipped, not failed: use `Skip(what, why)` for that, never to hide a real failure). `build.bat` doesn't run the tests. Delete `build\` afterwards.
+  (currently `ALL 747 CHECKS PASSED` and `ALL 924 UI CHECKS PASSED`; on a screen too small for a test window, such checks print `SKIP:` and count as skipped, not failed: use `Skip(what, why)` for that, never to hide a real failure). `build.bat` doesn't run the tests. Delete `build\` afterwards.
 - From a tool shell, call it by full path from **PowerShell**: `& "<path>\source\test.bat"` (`cmd //c` from Git Bash fails).
   Expected warnings: CS0108 in `Dialogs3.cs` only. A new CS0108 usually means a method named like a `Control` member
   (`Paint`, `Layout`, `Select`...): rename it (e.g. `PaintRows`) instead of using `new`.

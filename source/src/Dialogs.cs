@@ -355,6 +355,8 @@ namespace TimeTracker
     {
         TextBox _idle;
         Toggle _titles, _auto;
+        /// <summary>"Time Tracker 2026.12.3" at the bottom.</summary>
+        public Label VersionLabel { get; private set; }
         int _idleSaved;
 
         public SettingsDialog(MainForm app) : base(app, "Settings")
@@ -497,6 +499,10 @@ namespace TimeTracker
             close.Margin = new Padding(0);
             bottom.Controls.Add(bl, 0, 0); bottom.Controls.Add(close, 1, 0);
             g.Controls.Add(bottom, 0, row); g.SetColumnSpan(bottom, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+
+            VersionLabel = UI.MakeLabel("Time Tracker " + Release.Version, Theme.Small, Theme.Muted);
+            VersionLabel.Margin = new Padding(0, Theme.Px(10), 0, 0);
+            g.Controls.Add(VersionLabel, 0, row); g.SetColumnSpan(VersionLabel, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
 
             g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));   // absorbs spare height
             Controls.Add(g);

@@ -362,6 +362,20 @@ namespace TimeTracker
         }
     }
 
+    public static class Release
+    {
+        /// <summary>The version from AssemblyInfo.cs ("2026.12.3"); "" in a build without it (core.dll in the tests).</summary>
+        public static string Version
+        {
+            get
+            {
+                var a = (System.Reflection.AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
+                    typeof(Release).Assembly, typeof(System.Reflection.AssemblyInformationalVersionAttribute));
+                return a != null ? a.InformationalVersion : "";
+            }
+        }
+    }
+
     public static class Fmt
     {
         public static readonly CultureInfo Inv = CultureInfo.InvariantCulture;

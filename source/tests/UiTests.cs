@@ -594,6 +594,11 @@ static class UiTests
                     Check(Math.Abs(want - pd.ClientSize.Width) <= 3, "Progress reopens at the saved width (want " + want + ", got " + pd.ClientSize.Width + ")");
                     Check(Math.Abs(Math.Max(defaultSize.Height, Theme.Px(saved.Height)) - pd.ClientSize.Height) <= 3, "and the saved height");
                 }
+                using (var sd = new SettingsDialog(form))
+                {
+                    Check(System.Text.RegularExpressions.Regex.IsMatch(Release.Version, @"^20\d\d\.\d{1,2}\.\d{1,2}(\.\d+)?$"), "the version is a date (" + Release.Version + ")");
+                    Eq("Time Tracker " + Release.Version, sd.VersionLabel.Text, "Settings shows the version");
+                }
                 form.Svc.SetProgressSize("1,1");
                 using (var pd = new ProgressDialog(form))
                     Eq(defaultSize, pd.ClientSize, "a nonsense saved size falls back to the default");
