@@ -133,3 +133,59 @@ Result:
 
 Phases 1 and 4.1–4.3 matter most. Phase 2 is the largest token saving for big changes. Phase 3 should follow
 Phase 2, so the file map is written once.
+
+## Phase 5: improvements the cleanup made possible (planned 2026-12-03)
+
+Done before it: picture comparison in `test.bat` (`tools\look.cs`) and two checks for the `_root` rule. Order: 6, then 3,
+then 8. Smallest and most contained first; 3 is the biggest. Each step gets its own commit, with tests and pictures passing.
+
+### Step 6: the game's full replay on a worker thread
+- Today a change that reaches every day (a category, a rule, a setting in the cache key) replays all history on the UI
+  thread: ~190 ms at 3 years, ~530 ms at 10, and the window stops for that long.
+- Change: `Service.ReplayInBackground` (off by default, so tests and tools stay synchronous; `Program` turns it on).
+  When a full replay is needed and a previous result exists, `GetGame` starts a worker and returns the previous result
+  with today applied on top. The worker builds a new run and new monthly marks in local variables and swaps them in under
+  `_gameLock`, with the epoch it started from. A change made in the meantime is then resumed as usual. The 2-second poll
+  shows the new state. The first replay at start stays synchronous: there is nothing to show before it.
+- Safe because the store is locked and the kind caches are locked. While the worker runs, `Resume` is skipped, so the
+  marks have one writer only.
+- Tests: a background replay ends equal to a synchronous one (`GameFingerprint`). A change during the replay is still
+  picked up. `GetGame` returns in a few ms while a replay runs.
+  Stress: time a category change at 10 years.
+
+### Step 3: Trends (Insights > Trends)
+- Core, `CoreTrends.cs`: `Service.GetTrends(months)` gives, per month, the **average per day** (fair to the current
+  partial month and to the first month of history), for categories and apps.
+  - For each series: values per month, the last 3 months vs the 3 before, and this month vs the same month last year.
+  - Highlights: up to 4 plain sentences, such as "Excel: 49m a day, down 30% from Jun–Aug". Only for time that matters
+    (≥ 15 min a day), and coloured by `Categories.Tone`, as the rest of the app does.
+  - Completed months are cached until the store's epoch moves; only the current month is recounted.
+- Dialog (`DialogsTrends.cs`, in the Insights menu):
+  - a stacked monthly chart, in the fixed category colours;
+  - the highlights;
+  - a list with a 12-month sparkline per row, the average a day, the 3-month change, and the change vs last year;
+  - an Apps / Categories switch, and 12 months / 2 years / all.
+- Tests: core numbers on fixed data, including partial months, no history last year, ignored apps and rule
+  categories. Also the dialog in `TestMainFormAndDialogs`, `HasColour` checks, `dlg-trends` in `shots`, the pictures
+  in light and dark at 90%/200%, and stress timing at 10 years.
+- `shots`' fake data gets about 14 months of history, so the dialog has something to show. That changes some reference
+  pictures (All time, calendar, records): review them, then accept.
+
+### Step 8: game balance, checked with `tools.bat sim` before anything ships
+The sim (Regular ~8 h/day, Heavy, Light, 5 years) found two things:
+- **The level rewards run out after about 9 months.** The last reward is at level 100, and a Regular user reaches it at
+  ~0.75 years (level ~115 after 1 year, 258 after 5). Lowering levels would take back what people have, so instead the
+  reward table is extended past 100. Mostly titles and colours, a few frames and confetti styles, spaced so the track
+  lasts about 2 years for a Regular user (about level 250). It all stays in Progress: no new notifications or
+  main-window controls, and no orange or green colours.
+- **Badge tops that come within a year**, against the user's rule (the tier below the top in ~1 year, the top in ~2):
+  Personal Best, Badge Hunter, XP Olympian and Sysadmin. Each gets a new top tier appended at the end. Appending never
+  shifts badge ids and never takes back an earned badge.
+  - Left alone, by the existing exemptions: Big Day (a day only has so many hours), Twelve Months, Deep Diver, Better
+    Than Yesterday, Upward Trend, Quest Tourist (capped by nature).
+  - Also left alone: families whose tier below the top comes early but whose top is on pace. Fixing those would mean
+    raising a number added on 2026-12-03, which could take back a badge already earned. An early badge does no harm.
+  - Also left alone: the "slow" app families (Spreadsheet Sage, Wordsmith, Couch Critic...). They depend on how much
+    someone uses that one app, which the personas only guess.
+- Checks: the sim before and after, the counts in README and `docs/GAME.md` (`TestDocs`), a drawing for every new reward
+  key (UI test), and the pictures of Progress and Rewards.
