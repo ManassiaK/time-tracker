@@ -76,8 +76,8 @@ namespace TimeTracker
             }
 
             // theme and size come after the store: the size is a saved setting
-            string forced = Environment.GetEnvironmentVariable("TIMETRACKER_THEME");   // "dark" / "light": for screenshots and testing
-            Theme.Init(forced == "dark" ? true : forced == "light" ? false : Theme.WindowsDark(), store.GetSettings().UiScale);
+            _forcedTheme = Environment.GetEnvironmentVariable("TIMETRACKER_THEME");   // "dark" / "light": for screenshots and testing
+            Theme.Init(WantDark(), store.GetSettings().UiScale);
 
             _tracker = new Tracker(store, WinPlatform.SampleForeground, WinPlatform.Describe, 1.0);
             var svc = new Service(store, _tracker, delegate { return Tracker.LogicalDay(DateTime.Now, store.GetSettings().DayStartHour); });
@@ -121,6 +121,12 @@ namespace TimeTracker
 
             SystemEvents.SessionEnding += delegate { try { _tracker.Flush(); } catch { } };
             SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == PowerModes.Suspend) { try { _tracker.Flush(); } catch { } } };   // save before sleep
+            // Windows switched between light and dark: follow it with a new window, as a size change does
+            SystemEvents.UserPreferenceChanged += (s, e) =>
+            {
+                if (e.Category != UserPreferenceCategory.General || _forcedTheme == "dark" || _forcedTheme == "light") return;
+                try { if (_form != null && _form.IsHandleCreated) _form.BeginInvoke(new Action(() => RebuildWindow(false))); } catch { }
+            };
 
             var _ = _form.Handle;   // create the window handle so other threads can marshal to it
             if (!minimized) _form.Show();
@@ -145,19 +151,30 @@ namespace TimeTracker
         static void OnSizeSettingChanged()
         {
             if (_quitting || _form == null || _svc.Store.GetSettings().UiScale == Theme.ScalePercent) return;
-            try { _form.BeginInvoke(new Action(RebuildWindow)); } catch (Exception ex) { Log.Error("resize failed", ex); }
+            try { _form.BeginInvoke(new Action(() => RebuildWindow(true))); } catch (Exception ex) { Log.Error("resize failed", ex); }
         }
 
-        static void RebuildWindow()
+        static string _forcedTheme;
+
+        /// <summary>Dark or light: TIMETRACKER_THEME when set, else what Windows uses for apps.</summary>
+        static bool WantDark()
+        {
+            return _forcedTheme == "dark" ? true : _forcedTheme == "light" ? false : Theme.WindowsDark();
+        }
+
+        /// <summary>A new window when the size setting or the Windows theme changed (fromSettings: reopen Settings after).</summary>
+        static void RebuildWindow(bool fromSettings)
         {
             int scale = _svc.Store.GetSettings().UiScale;
-            if (_quitting || scale == Theme.ScalePercent) return;
+            bool dark = WantDark();
+            if (_quitting || _form == null || (scale == Theme.ScalePercent && dark == Theme.Dark)) return;
             MainForm old = _form;
             bool visible = old.Visible, maximized = old.WindowState == FormWindowState.Maximized;
             Rectangle was = old.Bounds;
             try
             {
-                Theme.Init(Theme.Dark, scale);
+                if (_glance != null) _glance.Close();   // painted in the old colours
+                Theme.Init(dark, scale);
                 MainForm f = NewForm();
                 var _ = f.Handle;
                 // keep the window's centre where it was
@@ -172,8 +189,8 @@ namespace TimeTracker
                 old.AllowClose = true;
                 old.Close();
                 old.Dispose();
-                if (visible) { f.Show(); f.OpenSettings(); }   // back where the change was made
-                Log.Info("window size " + scale + "%");
+                if (visible) { f.Show(); if (fromSettings) f.OpenSettings(); }   // back where the change was made
+                Log.Info("window rebuilt: size " + scale + "%, " + (dark ? "dark" : "light"));
             }
             catch (Exception ex) { Log.Error("rebuild window failed", ex); }
         }
