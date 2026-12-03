@@ -3,6 +3,16 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.3.7
+
+- Pause for a while: Pause tracking (the switch at the top right, or the tray menu) now asks for how long:
+  15 minutes, 1 hour, until tomorrow or until you resume. A timed pause ends by itself, even across a restart,
+  and the header says until when ("Paused until 3:40 PM").
+- Keyboard shortcuts in the main window: 1 / 2 / 3 / 4 pick Today, 7 days, 30 days, All time; Left / Right go a
+  day back or on; C switches Apps / Categories; Ctrl+F opens Search; Ctrl+, opens Settings.
+- Light and dark: the window now follows Windows when it switches, without a restart.
+- Tools > Open data folder: your data files (and the log) in Explorer, for a backup by hand or a bug report.
+
 ## 2026.12.3.6
 
 - Insights > Breaks (new): today's breaks with their times, how long you were away, your longest stretch without a
