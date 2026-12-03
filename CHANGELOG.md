@@ -3,6 +3,20 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.3.5
+
+- Insights > Trends (new): your history month by month, as time a day. A stacked chart by category, a few plain
+  notes on what changed ("Work: 1h 00m a day lately, down 50% from 2h 00m"), and a list of categories or apps with
+  a small 12-month chart, the change over the last 3 months and the change from a year ago. Shows 12 months,
+  2 years or all of it.
+- No more freezes after changing a category, a rule or a game setting: the game recounts your history in the
+  background, and the window keeps working and updates a moment later.
+- Progress: level rewards no longer stop at level 100. Seven more run up to level 170 (about two years of regular
+  use): the Archivist and Chronarch titles, the Sapphire and Nebula colours, the Master and Legend card frames, and
+  a Snowfall confetti.
+- Badges: Badge Hunter has a new top tier at 500 badges, and a new badge, Couturier, is earned at level 170 for
+  unlocking every colour and frame. Wardrobe still unlocks at level 100. 824 badges in all.
+
 ## 2026.12.3.4
 
 - Main window: in 7 days, 30 days and All time the layout no longer falls apart. The app list had shrunk to about
