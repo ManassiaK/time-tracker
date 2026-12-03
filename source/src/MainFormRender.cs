@@ -243,7 +243,7 @@ namespace TimeTracker
             Summary d = _data;
             DateTime today = _svc.Today;
             _hero.Caption = DayMode ? (_day == today ? "Today" : Fmt.DayLabel(_day, _day.Year != today.Year))
-                          : _mode == "7" ? "Last 7 days" : _mode == "30" ? "Last 30 days" : "All time";
+                          : Period.Find(_mode).Caption;
             _hero.Total = Fmt.Dur(d.Total);
 
             // the split bar is always by category

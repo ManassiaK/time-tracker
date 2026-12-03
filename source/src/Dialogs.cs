@@ -394,6 +394,64 @@ namespace TimeTracker
         }
     }
 
+    /// <summary>
+    /// The shape of the small Insights lists: a note, an optional Today / 7 days / 30 days / All time switch, a list (or a
+    /// line saying there's nothing yet) and Close. A subclass passes its columns and fills the list in <see cref="Fill"/>;
+    /// it calls <see cref="Pick"/> and Place at the end of its constructor.
+    /// </summary>
+    public abstract class ListDialog : DialogBase
+    {
+        readonly Segmented _range;   // null: no period switch
+        readonly SimpleList _list;
+        readonly Label _empty;
+
+        public SimpleList List { get { return _list; } }
+        public string EmptyText { get { return _empty.Visible ? _empty.Text : ""; } }
+
+        protected ListDialog(MainForm app, string title, string note, bool periods, string[] columns, int[] widths, string emptyText)
+            : base(app, title)
+        {
+            var g = Grid(1);
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            g.Controls.Add(DialogUi.Note(note, Theme.Px(560)), 0, 0);
+            if (periods)
+            {
+                _range = new Segmented(Period.Labels()) { Margin = new Padding(0, Theme.Px(10), 0, 0) };
+                _range.Picked += delegate { Refill(); };
+            }
+            g.Controls.Add(_range != null ? (Control)_range : new Label { AutoSize = true, Margin = new Padding(0) }, 0, 1);   // keeps the rows in place
+            _empty = UI.MakeLabel(emptyText, Theme.Base, Theme.Muted);
+            _empty.Margin = new Padding(0, Theme.Px(10), 0, 0);
+            g.Controls.Add(_empty, 0, 2);
+            _list = new SimpleList(columns, widths) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            g.Controls.Add(_list, 0, 3);
+            g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 4);
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Controls.Add(g);
+        }
+
+        /// <summary>Show the period at this index of <see cref="Period.All"/> (ignored without a switch).</summary>
+        public void Pick(int range)
+        {
+            if (_range != null) _range.Selected = Math.Max(0, Math.Min(range, Period.All.Length - 1));
+            Refill();
+        }
+
+        void Refill() { Fill(_range == null ? null : Period.All[Math.Max(0, _range.Selected)]); }
+
+        /// <summary>Fill the list for this period (null without a switch), through <see cref="SetRows"/>.</summary>
+        protected abstract void Fill(Period period);
+
+        /// <summary>The rows (keys: one per row, or null); none shows the empty line instead.</summary>
+        protected void SetRows(List<string[]> rows, List<string> keys)
+        {
+            _list.SetRows(rows, keys);
+            _empty.Visible = rows.Count == 0;
+        }
+    }
+
     /// <summary>Today / 7 days / 30 days / All time buttons for the stats windows.</summary>
     sealed class RangePicker : FlowLayoutPanel
     {
@@ -406,10 +464,10 @@ namespace TimeTracker
         {
             _svc = svc; Mode = initial;
             AutoSize = true; WrapContents = false; Margin = new Padding(0, 0, 0, Theme.Px(10));
-            foreach (var kv in new[] { new[] { "today", "Today" }, new[] { "7", "7 days" }, new[] { "30", "30 days" }, new[] { "all", "All time" } })
+            foreach (Period p in Period.All)
             {
-                string key = kv[0];
-                Button b = UI.MakeButton(kv[1], delegate { Mode = key; StyleButtons(); var h = Changed; if (h != null) h(); }, key == Mode);
+                string key = p.Key;
+                Button b = UI.MakeButton(p.Label, delegate { Mode = key; StyleButtons(); var h = Changed; if (h != null) h(); }, key == Mode);
                 _btns[key] = b;
                 Controls.Add(b);
             }
@@ -417,17 +475,8 @@ namespace TimeTracker
 
         void StyleButtons() { foreach (var kv in _btns) UI.Style(kv.Value, kv.Key == Mode); }
 
-        public string Start
-        {
-            get
-            {
-                if (Mode == "all") return null;
-                if (Mode == "today") return Fmt.Iso(_svc.Today);
-                return Fmt.Iso(_svc.Today.AddDays(-(int.Parse(Mode, Fmt.Inv) - 1)));
-            }
-        }
-
-        public string End { get { return Fmt.Iso(_svc.Today); } }
+        public string Start { get { return Period.Find(Mode).Start(_svc.Today); } }
+        public string End { get { return Period.Find(Mode).End(_svc.Today); } }
     }
 
     static class Ui3

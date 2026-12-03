@@ -226,7 +226,7 @@ namespace TimeTracker
             if (k == (Keys.Control | Keys.Oemcomma)) { OpenSettings(); return true; }
             Control f = FocusedControl();
             if (f is TextBoxBase || f is ComboBox || f is UpDownBase) return false;
-            if (k >= Keys.D1 && k <= Keys.D4) { PickRange(RangeKeys[k - Keys.D1]); return true; }
+            if (k >= Keys.D1 && k <= Keys.D4) { PickRange(Period.All[k - Keys.D1].Key); return true; }
             if (k == Keys.C) { SetGrouping(!_byCategory); return true; }
             if ((k == Keys.Left || k == Keys.Right) && DayMode && !(f is AppList) && !(f is Segmented))
             {

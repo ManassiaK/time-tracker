@@ -54,15 +54,7 @@ namespace TimeTracker
             BreakInfo b = App.Svc.GetBreaks(Days, now);
             Data = b;
             BreakDay t = b.Today;
-            if (t == null) _facts.Text = "Nothing tracked yet today.";
-            else
-            {
-                string s = t.Breaks.Count == 0 ? "No breaks yet today" :
-                           (t.Breaks.Count == 1 ? "1 break" : t.Breaks.Count + " breaks") + " today, " + Fmt.Dur(t.Away) + " away";
-                s += ". Longest stretch " + Fmt.Dur(t.LongestStretch);
-                if (b.SinceBreak >= 60) s += "; without a break now for " + Fmt.Dur(b.SinceBreak);
-                _facts.Text = s + ".";
-            }
+            _facts.Text = b.Facts();
             var rows = new List<string[]>();
             if (t != null) for (int i = t.Breaks.Count - 1; i >= 0; i--)
                 rows.Add(new[] { At(t.Breaks[i].Start) + " \u2013 " + At(t.Breaks[i].End), Fmt.Dur(t.Breaks[i].Length) });
@@ -76,49 +68,24 @@ namespace TimeTracker
     }
 
     // ===================================================================== Insights > Other screens
-    public sealed class ScreensDialog : DialogBase
+    public sealed class ScreensDialog : ListDialog
     {
-        static readonly int[] RangeDays = { 1, 7, 30, 0 };   // 0 = all time
-        readonly Segmented _range;
-        readonly SimpleList _list;
-        readonly Label _empty;
-
         public List<NameTime> Data { get; private set; }
-        public SimpleList List { get { return _list; } }
-        public string EmptyText { get { return _empty.Visible ? _empty.Text : ""; } }
 
-        public ScreensDialog(MainForm app) : base(app, "Other screens")
+        public ScreensDialog(MainForm app)
+            : base(app, "Other screens",
+                   "With more than one screen: the apps that showed on the screens you weren't working on, while you " +
+                   "used the PC. Kept apart from every total, which only counts the window in front. Counted from this version on.",
+                   true, new[] { "App", "Time" }, new[] { 90 }, "Nothing yet for this period: it needs a second screen.")
         {
-            var g = Grid(1);
-            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            var note = DialogUi.Note("With more than one screen: the apps that showed on the screens you weren't working on, while you " +
-                                     "used the PC. Kept apart from every total, which only counts the window in front. Counted from this version on.", Theme.Px(560));
-            g.Controls.Add(note, 0, 0);
-            _range = new Segmented("Today", "7 days", "30 days", "All time") { Margin = new Padding(0, Theme.Px(10), 0, 0) };
-            _range.Picked += delegate { Fill(); };
-            g.Controls.Add(_range, 0, 1);
-            _empty = UI.MakeLabel("Nothing yet for this period: it needs a second screen.", Theme.Base, Theme.Muted);
-            _empty.Margin = new Padding(0, Theme.Px(10), 0, 0);
-            g.Controls.Add(_empty, 0, 2);
-            _list = new SimpleList(new[] { "App", "Time" }, new[] { 90 }) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
-            g.Controls.Add(_list, 0, 3);
-            var bt = DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false));
-            g.Controls.Add(bt, 0, 4);
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            Controls.Add(g);
             Pick(0);
             Place(600, 500);
         }
 
-        public void Pick(int range) { _range.Selected = range; Fill(); }
-
-        void Fill()
+        protected override void Fill(Period period)
         {
-            int days = RangeDays[Math.Max(0, Math.Min(_range.Selected, RangeDays.Length - 1))];
             DateTime today = App.Svc.Today;
-            Data = App.Svc.GetOtherScreens(days == 0 ? null : Fmt.Iso(today.AddDays(1 - days)), Fmt.Iso(today));
+            Data = App.Svc.GetOtherScreens(period.Start(today), period.End(today));
             var rows = new List<string[]>();
             var keys = new List<string>();
             foreach (NameTime n in Data)
@@ -126,8 +93,7 @@ namespace TimeTracker
                 rows.Add(new[] { n.Name, Fmt.Dur(n.Seconds) });
                 keys.Add(n.Detail);
             }
-            _list.SetRows(rows, keys);
-            _empty.Visible = Data.Count == 0;
+            SetRows(rows, keys);
         }
     }
 }

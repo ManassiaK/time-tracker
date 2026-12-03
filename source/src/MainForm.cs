@@ -43,7 +43,6 @@ namespace TimeTracker
         public GameState LastGame { get { return _gameState; } }
         public GameStrip GameStrip { get { return _game; } }   // for tests
         Segmented _range;
-        static readonly string[] RangeKeys = { "today", "7", "30", "all" };
         Button _prev, _next;
         HeroPanel _hero;
         public HeroPanel Hero { get { return _hero; } }   // for tests
@@ -256,7 +255,7 @@ namespace TimeTracker
         {
             if (string.IsNullOrEmpty(saved)) return;
             string[] p = saved.Split(',');
-            if (p.Length > 0 && Array.IndexOf(RangeKeys, p[0]) >= 0 && p[0] != "today") { _mode = p[0]; PaintRange(); }
+            if (p.Length > 0 && Period.IndexOf(p[0]) >= 0 && p[0] != "today") { _mode = p[0]; PaintRange(); }
             if (p.Length > 1 && p[1] == "categories") { _byCategory = true; _group.Selected = 1; _listHint.Text = CategoriesHint; }
         }
 
@@ -314,8 +313,8 @@ namespace TimeTracker
             var rng = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, Theme.Px(12), 0, 0) };
             rng.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             rng.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            _range = new Segmented("Today", "7 days", "30 days", "All time") { Margin = new Padding(0), Anchor = AnchorStyles.Left };
-            _range.Picked += i => PickRange(RangeKeys[i]);
+            _range = new Segmented(Period.Labels()) { Margin = new Padding(0), Anchor = AnchorStyles.Left };
+            _range.Picked += i => PickRange(Period.All[i].Key);
             var right = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
             _prev = UI.MakeButton("‹", delegate { Step(-1); }, false);
             _next = UI.MakeButton("›", delegate { Step(1); }, false);
@@ -677,7 +676,7 @@ namespace TimeTracker
 
         void PaintRange()
         {
-            _range.Selected = Array.IndexOf(RangeKeys, _mode);   // a past day ("day") selects none
+            _range.Selected = Period.IndexOf(_mode);   // a past day ("day") selects none
         }
 
         void Step(int delta)
@@ -702,8 +701,7 @@ namespace TimeTracker
                 if (_followToday) _day = today;
                 start = end = Fmt.Iso(_day);
             }
-            else if (_mode == "all") { start = null; end = Fmt.Iso(today); }
-            else { start = Fmt.Iso(today.AddDays(-(int.Parse(_mode, Fmt.Inv) - 1))); end = Fmt.Iso(today); }
+            else { Period p = Period.Find(_mode); start = p.Start(today); end = p.End(today); }
         }
 
         bool ViewingLive { get { return !DayMode || _day >= _svc.Today; } }

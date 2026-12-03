@@ -97,6 +97,7 @@ static partial class T
         Run(TestSummaryCache);
         Run(TestTrends);
         Run(TestBreaks);
+        Run(TestPeriods);
         Run(TestOtherScreens);
         Run(TestPauseForAWhile);
         Run(TestGame);

@@ -29,6 +29,17 @@ namespace TimeTracker
         public BreakDay Today;           // null when nothing is tracked today
         public double SinceBreak;        // how long you have gone without a break, now (0 when away)
         public readonly List<BreakDay> Days = new List<BreakDay>();   // newest first, today included, only days with use
+
+        /// <summary>The line at the top of Insights > Breaks: "2 breaks today, 30m away. Longest stretch 2h 00m; without a break now for 1h 01m."</summary>
+        public string Facts()
+        {
+            if (Today == null) return "Nothing tracked yet today.";
+            int n = Today.Breaks.Count;
+            string s = n == 0 ? "No breaks yet today" : (n == 1 ? "1 break" : n + " breaks") + " today, " + Fmt.Dur(Today.Away) + " away";
+            s += ". Longest stretch " + Fmt.Dur(Today.LongestStretch);
+            if (SinceBreak >= 60) s += "; without a break now for " + Fmt.Dur(SinceBreak);
+            return s + ".";
+        }
     }
 
     public sealed partial class Service

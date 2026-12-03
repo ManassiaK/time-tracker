@@ -672,8 +672,25 @@ static partial class T
         Eq("2026-12-02", info.Days[0].Day, "today first");
         Check(info.Today != null && info.Today.Breaks.Count == 2, "today's breaks");
         Near(61 * 60, info.SinceBreak, "without a break since 13:00");
+        Eq("2 breaks today, " + Fmt.Dur(info.Today.Away) + " away. Longest stretch " + Fmt.Dur(info.Today.LongestStretch) + "; without a break now for 1h 01m.", info.Facts(), "the facts line");
+        Eq("Nothing tracked yet today.", new BreakInfo().Facts(), "facts with nothing today");
         Near(0, svc.GetBreaks(30, today.AddHours(15)).SinceBreak, "away for an hour: no stretch running");
         Check(svc.GetBreaks(30, today.AddHours(15)).Days.Count == 2 && Svc(new UsageStore(NewDir()), today).GetBreaks(30, today).Today == null, "nothing tracked: no today");
+    }
+
+    static void TestPeriods()
+    {
+        DateTime today = new DateTime(2026, 12, 3);
+        Eq(4, Period.All.Length, "four periods");
+        Eq("2026-12-03", Period.Find("today").Start(today), "today starts today");
+        Eq("2026-11-27", Period.Find("7").Start(today), "7 days: today and the 6 before");
+        Eq("2026-11-04", Period.Find("30").Start(today), "30 days");
+        Check(Period.Find("all").Start(today) == null, "all time has no start");
+        Eq("2026-12-03", Period.Find("all").End(today), "every period ends today");
+        Eq("Last 7 days", Period.Find("7").Caption, "caption");
+        Eq(2, Period.IndexOf("30"), "index");
+        Check(Period.Find("day") == null && Period.IndexOf("day") == -1, "a past day is not a period");
+        Eq("Today|7 days|30 days|All time", string.Join("|", Period.Labels()), "labels in order");
     }
 
     static void TestTrends()
