@@ -384,6 +384,21 @@ static class UiTests
             NoThrow(() => form.SetGrouping(true), "group by category");
             NoThrow(() => form.SetGrouping(false), "group by app");
 
+            // the timeline row folds to 0 outside Today; hiding the control instead would give up its cell in _root and
+            // shift every row below it up (the list shrank to two rows and the footer floated mid-window in All time)
+            NoThrow(() =>
+            {
+                form.PickRange("today"); Application.DoEvents();
+                int bottom = form.ListControl.Bottom, height = form.ListControl.Height;
+                foreach (string range in new[] { "7", "all" })
+                {
+                    form.PickRange(range); Application.DoEvents();
+                    Check(Math.Abs(form.ListControl.Bottom - bottom) <= 1, "list keeps its place at the bottom in range " + range + ": " + form.ListControl.Bottom + " vs " + bottom);
+                    Check(form.ListControl.Height >= height - Theme.Px(30), "list isn't squeezed in range " + range + ": " + form.ListControl.Height + " vs " + height);
+                }
+                form.PickRange("today");
+            }, "layout holds across ranges");
+
             // right-click menu of a category: its apps, each with "Move to" the other categories
             NoThrow(() =>
             {

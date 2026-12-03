@@ -482,7 +482,7 @@ namespace TimeTracker
             bool show = DayMode;
             float want = show ? Theme.Px(22) : 0;
             if (Math.Abs(_root.RowStyles[_timelineRow].Height - want) > 0.5f) _root.RowStyles[_timelineRow].Height = want;
-            _timeline.Visible = show;
+            // no Visible = false: _timeline sits directly in _root, which would give its cell away and shift the rows below up
             if (show) { _timeline.Origin = _svc.DayStartHour * 3600.0; _timeline.SetSegments(_svc.GetTimeline(Fmt.Iso(_day))); }
         }
 
