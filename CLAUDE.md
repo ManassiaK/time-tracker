@@ -31,8 +31,9 @@ Skills for recurring jobs: `release`, `add-badge`, `add-setting`, `screenshots`.
   over the top-level exe. `build-roslyn.bat` is the backup build (the .NET SDK's compiler, still C# 5); `test.bat` checks it
   compiles whenever an SDK is installed. Call batch files by path (`%~dp0x.bat`): this machine sets `NoDefaultCurrentDirectoryInExePath`.
 - From a tool shell call them from **PowerShell** (`cmd //c` from Git Bash fails). In Git Bash csc's `/flags` become paths.
-- Dev tools (`source\tools`, never shipped, output in `tools\out\`): `.\tools\tools.bat shots | sim | glyphs | counts`
-  (usage at the top of `tools.bat`). Use them instead of scratch programs; `shots` is how to look at the UI.
+- Dev tools (`source\tools`, never shipped, output in `tools\out\`): `.\tools\tools.bat shots | sim | glyphs | counts | video`
+  (usage at the top of `tools.bat`). Use them instead of scratch programs; `shots` is how to look at the UI. `video` makes
+  a ~20 s demo MP4 on made-up data; it needs an `ffmpeg.exe` path (not in the repo: download it to a temp folder).
 - Shell gotchas: no Python. Prefer the Edit tool; sed/perl with `\|` or Windows paths misfire (grep after), and Git
   Bash's `sed -i` turns a CRLF file into LF (check `git diff --stat`). PowerShell 5.1
   reads a BOM-less `.ps1` as ANSI (write a BOM or use `\uXXXX`). Never name a PowerShell function `R`, `rd`, `rm`.

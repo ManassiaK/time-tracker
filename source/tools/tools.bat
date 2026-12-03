@@ -6,6 +6,7 @@ rem   tools.bat sim [years] [seeds] [families]   badge pacing: 5 simulated years
 rem                                              e.g. tools.bat sim 5 2 ctrl,alt   (prints those families' tiers and days)
 rem   tools.bat glyphs [used ^| E700-E7FF ^| E715,E736]  a sheet of badge icons (default: every icon the badges use)
 rem   tools.bat counts                           badge, family, secret, one-off, input and setup counts, per section
+rem   tools.bat video [ffmpeg.exe] [dark^|light]  a ~20 s demo video on made-up data (MP4 with ffmpeg, else PNG frames)
 rem Output goes to tools\out\<tool>\ (ignored by git). Fake data in temp folders only: never your real data.
 setlocal
 cd /d "%~dp0.."
@@ -22,6 +23,7 @@ call set "ARGS=%%ARGS:*%TOOL%=%%"
 
 if /i "%TOOL%"=="shots"  goto :app
 if /i "%TOOL%"=="glyphs" goto :app
+if /i "%TOOL%"=="video"  goto :app
 if /i "%TOOL%"=="sim"    goto :core
 if /i "%TOOL%"=="counts" goto :core
 goto :usage
@@ -41,7 +43,7 @@ if not exist tools\out\%TOOL% mkdir tools\out\%TOOL%
 exit /b 0
 
 :usage
-echo Usage: tools.bat shots^|sim^|glyphs^|counts [args]   (see the top of tools\tools.bat)
+echo Usage: tools.bat shots^|sim^|glyphs^|counts^|video [args]   (see the top of tools\tools.bat)
 exit /b 1
 
 :fail

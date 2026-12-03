@@ -18,6 +18,7 @@ if errorlevel 2 (echo No .NET SDK: the backup build was not checked.) else if er
 rem the dev tools (tools\tools.bat) must keep compiling as the app changes
 "%CSC%" /nologo /warnaserror+ /out:build\shots.exe /r:build\app.dll %WF% tools\shots.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /out:build\glyphs.exe /r:build\app.dll %WF% tools\glyphs.cs || goto :fail
+"%CSC%" /nologo /warnaserror+ /out:build\video.exe /r:build\app.dll %WF% tools\video.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /out:build\sim.exe /r:build\core.dll /r:System.Core.dll tools\sim.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /out:build\counts.exe /r:build\core.dll tools\counts.cs || goto :fail
 
