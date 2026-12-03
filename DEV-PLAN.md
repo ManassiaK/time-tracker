@@ -392,8 +392,8 @@ Cloud sync and update checks (the app never goes online), blocking or minimising
 
 Each feature gets a release once it's tested (the `release` skill), so you can try it before the next one starts.
 
-### Decisions for you
-- **Two PCs (D20):** do you use more than one PC with Time Tracker?
-- **Projects (B12):** which apps should count (code editors only, or Office documents too)?
-- **Goals (C16):** they overlap a little with daily quests. Keep both, or only goals?
-- **Break reminder (B9):** off by default, as planned?
+### Decisions (answered 2026-12-03)
+- **Two PCs (D20):** one PC only, so D20 is dropped.
+- **Projects (B12):** both code editors and Office documents count.
+- **Goals (C16):** dropped: daily quests cover it.
+- **Break reminder (B9):** off by default.
