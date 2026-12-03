@@ -481,6 +481,8 @@ namespace TimeTracker
         }
 
         public static int BadgeCount { get { int n = 0; foreach (Family f in Families) n += f.Tiers.Length; return n; } }
+        public static int FamilyCount { get { return Families.Length; } }
+        public static int SecretFamilyCount { get { int n = 0; foreach (Family f in Families) if (f.Secret) n++; return n; } }
     }
 
     /// <summary>The badge half of GameRun: counters updated once per replayed day.</summary>

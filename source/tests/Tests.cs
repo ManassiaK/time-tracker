@@ -83,6 +83,7 @@ static class T
         TestBadges();
         TestBadges2();
         TestGameResume();
+        TestDocs();
         TestRewards();
         Console.WriteLine(failed == 0 ? "ALL " + passed + " CHECKS PASSED" : failed + " FAILED, " + passed + " passed");
         Environment.Exit(failed == 0 ? 0 : 1);
@@ -1356,6 +1357,33 @@ static class T
         foreach (Badge b in g.Badges) sb.Append(b.Id).Append('=').Append(b.EarnedDay).Append('/').Append(b.Progress.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
         foreach (MilestoneHit h in g.Milestones) sb.Append(h.Exe).Append(h.Hours).Append(h.Day).Append(';');
         return sb.ToString();
+    }
+
+    /// <summary>The docs quote numbers from the code (badge counts) and README.txt is kept in two places: catch drift.</summary>
+    static void TestDocs()
+    {
+        // tests.exe runs from source\build (Windows) or build/ (Mono): source\ is one up, the top folder two up
+        string source = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
+        string top = Path.GetFullPath(Path.Combine(source, ".."));
+        string readme = Path.Combine(source, "README.txt"), topReadme = Path.Combine(top, "README.txt"), claude = Path.Combine(top, "CLAUDE.md");
+        if (!File.Exists(readme)) { Console.WriteLine("(docs not found next to the tests: skipped)"); return; }
+        string text = File.ReadAllText(readme);
+        if (File.Exists(topReadme)) Check(text == File.ReadAllText(topReadme), "docs: source\\README.txt is an identical copy of README.txt");
+        var m = System.Text.RegularExpressions.Regex.Match(text, @"(\d[\d,]*) badges in (\d+) families");
+        Check(m.Success, "docs: README says how many badges there are");
+        if (m.Success)
+        {
+            Eq(Game.BadgeCount.ToString(), m.Groups[1].Value.Replace(",", ""), "docs: README's badge count matches the code");
+            Eq(Game.FamilyCount.ToString(), m.Groups[2].Value, "docs: README's family count matches the code");
+        }
+        if (File.Exists(claude))
+        {
+            var c = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(claude), @"\((\d+) families, (\d+) badges, (\d+) secret");
+            Check(c.Success, "docs: CLAUDE.md says how many badges there are");
+            if (c.Success)
+                Eq(Game.FamilyCount + "/" + Game.BadgeCount + "/" + Game.SecretFamilyCount, c.Groups[1].Value + "/" + c.Groups[2].Value + "/" + c.Groups[3].Value,
+                   "docs: CLAUDE.md's families/badges/secret counts match the code");
+        }
     }
 
     static void TestGameResume()

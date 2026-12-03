@@ -29,7 +29,7 @@ A native Windows time tracker: .NET Framework 4.x WinForms in a single exe with 
 .\build.bat
 ```
 - `test.bat` builds `build\core.dll` + `tests.exe` and `app.dll` + `uitests.exe`, runs both, and exits 0 only if both pass
-  (currently `ALL 764 CHECKS PASSED` and `ALL 924 UI CHECKS PASSED`; on a screen too small for a test window, such checks print `SKIP:` and count as skipped, not failed: use `Skip(what, why)` for that, never to hide a real failure). `build.bat` doesn't run the tests. Delete `build\` afterwards.
+  (both print `ALL n CHECKS PASSED`; no need to note the numbers anywhere; on a screen too small for a test window, such checks print `SKIP:` and count as skipped, not failed: use `Skip(what, why)` for that, never to hide a real failure). `build.bat` doesn't run the tests. Delete `build\` afterwards.
 - From a tool shell, call it by full path from **PowerShell**: `& "<path>\source\test.bat"` (`cmd //c` from Git Bash fails).
   There are no warnings: `test.bat` builds with `/warnaserror+`, so any warning fails it. A CS0108 usually means a member
   named like a `Control` member (`Paint`, `Layout`, `Select`...): rename it (e.g. `PaintRows`) instead of using `new`.
@@ -164,7 +164,7 @@ Threads: the tracker (1 s), the UI (`MainForm` polls every 2 s), the input hooks
 - Badges live in `CoreBadges.cs` (269 families, 822 badges, 42 secret, 12 `Sections`). Unbuilt ideas wait in `BADGE-IDEAS.md` (top level). Adding one: an `F()`/`T()`/`One()` row in
   `Families` (its `Metric` reads a counter, `r.Get(id)`), the counting in `GameRun.Track` (`Inc`/`Add`/`Hi` on `C`, from
   `DayFacts`), and a glyph name in `GamePaint.Glyphs` (a Segoe MDL2 codepoint; a test checks every family has one).
-  Update the counts in the README and here. A new collection on `GameRun` must be copied in `CloneBadgeState`/`Clone()`.
+  The README and the line above quote the counts: a test (`TestDocs`) fails until they match the code. A new collection on `GameRun` must be copied in `CloneBadgeState`/`Clone()`.
   - Ids are `family|index` (1-based). Tiers 1-7 = bronze, silver, gold, platinum, diamond, master (emerald), legend
     (crimson, gold inner ring; `Game.TopTier`); `Special` families are one-offs at `Game.SpecialTier` = 8 (pink). Rank tiers
     with `Game.TierWeight` (a one-off counts as gold), never the raw number. A family's tier count sets how high it goes
