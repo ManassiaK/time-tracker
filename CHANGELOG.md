@@ -3,6 +3,12 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.3.3
+
+- "All time" refreshes much faster as your history grows: past days are added up once and reused, and only today
+  is counted on each refresh. With 10 years of data the window's refresh went from about 0.2 s to 0.04 s (Apps)
+  and 0.002 s (Categories), so it stays smooth.
+
 ## 2026.12.3.2
 
 Nothing new to look at: this one protects your data from mix-ups between versions.
