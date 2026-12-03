@@ -3,7 +3,8 @@
 A native Windows time tracker: .NET Framework 4.x WinForms, one exe, no dependencies. It counts only the **foreground**
 window, sampled once a second. User docs: `README.txt` (`source/README.txt` must stay an identical copy).
 **Before touching the game** (XP, quests, streaks, badges, rewards, Progress, confetti), read `docs/GAME.md`.
-Skills for recurring jobs: `release`, `add-badge`, `add-setting`, `screenshots`.
+Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count something new), `add-notice`, `add-setting`,
+`add-badge`, `screenshots`.
 
 ## Hard constraints
 - **C# 5 only** (Windows' own `csc.exe` v4.0.30319). Not allowed: `$""`, `?.`, `nameof`, `=>` members, `out var`, tuples,
@@ -101,7 +102,7 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
 ## Data (`%APPDATA%\TimeTracker\`, UTF-8 TSV)
 - `usage-YYYY-MM.tsv` (day, hour, exe, title, seconds, [rule category]); `sessions-YYYY-MM.tsv` (seconds from the *logical*
   midnight, can pass 24h); `stats-YYYY-MM.tsv` (keys joined by `\u001f`, `UsageStore.Sep`). Every key kind
-  is in `StatKeys` (`CoreStatKeys.cs`); a new per-day number is a new key there: older builds keep keys they don't know.
+  is in `StatKeys` (`CoreStatKeys.cs`); a new per-day number is a new key there (the `add-tracker` skill): older builds keep keys they don't know.
 - Also `apps.tsv`, `limits.tsv` (exe or `cat:Name`), `rules.tsv`, `focus.tsv`, `milestones.tsv`, `settings.ini`, `backups\`
   (plus an optional copy in `backup_copy`: `CopyBackupOut` never creates that folder and never throws).
 - Changing a past day must `_merged.Remove(day)` **and** bump `_epoch` (or write through `Touch(day)`), or the game and

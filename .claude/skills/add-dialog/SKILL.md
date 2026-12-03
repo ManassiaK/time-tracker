@@ -1,0 +1,37 @@
+---
+name: add-dialog
+description: Add a new window to TimeTracker (an Insights or Tools item, or a dialog opened from another one) - the DialogCatalog row, the dialog class (ListDialog for a simple list), core text and tests, the README line and the new pictures. Use when a feature needs its own window or menu item.
+---
+
+# Add a dialog
+
+A dialog is one row in `DialogCatalog` (`src\DialogCatalog.cs`). From that row come the footer menu item, `Open(id)`,
+the UI test that builds and paints it, and the `dlg-<id>` picture. Nothing else lists dialogs.
+
+1. **Core first.** The numbers and any sentence worth checking go in `Service` (the feature's `Core*.cs`), not in the
+   dialog: `BreakInfo.Facts()` is the example. Core tests are cheap and run on Mono too. Test it in `tests\Tests*.cs`
+   and add `Run(TestX);` to `Main` in `tests\Tests.cs`.
+2. **The class**, in the `Dialogs*.cs` file for its topic (Insights lists: `DialogsInsights.cs` or `DialogsBreaks.cs`;
+   tools: `DialogsTools.cs`):
+   - **A note, a list and maybe Today / 7 days / 30 days / All time**: subclass `ListDialog` (in `Dialogs.cs`).
+     `ScreensDialog` is the example, about 30 lines: pass the title, the note, `periods`, the columns, their widths
+     and the empty text to `base(...)`; override `Fill(Period p)`, ending in `SetRows(rows, keys)`; finish the
+     constructor with `Pick(0); Place(w, h);`. `p.Start(today)` and `p.End(today)` give the days (`Period` is in core).
+   - **Anything else**: subclass `DialogBase`. Use `Grid(cols)`, `DialogUi.Note`, `Ui3.Head`, `SimpleList`, `Segmented`
+     or `RangePicker`, then `DialogUi.Buttons(...)` with Close, and `Place(w, h)` last.
+   - Add public read-only accessors for what the UI test checks: `Data`, `List`, `EmptyText`.
+   - Follow the UI rules in CLAUDE.md: `Theme.Px` for pixels and `Theme` fonts and colours. At 200% on the
+     1440×2560 screen there's room for about 600 px of width: stack the lists instead of putting them side by side.
+3. **The row** in `DialogCatalog.All`, in menu order:
+   `D("myid", "Insights", "My thing", f => new MyDialog(f)),`
+   - Menu `"Insights"`, `"Tools"`, or `null` (opened from another dialog, like `rewards`).
+   - `&&` shows `&`, and `…` means it asks something first.
+   - Wrap it in `Sep(...)` for a line above it, or `NoShot(...)` when `tools\shots.cs` draws it its own way.
+   - An action that isn't a window is `A("Tools", "Text", f => f.Method())`.
+4. **The UI test** in `tests\UiTestsWindow.cs`: the catalog test already builds and paints it. Add checks on its content
+   beside the breaks / other screens block (`using (var d = new MyDialog(form)) { ... }`). It needs data in the test
+   store, which the setup at the top of `TestMainFormAndDialogs` makes.
+5. **README**: a line under MORE FEATURES (`Insights > My thing   ...`). Then copy `README.txt` over `source\README.txt`.
+6. **Pictures**: `.\test.bat` reports the new `dlg-myid` (and the changed `menu-insights`) as differing. Look at them
+   (the `screenshots` skill: dark-200 and light-90 first). Only once they're right, run `.\tools\tools.bat look accept`.
+7. If it's a new `src` file, add it to the file map in CLAUDE.md (`TestDocs` fails otherwise). Commit.

@@ -274,7 +274,7 @@ new pictures (that proves the UI didn't change), and `tests\samples` must stay b
 - The raw strings in `Tracker`, `Service`, the game and `Store.DeleteUsage` all go through it.
 - The rule in its header: a new per-day number is a new key, and older builds keep keys they don't know.
 
-### 7.6 Collectors in the tracker (medium; the step to be most careful with)
+### 7.6 Collectors in the tracker (medium; the step to be most careful with) — done (`CoreCollectors.cs`)
 - Today, every new tracked thing edits `Tick`, `Sample` and `SampleForeground`.
 - Instead: a `Collector` base class with `Capture(sample)` (for the active sample) and `Credit(store, day, dt)` (for the
   interval that just ended). The tracker loops over its list, and each collector catches its own exceptions.
@@ -284,7 +284,7 @@ new pictures (that proves the UI didn't change), and `tests\samples` must stay b
   hot path).
 - `TestTracker`, `TestTitles` and `TestOtherScreens` must pass unchanged. That is the guarantee.
 
-### 7.7 Notifications out of `Program` (medium)
+### 7.7 Notifications out of `Program` (medium) — done (`CoreNotices.cs`)
 - `CoreNotices.cs`: `Service.DueNotices(now)` returns what to show (kind, title, text, what a click opens). Each rule is a
   small function (limit reached, weekly recap, day summary, year in review, milestones, game), with the "already sent"
   state kept in one place.
@@ -293,14 +293,14 @@ new pictures (that proves the UI didn't change), and `tests\samples` must stay b
   clock. Then the move.
 - Payoff: notifications get tested for the first time, and a new one (the break reminder) is one rule.
 
-### 7.8 Shared parts for list dialogs (small)
+### 7.8 Shared parts for list dialogs (small) — done (`CorePeriod.cs`, `ListDialog`)
 - `Period` in core: Today / 7 / 30 / All with labels and start/end. It is now written out 3 times (`MainForm`,
   `RangePicker`, `ScreensDialog`).
 - A `ListDialog` base: note, optional period switch, `SimpleList`, empty text, Close. `ScreensDialog` moves onto it as the
   first user.
 - Text that's worth testing moves to core (for example the Breaks facts line), so the cheap core tests cover it.
 
-### 7.9 Docs and skills last (small, docs only)
+### 7.9 Docs and skills last (small, docs only) — skills done (`add-dialog`, `add-tracker`, `add-notice`); the CLAUDE.md split is still to do
 - New skills:
   - `add-dialog`: catalog row, README, accept the new pictures.
   - `add-tracker`: collector, stats key, sample file, the `DataVersion` decision.
@@ -385,7 +385,7 @@ Cloud sync and update checks (the app never goes online), blocking or minimising
 |---|---|---|
 | 1 | 7.1, 7.2, 7.5, 7.3 | Pure moves and small registries: every later change reads less |
 | 2 (done) | 7.4, then A1 Pause for a while, A2 shortcuts, A3 live theme, A6 | The settings table pays off at once (A1 and A4 need settings) |
-| 3 | 7.8, 7.6, 7.7 | Collectors and notices, each with its tests pinned first |
+| 3 (done) | 7.8, 7.6, 7.7 | Collectors and notices, each with its tests pinned first |
 | 4 | B9 break reminder, B8 Rhythm, A5, A7 | Built on 7.6–7.8 |
 | 5 | B10 calls, B11 listening, C14 remove time, C15 undo | Collectors and data editing |
 | later | C16–C19, B12, B13, then D items if you want them | Each needs a choice from you |
