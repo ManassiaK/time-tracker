@@ -20,12 +20,14 @@ static class Stress
         return d;
     }
     static double Ms(Stopwatch sw) { return sw.Elapsed.TotalMilliseconds; }
-    static void Time(string label, Action a, double warnMs)
+    /// <summary>Times <paramref name="a"/>; with runs > 1 it does the work that many times and prints the time for one run.</summary>
+    static void Time(string label, Action a, double warnMs, int runs = 1)
     {
         var sw = Stopwatch.StartNew();
-        try { a(); }
+        try { for (int i = 0; i < runs; i++) a(); }
         catch (Exception ex) { Problem(label + " threw " + ex.GetType().Name + ": " + ex.Message); return; }
-        double ms = Ms(sw);
+        double ms = Ms(sw) / runs;
+        if (runs > 1) label += " (each, avg of " + runs + ")";
         Console.WriteLine(string.Format("  {0,-46} {1,9:0.0} ms{2}", label, ms, ms > warnMs ? "   <-- SLOW (>" + warnMs + ")" : ""));
         if (ms > warnMs) problems++;
     }
@@ -128,7 +130,7 @@ static class Stress
         Time("GetRecap", () => svc.GetRecap(today.AddDays(-7)), 300);
         Console.WriteLine(" game (XP, quests, streak, badges):");
         Time("GetGame, replaying all history (first look, or a change that reaches every day)", () => svc.GetGame(), 400);
-        Time("GetGame, cached past x5 (every 2 s)", () => { for (int i = 0; i < 5; i++) svc.GetGame(); }, 5 * 20);
+        Time("GetGame, cached past (every 2 s)", () => svc.GetGame(), 20, 5);
         Time("GetPlayerCard", () => svc.GetPlayerCard(svc.GetGame()), 600);
         Time("NewGameEvents", () => svc.NewGameEvents(), 100);
         DateTime realToday = today;
@@ -160,12 +162,12 @@ static class Stress
             {
                 string rr = r;
                 form.PickRange(rr);
-                Time("RefreshAll (" + rr + ", apps) x5 avg", () => { for (int i = 0; i < 5; i++) form.RefreshAll(false, false); }, 5 * 120);
+                Time("RefreshAll (" + rr + ", apps)", () => form.RefreshAll(false, false), 120, 5);
             }
             form.SetGrouping(true);
-            Time("RefreshAll (all, categories) x5", () => { for (int i = 0; i < 5; i++) form.RefreshAll(false, false); }, 5 * 120);
+            Time("RefreshAll (all, categories)", () => form.RefreshAll(false, false), 120, 5);
             form.PickRange("today"); form.SetGrouping(false);
-            Time("RefreshAll forceSlots (today) x5", () => { for (int i = 0; i < 5; i++) form.RefreshAll(true, false); }, 5 * 250);
+            Time("RefreshAll forceSlots (today)", () => form.RefreshAll(true, false), 250, 5);
             Time("paint main window", () => { using (var b = new Bitmap(form.Width, form.Height)) form.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); }, 300);
             form.AllowClose = true; form.Close();
         }
