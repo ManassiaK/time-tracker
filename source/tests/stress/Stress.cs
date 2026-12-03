@@ -129,7 +129,9 @@ static class Stress
         Time("DaySummaryText", () => svc.DaySummaryText(today, DateTime.Now), 200);
         Time("GetRecap", () => svc.GetRecap(today.AddDays(-7)), 300);
         Console.WriteLine(" game (XP, quests, streak, badges):");
+        long gameBefore = MemMb();
         Time("GetGame, replaying all history (first look, or a change that reaches every day)", () => svc.GetGame(), 400);
+        Console.WriteLine("  game cache memory (the replay with its monthly snapshots) ~" + (MemMb() - gameBefore) + " MB");
         Time("GetGame, cached past (every 2 s)", () => svc.GetGame(), 20, 5);
         Time("GetPlayerCard", () => svc.GetPlayerCard(svc.GetGame()), 600);
         Time("NewGameEvents", () => svc.NewGameEvents(), 100);

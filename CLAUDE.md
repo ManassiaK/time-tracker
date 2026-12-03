@@ -28,11 +28,13 @@ Skills for recurring jobs: `release`, `add-badge`, `add-setting`, `screenshots`.
   `ALL n CHECKS PASSED`. Checks that need a bigger screen print `SKIP:` (`Skip(what, why)`, never to hide a real failure).
   Delete `build\` afterwards. A CS0108 means a member named like a `Control` member (`Paint`, `Layout`): rename it.
 - `.\build.bat` writes `source\dist\TimeTracker.exe` (no tests). Then tell the user to quit the app from the tray and copy it
-  over the top-level exe.
+  over the top-level exe. `build-roslyn.bat` is the backup build (the .NET SDK's compiler, still C# 5); `test.bat` checks it
+  compiles whenever an SDK is installed. Call batch files by path (`%~dp0x.bat`): this machine sets `NoDefaultCurrentDirectoryInExePath`.
 - From a tool shell call them from **PowerShell** (`cmd //c` from Git Bash fails). In Git Bash csc's `/flags` become paths.
 - Dev tools (`source\tools`, never shipped, output in `tools\out\`): `.\tools\tools.bat shots | sim | glyphs | counts`
   (usage at the top of `tools.bat`). Use them instead of scratch programs; `shots` is how to look at the UI.
-- Shell gotchas: no Python. Prefer the Edit tool; sed/perl with `\|` or Windows paths misfire (grep after). PowerShell 5.1
+- Shell gotchas: no Python. Prefer the Edit tool; sed/perl with `\|` or Windows paths misfire (grep after), and Git
+  Bash's `sed -i` turns a CRLF file into LF (check `git diff --stat`). PowerShell 5.1
   reads a BOM-less `.ps1` as ANSI (write a BOM or use `\uXXXX`). Never name a PowerShell function `R`, `rd`, `rm`.
 - Run the app on a copy of the data with `--data <dir>` (no single instance, hooks or show listener).
   **Never touch real data in `%APPDATA%\TimeTracker\`.** `TIMETRACKER_THEME=dark|light` forces the theme.
@@ -94,7 +96,12 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
 - Also `apps.tsv`, `limits.tsv` (exe or `cat:Name`), `rules.tsv`, `focus.tsv`, `milestones.tsv`, `settings.ini`, `backups\`
   (plus an optional copy in `backup_copy`: `CopyBackupOut` never creates that folder and never throws).
 - Changing a past day must `_merged.Remove(day)` **and** bump `_epoch` (or write through `Touch(day)`), or the game goes stale.
-- A new setting needs 4 changes: the `add-setting` skill.
+- A new setting needs 4 changes plus its key in `KnownSettings`: the `add-setting` skill.
+- Other versions: settings.ini keys this build doesn't know are kept and written back. `data_version`
+  (`UsageStore.DataVersion`, now 1) goes up only when a file format changes in a way older builds would misread: data with a
+  higher number opens **read-only** (`UsageStore.ReadOnly`: no saves, backups or restores; the header says so).
+  `tests\samples` pins every file as written today (`TestSampleFiles`); after a deliberate format change, copy the new files
+  from `tools\out\samples-now` and decide whether `DataVersion` must go up.
 
 ## Tests (`source/tests`)
 - Harness: `Check`, `Eq`, `Near`, `Throws` (for `UserException`), `NoThrow`. Write a `TestX()` and call it from `Main`.

@@ -5,8 +5,9 @@ description: Add a new persisted setting to TimeTracker (settings.ini) - the fou
 
 # Add a setting
 
-A setting lives in `%APPDATA%\TimeTracker\settings.ini` as `key=value`. It needs **four changes**; missing one means it
-silently resets on the next start. `celebrate` is a short example to copy (grep for it).
+A setting lives in `%APPDATA%\TimeTracker\settings.ini` as `key=value`. It needs **four changes** (and a `KnownSettings`
+entry); missing one means it silently resets on the next start. A new setting doesn't change `data_version`: older builds
+keep keys they don't know. `celebrate` is a short example to copy (grep for it).
 
 1. **Field** in `Settings` (`src\Model.cs`), with a default and a short comment:
    `public bool Celebrate = true;           // confetti in the window on a level-up or a new badge`
@@ -15,6 +16,8 @@ silently resets on the next start. `celebrate` is a short example to copy (grep 
    Numbers: parse with `Fmt.Inv` / `CultureInfo.InvariantCulture` and clamp to a sane range; text: keep as is.
 3. **Write** in `SettingsText` (`src\Store.cs`): `sb.Append("celebrate=").Append(b(s.Celebrate)).Append('\n');`
    Numbers with `Fmt.Inv`. Keys are lower_snake_case.
+   Also add the key to `KnownSettings` (top of `UsageStore`): unknown keys are kept and written back as they were, so a
+   key missing there would be written twice after a bad value (`TestOtherVersions` catches keys it sees written).
 4. **Setter** on `Service` (`src\CoreFeatures.cs`, or the feature's own `Core*.cs`):
    ```csharp
    public void SetCelebrate(bool on)

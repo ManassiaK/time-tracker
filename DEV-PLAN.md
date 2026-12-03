@@ -73,7 +73,22 @@ source file is in one of the two file maps.
   - `add-setting`: the 4 required changes, plus a test.
   - `screenshots`: which views to check, light and dark, at 90% and 200%.
 
-## Phase 4: future-proofing (1–2 sessions)
+## Phase 4: future-proofing (1–2 sessions) — done 2026-12-03, except the worker thread in item 5 (see below)
+
+Result:
+- **Items 1–2:** unknown settings.ini keys are kept and written back; `data_version=1` is written first, and data with a
+  higher number opens read-only (no saves, backups or restores; the header says "Read-only" and a warning shows at start).
+  An older exe from before today still drops unknown keys and rewrites everything: the protection works from this build on.
+- **Item 3:** `source/tests/samples` pins all 10 files, checked both ways (written byte for byte, read back value by value).
+- **Item 4:** `build-roslyn.bat` builds the same exe in ~0.5 s; `test.bat` checks it compiles whenever an SDK is installed.
+- **Item 5**, `stress.bat volume 10` (3,651 days, 1.36 million usage rows, 102 MB of files, a heavier user than a real one):
+  - Full game replay: 526 ms (the guess was 650). Monthly snapshots: ~6 MB.
+  - Loading: 2.1 s at start. Memory: ~370 MB for the data, ~400 MB in all.
+  - Today / 7 / 30 days refresh: 4–7 ms.
+  - **All time, Apps: 213 ms every 2 s** while that view is open: `GetSummary` re-adds every row each time. This, not
+    the replay, is the cost to fix before data gets that big. The fix: cache all-time totals for past days, the way `_merged` does.
+  - The replay's worker thread was left alone: half a second, once, after a category or rule change, isn't worth the
+    threading risk.
 
 1. **Settings survive a version mix-up**: today an older exe saving settings.ini **drops every key it doesn't know**,
    so running an old build once loses newer settings. Keep unknown keys and write them back. Test: load an unknown
