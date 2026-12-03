@@ -108,6 +108,7 @@ namespace TimeTracker
         Label _info;
         AppList _list;
         public AppList ListControl { get { return _list; } }   // for tests
+        public string StatusText { get { return _status.Text; } }   // for tests
         Toggle _pause;
         ContextMenuStrip _menu, _insights, _tools;
         public ContextMenuStrip InsightsMenu { get { return _insights; } }   // for tests

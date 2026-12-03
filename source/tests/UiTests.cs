@@ -77,6 +77,7 @@ static class UiTests
         TestWin32();
         TestControls();
         TestMainFormAndDialogs();
+        TestReadOnlyWindow();
         Theme.Init(true);
         TestControls();   // dark theme draws with different colours
         TestScale();
@@ -328,6 +329,28 @@ static class UiTests
     }
 
     // ------------------------------------------------------------------ main window and dialogs
+    // data from a newer build: the window says nothing is saved
+    static void TestReadOnlyWindow()
+    {
+        string dir = NewDir();
+        File.WriteAllText(Path.Combine(dir, "settings.ini"), "data_version=" + (UsageStore.DataVersion + 1) + "\n");
+        var store = new UsageStore(dir);
+        var tracker = new Tracker(store, () => new Sample("code.exe", null, "x", 0), null, 1.0);
+        var svc = new Service(store, tracker, () => new DateTime(2026, 12, 3));
+        using (var form = new MainForm(svc, tracker))
+        {
+            form.RefreshAll(false, true);
+            Check(form.StatusText.StartsWith("Read-only"), "a read-only window says so in the header: " + form.StatusText);
+        }
+        var normal = new UsageStore(NewDir());
+        var t2 = new Tracker(normal, () => new Sample("code.exe", null, "x", 0), null, 1.0);
+        using (var form = new MainForm(new Service(normal, t2, () => new DateTime(2026, 12, 3)), t2))
+        {
+            form.RefreshAll(false, true);
+            Check(!form.StatusText.StartsWith("Read-only"), "a normal window doesn't: " + form.StatusText);
+        }
+    }
+
     static void TestMainFormAndDialogs()
     {
         var store = new UsageStore(NewDir());

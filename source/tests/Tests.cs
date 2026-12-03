@@ -79,6 +79,7 @@ static partial class T
         TestDetailsByApp();
         TestChangeAndTone();
         TestStressFixes();
+        TestOtherVersions();
         TestGame();
         TestBadges();
         TestBadges2();
@@ -1229,5 +1230,78 @@ static partial class T
         Check(year.Contains("Your 2026 in review") && year.Contains("Top 5 apps") && year.Contains("Busiest day"), "year in review");
         Check(Report.Year(svc, 2019).Contains("Nothing was recorded"), "empty year");
         Check(!Report.Period(svc, "2026-12-02", "2026-12-02", "<b>x</b>").Contains("<b>x</b>"), "html escaped");
+    }
+
+    // ------------------------------------------------------------------ data from other versions
+    static string Snapshot(string dir)
+    {
+        var sb = new System.Text.StringBuilder();
+        var files = new List<string>(Directory.GetFiles(dir, "*", SearchOption.AllDirectories));
+        files.Sort(StringComparer.Ordinal);
+        foreach (string f in files) sb.Append(f).Append('|').Append(Convert.ToBase64String(File.ReadAllBytes(f))).Append('\n');
+        return sb.ToString();
+    }
+
+    static int KeyCount(string ini, string key)
+    {
+        int n = 0;
+        foreach (string line in ini.Split('\n')) if (line.StartsWith(key + "=", StringComparison.Ordinal)) n++;
+        return n;
+    }
+
+    static void TestOtherVersions()
+    {
+        // settings a newer build wrote survive this build saving
+        string dir = NewDir(), ini = Path.Combine(dir, "settings.ini");
+        File.WriteAllText(ini, "data_version=1\nidle_minutes=7\nfuture_thing=42\nfuture_list=a,b c\n");
+        var st = new UsageStore(dir);
+        Check(!st.ReadOnly, "data from this version isn't read-only");
+        Eq(7, st.GetSettings().IdleMinutes, "known settings still load");
+        st.SetIdleMinutes(9); st.Save();
+        string text = File.ReadAllText(ini);
+        Check(text.Contains("future_thing=42\n") && text.Contains("future_list=a,b c\n"), "settings this build doesn't know are written back");
+        Check(text.Contains("idle_minutes=9\n") && text.StartsWith("data_version=" + UsageStore.DataVersion + "\n"), "and the data version is written first");
+        new UsageStore(dir).Save();
+        var st2 = new UsageStore(dir); st2.SetIdleMinutes(9); st2.Save();
+        Eq(1, KeyCount(File.ReadAllText(ini), "future_thing"), "a kept setting isn't duplicated by later saves");
+
+        // a bad value for a known key is dropped, not kept as an extra line: every key written must be one Load knows
+        var full = new UsageStore(NewDir());
+        full.EditSettings(s =>
+        {
+            s.RecapWeek = "2026-11-30"; s.LastBackup = "2026-12-01"; s.BackupCopy = @"D:\x"; s.LastSummaryDay = "2026-12-01";
+            s.YearReviewShown = 2025; s.WindowPlacement = "1,2,3,4,1.25,0"; s.LastView = "7,apps"; s.ProgressSize = "800,600";
+            s.GameLevel = 4; s.GameColor = "blue"; s.GameConfetti = "stars"; s.GameFrame = "gold"; s.GameTitle = "x1";
+        });
+        full.Save();
+        var keys = new List<string>();
+        foreach (string line in File.ReadAllText(Path.Combine(full.Dir, "settings.ini")).Split('\n'))
+            if (line.IndexOf('=') > 0) keys.Add(line.Substring(0, line.IndexOf('=')));
+        Check(keys.Count >= 28, "every setting is written when set (" + keys.Count + ")");
+        foreach (string k in keys)
+        {
+            string d = NewDir();
+            File.WriteAllText(Path.Combine(d, "settings.ini"), k + "=?bad value?\n");
+            var bad = new UsageStore(d);
+            bad.SetIdleMinutes(3); bad.Save();
+            Check(KeyCount(File.ReadAllText(Path.Combine(d, "settings.ini")), k) <= 1, "a bad " + k + " is dropped, not kept twice");
+        }
+
+        // data from a newer build: read, never written
+        string nd = NewDir();
+        File.WriteAllText(Path.Combine(nd, "settings.ini"), "data_version=" + (UsageStore.DataVersion + 1) + "\nidle_minutes=6\n");
+        File.WriteAllText(Path.Combine(nd, "usage-2026-12.tsv"), "2026-12-01\t10\tcode.exe\t\t3600\n");
+        string before = Snapshot(nd);
+        var ro = new UsageStore(nd);
+        Check(ro.ReadOnly, "data with a newer data_version opens read-only");
+        Near(3600, Secs(ro, "2026-12-01", "2026-12-01"), "and is still read");
+        ro.AddUsage("2026-12-02", 9, "code.exe", "", 60);
+        ro.SetIdleMinutes(10);
+        ro.Save();
+        Check(!ro.AutoBackup(new DateTime(2026, 12, 2)), "no daily backup of read-only data");
+        Throws(() => ro.CreateBackup("2026-12-02"), "Back up now says why it can't");
+        Eq(before, Snapshot(nd), "read-only data is left byte for byte as it was");
+        File.WriteAllText(Path.Combine(nd, "settings.ini"), "data_version=banana\n");
+        Check(!new UsageStore(nd).ReadOnly, "an unreadable data_version doesn't lock the data");
     }
 }

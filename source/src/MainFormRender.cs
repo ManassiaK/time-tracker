@@ -192,8 +192,10 @@ namespace TimeTracker
                 int left = (int)Math.Ceiling(f.Remaining(DateTime.Now));
                 text += "  ·  Focus " + (left / 60) + ":" + (left % 60).ToString("00") + " left";
             }
+            bool readOnly = _svc.Store.ReadOnly;   // data from a newer build: nothing is saved
+            if (readOnly) text = "Read-only · nothing is saved";
             _status.Text = text;
-            _dot.ForeColor = st.State == "active" ? Theme.Good : (st.State == "idle" || st.State == "paused") ? Theme.Warn : Theme.Muted;
+            _dot.ForeColor = readOnly ? Theme.Bad : st.State == "active" ? Theme.Good : (st.State == "idle" || st.State == "paused") ? Theme.Warn : Theme.Muted;
         }
 
         void RenderPeriod()

@@ -68,6 +68,29 @@ namespace TimeTracker
         bool _dirtyRules, _dirtyMilestones, _dirtyFocus;
         int _epoch;                 // bumped by any change that can reach past days (see Epoch)
         string _writeDay;           // the day the last usage, timeline or stat write went to
+        readonly List<string> _extraSettings = new List<string>();   // settings.ini lines this build doesn't know: written back as they were
+        bool _readOnly;
+
+        /// <summary>The data format this build writes (settings.ini <c>data_version</c>). Bump it only when a file format
+        /// changes in a way older builds would misread: they then open the data read-only instead of rewriting it.</summary>
+        public const int DataVersion = 1;
+
+        /// <summary>Why nothing is saved when <see cref="ReadOnly"/> is on.</summary>
+        public const string ReadOnlyText = "This data was saved by a newer version of Time Tracker, so this version only reads it: " +
+                                           "nothing is recorded, saved or backed up. Start the newer version instead.";
+
+        /// <summary>True when the data says it's from a newer build (a higher data_version): nothing is ever written,
+        /// so an old exe started by mistake can't damage it.</summary>
+        public bool ReadOnly { get { lock (_lock) return _readOnly; } }
+
+        // every key Load reads: anything else in settings.ini is kept as it is (it may come from a newer build)
+        static readonly HashSet<string> KnownSettings = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "data_version", "idle_minutes", "track_titles", "recap_week", "last_backup", "backup_copy", "day_start_hour",
+            "media_active", "track_sites", "track_docs", "input_stats", "summary_hour", "last_summary", "milestones_seeded",
+            "year_review_shown", "ui_scale", "night_start", "night_end", "chart_folded", "window", "view", "progress_size",
+            "game_level", "celebrate", "game_color", "game_confetti", "game_frame", "game_title"
+        };
 
         public string Dir { get { return _dir; } }
         static DateTime _ignoredDay;
@@ -89,6 +112,7 @@ namespace TimeTracker
             _stats.Clear(); _dirtyStatMonths.Clear(); _rules = new List<TitleRule>(); _milestones.Clear(); _focus.Clear();
             _dirtyRules = _dirtyMilestones = _dirtyFocus = false;
             _epoch++; _writeDay = null;
+            _extraSettings.Clear(); _readOnly = false;
         }
 
         /// <summary>Changes whenever data for a day other than the one being written to changes: edits, deletes,
@@ -182,6 +206,8 @@ namespace TimeTracker
                     else if (k == "game_confetti" && IsLookKey(v)) _settings.GameConfetti = v;
                     else if (k == "game_frame" && IsLookKey(v)) _settings.GameFrame = v;
                     else if (k == "game_title" && IsLookKey(v)) _settings.GameTitle = v;
+                    else if (k == "data_version") { if (int.TryParse(v, NumberStyles.Integer, Fmt.Inv, out n) && n > DataVersion) _readOnly = true; }
+                    else if (!KnownSettings.Contains(k) && _extraSettings.Count < 500) _extraSettings.Add(Clean(k) + "=" + Clean(v));
                 }
             }
 
@@ -794,6 +820,7 @@ namespace TimeTracker
 
         public void Save()
         {
+            lock (_lock) { if (_readOnly) return; }   // newer data: never rewrite it
             lock (_saveLock)
             {
                 var jobs = new List<Job>();
@@ -891,7 +918,7 @@ namespace TimeTracker
                         jobs.Add(new Job
                         {
                             Kind = "settings", Path = Path.Combine(_dir, "settings.ini"),
-                            Content = SettingsText(_settings)
+                            Content = SettingsText(_settings, _extraSettings)
                         });
                     }
                     _dirtyMonths.Clear();
@@ -943,6 +970,7 @@ namespace TimeTracker
         /// <summary>Copy all data files into backups/name (replacing an older copy with that name).</summary>
         public void CreateBackup(string name)
         {
+            lock (_lock) { if (_readOnly) throw new UserException(ReadOnlyText); }
             Save();
             lock (_saveLock)
             {
@@ -961,7 +989,7 @@ namespace TimeTracker
         public bool AutoBackup(DateTime today)
         {
             string day = Fmt.Iso(today);
-            lock (_lock) { if (_settings.LastBackup == day) return false; }
+            lock (_lock) { if (_settings.LastBackup == day || _readOnly) return false; }
             CreateBackup(day);
             lock (_lock) { _settings.LastBackup = day; _dirtySettings = true; }
             Save();
@@ -1072,6 +1100,7 @@ namespace TimeTracker
             string src = Path.Combine(BackupRoot, name ?? "");
             if (string.IsNullOrEmpty(name) || name.IndexOfAny(new[] { '/', '\\', ':' }) >= 0 || name.Contains("..") || !Directory.Exists(src))
                 throw new UserException("That backup no longer exists.");
+            lock (_lock) { if (_readOnly) throw new UserException(ReadOnlyText); }
             CreateBackup("before-restore");
             lock (_saveLock)
             {
@@ -1090,10 +1119,11 @@ namespace TimeTracker
             Save();
         }
 
-        static string SettingsText(Settings s)
+        static string SettingsText(Settings s, List<string> extra)
         {
             Func<bool, string> b = v => v ? "1" : "0";
             var sb = new StringBuilder();
+            sb.Append("data_version=").Append(DataVersion.ToString(Fmt.Inv)).Append('\n');
             sb.Append("idle_minutes=").Append(s.IdleMinutes.ToString(Fmt.Inv)).Append('\n');
             sb.Append("track_titles=").Append(b(s.TrackTitles)).Append('\n');
             if (s.RecapWeek != null) sb.Append("recap_week=").Append(s.RecapWeek).Append('\n');
@@ -1121,6 +1151,7 @@ namespace TimeTracker
             if (IsLookKey(s.GameConfetti) && s.GameConfetti.Length > 0) sb.Append("game_confetti=").Append(s.GameConfetti).Append('\n');
             if (IsLookKey(s.GameFrame) && s.GameFrame.Length > 0) sb.Append("game_frame=").Append(s.GameFrame).Append('\n');
             if (IsLookKey(s.GameTitle) && s.GameTitle.Length > 0) sb.Append("game_title=").Append(s.GameTitle).Append('\n');
+            foreach (string line in extra) sb.Append(line).Append('\n');   // from a newer build: kept, not understood
             return sb.ToString();
         }
 

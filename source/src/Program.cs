@@ -69,6 +69,11 @@ namespace TimeTracker
                       "\n\nThe files were not changed. Close anything using them and try again.");
                 return 1;
             }
+            if (store.ReadOnly)
+            {
+                Log.Info("data is from a newer version: read-only");
+                try { MessageBox.Show(UsageStore.ReadOnlyText + "\n\nData folder: " + dir, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Warning); } catch { }
+            }
 
             // theme and size come after the store: the size is a saved setting
             string forced = Environment.GetEnvironmentVariable("TIMETRACKER_THEME");   // "dark" / "light": for screenshots and testing
