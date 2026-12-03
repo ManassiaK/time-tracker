@@ -3,6 +3,12 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.3.4
+
+- Main window: in 7 days, 30 days and All time the layout no longer falls apart. The app list had shrunk to about
+  two rows, the Apps/Categories switch was cut off, and the bottom buttons floated up into the middle of the window.
+  This was in every earlier version; Today was never affected.
+
 ## 2026.12.3.3
 
 - "All time" refreshes much faster as your history grows: past days are added up once and reused, and only today
