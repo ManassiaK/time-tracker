@@ -34,7 +34,13 @@ Nothing here changes what the app does for you, except Phase 4's data safety.
 5. **Fix the misleading stress label**: "RefreshAll (all, apps) x5 avg" prints the total for 5 runs (about 65 ms each),
    which looks like a 330 ms problem.
 
-## Phase 2: make the code cheaper to read (1–2 sessions, same behaviour)
+## Phase 2: make the code cheaper to read (1–2 sessions, same behaviour) — done 2026-12-03
+
+Result: 13 new files (12 in `src`, plus `TestsGame.cs`), every one a pure move checked line for line, with `test.bat` passing after each commit. The four
+game and window files went from 74–81 KB to 47 KB at most, and a badge change now reads `CoreBadges.cs` (the table) plus
+`CoreBadgeCount.cs` or `CoreBadgeMore.cs`. The table kept its name (`CoreBadges.cs`), the confetti got its own file, and
+`MainForm` became three files (layout / `MainFormRender.cs` / `MainFormMenus.cs`). Still over 40 KB and left alone
+because nobody reads them whole: `Store.cs` (56 KB), `Controls.cs` (47 KB) and the badge table (47 KB, mostly one row per family).
 
 Split the big files along the seams they already have, using `partial` classes, so a typical change reads 15–25 KB
 instead of 75+. These are pure moves: one file per commit, `test.bat` after each, no logic edits.

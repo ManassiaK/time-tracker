@@ -7,8 +7,10 @@ A native Windows time tracker: .NET Framework 4.x WinForms in a single exe with 
 - **C# 5 only** (it's built with Windows' own `csc.exe` v4.0.30319). Not allowed: `$""`, `?.`, `nameof`, `=>` members, `out var`,
   tuples, pattern matching, auto-property initializers. Lambdas and default parameters are fine.
 - References: `System`, `System.Core`, `System.Drawing` and `System.Windows.Forms` only. No NuGet.
-- Core files (Model, Store, Tracker, Service, CoreFeatures, CoreFocus, CoreReport, CoreGame, CoreBadges, CoreRewards, Extract) stay free of WinForms and Win32.
-  Win32 goes only in `WinPlatform.cs` and `WinInput.cs`. If you add a core file, add it to the `core.dll` line in `test.bat` (`build.sh` picks up `src/Core*.cs` by itself; other names need adding there too).
+- Core files (Model, Store, Tracker, Service, Extract and every `Core*.cs`) stay free of WinForms and Win32.
+  Win32 goes only in `WinPlatform.cs` and `WinInput.cs`. Name a new core file `Core*.cs` and `test.bat`, `build.sh` and `tools.bat` pick it up; any other name needs adding to all three.
+- Big classes are split into `partial` files along their seams (`Service`, `GameRun`, `Game`, `MainForm`, the test class `T`). Keep static
+  initializers that read each other in one file: the order across files isn't defined.
 - A local git repo (the top-level folder, branch `main`, no remote), there as undo and history.
   **Commit on your own when a change is finished and `test.bat` passes** (the user asked for this; the known small-screen
   200% failures don't count). Docs-only changes need no test run. One commit per finished change, with a message saying
@@ -65,20 +67,29 @@ Use these instead of writing scratch programs. `test.bat` compiles them, so they
 |---|---|
 | `Program.cs` | `Main`, tray (click = `ToggleGlance`, double-click = window), notifications, `Chores()` timers (`NewGameEvents` → `Notify("game")` + `_form.Celebrate()`; the "game" balloon opens Progress), `NewForm()`/`RebuildWindow` |
 | `Glance.cs` | `GlanceForm`/`GlancePanel`: the tray's quick-glance pop-up (today, chip via `MainForm.ChipFor`, streak/level/quests/nudge, top apps). Its `Game` field hides the `Game` class: write `TimeTracker.Game.X` there |
-| `CoreGame.cs` | The game (UI-free): `Game` rules (XP, levels, quests, badge families), `GameRun` replays history day by day, `DayFacts` (built in `Service.Facts`), `Service.GetGame`/`NewGameEvents`/`GetPlayerCard` |
-| `CoreBadges.cs` | Badge families (`Game.Families`, sections, tiers) and their counters (`GameRun.Track`, `BeginDay`) |
+| `CoreGame.cs` | The game (UI-free): DTOs, `Game` rules (XP, levels, quests), `Service.NewGameEvents`/`GetPlayerCard`, milestones |
+| `CoreGameRun.cs` | `GameRun.Apply` (one day) and `ToState`; `Service.GetGame` with the replay cache (`FullReplay`, `Resume`, monthly `_gameMarks`) |
+| `CoreGameFacts.cs`, `CoreKinds.cs` | `Service.Facts` builds `DayFacts` from a day's usage; app and site kind lists (`AppKind2`, `SiteKind`) |
+| `CoreBadges.cs` | The badge table: `Game.Families` rows, `Sections`, counts (`BadgeCount`, `FamilyCount`) |
+| `CoreBadgeCount.cs`, `CoreBadgeMore.cs` | Badge counters: `GameRun` fields, `BeginDay`, `Track` / `TrackMore` (rounds 3–4), `CloneBadgeState` |
+| `CoreCalendar.cs` | Date facts for badges: Easter, Lunar New Year, DST changes, the Epoch moment |
 | `CoreRewards.cs`, `GameRewards.cs` | Level rewards: the table, perks, `GetLook`/`SetLook` (core); game colour, frames, `RewardTrack`, `RewardPicker`, `RewardsDialog` (UI) |
-| `GameUi.cs` | `GamePaint` (flame, medals, bars), header `GameStrip`, `QuestList`, `BadgeGrid` (scrolls itself: all cards at 200% pass the 64K px a window can be), `PlayerCardPanel`, `ProgressDialog`, `MilestoneBar`, `ConfettiForm` |
+| `GameUi.cs` | `GamePaint` (flame, medals, bars, glyphs, tier colours) |
+| `GameStrip.cs` | Header `GameStrip` (flame, level, quests; hover zones) and `QuestList` |
+| `BadgeGrid.cs` | `BadgeGrid` (scrolls itself: all cards at 200% pass the 64K px a window can be) |
+| `ProgressDialog.cs`, `Confetti.cs` | `PlayerCardPanel`, `ProgressDialog`, `MilestoneBar`; `ConfettiForm` |
 | `Model.cs` | DTOs, `Settings`, `Categories` (exe→category map, `Tone`), `HourAxis`, `Fmt`, `Log` |
 | `Store.cs` | `UsageStore`: in-memory, thread-safe, atomic saves, file formats, settings.ini, backups. `_merged` caches merged rows per day: anything that changes a day's usage must `_merged.Remove(day)` |
 | `Tracker.cs` | `Tick` (credits the previous sample, drops gaps over 5 s), idle, pause, title rules, site/doc stats, title flags (`Extract.TitleFlags`: new tab, 404, hung... stored as `tf␟exe␟flag` stats, only with site tracking on), `LogicalDay`. Private browser windows (`Extract.IsPrivateWindow`) store `Tracker.PrivateTitle` and no site/doc/flags |
 | `Calendar.cs` | Insights > Calendar: `CalendarStrip` (a column per week; squares shrink so a year always fits; `CellRect`/`DayAt`/`TipAt`) and `CalendarDialog`. Data: `Service.GetCalendar` → `CalendarYear` (CoreFeatures.cs) |
 | `Service.cs`, `CoreFeatures.cs` | The UI-free API: summaries, comparison, limits, records, sites, games, settings setters |
 | `WinPlatform.cs`, `WinInput.cs` | Foreground sampling, idle time, icons, autostart, single instance; input hooks, media detection |
-| `MainForm.cs` | Main window: `RefreshAll` → `RenderHero`/`RenderList`/..., category menu, footer, `Open*` dialogs |
+| `MainForm.cs` | Main window: fields, `Build` (layout, footer menus), placement, drill down, period state, window state |
+| `MainFormRender.cs` | `RefreshAll` → `RenderGame`/`RenderHero`/`RenderList`/..., `Celebrate` and news, `FitHeader` |
+| `MainFormMenus.cs` | List actions, `BuildCategoryMenu`, `Open*` dialogs, `ExportCsv` |
 | `Hero.cs` | `HeroPanel` (total, "vs before" chip, facts, category split bar) and `Segmented` (pill switch) |
 | `Controls.cs` | `ChartControl`, `TimelineControl`, `AppList` (+`AppRow`), `Toggle`, `SimpleList`, `UI` factory |
-| `Dialogs*.cs` | `AppDialog` (+`MilestoneBar`), `SettingsDialog` / Limits, Records (quest streak, app milestones), Recap, Backups / Focus, Games, Sites, Input, Search, Rules, Report |
+| `Dialogs*.cs` | `AppDialog`, `SettingsDialog` / Limits, Records (quest streak, app milestones), Recap, Backups / Focus, Games, Sites, Input, Search, Rules, Report |
 | `Theme.cs` | Colours (incl. `Good`/`Bad`/`Warn`), fonts (`Base`, `BaseBold`, `Hero`...), `Px`/`Pt` scaling |
 
 Data flow: `SampleForeground` → `Tracker.Tick` → `Commit` → `UsageStore` → `Save()`. The tracker saves through `FlushInBackground` (a worker thread): it must never wait on the disk, because `Tick` drops gaps over 5 s as sleep. Every `Service` read calls `_tracker.Commit()` first.
@@ -138,7 +149,7 @@ Threads: the tracker (1 s), the UI (`MainForm` polls every 2 s), the input hooks
 
 ## Tests (`source/tests`)
 - A hand-rolled harness (`Check`, `Eq`, `Near`, `Throws` for `UserException`, `NoThrow`). Write a `TestX()` and call it from `Main`.
-- `Tests.cs` (core, also runs on Mono): use temp dirs (`NewDir()`), fake times and samples, and inject "today" into `Service`.
+- `Tests.cs` + `TestsGame.cs` (core, also runs on Mono; game tests in the second): use temp dirs (`NewDir()`), fake times and samples, and inject "today" into `Service`.
 - `UiTests.cs` (Windows only):
   - Show forms at (-30000, -30000), setting the location **before** `Show()`. Unshown forms don't lay out.
   - Assert real content with `HasColour(bmp, ...)`, not "not blank".
@@ -177,7 +188,7 @@ Threads: the tracker (1 s), the UI (`MainForm` polls every 2 s), the input hooks
 - Adding a quest: a `QuestDef` in the right slot pool in `QuestsFor` (Work / play-variety / habit), plus any new `DayFacts`
   field filled in `Service.Facts`.
 - Badges live in `CoreBadges.cs` (269 families, 822 badges, 42 secret, 12 `Sections`). Unbuilt ideas wait in `BADGE-IDEAS.md` (top level). Adding one: an `F()`/`T()`/`One()` row in
-  `Families` (its `Metric` reads a counter, `r.Get(id)`), the counting in `GameRun.Track` (`Inc`/`Add`/`Hi` on `C`, from
+  `Families` (its `Metric` reads a counter, `r.Get(id)`), the counting in `GameRun.Track` (CoreBadgeCount.cs; `Inc`/`Add`/`Hi` on `C`, from
   `DayFacts`), and a glyph name in `GamePaint.Glyphs` (a Segoe MDL2 codepoint, picked with `tools.bat glyphs`; a test checks every family has one); check its pace with `tools.bat sim 5 2 <family>`.
   The README and the line above quote the counts: a test (`TestDocs`) fails until they match the code. A new collection on `GameRun` must be copied in `CloneBadgeState`/`Clone()`.
   - Ids are `family|index` (1-based). Tiers 1-7 = bronze, silver, gold, platinum, diamond, master (emerald), legend
@@ -194,7 +205,7 @@ Threads: the tracker (1 s), the UI (`MainForm` polls every 2 s), the input hooks
   - `Secret` cards show "???" until earned. `Input` families are hidden when key counting is off and no keys were ever counted.
     `Env` families (your setup: renames, categories, rules, limits, from `GameEnv`) are checked on today only and have no date.
   - In `Track`, anything that can still change before the day ends (a clean finish, limits, the time of day) waits for `!today`.
-    Rounds 3/4 counting lives in `GameRun.TrackMore` (CoreBadges.cs), called at the end of `Track`.
+    Rounds 3/4 counting lives in `GameRun.TrackMore` (CoreBadgeMore.cs), called at the end of `Track`.
   - Family flags: `Meta` (`AboutBadges`: counts other badges, checked in a second pass; `Counted()` keeps the section/gold+/secret
     tallies), `Hidden` (`HideWhen`: not listed while it can't be earned, e.g. no DST here, or the Epoch moment has passed; skipped
     in meta counts), `Decoy` (`Prank`: shows a fake name/glyph/target until earned). `GameRun.FamTiers` is the next tier per family
@@ -202,7 +213,7 @@ Threads: the tracker (1 s), the UI (`MainForm` polls every 2 s), the input hooks
   - Title flags (`tf` stats) exist only from the 2026-12 update: `UsageRow` has no title, so they can't be rebuilt from history.
     One-time facts with no daily data are milestones.tsv flags (`flag|paused`, `flag|card`, `flag|backupday`, `look|kind|key`),
     counted with `UsageStore.CountMilestones(prefix)` and passed in through `GameEnv`.
-  - App and site kinds (AI, mail, PDF, DAW, 3D, meetings, news, shops...) are lists in CoreGame.cs (`AppKind2`, `SiteKind`, cached).
+  - App and site kinds (AI, mail, PDF, DAW, 3D, meetings, news, shops...) are lists in CoreKinds.cs (`AppKind2`, `SiteKind`, cached).
   - `NewGameEvents` announces only badges earned today, best first, and folds more than 3 into "N badges unlocked!".
   - `SetRules` and `SetLimit` bump `Epoch` too.
 - Level rewards (`CoreRewards.cs` rules, `GameRewards.cs` drawing). The user wants them a light extra that never gets in the way:
