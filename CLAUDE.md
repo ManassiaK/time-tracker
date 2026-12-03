@@ -59,7 +59,8 @@ Skills for recurring jobs: `release`, `add-badge`, `add-setting`, `screenshots`.
 | `WinPlatform.cs`, `WinInput.cs` | Foreground sampling, idle, icons, autostart, single instance; input hooks, media detection |
 | `MainForm.cs` | Main window: fields, `Build` (layout, footer menus), placement, drill down, period state, window state |
 | `MainFormRender.cs` | `RefreshAll` → `RenderGame`/`RenderHero`/`RenderList`/..., news and `Celebrate`, `FitHeader` |
-| `MainFormMenus.cs` | List actions, `BuildCategoryMenu`, `Open*` dialogs, `ExportCsv` |
+| `MainFormMenus.cs` | List actions, `BuildCategoryMenu`, `Open(id)` and the few `Open*` shortcuts, `ExportCsv` |
+| `DialogCatalog.cs` | Every single-open dialog and footer menu item, in order: a new dialog is one row (menus, UI tests and pictures read it) |
 | `Hero.cs` | `HeroPanel` (total, "vs before" chip, facts, category bar) and `Segmented` (pill switch) |
 | `ChartControl.cs`, `TimelineControl.cs`, `AppList.cs`, `Controls.cs` | The hourly chart (+ `LegendControl`), the timeline strip, the app list (+`AppRow`); `Controls.cs`: `Toggle`, `SimpleList`, the `UI` factory |
 | `Calendar.cs` | Insights > Calendar: `CalendarStrip` (a column per week, a year always fits), `CalendarDialog` |
@@ -93,7 +94,8 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
 - Drill down: `ClickBar` (hour/week bars set `_filterBucket`, day bars `ShowDay`), `ClickCategory` (`_filterCat`). `_data` is
   the whole period (hero); `_view` (chart, legend, list) may be one category. A new period drops `_filterBucket`; switching
   Apps/Categories drops both.
-- Footer: `Insights` and `Tools` menus (`AddItem`) plus Settings and Quit; a new dialog goes in one of the menus.
+- Footer: `Insights` and `Tools` menus plus Settings and Quit. A new dialog is a row in `DialogCatalog` (menu, `Open(id)`, the
+  UI test and the `dlg-<id>` picture follow); a test fails for a `DialogBase` subclass missing from it.
 - The `window` and `view` settings (and `progress_size`) are written by the tracker's background flush, not at once.
 
 ## Data (`%APPDATA%\TimeTracker\`, UTF-8 TSV)

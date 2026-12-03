@@ -154,15 +154,24 @@ namespace TimeTracker
             dlg.Show(this);
         }
 
-        public void OpenFocus() { OpenSingle("__focus__", () => new FocusDialog(this)); }
-        public void OpenGames() { OpenSingle("__games__", () => new GamesDialog(this)); }
-        public void OpenSites() { OpenSingle("__sites__", () => new SitesDialog(this)); }
-        public void OpenScreens() { OpenSingle("__screens__", () => new ScreensDialog(this)); }
-        public void OpenBreaks() { OpenSingle("__breaks__", () => new BreaksDialog(this)); }
-        public void OpenInput() { OpenSingle("__input__", () => new InputDialog(this)); }
-        public void OpenSearch() { OpenSingle("__search__", () => new SearchDialog(this)); }
-        public void OpenRules() { OpenSingle("__rules__", () => new RulesDialog(this)); }
-        public void OpenReports() { OpenSingle("__reports__", () => new ReportDialog(this)); }
+        /// <summary>Open a dialog of <see cref="DialogCatalog"/> by id (or bring it to the front).</summary>
+        public void Open(string id)
+        {
+            CatalogEntry e = DialogCatalog.Find(id);
+            if (e == null) throw new ArgumentException("no dialog " + id);
+            Open(e);
+        }
+
+        void Open(CatalogEntry e)
+        {
+            if (e.Make != null) OpenSingle("__" + e.Id + "__", () => e.Make(this));
+            else e.Run(this);
+        }
+
+        // shortcuts for the dialogs opened from other places (tray, settings, the app list, Progress)
+        public void OpenFocus() { Open("focus"); }
+        public void OpenSites() { Open("sites"); }
+        public void OpenRules() { Open("rules"); }
 
         /// <summary>Write an HTML page to the data folder's reports subfolder and open it in the default browser.</summary>
         public void OpenHtml(string fileName, string html)
@@ -187,16 +196,13 @@ namespace TimeTracker
             Guard(delegate { OpenHtml("year-in-review-" + year + ".html", Report.Year(_svc, year)); });
         }
 
-        public void OpenLimits() { OpenSingle("__limits__", () => new LimitsDialog(this)); }
-        public void OpenRecords() { OpenSingle("__records__", () => new RecordsDialog(this)); }
-        public void OpenCalendar() { OpenSingle("__calendar__", () => new CalendarDialog(this)); }
-        public void OpenTrends() { OpenSingle("__trends__", () => new TrendsDialog(this)); }
-        public void OpenProgress() { OpenSingle("__progress__", () => new ProgressDialog(this)); }
-        public void OpenRewards() { OpenSingle("__rewards__", () => new RewardsDialog(this)); }
+        public void OpenLimits() { Open("limits"); }
+        public void OpenProgress() { Open("progress"); }
+        public void OpenRewards() { Open("rewards"); }
         /// <summary>Redraw the game strip after a look changed (the colour), without a full refresh.</summary>
         public void RefreshGame() { try { RenderGame(); } catch (Exception ex) { Log.Error("game refresh failed", ex); } }
         public void OpenRecap(Recap r) { OpenSingle("__recap__", () => new RecapDialog(this, r)); }
-        public void OpenBackups() { OpenSingle("__backups__", () => new BackupsDialog(this)); }
+        public void OpenBackups() { Open("backups"); }
 
         void OpenSingle(string key, Func<Form> make)
         {

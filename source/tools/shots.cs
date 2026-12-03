@@ -133,25 +133,15 @@ static class Shots
                 Recap recap = svc.GetRecap(today.AddDays(-7));
                 var dialogs = new List<KeyValuePair<string, Func<Form>>>
                 {
-                    new KeyValuePair<string, Func<Form>>("dlg-calendar", () => new CalendarDialog(f)),
-                    new KeyValuePair<string, Func<Form>>("dlg-trends", () => new TrendsDialog(f)),
                     new KeyValuePair<string, Func<Form>>("dlg-app", () => new AppDialog(f, "code.exe")),
                     new KeyValuePair<string, Func<Form>>("dlg-settings", () => new SettingsDialog(f)),
-                    new KeyValuePair<string, Func<Form>>("dlg-limits", () => new LimitsDialog(f)),
-                    new KeyValuePair<string, Func<Form>>("dlg-records", () => new RecordsDialog(f)),
                     new KeyValuePair<string, Func<Form>>("dlg-recap", () => new RecapDialog(f, recap)),
-                    new KeyValuePair<string, Func<Form>>("dlg-backups", () => new BackupsDialog(f)),
-                    new KeyValuePair<string, Func<Form>>("dlg-focus", () => new FocusDialog(f)),
-                    new KeyValuePair<string, Func<Form>>("dlg-games", () => new GamesDialog(f)),
-                    new KeyValuePair<string, Func<Form>>("dlg-breaks", () => new BreaksDialog(f)),
-                    new KeyValuePair<string, Func<Form>>("dlg-screens", () => new ScreensDialog(f)),
-                    new KeyValuePair<string, Func<Form>>("dlg-sites", () => new SitesDialog(f)),
-                    new KeyValuePair<string, Func<Form>>("dlg-input", () => new InputDialog(f)),
-                    new KeyValuePair<string, Func<Form>>("dlg-search", () => new SearchDialog(f)),
-                    new KeyValuePair<string, Func<Form>>("dlg-rules", () => new RulesDialog(f)),
-                    new KeyValuePair<string, Func<Form>>("dlg-reports", () => new ReportDialog(f)),
-                    new KeyValuePair<string, Func<Form>>("dlg-rewards", () => new RewardsDialog(f)),
                 };
+                foreach (CatalogEntry ce in DialogCatalog.All)   // every catalog dialog is "dlg-<id>"
+                {
+                    CatalogEntry e = ce;
+                    if (e.Make != null && e.Shot) dialogs.Add(new KeyValuePair<string, Func<Form>>("dlg-" + e.Id, () => e.Make(f)));
+                }
                 foreach (var kv in dialogs)
                 {
                     if (!Want(kv.Key)) continue;

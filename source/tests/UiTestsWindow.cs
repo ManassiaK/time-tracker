@@ -603,30 +603,21 @@ static partial class UiTests
             }, "calendar and backups");
 
             Recap recap = svc.GetRecap(today.AddDays(-7));
+            // every dialog of DialogCatalog, plus the ones that need an argument or have their own button
             var makers = new List<KeyValuePair<string, Func<Form>>>
             {
-                new KeyValuePair<string, Func<Form>>("calendar", () => new CalendarDialog(form)),
-                new KeyValuePair<string, Func<Form>>("trends", () => new TrendsDialog(form)),
                 new KeyValuePair<string, Func<Form>>("app details", () => new AppDialog(form, "code.exe")),
                 new KeyValuePair<string, Func<Form>>("app details (unknown app)", () => new AppDialog(form, "never-seen.exe")),
                 new KeyValuePair<string, Func<Form>>("settings", () => new SettingsDialog(form)),
-                new KeyValuePair<string, Func<Form>>("limits", () => new LimitsDialog(form)),
-                new KeyValuePair<string, Func<Form>>("records", () => new RecordsDialog(form)),
                 new KeyValuePair<string, Func<Form>>("recap", () => new RecapDialog(form, recap)),
-                new KeyValuePair<string, Func<Form>>("backups", () => new BackupsDialog(form)),
-                new KeyValuePair<string, Func<Form>>("focus", () => new FocusDialog(form)),
-                new KeyValuePair<string, Func<Form>>("games", () => new GamesDialog(form)),
-                new KeyValuePair<string, Func<Form>>("breaks", () => new BreaksDialog(form)),
-                new KeyValuePair<string, Func<Form>>("other screens", () => new ScreensDialog(form)),
-                new KeyValuePair<string, Func<Form>>("websites & documents", () => new SitesDialog(form)),
-                new KeyValuePair<string, Func<Form>>("keyboard & mouse", () => new InputDialog(form)),
-                new KeyValuePair<string, Func<Form>>("search", () => new SearchDialog(form)),
-                new KeyValuePair<string, Func<Form>>("title rules", () => new RulesDialog(form)),
-                new KeyValuePair<string, Func<Form>>("reports", () => new ReportDialog(form)),
-                new KeyValuePair<string, Func<Form>>("progress", () => new ProgressDialog(form)),
-                new KeyValuePair<string, Func<Form>>("rewards", () => new RewardsDialog(form)),
                 new KeyValuePair<string, Func<Form>>("quick glance", () => new GlanceForm(svc, tracker, form, null))
             };
+            foreach (CatalogEntry ce in DialogCatalog.All)
+            {
+                CatalogEntry e = ce;
+                if (e.Make != null) makers.Add(new KeyValuePair<string, Func<Form>>(e.Id, () => e.Make(form)));
+            }
+            var made = new HashSet<Type>();
             foreach (var m in makers)
             {
                 var mk = m;
@@ -634,6 +625,7 @@ static partial class UiTests
                 {
                     using (Form f = mk.Value())
                     {
+                        made.Add(f.GetType());
                         f.Location = new Point(-30000, -30000); f.Show(form); Application.DoEvents();
                         using (Bitmap b = new Bitmap(Math.Max(1, f.Width), Math.Max(1, f.Height)))
                             f.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
@@ -641,6 +633,9 @@ static partial class UiTests
                     }
                 }, "dialog builds and paints: " + mk.Key);
             }
+            foreach (Type t in typeof(DialogBase).Assembly.GetTypes())
+                if (t.IsSubclassOf(typeof(DialogBase)) && !t.IsAbstract)
+                    Check(made.Contains(t), t.Name + " is in DialogCatalog (or in the extra makers above)");
 
             NoThrow(() =>
             {

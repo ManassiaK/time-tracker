@@ -227,12 +227,12 @@ Rules for every step: one commit each; pure refactors must pass `test.bat` with 
 new pictures (that proves the UI didn't change), and `tests\samples` must stay byte for byte (the files didn't change).
 `DataVersion` stays 1 throughout.
 
-### 7.1 No forgotten tests (small)
+### 7.1 No forgotten tests (small) — done
 - Each suite records which `Test*` methods ran; at the end it fails with the names of any `static void Test*()` that never
   ran (found by reflection). The explicit order in `Main` stays, since some tests share setup.
 - Payoff: a new test can't silently not run.
 
-### 7.2 File names that say what's inside (pure moves, 1 session)
+### 7.2 File names that say what's inside (pure moves, 1 session) — done
 - `Controls.cs` (970 lines, 47 KB) becomes `ChartControl.cs`, `TimelineControl.cs`, `AppList.cs` and `Controls.cs` (Toggle,
   SimpleList, the `UI` factory).
 - The numbered dialog files go by topic. `Dialogs.cs` keeps `DialogBase` and `AppDialog`, plus:
@@ -250,7 +250,7 @@ new pictures (that proves the UI didn't change), and `tests\samples` must stay b
   tests.
 - Payoff: Claude finds code from the file name instead of grepping and reading the map. No file is left over ~30 KB.
 
-### 7.3 One catalog for dialogs (small)
+### 7.3 One catalog for dialogs (small) — done
 - A `DialogCatalog` table, one row per dialog: id, menu (Insights or Tools), label, maker, and where separators go.
 - Everything that lists dialogs reads it: `MainForm.Build` makes the menus from it in order, `OpenSingle` uses the id,
   `UiTests` builds every entry (the `makers` list keeps only extra variants, such as an unknown app), and `shots` adds
@@ -268,7 +268,7 @@ new pictures (that proves the UI didn't change), and `tests\samples` must stay b
   pictures (they must match).
 - Payoff: the `add-setting` skill goes from 5 steps to 2.
 
-### 7.5 Stats keys in one place (small)
+### 7.5 Stats keys in one place (small) — done
 - `CoreStatKeys.cs`: constants and builders/parsers for every per-day key (`on`, `site␟`, `doc␟`, `tf␟`, `in.`, `scr␟`), each
   with the version it appeared in.
 - The raw strings in `Tracker`, `Service`, the game and `Store.DeleteUsage` all go through it.

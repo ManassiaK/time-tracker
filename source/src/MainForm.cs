@@ -408,27 +408,17 @@ namespace TimeTracker
             foot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             foot.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             var menus = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Left };
+            // the items come from DialogCatalog, in its order
             _insights = MakeMenu();
-            AddItem(_insights, "Progress && badges", OpenProgress);
-            AddItem(_insights, "Games", OpenGames);
-            AddItem(_insights, "Sites && docs", OpenSites);
-            AddItem(_insights, "Other screens", OpenScreens);
-            AddItem(_insights, "Records && streaks", OpenRecords);
-            AddItem(_insights, "Breaks", OpenBreaks);
-            AddItem(_insights, "Calendar", OpenCalendar);
-            AddItem(_insights, "Trends", OpenTrends);
-            AddItem(_insights, "Keyboard && mouse", OpenInput);
-            AddItem(_insights, "Search titles…", OpenSearch);
-            _insights.Items.Add(new ToolStripSeparator());
-            AddItem(_insights, "Year in review", () => OpenYearInReview(_svc.Today.Year));
-            AddItem(_insights, "Printable report…", OpenReports);
             _tools = MakeMenu();
-            AddItem(_tools, "Focus session…", OpenFocus);
-            AddItem(_tools, "Daily limits…", OpenLimits);
-            AddItem(_tools, "Title rules…", OpenRules);
-            _tools.Items.Add(new ToolStripSeparator());
-            AddItem(_tools, "Export CSV…", () => ExportCsv(this));
-            AddItem(_tools, "Backups…", OpenBackups);
+            foreach (CatalogEntry e in DialogCatalog.All)
+            {
+                ContextMenuStrip m = e.Menu == "Insights" ? _insights : e.Menu == "Tools" ? _tools : null;
+                if (m == null) continue;
+                if (e.Separator) m.Items.Add(new ToolStripSeparator());
+                CatalogEntry ce = e;
+                AddItem(m, e.Text, () => Open(ce));
+            }
             Button insights = MenuButton("Insights", _insights), tools = MenuButton("Tools", _tools);
             insights.Margin = new Padding(0, 0, Theme.Px(8), 0);
             tools.Margin = new Padding(0);
