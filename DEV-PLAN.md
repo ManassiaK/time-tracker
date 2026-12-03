@@ -197,3 +197,14 @@ The sim (Regular ~8 h/day, Heavy, Light, 5 years) found two things:
     Best was not fast at all (its top takes ~3.8 years). XP Olympian is set by the badge flood of the first weeks, not by
     pace, and Sysadmin by the sim persona's File Explorer time. All three were left alone.
   - Wardrobe stays at level 100, so nobody loses it, with a new one-off, Couturier, at 170 for the last colour and frame.
+
+## Phase 6: breaks and other screens (2026-12-03)
+
+Both stay compatible with older builds and need no `DataVersion` change:
+- **Breaks** (`CoreBreaks.cs`): read from the timeline segments that are already saved, so there's no new data and past
+  days show too. A break is a gap of 3 min or more (`Service.BreakGap`); a stretch is the time between two breaks.
+- **Other screens** (`CoreScreens.cs`, sampled in `WinPlatform.OtherScreens`): three points per non-foreground screen,
+  saved as stats keys `scr␟exe`, which older builds load and write back as they are. Exe names only, never titles,
+  and no total changes.
+- One dialog file for both (`DialogsBreaks.cs`), under Insights. Not done: a break reminder (it would need a setting
+  and a notification: ask first, see the game-stays-unobtrusive note).

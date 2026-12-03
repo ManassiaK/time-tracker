@@ -362,6 +362,8 @@ static class UiTests
         store.SetCategory("eldenring.exe", "Games");
         store.AddSegment(d, "code.exe", 10 * 3600, 11 * 3600);
         store.AddSegment(y, "eldenring.exe", 20 * 3600, 21.5 * 3600);
+        store.AddSegment(d, "chrome.exe", 11.5 * 3600, 12 * 3600);   // a 30-minute break after Code
+        store.AddStat(d, Tracker.ScreenKey + UsageStore.Sep + "discord.exe", 1800);
         store.SetLimit("chrome.exe", 600);
         for (int s = 0; s < 10; s++) store.AddStat(d, "site" + UsageStore.Sep + "chrome.exe" + UsageStore.Sep + "Site " + s, 60 + s * 10);
 
@@ -934,6 +936,8 @@ static class UiTests
                 new KeyValuePair<string, Func<Form>>("backups", () => new BackupsDialog(form)),
                 new KeyValuePair<string, Func<Form>>("focus", () => new FocusDialog(form)),
                 new KeyValuePair<string, Func<Form>>("games", () => new GamesDialog(form)),
+                new KeyValuePair<string, Func<Form>>("breaks", () => new BreaksDialog(form)),
+                new KeyValuePair<string, Func<Form>>("other screens", () => new ScreensDialog(form)),
                 new KeyValuePair<string, Func<Form>>("websites & documents", () => new SitesDialog(form)),
                 new KeyValuePair<string, Func<Form>>("keyboard & mouse", () => new InputDialog(form)),
                 new KeyValuePair<string, Func<Form>>("search", () => new SearchDialog(form)),
@@ -957,6 +961,27 @@ static class UiTests
                     }
                 }, "dialog builds and paints: " + mk.Key);
             }
+
+            NoThrow(() =>
+            {
+                using (var bd = new BreaksDialog(form))
+                {
+                    bd.Location = new Point(-30000, -30000); bd.Show(form); Application.DoEvents();
+                    Eq(1, bd.TodayList.Items.Count, "breaks: today's one break listed");
+                    Eq(2, bd.DayList.Items.Count, "breaks: a row per day with use");
+                    Check(bd.FactsText.StartsWith("1 break today, 30m away"), "breaks: the facts line: " + bd.FactsText);
+                    bd.Close();
+                }
+                using (var sd = new ScreensDialog(form))
+                {
+                    sd.Location = new Point(-30000, -30000); sd.Show(form); Application.DoEvents();
+                    Eq(1, sd.List.Items.Count, "other screens: today's app listed");
+                    Eq("", sd.EmptyText, "other screens: no empty note when there is data");
+                    sd.Pick(3); Application.DoEvents();
+                    Eq(1, sd.Data.Count, "other screens: all time");
+                    sd.Close();
+                }
+            }, "breaks and other screens dialogs");
 
             NoThrow(() =>
             {

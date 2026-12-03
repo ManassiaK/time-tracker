@@ -83,6 +83,8 @@ static partial class T
         TestSampleFiles();
         TestSummaryCache();
         TestTrends();
+        TestBreaks();
+        TestOtherScreens();
         TestGame();
         TestBadges();
         TestBadges2();
@@ -1433,6 +1435,67 @@ static partial class T
             sb.Append('\n');
         }
         return sb.ToString();
+    }
+
+    static void TestBreaks()
+    {
+        // segments (seconds since midnight): 9:00-10:00, 10:01-11:00 (a 1-minute gap is no break), 11:20-12:00,
+        // 13:00-13:30 and 13:32-14:00 (2 minutes: no break)
+        var segs = new List<Segment>
+        {
+            new Segment { Exe = "b.exe", Start = 11 * 3600 + 1200, End = 12 * 3600 },   // out of order on purpose
+            new Segment { Exe = "a.exe", Start = 9 * 3600, End = 10 * 3600 },
+            new Segment { Exe = "a.exe", Start = 10 * 3600 + 60, End = 11 * 3600 },
+            new Segment { Exe = "a.exe", Start = 13 * 3600, End = 13 * 3600 + 1800 },
+            new Segment { Exe = "c.exe", Start = 13 * 3600 + 1920, End = 14 * 3600 },
+        };
+        BreakDay bd = Service.BreaksOf("2026-12-02", segs);
+        Eq(2, bd.Breaks.Count, "two breaks: 11:00-11:20 and 12:00-13:00");
+        Near(20 * 60, bd.Breaks[0].Length, "first break 20 minutes");
+        Near(80 * 60, bd.Away, "80 minutes away in all");
+        Near(3600, bd.Longest, "longest break an hour");
+        Near(2 * 3600, bd.LongestStretch, "longest stretch 9:00-11:00, the short gap inside it counts");
+        Near(9 * 3600, bd.First, "first activity");
+        Near(14 * 3600, bd.Last, "last activity");
+        Eq(0, Service.BreaksOf("x", new List<Segment>()).Breaks.Count, "no segments, no breaks");
+
+        // through the service: today and yesterday, newest first; "without a break" right after use, not when away
+        var st = new UsageStore(NewDir());
+        DateTime today = new DateTime(2026, 12, 2);
+        foreach (Segment g in segs) st.AddSegment("2026-12-02", g.Exe, g.Start, g.End);
+        st.AddSegment("2026-12-01", "a.exe", 8 * 3600, 9 * 3600);
+        Service svc = Svc(st, today);
+        BreakInfo info = svc.GetBreaks(30, today.AddHours(14).AddMinutes(1));
+        Eq(2, info.Days.Count, "two days with use");
+        Eq("2026-12-02", info.Days[0].Day, "today first");
+        Check(info.Today != null && info.Today.Breaks.Count == 2, "today's breaks");
+        Near(61 * 60, info.SinceBreak, "without a break since 13:00");
+        Near(0, svc.GetBreaks(30, today.AddHours(15)).SinceBreak, "away for an hour: no stretch running");
+        Check(svc.GetBreaks(30, today.AddHours(15)).Days.Count == 2 && Svc(new UsageStore(NewDir()), today).GetBreaks(30, today).Today == null, "nothing tracked: no today");
+    }
+
+    static void TestOtherScreens()
+    {
+        // what the other screens show is credited like the app in front: per interval, only while you are there
+        var st = new UsageStore(NewDir());
+        Tracker tr = MakeTracker(st);
+        st.SetIgnored("secret.exe", true);
+        tr.Reload();
+        DateTime t0 = new DateTime(2026, 12, 2, 10, 0, 0);
+        string[] others = { "discord.exe", "secret.exe", "discord.exe", "spotify.exe" };
+        for (int i = 0; i <= 10; i++) tr.Tick(i, t0.AddSeconds(i), new Sample("code.exe", null, "", 0, others));
+        tr.Tick(11, t0.AddSeconds(11), new Sample("code.exe", null, "", 0));          // one screen again
+        tr.Tick(12, t0.AddSeconds(12), new Sample("code.exe", null, "", 9999, others)); // away: idle
+        tr.Tick(13, t0.AddSeconds(13), new Sample("code.exe", null, "", 9999, others));
+        tr.Commit();
+        Service svc = Svc(st, t0.Date);
+        List<NameTime> list = svc.GetOtherScreens("2026-12-02", "2026-12-02");
+        Eq(2, list.Count, "discord and spotify (ignored apps left out, repeats counted once)");
+        Near(11, list.Find(n => n.Detail == "discord.exe").Seconds, "10 intervals plus the one ending on the one-screen sample");
+        Near(12, Secs(st, "2026-12-02", "2026-12-02"), "the app in front keeps its own 12 seconds: totals unchanged");
+        Eq(0, svc.GetOtherScreens("2026-12-01", "2026-12-01").Count, "other days empty");
+        svc.DeleteUsage("discord.exe", null);
+        Eq(1, svc.GetOtherScreens(null, null).Count, "deleting an app deletes its other-screen time too");
     }
 
     static void TestTrends()

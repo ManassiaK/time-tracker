@@ -65,6 +65,7 @@ namespace TimeTracker
         public const int MaxTitles = 200;        // distinct titles kept per app per day; the rest fold together
         public const string OtherTitles = "(other titles)";
         public const string PrivateTitle = "(private window)";   // stored instead of the page titles of a private browser window
+        public const string ScreenKey = "scr";   // stats key prefix: seconds an app showed on another screen (Service.GetOtherScreens)
 
         struct BufKey : IEquatable<BufKey>
         {
@@ -100,6 +101,7 @@ namespace TimeTracker
         string _prevExe, _prevTitle;     // what was active during the interval now ending (null exe = nothing)
         string _prevCat, _prevSite, _prevDoc;
         string[] _prevFlags;             // title flags for the badges (Extract.TitleFlags), or null
+        string[] _prevOthers;            // apps on the other screens (OthersOf), or null
         string _titlesDay;
         double _lastFlush;
         Thread _thread;
@@ -187,13 +189,14 @@ namespace TimeTracker
                     if (_prevSite != null) _store.AddStat(day, "site" + UsageStore.Sep + _prevExe + UsageStore.Sep + _prevSite, dt);
                     if (_prevDoc != null) _store.AddStat(day, "doc" + UsageStore.Sep + _prevExe + UsageStore.Sep + _prevDoc, dt);
                     if (_prevFlags != null) foreach (string fl in _prevFlags) _store.AddStat(day, "tf" + UsageStore.Sep + _prevExe + UsageStore.Sep + fl, dt);
+                    if (_prevOthers != null) foreach (string o in _prevOthers) _store.AddStat(day, ScreenKey + UsageStore.Sep + o, dt);
                 }
                 catch (Exception ex) { Log.Error("segment failed", ex); }
             }
 
             // Decide what is active now.
             string exe = null, title = null, cat = null, site = null, doc = null;
-            string[] flags = null;
+            string[] flags = null, others = null;
             string state;
             int idleLimit = _idleLimit;
             if (_paused) state = "paused";
@@ -212,6 +215,7 @@ namespace TimeTracker
                 if (_trackSites && !hidden) site = Extract.SiteOf(sample.Exe, sample.Title);
                 if (_trackDocs && !hidden) doc = Extract.DocOf(sample.Exe, sample.Title);
                 if (_trackSites && !hidden) flags = Extract.TitleFlags(sample.Exe, sample.Title);
+                others = OthersOf(sample);
                 Remember(sample);
             }
             _prevExe = exe;
@@ -220,6 +224,7 @@ namespace TimeTracker
             _prevSite = site;
             _prevDoc = doc;
             _prevFlags = flags;
+            _prevOthers = others;
             _state = state;
             _current = state == "active" ? new[] { sample.Exe, sample.Title } : null;
         }
@@ -234,6 +239,16 @@ namespace TimeTracker
             if (seen.Count >= MaxTitles) return OtherTitles;
             seen.Add(title);
             return title;
+        }
+
+        /// <summary>The other screens' apps, ignored ones and repeats left out (null when none).</summary>
+        string[] OthersOf(Sample sample)
+        {
+            if (sample.Others == null || sample.Others.Length == 0) return null;
+            var list = new List<string>();
+            foreach (string o in sample.Others)
+                if (!string.IsNullOrEmpty(o) && !_ignored.Contains(o) && !list.Contains(o)) list.Add(o);
+            return list.Count > 0 ? list.ToArray() : null;
         }
 
         void Remember(Sample sample)

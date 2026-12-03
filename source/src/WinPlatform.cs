@@ -109,20 +109,67 @@ namespace TimeTracker
         /// <summary>Set by the app: whether the "media keeps me active" setting is on.</summary>
         public static Func<bool> MediaKeepsActive;
 
-        public static Sample SampleForeground()
+        /// <summary>The lower-case exe name of a window's program (the real app for a Store app), or null.</summary>
+        static string ExeOf(IntPtr hwnd, out string path)
         {
-            IntPtr hwnd = GetForegroundWindow();
-            if (hwnd == IntPtr.Zero) return null;
+            path = null;
             uint pid = PidOf(hwnd);
             if (pid == 0) return null;
-
-            string path = ExePath(pid);
+            path = ExePath(pid);
             if (path != null && string.Equals(Path.GetFileName(path), "applicationframehost.exe", StringComparison.OrdinalIgnoreCase))
             {
                 uint real = UwpRealPid(hwnd, pid);
                 path = ExePath(real) ?? path;
             }
-            string exe = path != null ? Path.GetFileName(path).ToLowerInvariant() : ExeNameByPid(pid);
+            return path != null ? Path.GetFileName(path).ToLowerInvariant() : ExeNameByPid(pid);
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+        [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+        [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr hwnd, StringBuilder name, int max);
+        static bool _screensFailed;
+
+        /// <summary>Apps whose windows show on the screens the foreground window is not on, for Insights > Other screens.
+        /// Looks at three points along each screen's long side (a portrait screen often has two windows stacked);
+        /// the desktop and taskbars don't count. Null with one screen.</summary>
+        static string[] OtherScreens(IntPtr fg)
+        {
+            Screen[] all = Screen.AllScreens;
+            if (all.Length < 2) return null;
+            string mine = Screen.FromHandle(fg).DeviceName;
+            var found = new List<string>();
+            var cls = new StringBuilder(64);
+            foreach (Screen s in all)
+            {
+                if (s.DeviceName == mine) continue;
+                Rectangle r = s.WorkingArea;
+                bool tall = r.Height > r.Width;
+                for (int i = 1; i <= 3; i++)
+                {
+                    var p = new POINT { X = tall ? r.Left + r.Width / 2 : r.Left + r.Width * i / 4, Y = tall ? r.Top + r.Height * i / 4 : r.Top + r.Height / 2 };
+                    IntPtr w = GetAncestor(WindowFromPoint(p), 2);   // GA_ROOT
+                    if (w == IntPtr.Zero || w == fg) continue;
+                    cls.Length = 0;
+                    GetClassNameW(w, cls, cls.Capacity);
+                    string c = cls.ToString();
+                    if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd") continue;
+                    string path, exe = ExeOf(w, out path);
+                    if (exe != null && !found.Contains(exe)) found.Add(exe);
+                }
+            }
+            return found.Count > 0 ? found.ToArray() : null;
+        }
+
+        public static Sample SampleForeground()
+        {
+            IntPtr hwnd = GetForegroundWindow();
+            if (hwnd == IntPtr.Zero) return null;
+            string path, exe = ExeOf(hwnd, out path);
+            if (exe == null) return null;
+            string[] others = null;
+            try { others = OtherScreens(hwnd); }
+            catch (Exception ex) { if (!_screensFailed) { _screensFailed = true; Log.Error("other screens failed", ex); } }
             double idle = IdleSeconds();
             // Watching a video or playing full-screen without touching anything still counts as being here.
             if (idle >= 30)
@@ -134,7 +181,7 @@ namespace TimeTracker
                 }
                 catch (Exception ex) { Log.Error("media check failed", ex); }
             }
-            return new Sample(exe, path, WindowTitle(hwnd), idle);
+            return new Sample(exe, path, WindowTitle(hwnd), idle, others);
         }
 
         // ------------------------------------------------------------ idle detection

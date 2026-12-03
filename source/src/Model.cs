@@ -18,10 +18,11 @@ namespace TimeTracker
         public readonly string Path;         // full path, or null when Windows won't tell us
         public readonly string Title;
         public readonly double IdleSeconds;  // since last keyboard / mouse / controller input
+        public readonly string[] Others;     // apps showing on the other screens (exe names), or null: Insights > Other screens
 
-        public Sample(string exe, string path, string title, double idleSeconds)
+        public Sample(string exe, string path, string title, double idleSeconds, string[] others = null)
         {
-            Exe = exe; Path = path; Title = title ?? ""; IdleSeconds = idleSeconds;
+            Exe = exe; Path = path; Title = title ?? ""; IdleSeconds = idleSeconds; Others = others;
         }
     }
 

@@ -78,6 +78,13 @@ MORE FEATURES  - at the bottom of the window: Insights ▾ and Tools ▾ menus, 
                     lines on what changed most ("Excel: 49m a day lately, down 30% from 1h 10m"), and
                     per app or category the last 3 months against the 3 before and the last 30 days
                     against a year ago. Green is good news (more Work, less Social/Entertainment).
+  Insights > Breaks     Today's breaks (3 minutes or more with nothing tracked: away, locked, asleep or
+                    paused), time away, the longest stretch without a break and how long since your
+                    last one; then the last 30 days. Read from the timeline, so past days show too.
+  Insights > Other screens
+                    With more than one screen: the apps that showed on the screens you weren't working
+                    on, while you used the PC (Today, 7 days, 30 days, All time). Only app names are
+                    kept, and it never changes any total, which counts only the window in front.
   Insights > Printable report / Year in review
                     Clean reports that open in your browser; print them to save a PDF. A "year in
                     review" notice appears on Dec 31 evening / in the first week of January.

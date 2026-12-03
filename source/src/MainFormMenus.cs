@@ -157,6 +157,8 @@ namespace TimeTracker
         public void OpenFocus() { OpenSingle("__focus__", () => new FocusDialog(this)); }
         public void OpenGames() { OpenSingle("__games__", () => new GamesDialog(this)); }
         public void OpenSites() { OpenSingle("__sites__", () => new SitesDialog(this)); }
+        public void OpenScreens() { OpenSingle("__screens__", () => new ScreensDialog(this)); }
+        public void OpenBreaks() { OpenSingle("__breaks__", () => new BreaksDialog(this)); }
         public void OpenInput() { OpenSingle("__input__", () => new InputDialog(this)); }
         public void OpenSearch() { OpenSingle("__search__", () => new SearchDialog(this)); }
         public void OpenRules() { OpenSingle("__rules__", () => new RulesDialog(this)); }

@@ -143,6 +143,8 @@ static class Shots
                     new KeyValuePair<string, Func<Form>>("dlg-backups", () => new BackupsDialog(f)),
                     new KeyValuePair<string, Func<Form>>("dlg-focus", () => new FocusDialog(f)),
                     new KeyValuePair<string, Func<Form>>("dlg-games", () => new GamesDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-breaks", () => new BreaksDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-screens", () => new ScreensDialog(f)),
                     new KeyValuePair<string, Func<Form>>("dlg-sites", () => new SitesDialog(f)),
                     new KeyValuePair<string, Func<Form>>("dlg-input", () => new InputDialog(f)),
                     new KeyValuePair<string, Func<Form>>("dlg-search", () => new SearchDialog(f)),
@@ -255,6 +257,7 @@ static class Shots
         for (int i = 0; i < sites.Length; i++) store.AddStat(d, "site" + UsageStore.Sep + "chrome.exe" + UsageStore.Sep + sites[i], 900 - i * 75);
         store.AddStat(d, "doc" + UsageStore.Sep + "code.exe" + UsageStore.Sep + "Program.cs", 4000);
         store.AddStat(d, "doc" + UsageStore.Sep + "code.exe" + UsageStore.Sep + "MainForm.cs", 2500);
+        store.AddStat(d, Tracker.ScreenKey + UsageStore.Sep + "discord.exe", 5400); store.AddStat(d, Tracker.ScreenKey + UsageStore.Sep + "chrome.exe", 2300);
         store.AddSegment(d, "code.exe", 6 * 3600 + 600, 6 * 3600 + 2100);
         store.AddSegment(d, "code.exe", 9 * 3600, 10 * 3600); store.AddSegment(d, "chrome.exe", 10 * 3600, 10.7 * 3600);
         store.AddSegment(d, "discord.exe", 13 * 3600, 13.3 * 3600); store.AddSegment(d, "code.exe", 15 * 3600, 15.9 * 3600);

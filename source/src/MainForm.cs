@@ -412,7 +412,9 @@ namespace TimeTracker
             AddItem(_insights, "Progress && badges", OpenProgress);
             AddItem(_insights, "Games", OpenGames);
             AddItem(_insights, "Sites && docs", OpenSites);
+            AddItem(_insights, "Other screens", OpenScreens);
             AddItem(_insights, "Records && streaks", OpenRecords);
+            AddItem(_insights, "Breaks", OpenBreaks);
             AddItem(_insights, "Calendar", OpenCalendar);
             AddItem(_insights, "Trends", OpenTrends);
             AddItem(_insights, "Keyboard && mouse", OpenInput);

@@ -1,0 +1,93 @@
+using System;
+using System.Collections.Generic;
+
+namespace TimeTracker
+{
+    /// <summary>Time with nothing tracked between two stretches of use: away, locked, asleep or paused.
+    /// Seconds since the day's midnight, like <see cref="Segment"/>.</summary>
+    public sealed class Break
+    {
+        public double Start, End;
+        public double Length { get { return End - Start; } }
+    }
+
+    /// <summary>One day's breaks, read from its timeline (no data of its own: works on every day with a timeline).</summary>
+    public sealed class BreakDay
+    {
+        public string Day;
+        public readonly List<Break> Breaks = new List<Break>();
+        public double First, Last;       // first and last activity
+        public double LongestStretch;    // the longest time between two breaks (short gaps inside count as use)
+
+        public double Away { get { double s = 0; foreach (Break b in Breaks) s += b.Length; return s; } }
+        public double Longest { get { double m = 0; foreach (Break b in Breaks) m = Math.Max(m, b.Length); return m; } }
+    }
+
+    /// <summary>Insights > Breaks: today in detail and the days before it.</summary>
+    public sealed class BreakInfo
+    {
+        public BreakDay Today;           // null when nothing is tracked today
+        public double SinceBreak;        // how long you have gone without a break, now (0 when away)
+        public readonly List<BreakDay> Days = new List<BreakDay>();   // newest first, today included, only days with use
+    }
+
+    public sealed partial class Service
+    {
+        /// <summary>The shortest gap that counts as a break. The pause-when-away time comes on top of a gap, since
+        /// tracking stops only after it: with the default 5 minutes, a gap of 3 means about 8 minutes away.</summary>
+        public const double BreakGap = 3 * 60;
+
+        /// <summary>The breaks of one day from its segments (in any order).</summary>
+        public static BreakDay BreaksOf(string day, List<Segment> segments)
+        {
+            var bd = new BreakDay { Day = day };
+            if (segments.Count == 0) return bd;
+            var segs = new List<Segment>(segments);
+            segs.Sort((a, b) => a.Start.CompareTo(b.Start));
+            double from = segs[0].Start, end = segs[0].End;
+            bd.First = from;
+            for (int i = 1; i < segs.Count; i++)
+            {
+                Segment g = segs[i];
+                if (g.Start - end >= BreakGap)
+                {
+                    bd.Breaks.Add(new Break { Start = end, End = g.Start });
+                    bd.LongestStretch = Math.Max(bd.LongestStretch, end - from);
+                    from = g.Start;
+                }
+                end = Math.Max(end, g.End);
+            }
+            bd.LongestStretch = Math.Max(bd.LongestStretch, end - from);
+            bd.Last = end;
+            return bd;
+        }
+
+        /// <summary>Breaks for the last <paramref name="days"/> days (today included). <paramref name="now"/> gives
+        /// <see cref="BreakInfo.SinceBreak"/>.</summary>
+        public BreakInfo GetBreaks(int days, DateTime now)
+        {
+            _tracker.Commit();
+            var info = new BreakInfo();
+            DateTime today = Today;
+            for (int i = 0; i < days; i++)
+            {
+                string day = Fmt.Iso(today.AddDays(-i));
+                List<Segment> segs = _store.Segments(day);
+                if (segs.Count == 0) continue;
+                BreakDay bd = BreaksOf(day, segs);
+                info.Days.Add(bd);
+                if (i == 0) info.Today = bd;
+            }
+            if (info.Today != null)
+            {
+                double at = (now - today).TotalSeconds;
+                if (at - info.Today.Last < BreakGap)
+                {
+                    int n = info.Today.Breaks.Count;
+                    info.SinceBreak = Math.Max(0, at - (n > 0 ? info.Today.Breaks[n - 1].End : info.Today.First));
+                }
+            }
+            return info;
+        }
+    }
+}
