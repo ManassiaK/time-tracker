@@ -14,6 +14,7 @@ static class Shots
 {
     static string _out;
     static string[] _only;
+    static bool _clientOnly;   // look.cs: windows without their frame
 
     [STAThread]
     static int Main(string[] args)
@@ -43,8 +44,17 @@ static class Shots
 
     static int One(string outRoot, string theme, int scale, string only)
     {
+        return Render(Path.Combine(outRoot, theme + "-" + scale), theme, scale, only, DateTime.Today, false);
+    }
+
+    /// <summary>Writes the PNGs for one theme and size into outDir. look.cs passes a fixed day and fixedText (the version
+    /// in Settings becomes a placeholder), so the same code gives the same pixels on any day and in any release.
+    /// Call once per process: the theme and fonts are static.</summary>
+    internal static int Render(string outDir, string theme, int scale, string only, DateTime today, bool fixedText)
+    {
         _only = only.Length > 0 ? only.Split(',') : null;
-        _out = Path.Combine(outRoot, theme + "-" + scale);
+        _out = outDir;
+        _clientOnly = fixedText;
         Directory.CreateDirectory(_out);
         Theme.MakeDpiAware();
         Application.EnableVisualStyles();
@@ -52,11 +62,12 @@ static class Shots
         int saved = 0;
         try
         {
-            DateTime today = DateTime.Today;
             var store = new UsageStore(data);
             FakeData(store, today);
             var tracker = new Tracker(store, () => null, null, 1.0);
             var svc = new Service(store, tracker, () => today);
+            // the glance's streak nudge reads the real clock (after 6 PM) unless today already counts: keep it counting
+            if (fixedText && !svc.GetGame().TodayCounts) throw new Exception("the fake today must count for the streak, or the glance depends on the time of day");
             Theme.Init(theme == "dark", scale);
             string d = Fmt.Iso(today);
             using (var f = new MainForm(svc, tracker))
@@ -107,6 +118,8 @@ static class Shots
                     }
                 if (Want("confetti"))
                     using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, f.ClientSize.Width, f.ClientSize.Height), 3)) { cf.Show(); for (int k = 0; k < 30; k++) cf.Step(); Application.DoEvents(); saved += Save("confetti", cf); cf.Close(); }
+                if (Want("main-7days")) { f.PickRange("7"); Application.DoEvents(); saved += Save("main-7days", f); f.PickRange("today"); Application.DoEvents(); }
+                if (Want("main-alltime")) { f.PickRange("all"); Application.DoEvents(); saved += Save("main-alltime", f); f.PickRange("today"); Application.DoEvents(); }
                 if (Want("main-categories"))
                 {
                     f.SetGrouping(true); Application.DoEvents(); saved += Save("main-categories", f);
@@ -141,6 +154,7 @@ static class Shots
                     if (!Want(kv.Key)) continue;
                     using (Form dlg = kv.Value())
                     {
+                        if (fixedText && dlg is SettingsDialog) ((SettingsDialog)dlg).VersionLabel.Text = "Time Tracker 2000.1.1";
                         dlg.ShowInTaskbar = false; dlg.Location = new Point(-30000, -30000); dlg.Show(f); Application.DoEvents();
                         saved += Save(kv.Key, dlg); dlg.Close();
                     }
@@ -156,9 +170,20 @@ static class Shots
 
     static Bitmap Grab(Control c)
     {
+        Form f = c as Form;
+        // look.cs: no focus outline, which shows only when the window happened to get the keyboard focus
+        if (_clientOnly && f != null) { f.ActiveControl = null; Application.DoEvents(); }
         var b = new Bitmap(Math.Max(1, c.Width), Math.Max(1, c.Height));
         c.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
-        return b;
+        if (!_clientOnly || f == null || f.FormBorderStyle == FormBorderStyle.None) return b;
+        // the frame is drawn active or inactive depending on which window has the focus: not the same twice
+        Point o = f.PointToScreen(Point.Empty);
+        var r = new Rectangle(o.X - f.Left, o.Y - f.Top, f.ClientSize.Width, f.ClientSize.Height);
+        r.Intersect(new Rectangle(0, 0, b.Width, b.Height));
+        if (r.Width < 1 || r.Height < 1) return b;
+        Bitmap inside = b.Clone(r, b.PixelFormat);
+        b.Dispose();
+        return inside;
     }
 
     static int Save(string name, Control c)

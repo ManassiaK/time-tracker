@@ -19,11 +19,14 @@ rem the dev tools (tools\tools.bat) must keep compiling as the app changes
 "%CSC%" /nologo /warnaserror+ /out:build\shots.exe /r:build\app.dll %WF% tools\shots.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /out:build\glyphs.exe /r:build\app.dll %WF% tools\glyphs.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /out:build\video.exe /r:build\app.dll %WF% tools\video.cs || goto :fail
+"%CSC%" /nologo /warnaserror+ /main:Look /out:build\look.exe /r:build\app.dll %WF% tools\look.cs tools\shots.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /out:build\sim.exe /r:build\core.dll /r:System.Core.dll tools\sim.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /out:build\counts.exe /r:build\core.dll tools\counts.cs || goto :fail
 
 build\tests.exe || goto :fail
 build\uitests.exe || goto :fail
+rem every view as a picture, compared pixel for pixel with the reference in tools\out\look\base (tools\tools.bat look)
+build\look.exe tools\out\look || goto :fail
 echo All tests passed.
 exit /b 0
 

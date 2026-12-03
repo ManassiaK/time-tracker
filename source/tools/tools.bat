@@ -2,6 +2,9 @@
 rem Developer tools (never shipped). Run from the source folder:
 rem   tools.bat shots [themes] [scales] [names]  PNGs of the main window, menus, glance, card, badge grid and every dialog
 rem                                              defaults: light,dark  90,200  all   e.g. tools.bat shots dark 200 progress,grid
+rem   tools.bat look [accept [names]]            compare those PNGs (light, dark, 90%, 200%, a fixed day) with the reference
+rem                                              pictures in tools\out\look\base; diffs in tools\out\look\diff (test.bat runs it)
+rem                                              accept: the current pictures become the reference, all or e.g. main,dlg-app
 rem   tools.bat sim [years] [seeds] [families]   badge pacing: 5 simulated years per persona, a summary of what's off pace
 rem                                              e.g. tools.bat sim 5 2 ctrl,alt   (prints those families' tiers and days)
 rem   tools.bat glyphs [used ^| E700-E7FF ^| E715,E736]  a sheet of badge icons (default: every icon the badges use)
@@ -24,6 +27,7 @@ call set "ARGS=%%ARGS:*%TOOL%=%%"
 if /i "%TOOL%"=="shots"  goto :app
 if /i "%TOOL%"=="glyphs" goto :app
 if /i "%TOOL%"=="video"  goto :app
+if /i "%TOOL%"=="look"   goto :look
 if /i "%TOOL%"=="sim"    goto :core
 if /i "%TOOL%"=="counts" goto :core
 goto :usage
@@ -31,6 +35,12 @@ goto :usage
 :app
 "%CSC%" /nologo /target:library /out:%BIN%\app.dll %WF% src\*.cs || goto :fail
 "%CSC%" /nologo /out:%BIN%\%TOOL%.exe /r:%BIN%\app.dll %WF% tools\%TOOL%.cs || goto :fail
+goto :go
+
+:look
+rem look.cs renders with shots.cs, so they build together
+"%CSC%" /nologo /target:library /out:%BIN%\app.dll %WF% src\*.cs || goto :fail
+"%CSC%" /nologo /main:Look /out:%BIN%\look.exe /r:%BIN%\app.dll %WF% tools\look.cs tools\shots.cs || goto :fail
 goto :go
 
 :core
@@ -43,7 +53,7 @@ if not exist tools\out\%TOOL% mkdir tools\out\%TOOL%
 exit /b 0
 
 :usage
-echo Usage: tools.bat shots^|sim^|glyphs^|counts^|video [args]   (see the top of tools\tools.bat)
+echo Usage: tools.bat shots^|look^|sim^|glyphs^|counts^|video [args]   (see the top of tools\tools.bat)
 exit /b 1
 
 :fail

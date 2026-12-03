@@ -27,11 +27,16 @@ Skills for recurring jobs: `release`, `add-badge`, `add-setting`, `screenshots`.
 - Builds `core.dll` + `tests.exe` and `app.dll` + `uitests.exe` with `/warnaserror+`, runs both; exit 0 only if both print
   `ALL n CHECKS PASSED`. Checks that need a bigger screen print `SKIP:` (`Skip(what, why)`, never to hide a real failure).
   Delete `build\` afterwards. A CS0108 means a member named like a `Control` member (`Paint`, `Layout`): rename it.
+- Then **pictures** (`tools\look.cs`, ~5 s): every view `shots` knows, light/dark at 90%/200%, on a fixed day, compared pixel
+  for pixel with `tools\out\look\base` (local, not in git: ~10 MB and tied to this screen's DPI). It prints
+  `ALL n PICTURES MATCH`, or `SKIP:` when there's no reference yet or the DPI changed (that run becomes the reference).
+  A UI change makes it fail on purpose: Read the before | after | magenta PNGs in `tools\out\look\diff`, and only if every
+  change is intended run `.\tools\tools.bat look accept` (or `look accept main,dlg-app`) before committing.
 - `.\build.bat` writes `source\dist\TimeTracker.exe` (no tests). Then tell the user to quit the app from the tray and copy it
   over the top-level exe. `build-roslyn.bat` is the backup build (the .NET SDK's compiler, still C# 5); `test.bat` checks it
   compiles whenever an SDK is installed. Call batch files by path (`%~dp0x.bat`): this machine sets `NoDefaultCurrentDirectoryInExePath`.
 - From a tool shell call them from **PowerShell** (`cmd //c` from Git Bash fails). In Git Bash csc's `/flags` become paths.
-- Dev tools (`source\tools`, never shipped, output in `tools\out\`): `.\tools\tools.bat shots | sim | glyphs | counts | video`
+- Dev tools (`source\tools`, never shipped, output in `tools\out\`): `.\tools\tools.bat shots | look | sim | glyphs | counts | video`
   (usage at the top of `tools.bat`). Use them instead of scratch programs; `shots` is how to look at the UI. `video` makes
   a ~20 s demo MP4 on made-up data; it needs an `ffmpeg.exe` path (not in the repo: download it to a temp folder).
 - Shell gotchas: no Python. Prefer the Edit tool; sed/perl with `\|` or Windows paths misfire (grep after), and Git

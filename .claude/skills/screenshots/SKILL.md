@@ -12,7 +12,10 @@ The UI rule: every UI change is checked in **light and dark, at 90% and 200%**. 
    .\tools\tools.bat shots light,dark 90,200 main,dlg-settings
    ```
    PNGs land in `source\tools\out\shots\<theme>-<scale>\<name>.png`. Fake data in a temp folder, never the real data.
-2. **Names**: `main`, `main-header`, `main-folded`, `main-hour`, `main-games`, `main-expanded`, `main-categories`,
+   `test.bat` also compares all of these with the last accepted pictures (`tools\out\look`): when it reports changes, the
+   diff PNGs in `tools\out\look\diff` show exactly what moved, often quicker than reading whole screenshots. Accept with
+   `.\tools\tools.bat look accept` only once every change is intended.
+2. **Names**: `main`, `main-header`, `main-folded`, `main-hour`, `main-games`, `main-expanded`, `main-7days`, `main-alltime`, `main-categories`,
    `menu-*`, `glance`, `progress`, `card`, `grid-top`, `grid-secret`, `grid-bottom`, `confetti`, and `dlg-*` for every
    dialog (`dlg-settings`, `dlg-app`, `dlg-limits`, `dlg-records`, `dlg-recap`, `dlg-backups`, `dlg-focus`, `dlg-games`,
    `dlg-sites`, `dlg-input`, `dlg-search`, `dlg-rules`, `dlg-reports`, `dlg-rewards`, `dlg-calendar`).
