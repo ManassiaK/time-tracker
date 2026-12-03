@@ -748,6 +748,32 @@ static partial class T
         Check(DrainNotices(svc, now.AddMinutes(6)).Contains("milestone"), "after 5 minutes: the milestone");
     }
 
+    static void TestBreakReminder()
+    {
+        // off by default; once on, one notice per stretch without a break, and again after a real break
+        string dir = NewDir();
+        var st = new UsageStore(dir);
+        DateTime today = new DateTime(2026, 12, 2);
+        Service svc = Svc(st, today);
+        st.AddSegment("2026-12-02", "code.exe", 9 * 3600, 10.5 * 3600);
+        DateTime at = today.AddHours(10.5);
+        Eq(0, svc.BreakReminder, "off by default");
+        Near(0, svc.DueBreakReminder(at), "off: never due");
+        Throws(() => svc.SetBreakReminder(-5), "bad value");
+        svc.SetBreakReminder(90);
+        Eq(90, new UsageStore(dir).GetSettings().BreakReminder, "kept in settings.ini");
+        Near(0, svc.DueBreakReminder(today.AddHours(10.4)), "not before 90 minutes");
+        Notice n = svc.NextNotice(at);
+        Check(n != null && n.Kind == "break" && n.Text.StartsWith("1h 30m without a break"), "due after 90 minutes: " + (n == null ? "none" : n.Text));
+        st.AddSegment("2026-12-02", "code.exe", 10.5 * 3600, 11 * 3600);
+        Near(0, svc.DueBreakReminder(today.AddHours(11)), "the same stretch: once");
+        st.AddSegment("2026-12-02", "code.exe", 11.1 * 3600, 12.7 * 3600);   // a 6-minute break, then 1h 36m more
+        Check(svc.DueBreakReminder(today.AddHours(12.7)) > 0, "a new stretch reminds again");
+        Near(0, svc.DueBreakReminder(today.AddHours(13)), "away for 18 minutes: no stretch running");
+        svc.SetBreakReminder(0);
+        Eq(0, new UsageStore(dir).GetSettings().BreakReminder, "turned off again");
+    }
+
     static void TestTrends()
     {
         // from Oct 15 2025: Code 2h a day, then 1h a day for the last 91 days; Chrome 30 min a day, plus 20 min a day of

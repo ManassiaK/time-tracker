@@ -100,5 +100,36 @@ namespace TimeTracker
             }
             return info;
         }
+
+        // ================================================================ break reminder (opt-in)
+        /// <summary>The choices in Settings, in minutes (0 = off).</summary>
+        public static readonly int[] BreakReminderChoices = { 0, 45, 60, 90, 120 };
+
+        public int BreakReminder { get { return _store.GetSettings().BreakReminder; } }
+
+        public void SetBreakReminder(int minutes)
+        {
+            if (minutes < 0 || minutes > 600) throw new UserException("Pick a time for the break reminder.");
+            _store.EditSettings(s => s.BreakReminder = minutes);
+            _store.Save();
+        }
+
+        double _remindedStretch = -1;   // timeline position where the stretch already reminded about began (one per stretch)
+        string _remindedDay;
+
+        /// <summary>How long you have gone without a break, when the reminder is due now (once per stretch), else 0.</summary>
+        public double DueBreakReminder(DateTime now)
+        {
+            int minutes = BreakReminder;
+            if (minutes <= 0) return 0;
+            BreakInfo b = GetBreaks(1, now);
+            if (b.SinceBreak < minutes * 60) return 0;
+            string day = Fmt.Iso(Today);
+            double stretchStart = Math.Round((now - Today).TotalSeconds - b.SinceBreak);
+            if (day == _remindedDay && Math.Abs(stretchStart - _remindedStretch) < BreakGap) return 0;
+            _remindedDay = day;
+            _remindedStretch = stretchStart;
+            return b.SinceBreak;
+        }
     }
 }

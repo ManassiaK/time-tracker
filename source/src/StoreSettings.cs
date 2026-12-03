@@ -104,6 +104,7 @@ namespace TimeTracker
             Look("game_frame", s => s.GameFrame, (s, v) => s.GameFrame = v),
             Look("game_title", s => s.GameTitle, (s, v) => s.GameTitle = v),
             Text("pause_until", 32, s => s.PauseUntil, (s, v) => s.PauseUntil = v),
+            Int("break_reminder", 0, 600, s => s.BreakReminder, (s, v) => s.BreakReminder = v, v => v > 0),
         };
 
         // after SettingDefs, in this file: static fields are set in the order they are written

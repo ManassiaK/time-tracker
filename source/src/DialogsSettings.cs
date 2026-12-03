@@ -109,6 +109,13 @@ namespace TimeTracker
             summary.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, null, null, null, hours[summary.SelectedIndex]); }); };
             AddSetting(g, ref row, "End-of-day summary", "A notification with today's total, top apps and limits.", summary);
 
+            var brk = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
+            int[] brkMins = Service.BreakReminderChoices;
+            foreach (int m in brkMins) brk.Items.Add(m == 0 ? "Off" : Fmt.Dur(m * 60));
+            brk.SelectedIndex = Math.Max(0, Array.IndexOf(brkMins, App.Svc.BreakReminder));
+            brk.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.SetBreakReminder(brkMins[brk.SelectedIndex]); }); };
+            AddSetting(g, ref row, "Break reminder", "One quiet notification after this long at the PC without a break (3 minutes away counts as one).", brk);
+
             var party = new Toggle { Checked = App.Svc.Celebrate, BackColor = Theme.Bg };
             party.CheckedChanged += delegate { Save2(delegate { App.Svc.SetCelebrate(party.Checked); }); };
             AddSetting(g, ref row, "Celebrations", "A burst of confetti in the window when you level up or earn a badge.", party);

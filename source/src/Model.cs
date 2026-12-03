@@ -114,6 +114,7 @@ namespace TimeTracker
         // level rewards you chose (Reward keys, CoreRewards.cs); "" = the default. Kept even while locked (see Game.Equipped)
         public string GameColor = "", GameConfetti = "", GameFrame = "", GameTitle = "";
         public string PauseUntil = "";          // when a timed pause ends ("yyyy-MM-ddTHH:mm:ss", Tracker.PauseFor); "" = none
+        public int BreakReminder = 0;           // minutes without a break before one quiet notification (CoreNotices); 0 = off
 
         public Settings Clone() { return (Settings)MemberwiseClone(); }
     }

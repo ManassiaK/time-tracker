@@ -6,7 +6,7 @@ namespace TimeTracker
     /// <summary>A tray notification to show, and what clicking it opens.</summary>
     public sealed class Notice
     {
-        public string Kind;              // limit | recap | summary | year | game | milestone: says what a click opens
+        public string Kind;              // limit | break | recap | summary | year | game | milestone: says what a click opens
         public string Title, Text;
         public bool Warning;             // a warning icon instead of info
         public Recap Recap;              // recap: the week a click opens
@@ -31,6 +31,7 @@ namespace TimeTracker
             return new[]
             {
                 Rule("limit", LimitNotice),
+                Rule("break", BreakNotice),
                 Rule("recap", RecapNotice),
                 Rule("summary", SummaryNotice),
                 Rule("year", YearNotice),
@@ -69,6 +70,17 @@ namespace TimeTracker
             {
                 Kind = "limit", Title = "Daily limit reached", Warning = true,
                 Text = h.Name + ": " + Fmt.Dur(h.UsedSeconds) + " today, limit " + Fmt.Dur(h.LimitSeconds) + more
+            };
+        }
+
+        Notice BreakNotice(DateTime now)
+        {
+            double since = DueBreakReminder(now);
+            if (since <= 0) return null;
+            return new Notice
+            {
+                Kind = "break", Title = "Time for a break",
+                Text = Fmt.Dur(since) + " without a break. A few minutes away from the screen does you good."
             };
         }
 
