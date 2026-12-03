@@ -35,7 +35,7 @@ A native Windows time tracker: .NET Framework 4.x WinForms in a single exe with 
   - Prefer the Edit tool for source edits. Perl/sed one-liners with `\|`, `\x27` or Windows paths (`\C`) misfire or edit
     the wrong spot; grep afterwards if you use them.
   - In Git Bash, csc's `/flags` get rewritten into paths. Run csc from PowerShell instead.
-  - PowerShell 5.1 reads a `.ps1` saved without a BOM as ANSI, which garbles `Â·`, `â€“`, `â–²` and `â€º`. Write such scripts with a
+  - PowerShell 5.1 reads a `.ps1` saved without a BOM as ANSI, which garbles `·`, `–`, `▲` and `›` (into `Â·`, `â€“`, `â–²`, `â€º`). Write such scripts with a
     UTF-8 BOM, or use `\uXXXX` escapes in C#.
   - Never name a PowerShell function `R`, `rd`, `rm` and so on: the built-in alias wins.
 - Run the app on a copy of the data with `--data <dir>`, which skips the single instance, the hooks and the show listener.
@@ -44,49 +44,49 @@ A native Windows time tracker: .NET Framework 4.x WinForms in a single exe with 
 ## Where things live (`source/src`)
 | File | What's in it |
 |---|---|
-| `Program.cs` | `Main`, tray (click = `ToggleGlance`, double-click = window), notifications, `Chores()` timers (`NewGameEvents` â†’ `Notify("game")` + `_form.Celebrate()`; the "game" balloon opens Progress), `NewForm()`/`RebuildWindow` |
+| `Program.cs` | `Main`, tray (click = `ToggleGlance`, double-click = window), notifications, `Chores()` timers (`NewGameEvents` → `Notify("game")` + `_form.Celebrate()`; the "game" balloon opens Progress), `NewForm()`/`RebuildWindow` |
 | `Glance.cs` | `GlanceForm`/`GlancePanel`: the tray's quick-glance pop-up (today, chip via `MainForm.ChipFor`, streak/level/quests/nudge, top apps). Its `Game` field hides the `Game` class: write `TimeTracker.Game.X` there |
 | `CoreGame.cs` | The game (UI-free): `Game` rules (XP, levels, quests, badge families), `GameRun` replays history day by day, `DayFacts` (built in `Service.Facts`), `Service.GetGame`/`NewGameEvents`/`GetPlayerCard` |
 | `CoreBadges.cs` | Badge families (`Game.Families`, sections, tiers) and their counters (`GameRun.Track`, `BeginDay`) |
 | `CoreRewards.cs`, `GameRewards.cs` | Level rewards: the table, perks, `GetLook`/`SetLook` (core); game colour, frames, `RewardTrack`, `RewardPicker`, `RewardsDialog` (UI) |
 | `GameUi.cs` | `GamePaint` (flame, medals, bars), header `GameStrip`, `QuestList`, `BadgeGrid` (scrolls itself: all cards at 200% pass the 64K px a window can be), `PlayerCardPanel`, `ProgressDialog`, `MilestoneBar`, `ConfettiForm` |
-| `Model.cs` | DTOs, `Settings`, `Categories` (exeâ†’category map, `Tone`), `HourAxis`, `Fmt`, `Log` |
+| `Model.cs` | DTOs, `Settings`, `Categories` (exe→category map, `Tone`), `HourAxis`, `Fmt`, `Log` |
 | `Store.cs` | `UsageStore`: in-memory, thread-safe, atomic saves, file formats, settings.ini, backups. `_merged` caches merged rows per day: anything that changes a day's usage must `_merged.Remove(day)` |
 | `Tracker.cs` | `Tick` (credits the previous sample, drops gaps over 5 s), idle, pause, title rules, site/doc stats, title flags (`Extract.TitleFlags`: new tab, 404, hung... stored as `tf␟exe␟flag` stats, only with site tracking on), `LogicalDay`. Private browser windows (`Extract.IsPrivateWindow`) store `Tracker.PrivateTitle` and no site/doc/flags |
 | `Calendar.cs` | Insights > Calendar: `CalendarStrip` (a column per week; squares shrink so a year always fits; `CellRect`/`DayAt`/`TipAt`) and `CalendarDialog`. Data: `Service.GetCalendar` → `CalendarYear` (CoreFeatures.cs) |
 | `Service.cs`, `CoreFeatures.cs` | The UI-free API: summaries, comparison, limits, records, sites, games, settings setters |
 | `WinPlatform.cs`, `WinInput.cs` | Foreground sampling, idle time, icons, autostart, single instance; input hooks, media detection |
-| `MainForm.cs` | Main window: `RefreshAll` â†’ `RenderHero`/`RenderList`/..., category menu, footer, `Open*` dialogs |
+| `MainForm.cs` | Main window: `RefreshAll` → `RenderHero`/`RenderList`/..., category menu, footer, `Open*` dialogs |
 | `Hero.cs` | `HeroPanel` (total, "vs before" chip, facts, category split bar) and `Segmented` (pill switch) |
 | `Controls.cs` | `ChartControl`, `TimelineControl`, `AppList` (+`AppRow`), `Toggle`, `SimpleList`, `UI` factory |
 | `Dialogs*.cs` | `AppDialog` (+`MilestoneBar`), `SettingsDialog` / Limits, Records (quest streak, app milestones), Recap, Backups / Focus, Games, Sites, Input, Search, Rules, Report |
 | `Theme.cs` | Colours (incl. `Good`/`Bad`/`Warn`), fonts (`Base`, `BaseBold`, `Hero`...), `Px`/`Pt` scaling |
 
-Data flow: `SampleForeground` â†’ `Tracker.Tick` â†’ `Commit` â†’ `UsageStore` â†’ `Save()`. The tracker saves through `FlushInBackground` (a worker thread): it must never wait on the disk, because `Tick` drops gaps over 5 s as sleep. Every `Service` read calls `_tracker.Commit()` first.
+Data flow: `SampleForeground` → `Tracker.Tick` → `Commit` → `UsageStore` → `Save()`. The tracker saves through `FlushInBackground` (a worker thread): it must never wait on the disk, because `Tick` drops gaps over 5 s as sleep. Every `Service` read calls `_tracker.Commit()` first.
 Threads: the tracker (1 s), the UI (`MainForm` polls every 2 s), the input hooks, and the show listener.
 
 ## UI rules (break these and things go wrong at other sizes or themes)
 - **Sizes**: every pixel value goes through `Theme.Px(v)` (96-DPI px), and hand painting uses `* Theme.S`.
   **Fonts** go through `Theme.Pt()` or derive from `Theme.*` fonts. Never multiply a font by `S`.
-  `S` = DPI Ã— the "Window size" setting (`UiScale`, default 120, offered 90â€“200).
-- Changing the size **rebuilds the main window** (`Program.RebuildWindow` â†’ `NewForm()`). Wire main-form hooks in `NewForm()`,
+  `S` = DPI × the "Window size" setting (`UiScale`, default 120, offered 90–200).
+- Changing the size **rebuilds the main window** (`Program.RebuildWindow` → `NewForm()`). Wire main-form hooks in `NewForm()`,
   always go through `Program._form`, and never keep a reference to the old form.
 - Test every UI change in light and dark, and at 90% and 200%.
-  The user has a 4K monitor at about 160% Windows scaling plus a 1440Ã—2560 portrait monitor.
+  The user has a 4K monitor at about 160% Windows scaling plus a 1440×2560 portrait monitor.
 - `ContextMenuStrip`s and submenu `DropDown`s need `Font = Theme.Base`. Windows hides `ShortcutKeyDisplayString` on items
   that have submenus, so put that text in `Text`. In button or menu text, `&&` shows `&`.
 - Hourly chart and timeline: **`ChartControl.Axis` and `TimelineControl.Axis` must be the same `HourAxis`** (set in `RefreshAll`).
-  Night hours (default 0â€“8, settings `night_start`/`night_end`) are drawn narrower. Never place hours with `i/24` math: use `Left`/`Width`/`At`/`SlotAt`.
+  Night hours (default 0–8, settings `night_start`/`night_end`) are drawn narrower. Never place hours with `i/24` math: use `Left`/`Width`/`At`/`SlotAt`.
 - Colours carry meaning:
   - Category colours are fixed (`MainForm.CategorySlot`: Work blue, Games orange, Browsing green, Entertainment amber,
     Social pink, System/Other grey), so the hero bar, the Categories chart and the list agree.
-  - `Categories.Tone` (Work +1; Social and Entertainment âˆ’1; Games neutral, at the user's request) makes change arrows and the chip green when it's
+  - `Categories.Tone` (Work +1; Social and Entertainment −1; Games neutral, at the user's request) makes change arrows and the chip green when it's
     good news and red when it isn't.
 - App list (`AppList`):
   - Rows are 38 px: a name line, then a share bar (`BarSpace`). Columns: App, Time, Share, Change.
   - Change comes from `Comparison.PreviousOf(key)`, which is null for All time.
   - Browsers and editors expand into site/doc rows (`DetailsByApp`). A detail row's `Exe` is a key
-    (`parentâŸkindâŸname`), not an app, so guard app actions with `row.IsDetail`.
+    (`parent␟kind␟name`), not an app, so guard app actions with `row.IsDetail`.
   - A single click toggles the row; a double-click undoes that toggle and opens the app's details.
   - App rows show their all-time milestone (ring + "42h / 50h") at the right of the name line, from `GameState.AppTotals`
     (`MainForm.AddMilestones`; so `RenderGame` runs before `RenderList`). Ring colour by hours (`Service.MedalHours`: 10 bronze, 20 silver, 50 gold, 100 platinum, 200 diamond = `TierColor(5)`). Shown from 1h, dropped when the name would get under 90 px.
@@ -107,7 +107,7 @@ Threads: the tracker (1 s), the UI (`MainForm` polls every 2 s), the input hooks
 ## Data and settings (`%APPDATA%\TimeTracker\`, UTF-8 TSV)
 - `usage-YYYY-MM.tsv` (day, hour, exe, title, seconds, [rule category]).
 - `sessions-YYYY-MM.tsv`: timeline seconds from the *logical* midnight, so they can exceed 24h.
-- `stats-YYYY-MM.tsv`: keys use the `\u001f` separator (`UsageStore.Sep`), e.g. `siteâŸexeâŸname`, `docâŸexeâŸname`, `in.*`.
+- `stats-YYYY-MM.tsv`: keys use the `\u001f` separator (`UsageStore.Sep`), e.g. `site␟exe␟name`, `doc␟exe␟name`, `in.*`.
 - Also `apps.tsv`, `limits.tsv` (exe or `cat:Name`), `rules.tsv`, `focus.tsv` (finished sessions), `milestones.tsv`
   (app milestones `exe|hours` and `badge|family|tier`), `settings.ini` and `backups\`.
 - Extra backup copy: `backup_copy` in settings.ini (a folder, "" = off). `UsageStore.CopyBackupOut` copies each backup into
@@ -149,7 +149,7 @@ Threads: the tracker (1 s), the UI (`MainForm` polls every 2 s), the input hooks
   games treated as neutral: the games quest rewards playing over an hour; don't add "play less" quests.
 - Only "seen" state is stored: `settings.ini` `game_level` (0 = not seeded, the first check is quiet; `ClearAll` resets it),
   `celebrate`, and `badge|<family>|<tier>` keys in milestones.tsv.
-- Numbers (all in `CoreGame.cs`): 1 XP/min (Work Ã—2); quests 50â€“75, +50 for all three; badge tiers 25/50/100/250/500/750/1000, special 50
+- Numbers (all in `CoreGame.cs`): 1 XP/min (Work ×2); quests 50–75, +50 for all three; badge tiers 25/50/100/250/500/750/1000, special 50
   (`TierXp`, by `Family.TierOf`); focus 2 XP/min; streak 3/7/30/100 days = 50/150/750/2500. `XpForLevel(n) = 100(n-1) + 25(n-1)(n-2)`.
   Streak: a day counts with 1+ quest; a freeze per 7 days (max `FreezeMaxFor(level)`: 2, more at 25/60) covers a missed day; today never breaks it.
 - Adding a quest: a `QuestDef` in the right slot pool in `QuestsFor` (Work / play-variety / habit), plus any new `DayFacts`
