@@ -15,7 +15,7 @@ namespace TimeTracker
             "new document", "new text document", "aaa", "aaaa", "jkl", "jkl;", "foo", "bar", "foobar", "temp", "tmp", "fdsa", "sdf", "sdfsdf", "hjkl", "xxx", "zzz"
         };
 
-        /// <summary>The round 3 and 4 badges' counters (see BADGE-IDEAS.md for where they came from).</summary>
+        /// <summary>The round 3 and 4 badges' counters (see docs/BADGE-IDEAS.md for where they came from).</summary>
         void TrackMore(DayFacts f, bool today, int dow)
         {
             DateTime d = f.Date;

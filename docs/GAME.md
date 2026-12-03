@@ -1,0 +1,111 @@
+# The game: XP, quests, streaks, badges, rewards
+
+Read this before touching anything in the game. CLAUDE.md has the rules for the rest of the app. The `add-badge` skill
+gives the steps for a new badge, and `release` for shipping a build.
+
+## Files
+| File | What's in it |
+|---|---|
+| `CoreGame.cs` | DTOs, `Game` rules (XP, levels, quests: `QuestsFor`, `Hash`), `Service.NewGameEvents`/`GetPlayerCard`, milestones |
+| `CoreGameRun.cs` | `GameRun.Apply` (one day) and `ToState`; `Service.GetGame` with the replay cache (`FullReplay`, `Resume`, monthly `_gameMarks`) |
+| `CoreGameFacts.cs` | `Service.Facts` builds a day's `DayFacts` from usage, input, names and focus |
+| `CoreKinds.cs` | App and site kinds (AI, mail, PDF, DAW, 3D, meetings, news, shops...): `AppKind2`, `SiteKind`, cached |
+| `CoreBadges.cs` | The badge table: `Game.Families` rows (`F()`/`T()`/`One()`), `Sections`, `BadgeCount`, `FamilyCount` |
+| `CoreBadgeCount.cs` | `GameRun` counter fields, `Get`/`Inc`/`Add`/`Hi`, `CloneBadgeState`, `BeginDay`, `Track`, `Counted` |
+| `CoreBadgeMore.cs` | `TrackMore` (rounds 3–4 counting, called at the end of `Track`) |
+| `CoreCalendar.cs` | Easter, Lunar New Year, DST changes, the Epoch moment |
+| `CoreRewards.cs`, `GameRewards.cs` | Level rewards: the table, perks, `GetLook`/`SetLook` (core); game colour, frames, `RewardTrack`, `RewardPicker`, `RewardsDialog` (UI) |
+| `GameUi.cs` | `GamePaint`: flame, medals, bars, `Glyphs`, `TierColor`, the game colour (`ColorKey`, `Xp`...) |
+| `GameStrip.cs` | Header `GameStrip` (flame, level, quests; `FlameZone`/`LevelZone`/`QuestZone` + `TipAt`) and `QuestList` |
+| `BadgeGrid.cs` | `BadgeGrid` (scrolls itself: all cards at 200% pass the 64K px a window can be) |
+| `ProgressDialog.cs`, `Confetti.cs` | `PlayerCardPanel`, `ProgressDialog`, `MilestoneBar`; `ConfettiForm` |
+| `docs/BADGE-IDEAS.md` | Unbuilt badge ideas, and what was built, dropped or changed |
+| `docs/badge-tier-changes.md` | The 2026-12-03 tier table (old and new tiers, simulated days) |
+
+## The replay
+- Everything is derived from history: `GetGame` replays every day from `FirstDay` (`GameRun.Apply`), so past data counts and edits re-score.
+  The replay up to yesterday is cached, with a snapshot (`_gameMarks`) at each month's first day; only today is recomputed each refresh.
+  A new day applies just yesterday; a change resumes from the snapshot before `UsageStore.EarliestChangeSince(epoch)` (day writes
+  via `Touch` and focus sessions log their day; any other `_epoch++` means every day, so a full replay: safe by default).
+  Settings in the key (sites, input, day start) or the first day changing also replay everything. `TestGameResume` checks a
+  resumed replay equals a full one.
+- `Epoch` bumps on edits, category/ignore changes, reloads, `SetRules`, `SetLimit` and any write to a day other than the last
+  one written: a new mutation that can change past days must bump it.
+- Only "seen" state is stored: `settings.ini` `game_level` (0 = not seeded, the first check is quiet; `ClearAll` resets it),
+  `celebrate`, and `badge|<family>|<tier>` keys in milestones.tsv.
+- Speed (stress test, 3 years): full replay ~190 ms, a new day ~1 ms, an edit last week ~7 ms, cached ~0.5 ms. Keep them under 400 / 20 ms.
+
+## XP, quests, streaks
+- Numbers (all in `CoreGame.cs`): 1 XP/min (Work ×2); quests 50–75, +50 for all three; badge tiers 25/50/100/250/500/750/1000, special 50
+  (`TierXp`, by `Family.TierOf`); focus 2 XP/min; streak 3/7/30/100 days = 50/150/750/2500. `XpForLevel(n) = 100(n-1) + 25(n-1)(n-2)`.
+- Streak: a day counts with 1+ quest; a freeze per 7 days (max `FreezeMaxFor(level)`: 2, more at 25/60) covers a missed day; today never breaks it.
+- Quests are picked from the date (`Game.Hash`), never random, so a day's quests are stable and checkable later. The user wants
+  games treated as neutral: the games quest rewards playing over an hour; don't add "play less" quests.
+- Adding a quest: a `QuestDef` in the right slot pool in `QuestsFor` (Work / play-variety / habit), plus any new `DayFacts`
+  field filled in `Service.Facts`.
+
+## Badges
+- Badges live in `CoreBadges.cs` (269 families, 822 badges, 42 secret, 12 `Sections`). `TestDocs` fails until that line and
+  the README match the code (`tools.bat counts` prints the numbers). Adding one: see the `add-badge` skill.
+- Ids are `family|index` (1-based). Tiers 1-7 = bronze, silver, gold, platinum, diamond, master (emerald), legend
+  (crimson, gold inner ring; `Game.TopTier`); `Special` families are one-offs at `Game.SpecialTier` = 8 (pink). Rank tiers
+  with `Game.TierWeight` (a one-off counts as gold), never the raw number. A family's tier count sets how high it goes
+  (3 tiers before 2026-12-03 became 5 and top out at diamond; 5 became 7 and reach legend).
+- Pacing (the user's rule): the tier below the top should take about a year for a regular user (~8 h/day), and the top
+  tier is a long goal of about two years (about one for a heavy user); calendar facts by design are exempt (Anniversary
+  730, a 730-day streak, Leap Day). Check with `tools.bat sim 5 2 <family>` (personas Regular / Heavy / Light through the
+  real `GetGame`; full table in `tools\out\sim\sim-summary.tsv`).
+  - On 2026-12-03 every tiered family got a new tier just below its old top and a new top above it, old numbers unchanged.
+    Exceptions: Deep Diver (90 min is the longest focus option), Round the Clock and Twelve Months (capped at 24 hours /
+    12 months: no new top), Better Than Yesterday and Upward Trend (whole numbers with no gap: one new top).
+  - Keyboard tiers follow measured rates (Enter ~0.7% of keys, Tab ~0.15%, Shift ~2%, Space ~16%); System time is only minutes a day.
+- `Secret` cards show "???" until earned. `Input` families are hidden when key counting is off and no keys were ever counted.
+  `Env` families (your setup: renames, categories, rules, limits, from `GameEnv`) are checked on today only and have no date.
+- In `Track`, anything that can still change before the day ends (a clean finish, limits, the time of day) waits for `!today`.
+- Family flags: `Meta` (`AboutBadges`: counts other badges, checked in a second pass; `Counted()` keeps the section/gold+/secret
+  tallies), `Hidden` (`HideWhen`: not listed while it can't be earned, e.g. no DST here, or the Epoch moment has passed; skipped
+  in meta counts), `Decoy` (`Prank`: shows a fake name/glyph/target until earned).
+- A new collection on `GameRun` must be copied in `CloneBadgeState`/`Clone()`. `GameRun.FamTiers` is the next tier per family
+  (faster than `Earned` lookups); clone it too.
+- Title flags (`tf` stats) exist only from the 2026-12 update: `UsageRow` has no title, so they can't be rebuilt from history.
+  One-time facts with no daily data are milestones.tsv flags (`flag|paused`, `flag|card`, `flag|backupday`, `look|kind|key`),
+  counted with `UsageStore.CountMilestones(prefix)` and passed in through `GameEnv`.
+- `NewGameEvents` announces only badges earned today, best first, and folds more than 3 into "N badges unlocked!".
+- Glyphs: a Segoe MDL2 codepoint by name in `GamePaint.Glyphs` (a test checks every family has one); `tools.bat glyphs` shows
+  the sheet (`used`, a range like `E700-E7FF`, or a list).
+
+## In the window
+- Header: 3 columns (title + `_status`, `GameStrip`, pause). `FitHeader` (on resize and in `RenderGame`) switches the strip to
+  compact (no XP bar) when narrow; `_status` ellipsizes. Game visuals reuse `GamePaint` (`TierColor`, `DrawFlame`, `DrawMedal`, `Pill`, `Bar`).
+- App rows show their all-time milestone (ring + "42h / 50h") at the right of the name line, from `GameState.AppTotals`
+  (`MainForm.AddMilestones`; so `RenderGame` runs before `RenderList`). Ring colour by hours (`Service.MedalHours`: 10 bronze,
+  20 silver, 50 gold, 100 platinum, 200 diamond = `TierColor(5)`). Shown from 1h, dropped when the name would get under 90 px.
+- `ConfettiForm`: magenta `TransparencyKey` (so no anti-aliasing), click-through and no-activate, shown with `Show(this)` over the
+  main form; only when `Celebrate` is on. `MainForm.Celebrate(events)` holds the burst (`_pendingNews`) until the window is in
+  front (`InFront`: active, or one of its dialogs is), checked on `OnActivated` (400 ms later) and in `Poll`; it never brings the
+  window forward. `SetNews` adds a card naming what was earned (up to 3 titles + "+N more"), up for `NewsSeconds`.
+- `Program.Chores()`: `NewGameEvents` → `Notify("game")` + `_form.Celebrate()`; the "game" balloon opens Progress.
+- Progress remembers its size (`progress_size`, 96-DPI px, via `DialogBase.RestoreSize`/`SizeText`) and folds the reward
+  track (row height 0) when the badges would get under ~150 px.
+
+## Level rewards
+- The user wants them a light extra that never gets in the way: no new main-window controls or menu items, no new
+  notifications (the level-up balloon just names what unlocked), confetti only under Celebrations. Everything lives in
+  Progress (Rewards heading + `RewardTrack`, "Customize…" → `RewardsDialog`).
+- `Game.Rewards` is the whole table (immutable; unlocked = `level >= Level`, nothing stored). Kinds: color, confetti, frame,
+  title (one level-1 default each) and perk. Only your choices are stored: `game_color/confetti/frame/title` in settings.ini
+  ("" = default). `Service.GetLook(state)` checks them against the level (`Game.Equipped`: locked = default, choice kept);
+  `SetLook` throws `UserException` for a locked one. They're not in the `GetGame` cache key.
+- The colour is for game visuals only (pill, XP bars, level ring, card tint, track), via `GamePaint.ColorKey`/`Xp`/`XpText`/
+  `BarXp`/`XpPen` (set in `MainForm.RenderGame`). Quest bars and `MilestoneBar` stay on `Theme.Accent`. No orange or green colours.
+- A new look needs: a row in `Game.Rewards` plus its drawing (`GamePaint.Palette`, `ConfettiForm.Styles`, `GamePaint.FrameTier`,
+  or `Game.TitleWords`); a UI test checks every key has one. Update the reward count in `TestRewards` and the README.
+- Perks follow `GameRun.DayLevel` (the level at the start of the day): `Game.FreezeMaxFor` (2 / 3 at 25 / 4 at 60) and the
+  bonus quest from level 30 (`QuestsFor(..., bonus)`, appended last, `Quest.Bonus`, 25 XP). The bonus counts for the streak
+  (`TodayCounts`) but never for "all three" or Clean Sweep; `QuestsDoneToday`/`MainQuestCount` count main quests; Glance hides it.
+
+## Tests
+- Game tests are in `tests\TestsGame.cs`. `WorkDay(st, day, hours)` writes a day that passes every Work quest; use a mutable
+  "today" closure for rollovers. `GameFingerprint` compares two game states (`TestGameResume`).
+- UI: `GameStrip.FlameZone`/`LevelZone`/`QuestZone` + `TipAt(p)` stand in for hover; `ConfettiForm.Step()` runs frames headless.
+  Screenshots: `tools.bat shots dark 200 progress,grid,card,confetti`.

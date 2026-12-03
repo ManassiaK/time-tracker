@@ -141,7 +141,8 @@ static partial class T
         // tests.exe runs from source\build (Windows) or build/ (Mono): source\ is one up, the top folder two up
         string source = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
         string top = Path.GetFullPath(Path.Combine(source, ".."));
-        string readme = Path.Combine(source, "README.txt"), topReadme = Path.Combine(top, "README.txt"), claude = Path.Combine(top, "CLAUDE.md");
+        string readme = Path.Combine(source, "README.txt"), topReadme = Path.Combine(top, "README.txt"), claude = Path.Combine(top, "CLAUDE.md"),
+            game = Path.Combine(Path.Combine(top, "docs"), "GAME.md");
         if (!File.Exists(readme)) { Console.WriteLine("(docs not found next to the tests: skipped)"); return; }
         string text = File.ReadAllText(readme);
         if (File.Exists(topReadme)) Check(text == File.ReadAllText(topReadme), "docs: source\\README.txt is an identical copy of README.txt");
@@ -152,13 +153,36 @@ static partial class T
             Eq(Game.BadgeCount.ToString(), m.Groups[1].Value.Replace(",", ""), "docs: README's badge count matches the code");
             Eq(Game.FamilyCount.ToString(), m.Groups[2].Value, "docs: README's family count matches the code");
         }
-        if (File.Exists(claude))
+        if (File.Exists(game))
         {
-            var c = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(claude), @"\((\d+) families, (\d+) badges, (\d+) secret");
-            Check(c.Success, "docs: CLAUDE.md says how many badges there are");
+            var c = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(game), @"\((\d+) families, (\d+) badges, (\d+) secret");
+            Check(c.Success, "docs: docs/GAME.md says how many badges there are");
             if (c.Success)
                 Eq(Game.FamilyCount + "/" + Game.BadgeCount + "/" + Game.SecretFamilyCount, c.Groups[1].Value + "/" + c.Groups[2].Value + "/" + c.Groups[3].Value,
-                   "docs: CLAUDE.md's families/badges/secret counts match the code");
+                   "docs: docs/GAME.md's families/badges/secret counts match the code");
+        }
+        // every source file is named in a file map (CLAUDE.md, or docs/GAME.md for the game), by name or by a pattern like `Dialogs*.cs`
+        string src = Path.Combine(source, "src");
+        if (File.Exists(claude) && File.Exists(game) && Directory.Exists(src))
+        {
+            var named = new List<string>();
+            foreach (System.Text.RegularExpressions.Match t in System.Text.RegularExpressions.Regex.Matches(
+                         File.ReadAllText(claude) + File.ReadAllText(game), @"`([A-Za-z0-9*]+\.cs)`"))
+                named.Add(t.Groups[1].Value);
+            foreach (string path in Directory.GetFiles(src, "*.cs"))
+            {
+                string name = Path.GetFileName(path);
+                if (name == "AssemblyInfo.cs") continue;
+                bool found = false;
+                foreach (string n in named)
+                {
+                    int star = n.IndexOf('*');
+                    if (star < 0 ? n == name
+                                 : name.Length >= n.Length - 1 && name.StartsWith(n.Substring(0, star), StringComparison.Ordinal)
+                                   && name.EndsWith(n.Substring(star + 1), StringComparison.Ordinal)) { found = true; break; }
+                }
+                Check(found, "docs: " + name + " is in the file map of CLAUDE.md or docs/GAME.md");
+            }
         }
     }
 

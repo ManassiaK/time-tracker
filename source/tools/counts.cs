@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using TimeTracker;
 
-/// <summary>Badge numbers straight from the badge table (the README and CLAUDE.md quote some; TestDocs checks them).
+/// <summary>Badge numbers straight from the badge table (the README and docs/GAME.md quote some; TestDocs checks them).
 /// Usage: counts.exe outDir</summary>
 static class Counts
 {
