@@ -382,4 +382,26 @@ static partial class T
         svc.DeleteUsage("discord.exe", null);
         Eq(1, svc.GetOtherScreens(null, null).Count, "deleting an app deletes its other-screen time too");
     }
+
+    static void TestCollectors()
+    {
+        // a probe collector credits what it returns, only while you are active; one that throws stops nothing else
+        var st = new UsageStore(NewDir());
+        Tracker tr = MakeTracker(st);
+        Eq(4, tr.Collectors.Count, "sites, docs, title flags, other screens");
+        tr.Collectors.Insert(0, new ProbeCollector("zz", s => { throw new InvalidOperationException("broken probe"); }));
+        int calls = 0;
+        tr.Collectors.Add(new ProbeCollector("song", s => { calls++; return new[] { "Tune", "", null }; }));
+        DateTime t0 = new DateTime(2026, 12, 2, 10, 0, 0);
+        string[] others = { "discord.exe" };
+        for (int i = 0; i <= 5; i++) tr.Tick(i, t0.AddSeconds(i), new Sample("code.exe", null, "", 0, others));
+        tr.Tick(6, t0.AddSeconds(6), new Sample("code.exe", null, "", 9999, others));   // away: no probe, no keys
+        tr.Tick(7, t0.AddSeconds(7), new Sample("code.exe", null, "", 9999, others));
+        tr.Commit();
+        Eq(6, calls, "the probe runs only while active");
+        Dictionary<string, double> songs = st.StatSums("2026-12-02", "2026-12-02", StatKeys.Prefix("song"));
+        Eq(1, songs.Count, "empty names are left out");
+        Near(6, songs[StatKeys.Of("song", "Tune")], "5 intervals plus the one ending on the away sample");
+        Near(6, Svc(st, t0.Date).GetOtherScreens(null, null)[0].Seconds, "the broken collector stops nothing else");
+    }
 }

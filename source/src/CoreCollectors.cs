@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+
+namespace TimeTracker
+{
+    /// <summary>What a collector may know about the sample in front, besides the sample itself.</summary>
+    public sealed class CollectInfo
+    {
+        public bool Private;                 // a private / incognito window: no page or document names
+        public bool TrackSites, TrackDocs;   // the Settings switches
+        public HashSet<string> Ignored;      // apps you chose not to track
+    }
+
+    /// <summary>
+    /// One extra thing the tracker counts per day, as stats keys (<see cref="StatKeys"/>). Each second the tracker asks every
+    /// collector which keys the coming interval belongs to (only while you're active), and when that interval ends it adds its
+    /// length to each key. Usage rows, the timeline and PC-on time stay inline in <c>Tracker.Tick</c> (the hot path).
+    /// A new tracked thing is a collector, added to <see cref="Tracker.Collectors"/>: <c>Tick</c> and <c>Sample</c> stay
+    /// as they are. Something only Windows can tell (a call, a song) comes in as a probe, a <c>Func</c> that
+    /// <c>WinPlatform</c> passes in and that runs only while you're active (see <see cref="ProbeCollector"/>).
+    /// A collector that throws is logged and skipped for that second; the others still count.
+    /// </summary>
+    public abstract class Collector
+    {
+        public readonly string Name;   // for the log
+
+        protected Collector(string name) { Name = name; }
+
+        /// <summary>Add the stats keys for this sample to <paramref name="keys"/> (none is fine).</summary>
+        public abstract void Capture(Sample sample, CollectInfo info, List<string> keys);
+
+        /// <summary>The ones every tracker has, in the order they were counted before collectors (the stats file keeps it).</summary>
+        public static List<Collector> Standard()
+        {
+            return new List<Collector> { new SiteCollector(), new DocCollector(), new TitleFlagCollector(), new ScreenCollector() };
+        }
+    }
+
+    /// <summary>Websites, from browser titles (Settings: track websites).</summary>
+    public sealed class SiteCollector : Collector
+    {
+        public SiteCollector() : base("sites") { }
+        public override void Capture(Sample s, CollectInfo info, List<string> keys)
+        {
+            if (!info.TrackSites || info.Private) return;
+            string site = Extract.SiteOf(s.Exe, s.Title);
+            if (site != null) keys.Add(StatKeys.Of(StatKeys.Site, s.Exe, site));
+        }
+    }
+
+    /// <summary>Documents, from editor and Office titles (Settings: track documents).</summary>
+    public sealed class DocCollector : Collector
+    {
+        public DocCollector() : base("docs") { }
+        public override void Capture(Sample s, CollectInfo info, List<string> keys)
+        {
+            if (!info.TrackDocs || info.Private) return;
+            string doc = Extract.DocOf(s.Exe, s.Title);
+            if (doc != null) keys.Add(StatKeys.Of(StatKeys.Doc, s.Exe, doc));
+        }
+    }
+
+    /// <summary>Title flags for the badges (Extract.TitleFlags: a video call, a film...), with websites on.</summary>
+    public sealed class TitleFlagCollector : Collector
+    {
+        public TitleFlagCollector() : base("title flags") { }
+        public override void Capture(Sample s, CollectInfo info, List<string> keys)
+        {
+            if (!info.TrackSites || info.Private) return;
+            string[] flags = Extract.TitleFlags(s.Exe, s.Title);
+            if (flags != null) foreach (string f in flags) keys.Add(StatKeys.Of(StatKeys.TitleFlag, s.Exe, f));
+        }
+    }
+
+    /// <summary>Apps showing on the other screens (Sample.Others), ignored ones and repeats left out: Insights > Other screens.</summary>
+    public sealed class ScreenCollector : Collector
+    {
+        public ScreenCollector() : base("other screens") { }
+        public override void Capture(Sample s, CollectInfo info, List<string> keys)
+        {
+            if (s.Others == null) return;
+            var seen = new List<string>();
+            foreach (string o in s.Others)
+                if (!string.IsNullOrEmpty(o) && !info.Ignored.Contains(o) && !seen.Contains(o))
+                {
+                    seen.Add(o);
+                    keys.Add(StatKeys.Of(StatKeys.Screen, o));
+                }
+        }
+    }
+
+    /// <summary>
+    /// A collector fed by a probe: <paramref name="probe"/> returns names (or null) for the sample in front, and each name is
+    /// credited as <c>StatKeys.Of(kind, name)</c>. The probe runs once a second while you're active, on the tracker thread:
+    /// keep it fast.
+    /// </summary>
+    public sealed class ProbeCollector : Collector
+    {
+        readonly string _kind;
+        readonly Func<Sample, string[]> _probe;
+
+        public ProbeCollector(string kind, Func<Sample, string[]> probe) : base(kind) { _kind = kind; _probe = probe; }
+
+        public override void Capture(Sample s, CollectInfo info, List<string> keys)
+        {
+            string[] names = _probe(s);
+            if (names != null) foreach (string n in names) if (!string.IsNullOrEmpty(n)) keys.Add(StatKeys.Of(_kind, n));
+        }
+    }
+}

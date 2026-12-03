@@ -99,6 +99,7 @@ static partial class T
         Run(TestBreaks);
         Run(TestPeriods);
         Run(TestOtherScreens);
+        Run(TestCollectors);
         Run(TestPauseForAWhile);
         Run(TestGame);
         Run(TestBadges);

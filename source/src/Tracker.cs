@@ -98,9 +98,9 @@ namespace TimeTracker
         Dictionary<BufKey, double> _buf = new Dictionary<BufKey, double>();
         double? _lastT;
         string _prevExe, _prevTitle;     // what was active during the interval now ending (null exe = nothing)
-        string _prevCat, _prevSite, _prevDoc;
-        string[] _prevFlags;             // title flags for the badges (Extract.TitleFlags), or null
-        string[] _prevOthers;            // apps on the other screens (OthersOf), or null
+        string _prevCat;
+        List<string> _prevKeys = new List<string>();   // stats keys the collectors gave for the interval now ending
+        List<string> _nextKeys = new List<string>();
         string _titlesDay;
         double _lastFlush;
         Thread _thread;
@@ -116,6 +116,9 @@ namespace TimeTracker
         volatile int _dayStart;
         volatile bool _trackSites, _trackDocs;
         volatile List<TitleRule> _rules = new List<TitleRule>();
+
+        /// <summary>What is counted besides usage and the timeline (CoreCollectors.cs). Add to it before Start.</summary>
+        public readonly List<Collector> Collectors = Collector.Standard();
 
         /// <summary>The "day" a moment belongs to: before DayStartHour it still counts as the previous day.</summary>
         public static DateTime LogicalDay(DateTime when, int dayStartHour) { return when.AddHours(-dayStartHour).Date; }
@@ -251,17 +254,15 @@ namespace TimeTracker
                 try
                 {
                     _store.AddSegment(day, _prevExe, _prevCat, Math.Max(0, sinceStart - dt), sinceStart);
-                    if (_prevSite != null) _store.AddStat(day, StatKeys.Of(StatKeys.Site, _prevExe, _prevSite), dt);
-                    if (_prevDoc != null) _store.AddStat(day, StatKeys.Of(StatKeys.Doc, _prevExe, _prevDoc), dt);
-                    if (_prevFlags != null) foreach (string fl in _prevFlags) _store.AddStat(day, StatKeys.Of(StatKeys.TitleFlag, _prevExe, fl), dt);
-                    if (_prevOthers != null) foreach (string o in _prevOthers) _store.AddStat(day, StatKeys.Of(StatKeys.Screen, o), dt);
+                    foreach (string k in _prevKeys) _store.AddStat(day, k, dt);
                 }
                 catch (Exception ex) { Log.Error("segment failed", ex); }
             }
 
             // Decide what is active now.
-            string exe = null, title = null, cat = null, site = null, doc = null;
-            string[] flags = null, others = null;
+            string exe = null, title = null, cat = null;
+            List<string> keys = _nextKeys;   // the two lists swap each second: no garbage on the hot path
+            keys.Clear();
             string state;
             int idleLimit = _idleLimit;
             if (_paused) state = "paused";
@@ -277,19 +278,14 @@ namespace TimeTracker
                 title = !_trackTitles ? "" : hidden ? CapTitle(day, sample.Exe, PrivateTitle)
                       : CapTitle(day, sample.Exe, (sample.Title.Length > 200 ? sample.Title.Substring(0, 200) : sample.Title));
                 foreach (TitleRule r in _rules) if (r.Matches(sample.Exe, sample.Title)) { cat = r.Category; break; }
-                if (_trackSites && !hidden) site = Extract.SiteOf(sample.Exe, sample.Title);
-                if (_trackDocs && !hidden) doc = Extract.DocOf(sample.Exe, sample.Title);
-                if (_trackSites && !hidden) flags = Extract.TitleFlags(sample.Exe, sample.Title);
-                others = OthersOf(sample);
+                Collect(sample, hidden, keys);
                 Remember(sample);
             }
             _prevExe = exe;
             _prevTitle = title;
             _prevCat = cat;
-            _prevSite = site;
-            _prevDoc = doc;
-            _prevFlags = flags;
-            _prevOthers = others;
+            _nextKeys = _prevKeys;
+            _prevKeys = keys;
             _state = state;
             _current = state == "active" ? new[] { sample.Exe, sample.Title } : null;
         }
@@ -306,15 +302,24 @@ namespace TimeTracker
             return title;
         }
 
-        /// <summary>The other screens' apps, ignored ones and repeats left out (null when none).</summary>
-        string[] OthersOf(Sample sample)
+        readonly CollectInfo _info = new CollectInfo();
+
+        /// <summary>Ask every collector for the keys of the coming interval; one that throws is logged (once) and skipped.</summary>
+        void Collect(Sample sample, bool hidden, List<string> keys)
         {
-            if (sample.Others == null || sample.Others.Length == 0) return null;
-            var list = new List<string>();
-            foreach (string o in sample.Others)
-                if (!string.IsNullOrEmpty(o) && !_ignored.Contains(o) && !list.Contains(o)) list.Add(o);
-            return list.Count > 0 ? list.ToArray() : null;
+            _info.Private = hidden; _info.TrackSites = _trackSites; _info.TrackDocs = _trackDocs; _info.Ignored = _ignored;
+            foreach (Collector c in Collectors)
+            {
+                try { c.Capture(sample, _info, keys); }
+                catch (Exception ex)
+                {
+                    string what = c.Name + ex.GetType().Name + ex.Message;
+                    if (what != _lastCollectError) Log.Error("collector " + c.Name + " failed", ex);
+                    _lastCollectError = what;
+                }
+            }
         }
+        string _lastCollectError;
 
         void Remember(Sample sample)
         {
