@@ -9,7 +9,10 @@ A native Windows time tracker: .NET Framework 4.x WinForms in a single exe with 
 - References: `System`, `System.Core`, `System.Drawing` and `System.Windows.Forms` only. No NuGet.
 - Core files (Model, Store, Tracker, Service, CoreFeatures, CoreFocus, CoreReport, CoreGame, CoreBadges, CoreRewards, Extract) stay free of WinForms and Win32.
   Win32 goes only in `WinPlatform.cs` and `WinInput.cs`. If you add a core file, add it to the `core.dll` line in `test.bat` (`build.sh` picks up `src/Core*.cs` by itself; other names need adding there too).
-- A local git repo (the top-level folder, branch `main`, no remote), there as undo and history. Commit only when the user asks.
+- A local git repo (the top-level folder, branch `main`, no remote), there as undo and history.
+  **Commit on your own when a change is finished and `test.bat` passes** (the user asked for this; the known small-screen
+  200% failures don't count). Docs-only changes need no test run. One commit per finished change, with a message saying
+  what changed and why. Never commit half-done work or failing tests, and never add a remote or push unless asked.
   Build output (`build\`, `dist\`, `*.exe`, `*.dll`) is ignored; `.gitattributes` has `* -text` so files stay byte for byte
   (this machine's git has `core.autocrlf=true`, and the files mix LF, CRLF and BOMs). `git diff` is the quick way to see what changed.
 - The shipped build is `TimeTracker.exe` at the top level. `build.bat` writes `source\dist\TimeTracker.exe`.
