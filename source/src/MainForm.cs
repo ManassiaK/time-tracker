@@ -300,6 +300,8 @@ namespace TimeTracker
             var pauseBox = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
             _pause = new Toggle { Margin = new Padding(0, 0, Theme.Px(8), 0), BackColor = Theme.Bg };
             _pause.CheckedChanged += delegate { _tracker.Paused = _pause.Checked; RefreshAll(false, false); };
+            var pauseMenu = UI.PauseMenu(_tracker, () => RefreshAll(false, false));   // turning it on asks for how long
+            _pause.AskOn = delegate { pauseMenu.Show(_pause, new Point(0, _pause.Height)); };
             var pl = UI.MakeLabel("Pause tracking", Theme.Base, Theme.Fg);
             pl.Margin = new Padding(0, Theme.Px(2), 0, 0);
             pl.Click += delegate { _pause.Checked = !_pause.Checked; };

@@ -98,6 +98,7 @@ static partial class T
         Run(TestTrends);
         Run(TestBreaks);
         Run(TestOtherScreens);
+        Run(TestPauseForAWhile);
         Run(TestGame);
         Run(TestBadges);
         Run(TestBadges2);

@@ -182,7 +182,7 @@ namespace TimeTracker
             {
                 case "active": text = "Tracking · " + Fmt.Clip(st.Name ?? "", 40); break;
                 case "idle": text = "Paused · you're away"; break;
-                case "paused": text = "Paused"; break;
+                case "paused": text = _tracker.PausedText(DateTime.Now); break;
                 case "ignored": text = "Not tracking · ignored app"; break;
                 default: text = "Waiting for a window"; break;
             }

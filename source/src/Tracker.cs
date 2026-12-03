@@ -124,6 +124,7 @@ namespace TimeTracker
         {
             _store = store; _sampler = sampler; _describe = describe; _interval = interval;
             Reload();
+            RestorePause(DateTime.Now);
         }
 
         public bool Paused
@@ -133,7 +134,70 @@ namespace TimeTracker
             {
                 _paused = value;
                 if (value) _store.AddMilestone("flag|paused");   // for the "Off the Record" badge
+                if (Interlocked.Exchange(ref _pauseEnd, 0) != 0) _store.EditSettings(s => s.PauseUntil = "");
             }
+        }
+
+        // ------------------------------------------------------------ pause for a while
+        long _pauseEnd;   // DateTime ticks when a timed pause ends, 0 = none (or paused until you resume)
+
+        /// <summary>The choices offered wherever you can pause: minutes, -1 = until the next day starts, 0 = until you resume.</summary>
+        public static readonly KeyValuePair<string, int>[] PauseChoices =
+        {
+            new KeyValuePair<string, int>("For 15 minutes", 15),
+            new KeyValuePair<string, int>("For 1 hour", 60),
+            new KeyValuePair<string, int>("Until tomorrow", -1),
+            new KeyValuePair<string, int>("Until I resume", 0),
+        };
+
+        /// <summary>When a pause chosen at <paramref name="now"/> ends (see <see cref="PauseChoices"/>), or null for never.
+        /// "Tomorrow" is when the next day starts (the day-start hour, 4 AM by default).</summary>
+        public static DateTime? PauseEnd(int minutes, DateTime now, int dayStartHour)
+        {
+            if (minutes > 0) return now.AddMinutes(minutes);
+            if (minutes < 0) return LogicalDay(now, dayStartHour).AddDays(1).AddHours(dayStartHour);
+            return null;
+        }
+
+        /// <summary>Pause now; tracking resumes by itself at the end (kept in settings.ini, so a restart honours it).</summary>
+        public void PauseFor(int minutes, DateTime now)
+        {
+            DateTime? end = PauseEnd(minutes, now, _dayStart);
+            Paused = true;
+            if (end == null) return;
+            Interlocked.Exchange(ref _pauseEnd, end.Value.Ticks);
+            string text = end.Value.ToString("yyyy-MM-ddTHH:mm:ss", Fmt.Inv);
+            _store.EditSettings(s => s.PauseUntil = text);
+        }
+
+        /// <summary>When the current pause ends by itself, or null.</summary>
+        public DateTime? PausedUntil
+        {
+            get { long t = Interlocked.Read(ref _pauseEnd); return _paused && t != 0 ? new DateTime(t) : (DateTime?)null; }
+        }
+
+        /// <summary>"Paused", "Paused until 3:40 PM" or "Paused until tomorrow, 4:00 AM" (for the header and the tray).</summary>
+        public string PausedText(DateTime now)
+        {
+            DateTime? end = PausedUntil;
+            if (end == null) return "Paused";
+            string at = end.Value.ToString("h:mm tt", System.Globalization.CultureInfo.CurrentCulture);
+            return end.Value.Date == now.Date ? "Paused until " + at : end.Value.Date == now.Date.AddDays(1) ? "Paused until tomorrow, " + at
+                 : "Paused until " + end.Value.ToString("ddd", System.Globalization.CultureInfo.CurrentCulture) + " " + at;
+        }
+
+        /// <summary>A timed pause saved by an earlier run: still running at <paramref name="now"/>, it goes on.</summary>
+        void RestorePause(DateTime now)
+        {
+            DateTime end;
+            string saved = _store.GetSettings().PauseUntil;
+            if (string.IsNullOrEmpty(saved)) return;
+            if (DateTime.TryParseExact(saved, "yyyy-MM-ddTHH:mm:ss", Fmt.Inv, System.Globalization.DateTimeStyles.None, out end) && end > now)
+            {
+                _paused = true;
+                Interlocked.Exchange(ref _pauseEnd, end.Ticks);
+            }
+            else _store.EditSettings(s => s.PauseUntil = "");
         }
 
         /// <summary>active | idle | paused | ignored | none</summary>
@@ -156,6 +220,8 @@ namespace TimeTracker
 
         public void Tick(double now, DateTime when, Sample sample)
         {
+            long pauseEnd = Interlocked.Read(ref _pauseEnd);
+            if (_paused && pauseEnd != 0 && when.Ticks >= pauseEnd) Paused = false;   // a timed pause is over
             double dt = _lastT == null ? 0.0 : now - _lastT.Value;
             _lastT = now;
             int shift = _dayStart;

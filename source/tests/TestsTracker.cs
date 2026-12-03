@@ -318,6 +318,47 @@ static partial class T
         Near(20, got, "every second reaches the disk, including those committed during the stall");
     }
 
+    static void TestPauseForAWhile()
+    {
+        DateTime now = new DateTime(2026, 12, 3, 15, 25, 0);
+        Eq(new DateTime(2026, 12, 3, 15, 40, 0), Tracker.PauseEnd(15, now, 4), "15 minutes");
+        Eq(new DateTime(2026, 12, 4, 4, 0, 0), Tracker.PauseEnd(-1, now, 4), "until tomorrow: when the next day starts");
+        Eq(new DateTime(2026, 12, 3, 4, 0, 0), Tracker.PauseEnd(-1, now.Date.AddHours(1), 4), "at 1 AM it's still the day before, so 4 AM the same date");
+        Check(Tracker.PauseEnd(0, now, 4) == null, "until I resume: no end");
+        Eq(4, Tracker.PauseChoices.Length, "four choices");
+
+        var st = new UsageStore(NewDir());
+        Tracker tr = MakeTracker(st);
+        tr.PauseFor(15, now);
+        Check(tr.Paused && tr.PausedUntil == now.AddMinutes(15), "paused for 15 minutes");
+        Eq("Paused until " + now.AddMinutes(15).ToString("h:mm tt", System.Globalization.CultureInfo.CurrentCulture), tr.PausedText(now), "the header says until when");
+        Check(st.GetSettings().PauseUntil.StartsWith("2026-12-03T15:40"), "kept in settings.ini: " + st.GetSettings().PauseUntil);
+        tr.Tick(0, now.AddMinutes(10), S("a.exe"));
+        tr.Tick(1, now.AddMinutes(10).AddSeconds(1), S("a.exe"));
+        Eq("paused", tr.State, "still paused after 10 minutes");
+        tr.Tick(2, now.AddMinutes(15), S("a.exe"));
+        Check(!tr.Paused && tr.PausedUntil == null && st.GetSettings().PauseUntil == "", "resumes by itself at the end, and forgets it");
+        tr.Tick(3, now.AddMinutes(15).AddSeconds(1), S("a.exe"));
+        tr.Commit();
+        Near(1, Secs(st, null, null), "and counts again (only the second after it resumed)");
+
+        tr.PauseFor(-1, now);
+        Eq("Paused until tomorrow, " + new DateTime(2026, 12, 4, 4, 0, 0).ToString("h:mm tt", System.Globalization.CultureInfo.CurrentCulture), tr.PausedText(now), "until tomorrow");
+        tr.Paused = false;
+        Check(st.GetSettings().PauseUntil == "" && tr.PausedUntil == null, "resuming by hand forgets the end");
+        tr.PauseFor(0, now);
+        Check(tr.Paused && tr.PausedUntil == null && tr.PausedText(now) == "Paused", "until I resume");
+        tr.Paused = false;
+
+        // a restart during a timed pause keeps it; one that is over is dropped
+        tr.PauseFor(60, DateTime.Now);
+        Tracker again = MakeTracker(st);
+        Check(again.Paused && again.PausedUntil != null, "a new run goes on with the pause");
+        st.EditSettings(s => s.PauseUntil = DateTime.Now.AddMinutes(-5).ToString("yyyy-MM-ddTHH:mm:ss", Fmt.Inv));
+        Tracker later = MakeTracker(st);
+        Check(!later.Paused && st.GetSettings().PauseUntil == "", "a pause that ended while the app was closed is dropped");
+    }
+
     static void TestOtherScreens()
     {
         // what the other screens show is credited like the app in front: per interval, only while you are there

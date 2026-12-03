@@ -13,7 +13,7 @@ namespace TimeTracker
         static MainForm _form;
         static Tracker _tracker;
         static NotifyIcon _tray;
-        static ToolStripMenuItem _trayPause;
+        static ToolStripMenuItem _trayPause, _trayResume;
         static bool _hintShown;
         static bool _quitting;
         static string _lastTrayTitle;
@@ -184,12 +184,22 @@ namespace TimeTracker
             var menu = new ContextMenuStrip();
             var open = new ToolStripMenuItem("Open Time Tracker") { Font = new Font(Theme.Base, FontStyle.Bold) };
             open.Click += delegate { _form.ShowWindow(); };
-            _trayPause = new ToolStripMenuItem("Pause tracking") { CheckOnClick = true };
-            _trayPause.Click += delegate { _tracker.Paused = _trayPause.Checked; _form.RefreshAll(false, false); };
+            // "Pause tracking" opens the choices (15 minutes, 1 hour, until tomorrow, until I resume); while paused it's "Resume"
+            _trayPause = new ToolStripMenuItem("Pause tracking");
+            _trayPause.DropDown.Font = Theme.Base;
+            UI.AddPauseChoices(_trayPause.DropDownItems, _tracker, () => _form.RefreshAll(false, false));
+            _trayResume = new ToolStripMenuItem("Resume tracking");
+            _trayResume.Click += delegate { _tracker.Paused = false; _form.RefreshAll(false, false); };
             var quit = new ToolStripMenuItem("Quit");
             quit.Click += delegate { Quit(); };
-            menu.Items.Add(open); menu.Items.Add(_trayPause); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add(quit);
-            menu.Opening += delegate { _trayPause.Checked = _tracker.Paused; };
+            menu.Items.Add(open); menu.Items.Add(_trayPause); menu.Items.Add(_trayResume); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add(quit);
+            menu.Opening += delegate
+            {
+                _trayPause.Visible = !_tracker.Paused;
+                _trayResume.Visible = _tracker.Paused;
+                string p = _tracker.PausedText(DateTime.Now);   // "Paused" or "Paused until 3:40 PM"
+                _trayResume.Text = p == "Paused" ? "Resume tracking" : "Resume tracking (" + p.Substring("Paused ".Length) + ")";
+            };
 
             Size sm = SystemInformation.SmallIconSize;
             _tray = new NotifyIcon

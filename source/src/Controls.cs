@@ -38,12 +38,16 @@ namespace TimeTracker
         /// <summary>Set without raising CheckedChanged.</summary>
         public void SetSilently(bool v) { _checked = v; Invalidate(); }
 
-        protected override void OnClick(EventArgs e) { base.OnClick(e); Checked = !Checked; Focus(); }
+        /// <summary>When set, turning the switch on calls this instead (for a menu of choices); turning it off stays a click.</summary>
+        public Action AskOn;
+        void Flip() { if (!_checked && AskOn != null) AskOn(); else Checked = !Checked; }
+
+        protected override void OnClick(EventArgs e) { base.OnClick(e); Flip(); Focus(); }
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (e.KeyCode == Keys.Space) { Checked = !Checked; e.Handled = true; }
+            if (e.KeyCode == Keys.Space) { Flip(); e.Handled = true; }
         }
 
         protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
@@ -86,6 +90,25 @@ namespace TimeTracker
     /// <summary>Factory for consistently themed standard controls.</summary>
     public static class UI
     {
+        /// <summary>A menu of the pause choices (Tracker.PauseChoices); <paramref name="after"/> runs once one is picked.</summary>
+        public static ContextMenuStrip PauseMenu(Tracker tracker, Action after)
+        {
+            var menu = new ContextMenuStrip { Font = Theme.Base };
+            AddPauseChoices(menu.Items, tracker, after);
+            return menu;
+        }
+
+        public static void AddPauseChoices(ToolStripItemCollection items, Tracker tracker, Action after)
+        {
+            foreach (var c in Tracker.PauseChoices)
+            {
+                int minutes = c.Value;
+                var mi = new ToolStripMenuItem(c.Key);
+                mi.Click += delegate { tracker.PauseFor(minutes, DateTime.Now); after(); };
+                items.Add(mi);
+            }
+        }
+
         public static Button MakeButton(string text, EventHandler onClick, bool selected)
         {
             var b = new Button

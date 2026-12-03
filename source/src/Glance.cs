@@ -293,7 +293,7 @@ namespace TimeTracker
                 {
                     case "active": _panel.Status = "Tracking · " + Fmt.Clip(st.Name ?? "", 28); break;
                     case "idle": _panel.Status = "Paused · you're away"; break;
-                    case "paused": _panel.Status = "Paused"; break;
+                    case "paused": _panel.Status = _tracker.PausedText(DateTime.Now); break;
                     case "ignored": _panel.Status = "Not tracking · ignored app"; break;
                     default: _panel.Status = "Waiting for a window"; break;
                 }

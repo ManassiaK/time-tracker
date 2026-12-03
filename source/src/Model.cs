@@ -113,6 +113,7 @@ namespace TimeTracker
         public bool Celebrate = true;           // confetti in the window on a level-up or a new badge
         // level rewards you chose (Reward keys, CoreRewards.cs); "" = the default. Kept even while locked (see Game.Equipped)
         public string GameColor = "", GameConfetti = "", GameFrame = "", GameTitle = "";
+        public string PauseUntil = "";          // when a timed pause ends ("yyyy-MM-ddTHH:mm:ss", Tracker.PauseFor); "" = none
 
         public Settings Clone() { return (Settings)MemberwiseClone(); }
     }

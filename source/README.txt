@@ -8,6 +8,9 @@ HOW TO USE
   2. The window shows today's usage. Closing it keeps tracking in the tray (bottom-right clock area);
      click the tray icon for a quick glance at today (total, change vs yesterday, streak, quests, top apps), double-click it
      for the window, right-click it for Open / Pause / Quit. "Pause tracking" is also at the top right of the window.
+     Pausing asks for how long: 15 minutes, 1 hour, until tomorrow (when the next day starts) or until you resume.
+     A timed pause ends by itself, even across a restart; the header says until when. The quick glance's Pause
+     button pauses until you resume.
      The window remembers its size, position, range and Apps/Categories choice between runs.
   3. Settings (button in the window): pause-when-away minutes, track window titles, start with Windows,
      window size (90-200%, default 120%; the window redraws at the new size straight away).
