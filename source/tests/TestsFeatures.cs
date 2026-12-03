@@ -693,6 +693,26 @@ static partial class T
         Eq("Today|7 days|30 days|All time", string.Join("|", Period.Labels()), "labels in order");
     }
 
+    static void TestYearReviewTiming()
+    {
+        // pinned before the notices moved to CoreNotices: from Dec 31, 6 PM through Jan 7, once, and only with an hour of use
+        var st = new UsageStore(NewDir());
+        st.AddUsage("2026-06-01", 10, "a.exe", "", 2 * 3600);
+        Service svc = Svc(st, new DateTime(2026, 12, 31));
+        Eq(0, svc.DueYearReview(new DateTime(2026, 12, 31, 17, 59, 0)), "not before Dec 31, 6 PM");
+        Eq(0, svc.DueYearReview(new DateTime(2026, 12, 30, 20, 0, 0)), "not on Dec 30");
+        Eq(2026, svc.DueYearReview(new DateTime(2026, 12, 31, 18, 0, 0)), "Dec 31 from 6 PM");
+        Eq(2026, svc.DueYearReview(new DateTime(2027, 1, 7, 23, 0, 0)), "still in the first week of January");
+        Eq(0, svc.DueYearReview(new DateTime(2027, 1, 8, 9, 0, 0)), "not after Jan 7");
+        svc.MarkYearReviewShown(2026);
+        Eq(0, svc.DueYearReview(new DateTime(2027, 1, 2, 9, 0, 0)), "once a year");
+        var quiet = new UsageStore(NewDir());
+        quiet.AddUsage("2026-06-01", 10, "a.exe", "", 600);
+        Service svcQ = Svc(quiet, new DateTime(2026, 12, 31));
+        Eq(0, svcQ.DueYearReview(new DateTime(2026, 12, 31, 19, 0, 0)), "under an hour in the year: no review");
+        Eq(2026, quiet.GetSettings().YearReviewShown, "and it is marked, so it isn't checked again");
+    }
+
     static void TestTrends()
     {
         // from Oct 15 2025: Code 2h a day, then 1h a day for the last 91 days; Chrome 30 min a day, plus 20 min a day of
