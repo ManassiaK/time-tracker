@@ -14,7 +14,7 @@ Nothing here changes what the app does for you, except Phase 4's data safety.
 | Tests | `test.bat` takes 10.5 s and prints 5 lines | Already cheap: no change needed |
 | Build noise | 2 CS0108 warnings in every build, hidden with `/nowarn:108` in test.bat | A new real warning is easy to miss |
 
-## Phase 1: quick wins (one session)
+## Phase 1: quick wins (one session) — done 2026-12-03, except item 4 (yours to apply: see below)
 
 1. **Keep the dev tools in the repo** (`source/tools/`, built by `tools.bat`, never shipped; output goes to `tools/out/`, ignored by git):
    - `shots`: PNGs of the main window or any dialog for a theme and size, scrolled where asked (`shots dark 200 progress`).
@@ -29,6 +29,8 @@ Nothing here changes what the app does for you, except Phase 4's data safety.
    `/nowarn:108`, and build tests with `/warnaserror` so a new warning fails `test.bat`.
 4. **Fewer permission prompts**: a project `.claude/settings.json` allowing `test.bat`, `build.bat`, `stress.bat`, the
    tools and `git status/diff/log/add/commit`. You approve the list once.
+   Claude can't change its own permission settings, so this one is yours: the suggested file is in the chat where Phase 1
+   was done, or run `/fewer-permission-prompts`.
 5. **Fix the misleading stress label**: "RefreshAll (all, apps) x5 avg" prints the total for 5 runs (about 65 ms each),
    which looks like a 330 ms problem.
 

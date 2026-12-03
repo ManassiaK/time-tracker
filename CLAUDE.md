@@ -33,6 +33,22 @@ A native Windows time tracker: .NET Framework 4.x WinForms in a single exe with 
 - From a tool shell, call it by full path from **PowerShell**: `& "<path>\source\test.bat"` (`cmd //c` from Git Bash fails).
   There are no warnings: `test.bat` builds with `/warnaserror+`, so any warning fails it. A CS0108 usually means a member
   named like a `Control` member (`Paint`, `Layout`, `Select`...): rename it (e.g. `PaintRows`) instead of using `new`.
+- Run `build.bat` and `test.bat` with `source\` as the working directory (`Set-Location` first): they use relative paths.
+
+## Dev tools (`source\tools`, never shipped; output in `tools\out\`, ignored by git; fake data in temp folders only)
+Use these instead of writing scratch programs. `test.bat` compiles them, so they keep up with the code.
+```powershell
+.\tools\tools.bat shots
+```
+- `shots [themes] [scales] [names]`: PNGs of the main window (plain, folded, hour, games, expanded, categories, header),
+  menus, glance, player card, confetti, badge grid (top, Secret, bottom) and every dialog (`dlg-*`). Default light,dark at
+  90,200 (the UI rule), about 10 s. Names match by prefix: `shots dark 200 progress,grid` or `shots light 120 dlg-settings`.
+  Read only the PNGs you need. Scrolled panels draw unscrolled in `DrawToBitmap`: render the control itself instead.
+- `sim [years=5] [seeds=2] [family,...]`: the badge pacing simulation (Regular / Heavy / Light) through the real `GetGame`,
+  ~3 s. Prints a pace summary (tier below the top ~1 year, top ~2 for Regular); with families, their tiers and days.
+  Full table: `tools\out\sim\sim-summary.tsv`. Run it for every new or retuned badge family.
+- `glyphs [used | E700-E7FF | E715,E736]`: an icon sheet (default: every glyph the badges use, by name) for picking a glyph.
+- `counts`: badges, families, secret, one-off, input, setup and per-section counts.
 - Shell gotchas on this machine:
   - There's no Python.
   - Prefer the Edit tool for source edits. Perl/sed one-liners with `\|`, `\x27` or Windows paths (`\C`) misfire or edit
@@ -134,8 +150,7 @@ Threads: the tracker (1 s), the UI (`MainForm` polls every 2 s), the input hooks
 - Stress test: `tests\stress\stress.bat [volume [years] | conc | edges | long | all]` (temp dirs only; `long` takes minutes). Keep all-time `RefreshAll` under ~100 ms on 3 years of data
   (`GetGame` full replay is ~190 ms with 269 families, a new day ~1 ms, an edit last week ~7 ms, cached ~0.5 ms; keep them under 400 / 20 ms); slow work (backups) goes on a worker thread, never the UI thread.
 - Not covered: real clicks and hover, MessageBoxes, the tray, `Program.Main`, the live resize. Tell the user to try these by hand.
-- To look at the UI, write a scratch exe that references `build\app.dll`, calls `Theme.MakeDpiAware()` and `Theme.Init(dark, scale)`,
-  builds `MainForm` on a temp `UsageStore` with fake data, shows it off-screen and saves `DrawToBitmap` PNGs.
+- To look at the UI, run `tools\tools.bat shots` (see Dev tools); don't write a scratch exe. A view it lacks: add it to `tools\shots.cs`.
 
 ## Conventions
 - Errors for the user throw `UserException`. Everything else goes to `Log.Error`, and background code never throws to the UI.
@@ -163,7 +178,7 @@ Threads: the tracker (1 s), the UI (`MainForm` polls every 2 s), the input hooks
   field filled in `Service.Facts`.
 - Badges live in `CoreBadges.cs` (269 families, 822 badges, 42 secret, 12 `Sections`). Unbuilt ideas wait in `BADGE-IDEAS.md` (top level). Adding one: an `F()`/`T()`/`One()` row in
   `Families` (its `Metric` reads a counter, `r.Get(id)`), the counting in `GameRun.Track` (`Inc`/`Add`/`Hi` on `C`, from
-  `DayFacts`), and a glyph name in `GamePaint.Glyphs` (a Segoe MDL2 codepoint; a test checks every family has one).
+  `DayFacts`), and a glyph name in `GamePaint.Glyphs` (a Segoe MDL2 codepoint, picked with `tools.bat glyphs`; a test checks every family has one); check its pace with `tools.bat sim 5 2 <family>`.
   The README and the line above quote the counts: a test (`TestDocs`) fails until they match the code. A new collection on `GameRun` must be copied in `CloneBadgeState`/`Clone()`.
   - Ids are `family|index` (1-based). Tiers 1-7 = bronze, silver, gold, platinum, diamond, master (emerald), legend
     (crimson, gold inner ring; `Game.TopTier`); `Special` families are one-offs at `Game.SpecialTier` = 8 (pink). Rank tiers
