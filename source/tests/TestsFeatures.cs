@@ -1,0 +1,808 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using TimeTracker;
+
+static partial class T
+{
+    // ------------------------------------------------------------------
+    static void TestService()
+    {
+        var st = new UsageStore(NewDir());
+        DateTime today = new DateTime(2026, 12, 2);
+        var tr = MakeTracker(st);
+        var svc = new Service(st, tr, () => today);
+
+        st.AddUsage("2026-12-02", 9, "a.exe", "", 3600);
+        st.AddUsage("2026-12-02", 14, "b.exe", "", 1800);
+        st.AddUsage("2026-12-01", 9, "a.exe", "", 600);
+
+        // Single day -> hourly buckets.
+        var day = svc.GetSummary("2026-12-02", "2026-12-02");
+        Eq("hour", day.Kind, "hour kind");
+        Eq(24, day.Buckets.Count, "24 hour buckets");
+        Near(5400, day.Total, "day total");
+        Eq("a.exe", day.Apps[0].Exe, "biggest first");
+        Eq("A", day.Apps[0].Name, "fallback name");
+        Near(3600, B(day, "9").Apps["a.exe"], "hour 9 bucket");
+
+        // Range -> daily buckets with empty days filled in.
+        var wk = svc.GetSummary("2026-11-28", "2026-12-02");
+        Eq("day", wk.Kind, "day kind");
+        Eq(5, wk.Buckets.Count, "5 day buckets");
+        Eq("2026-11-28", wk.Buckets[0].Key, "first day bucket");
+        Near(0, wk.Buckets[0].Total, "empty day bucket");
+
+        // Long range -> weekly buckets, week starts Monday.
+        st.AddUsage("2026-03-04", 10, "a.exe", "", 100);   // a Wednesday
+        var yr = svc.GetSummary("2026-01-01", "2026-12-02");
+        Eq("week", yr.Kind, "week kind");
+        Eq("2025-12-29", yr.Buckets[0].Key, "first week starts on a Monday");
+        bool found = false;
+        foreach (var b in yr.Buckets) if (b.Key == "2026-03-02") { found = true; Near(100, b.Total, "week bucket total"); }
+        Check(found, "Monday of March 4 week present");
+
+        // Daily average counts only days since first use.
+        var all = svc.GetSummary(null, null);
+        Eq("2026-03-04", all.Start, "default start is first day");
+        Eq(274, all.Days, "days elapsed since first use");
+        Throws(() => svc.GetSummary("2026-12-03", "2026-12-02"), "start after end");
+        Throws(() => svc.GetSummary("nonsense", null), "bad date");
+
+        // Average does not dilute days before first use.
+        var st2 = new UsageStore(NewDir());
+        var svc2 = new Service(st2, MakeTracker(st2), () => today);
+        st2.AddUsage("2026-12-02", 1, "a.exe", "", 7200);
+        var s2 = svc2.GetSummary("2026-11-01", "2026-12-02");
+        Eq(1, s2.Days, "only one recordable day");
+        Near(7200, s2.DailyAvg, "average over recordable days");
+
+        // Editing.
+        svc.SetUsage("A.EXE ", "2026-12-01", "2h");
+        Near(7200, Secs(st, "2026-12-01", "2026-12-01"), "set usage");
+        Throws(() => svc.SetUsage("a.exe", "2026-12-03", "1h"), "future");
+        Throws(() => svc.SetUsage("a.exe", "2026-12-01", "25h"), "over 24h");
+        Throws(() => svc.SetUsage("a.exe", "2026-12-01", "xyz"), "bad duration");
+        Throws(() => svc.SetUsage("", "2026-12-01", "1h"), "bad app");
+        svc.Rename("a.exe", "  Alpha  ");
+        Eq("Alpha", svc.GetSummary("2026-12-02", "2026-12-02").Apps[0].Name, "rename shows up");
+        svc.Rename("a.exe", "");
+        Eq("A", svc.GetSummary("2026-12-02", "2026-12-02").Apps[0].Name, "rename cleared");
+
+        var detail = svc.GetAppDetail("a.exe", null, null);
+        Check(detail.Days.Count >= 2, "detail has days");
+        Check(string.CompareOrdinal(detail.Days[0].Day, detail.Days[1].Day) > 0, "newest day first");
+
+        svc.SetIgnored("b.exe", true);
+        Check(st.IgnoredSet().Contains("b.exe"), "ignored set");
+        svc.DeleteUsage("a.exe", "2026-12-01");
+        Near(0, Secs(st, "2026-12-01", "2026-12-01"), "delete one day");
+
+        // CSV.
+        st.SetCustomName("a.exe", "=evil");
+        string csv = svc.ExportCsv();
+        string[] lines = csv.Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries);
+        Eq("date,app,exe,seconds,hh:mm:ss", lines[0], "csv header");
+        Check(csv.Contains("'=evil"), "csv formula guarded");
+        Check(csv.Contains(",3600,1:00:00"), "csv duration column");
+
+        // Live data shows up in status without waiting for a flush.
+        DateTime t0 = new DateTime(2026, 12, 2, 12, 0, 0);
+        tr.Tick(0, t0, S("live.exe", "Window"));
+        tr.Tick(1, t0.AddSeconds(1), S("live.exe", "Window"));
+        var status = svc.GetStatus();
+        Eq("active", status.State, "status active");
+        Eq("live.exe", status.Exe, "status exe");
+        Check(status.TodaySeconds >= 5400 + 1 - 1e-6, "status includes unflushed time");
+
+        svc.ClearAll();
+        Near(0, svc.GetSummary("2026-12-02", "2026-12-02").Total, "clear all");
+
+        // Settings round trip.
+        bool auto = false;
+        svc.GetAutostart = () => auto;
+        svc.SetAutostart = v => auto = v;
+        svc.UpdateSettings(10, true, true);
+        var sv = svc.GetSettings();
+        Eq(10, sv.IdleMinutes, "idle via service");
+        Check(sv.TrackTitles && sv.Autostart, "titles + autostart via service");
+        Check(sv.IgnoredApps.Exists(a => a.Exe == "lockapp.exe"), "ignored list");
+        Throws(() => svc.UpdateSettings(999, null, null), "idle out of range");
+    }
+
+    // ------------------------------------------------------------------ new features
+    static Service Svc(UsageStore st, DateTime today) { return new Service(st, MakeTracker(st), () => today); }
+
+    static void TestCategories()
+    {
+        Eq("Browsing", Categories.Guess("chrome.exe", null), "guess browser");
+        Eq("Games", Categories.Guess("eldenring.exe", @"D:\SteamLibrary\steamapps\common\ELDEN RING\Game\eldenring.exe"), "guess game by folder");
+        Eq("Other", Categories.Guess("mystery.exe", @"C:\Tools\mystery.exe"), "unknown = Other");
+
+        string dir = NewDir();
+        var st = new UsageStore(dir);
+        var svc = Svc(st, new DateTime(2026, 12, 2));
+        st.AddUsage("2026-12-02", 9, "chrome.exe", "", 600);
+        st.AddUsage("2026-12-02", 9, "firefox.exe", "", 300);
+        st.AddUsage("2026-12-02", 10, "code.exe", "", 900);
+        st.AddUsage("2026-12-02", 11, "mygame.exe", "", 1200);
+        var sum = svc.GetSummary("2026-12-02", "2026-12-02", true);
+        var by = new Dictionary<string, double>();
+        foreach (var a in sum.Apps) by[a.Name] = a.Seconds;
+        Near(900, by["Browsing"], "browsers grouped");
+        Near(900, by["Work"], "work grouped");
+        Near(1200, by["Other"], "unknown in Other");
+        Check(sum.Apps[0].Exe.StartsWith("cat:"), "category keys");
+        Near(1800, B(sum, "9").Total + B(sum, "10").Total, "buckets keep totals");
+
+        svc.SetCategory("mygame.exe", "games");   // reuses the built-in spelling
+        Eq("Games", svc.GetAppDetail("mygame.exe", null, null).Category, "category set");
+        Check(!svc.GetAppDetail("mygame.exe", null, null).CategoryIsAuto, "not auto after set");
+        svc.SetCategory("code.exe", "Side projects");
+        Check(svc.AllCategories().Contains("Side projects"), "custom category listed");
+        st.Save();
+        Eq("Side projects", new UsageStore(dir).GetApps()["code.exe"].Category, "category persisted");
+        svc.SetCategory("code.exe", "");
+        Check(svc.GetAppDetail("code.exe", null, null).CategoryIsAuto, "cleared back to auto");
+
+        // old apps.tsv (5 columns) still loads
+        string d2 = NewDir();
+        File.WriteAllText(Path.Combine(d2, "apps.tsv"), "x.exe\t\tX App\t\t0\n");
+        Eq("X App", new UsageStore(d2).GetApps()["x.exe"].DisplayName, "old apps file loads");
+    }
+
+    static void TestComparison()
+    {
+        var st = new UsageStore(NewDir());
+        DateTime now = new DateTime(2026, 12, 2, 14, 30, 0);
+        var svc = Svc(st, now.Date);
+        st.AddUsage("2026-12-01", 9, "a.exe", "", 3600);    // yesterday morning
+        st.AddUsage("2026-12-01", 14, "a.exe", "", 1800);   // yesterday 2-3pm: half counts at 2:30
+        st.AddUsage("2026-12-01", 20, "a.exe", "", 3600);   // yesterday evening: not yet
+        st.AddUsage("2026-12-02", 10, "a.exe", "", 1200);
+        var c = svc.GetComparison("2026-12-02", "2026-12-02", now);
+        Near(1200, c.Current, "today so far");
+        Near(3600 + 900, c.Previous, "yesterday cut at the same time");
+        Eq("vs yesterday at this time", c.Label, "label today");
+
+        var past = svc.GetComparison("2026-12-01", "2026-12-01", now);
+        Check(past == null, "nothing recorded the day before the first day");
+
+        st.AddUsage("2026-11-20", 9, "a.exe", "", 100);
+        var wk = svc.GetComparison("2026-11-26", "2026-12-02", now);
+        Eq("vs the 7 days before", wk.Label, "week label");
+        Near(100, wk.Previous, "previous week");
+        Check(svc.GetComparison(null, "2026-12-02", now) == null, "no comparison for all time");
+    }
+
+    static void TestLimits()
+    {
+        string dir = NewDir();
+        var st = new UsageStore(dir);
+        DateTime now = new DateTime(2026, 12, 2, 15, 0, 0);
+        var svc = Svc(st, now.Date);
+        svc.SetLimit("chrome.exe", "1h");
+        svc.SetLimit("cat:Games", "2h");
+        Throws(() => svc.SetLimit("chrome.exe", "30s"), "too small");
+        Throws(() => svc.SetLimit("chrome.exe", "25h"), "too big");
+        Throws(() => svc.SetLimit("", "1h"), "no key");
+        Eq(2, new UsageStore(dir).GetLimits().Count, "limits persisted");
+
+        st.AddUsage("2026-12-02", 9, "chrome.exe", "", 3000);
+        Eq(0, svc.NewlyReachedLimits(now).Count, "under limit");
+        st.AddUsage("2026-12-02", 10, "chrome.exe", "", 700);
+        var hit = svc.NewlyReachedLimits(now);
+        Eq(1, hit.Count, "limit reached");
+        Eq("chrome.exe", hit[0].Key, "which limit");
+        Eq(0, svc.NewlyReachedLimits(now).Count, "only reported once");
+        svc.SetLimit("chrome.exe", "2h");
+        st.AddUsage("2026-12-02", 11, "chrome.exe", "", 4000);
+        Eq(1, svc.NewlyReachedLimits(now).Count, "new limit value reported again");
+        Eq(0, svc.NewlyReachedLimits(now.AddDays(1)).Count, "new day starts clean");
+
+        st.SetCategory("eldenring.exe", "Games");
+        st.AddUsage("2026-12-02", 12, "eldenring.exe", "", 7300);
+        var statuses = svc.GetLimitStatuses(now.Date);
+        LimitStatus g = statuses.Find(x => x.Key == "cat:Games");
+        Check(g != null && g.Over && Math.Abs(g.UsedSeconds - 7300) < 1e-6, "category limit counts its apps");
+        svc.SetLimit("cat:Games", "");
+        Eq(1, svc.GetLimitStatuses(now.Date).Count, "limit removed");
+    }
+
+    static void TestRecapRecords()
+    {
+        var st = new UsageStore(NewDir());
+        DateTime now = new DateTime(2026, 12, 2, 12, 0, 0);    // a Wednesday
+        var svc = Svc(st, now.Date);
+        Check(svc.DueRecap(now) == null, "no recap without data");
+        Check(svc.DueRecap(now) == null, "still none");
+
+        var st2 = new UsageStore(NewDir());
+        var svc2 = Svc(st2, now.Date);
+        st2.AddUsage("2026-11-24", 9, "chrome.exe", "", 3600);    // last week (Mon Nov 23 - Sun Nov 29)
+        st2.AddUsage("2026-11-25", 9, "code.exe", "", 7200);
+        st2.AddUsage("2026-11-18", 9, "code.exe", "", 1800);      // the week before
+        st2.AddSegment("2026-11-25", "code.exe", 3600, 3600 + 5000);
+        Recap r = svc2.DueRecap(now);
+        Check(r != null, "recap due (catch-up later in the week)");
+        DateTime monEarly = new DateTime(2026, 11, 30, 7, 59, 0), monMorning = new DateTime(2026, 11, 30, 8, 0, 0);
+        var st3 = new UsageStore(NewDir());
+        var svc3 = Svc(st3, monEarly.Date);
+        st3.AddUsage("2026-11-24", 9, "chrome.exe", "", 3600);
+        Check(svc3.DueRecap(monEarly) == null, "not before Monday 8 AM");
+        Check(svc3.DueRecap(new DateTime(2026, 11, 29, 20, 0, 0)) == null, "not on Sunday");
+        Check(svc3.DueRecap(monMorning) != null, "due Monday 8 AM");
+        Eq("2026-11-23", r.WeekStart, "recap week starts Monday");
+        Near(10800, r.Total, "recap total");
+        Near(1800, r.PrevTotal, "previous week");
+        Eq("code.exe", r.TopApps[0].Exe, "top app");
+        Eq("2026-11-25", r.BusiestDay.Day, "busiest day");
+        Near(5000, r.LongestSession.Length, "longest session in recap");
+        svc2.MarkRecapShown(now);
+        Check(svc2.DueRecap(now) == null, "shown once per week");
+
+        st2.AddUsage("2026-12-01", 9, "chrome.exe", "", 600);
+        st2.AddUsage("2026-12-02", 9, "chrome.exe", "", 600);
+        var rec = svc2.GetRecords(now.Date);
+        Near(10800 + 1800 + 1200, rec.AllTime, "all time");
+        Eq("2026-11-25", rec.BusiestDay.Day, "busiest day ever");
+        Eq("code.exe", rec.MostUsedApp.Exe, "most used ever");
+        Eq(5, rec.TopDays.Count, "top 5 days");
+        Eq("2026-11-25", rec.TopDays[0].Day, "biggest day first");
+        Eq("Code", rec.TopDays[0].TopApp, "top app of that day");
+        Check(rec.TopDays[1].Seconds >= rec.TopDays[2].Seconds && rec.TopDays[3].Seconds >= rec.TopDays[4].Seconds, "sorted");
+        Eq(2, rec.ActiveStreak, "active streak: Dec 1-2");
+        Check(!rec.HasLimits && rec.CurrentStreak == 0, "no limit streak without limits");
+
+        svc2.SetLimit("chrome.exe", "15m");
+        st2.AddUsage("2026-11-30", 9, "chrome.exe", "", 2000);   // over the limit on Nov 30
+        rec = svc2.GetRecords(now.Date);
+        Check(rec.HasLimits, "has limits");
+        Eq(2, rec.CurrentStreak, "under limits Dec 1 and Dec 2");
+        Eq(6, rec.BestStreak, "best: Nov 18-23 (Nov 24 was over too)");
+    }
+
+    // ------------------------------------------------------------------ v1.3 features
+    static void TestCalendar()
+    {
+        var st = new UsageStore(NewDir());
+        st.SetCategory("code.exe", "Work"); st.SetCategory("game.exe", "Games"); st.SetCategory("chrome.exe", "Browsing");
+        st.AddUsage("2025-12-30", 10, "chrome.exe", "", 600);                 // last year: only sets the first year
+        st.AddUsage("2026-01-05", 9, "code.exe", "", 3600); st.AddUsage("2026-01-05", 10, "code.exe", "", 3600); st.AddUsage("2026-01-05", 11, "code.exe", "", 1800);
+        st.AddUsage("2026-01-06", 20, "game.exe", "", 3600); st.AddUsage("2026-01-06", 21, "game.exe", "", 3600);
+        st.AddUsage("2026-01-07", 12, "chrome.exe", "", 3600);
+        st.AddUsage("2026-01-07", 13, "hidden.exe", "", 9000);
+        st.SetIgnored("hidden.exe", true);
+        st.AddUsage("2026-01-09", 12, "chrome.exe", "", 30);                    // under a minute: not a used day
+        var svc = Svc(st, new DateTime(2026, 1, 10));
+        CalendarYear cy = svc.GetCalendar(2026);
+        Eq(2025, cy.FirstYear, "calendar: the first year with data");
+        Eq(2026, cy.LastYear, "calendar: up to this year");
+        Near(9000, cy.At(new DateTime(2026, 1, 5), 0), "calendar: a day's total");
+        Near(9000, cy.At(new DateTime(2026, 1, 5), 1), "calendar: a day's Work");
+        Near(7200, cy.At(new DateTime(2026, 1, 6), 2), "calendar: a day's games");
+        Near(3600, cy.At(new DateTime(2026, 1, 7), 0), "calendar: ignored apps don't count");
+        Eq(0, CalendarYear.Level(30, 0), "level 0 under a minute");
+        Eq(1, CalendarYear.Level(3600, 0), "level 1: under 2 h");
+        Eq(3, CalendarYear.Level(6 * 3600, 0), "level 3: 5-8 h");
+        Eq(4, CalendarYear.Level(9 * 3600, 0), "level 4: 8 h+");
+        Eq(4, CalendarYear.Level(5 * 3600, 1), "Work steps are smaller: 5 h is the top");
+        int used, run; double total, best; string bestDay;
+        cy.Facts(0, out used, out total, out bestDay, out best, out run);
+        Eq(3, used, "calendar: days used");
+        Eq(3, run, "calendar: longest run");
+        Eq("2026-01-05", bestDay, "calendar: best day");
+        Near(9000 + 7200 + 3600 + 30, total, "calendar: total");
+        cy.Facts(2, out used, out total, out bestDay, out best, out run);
+        Check(used == 1 && bestDay == "2026-01-06", "calendar: games only");
+        Eq(0, svc.GetCalendar(2025).Days.ContainsKey("2026-01-05") ? 1 : 0, "calendar: another year is separate");
+    }
+
+    static void TestFocusInput()
+    {
+        DateTime t0 = new DateTime(2026, 12, 2, 10, 0, 0);
+        var f = new FocusSession(t0, 25, new[] { "Social", "Entertainment" });
+        for (int i = 1; i <= 60; i++) f.Tick(t0.AddSeconds(i), "Code", "Work");
+        bool entered = f.Tick(t0.AddSeconds(61), "Discord", "Social");
+        Check(entered, "switching to Discord is a distraction");
+        for (int i = 62; i <= 90; i++) Check(!f.Tick(t0.AddSeconds(i), "Discord", "Social"), "only reported once");
+        for (int i = 91; i <= 100; i++) f.Tick(t0.AddSeconds(i), null, null);   // away: not counted
+        Near(59, f.Focused, "focused seconds");
+        Near(30, f.Distracted, "distracted seconds");
+        Eq(1, f.Distractions, "one distraction");
+        Check(f.Summary().Contains("Discord"), "summary names the distraction");
+        Check(!f.IsOver(t0.AddMinutes(24)) && f.IsOver(t0.AddMinutes(25)), "ends after 25 minutes");
+
+        var st = new UsageStore(NewDir());
+        var svc = Svc(st, new DateTime(2026, 12, 2));
+        Throws(() => svc.StartFocus(0, null, t0), "bad length");
+        svc.StartFocus(1, new[] { "Social" }, t0);
+        Check(svc.FocusTick(t0.AddSeconds(30)) == null, "nothing yet");
+        var ev = svc.FocusTick(t0.AddSeconds(61));
+        Check(ev != null && ev.Kind == "finished", "finishes");
+        Check(svc.Focus == null, "session cleared");
+        Eq(1, st.GetFocus().Count, "focus saved");
+        Eq(1, svc.GetRecords(new DateTime(2026, 12, 2)).FocusSessions, "records count focus sessions");
+
+        var agg = new InputAggregator();
+        string cur = "code.exe";
+        agg.CurrentExe = () => cur;
+        agg.KeyDown(65); agg.KeyDown(65); agg.KeyUp(65); agg.KeyDown(65); agg.KeyUp(65);   // held key repeats count once
+        agg.KeyDown(32); agg.KeyUp(32);
+        cur = "chrome.exe";
+        agg.Click(0, 0.5, 0.5); agg.Click(1, 0.0, 0.0); agg.Click(0, 0.99, 0.99);
+        agg.Scroll(3); agg.Scroll(-2);
+        agg.Move(0, 0); agg.Move(300, 400); agg.Move(5000, 5000);   // the last one is a warp: ignored
+        var counts = agg.Drain(0.25);
+        Near(3, counts["in.keys"], "keys");
+        Near(2, counts["in.vk\u001f65"], "A pressed twice");
+        Near(2, counts["in.lc"], "left clicks");
+        Near(5, counts["in.scroll"], "scroll ticks");
+        Near(125, counts["in.mm"], "distance 500px * 0.25mm");
+        Near(3, counts["in.ak\u001fcode.exe"], "keys per app");
+        Eq(0, agg.Drain(0.25).Count, "drain resets");
+        svc.AddInput(new DateTime(2026, 12, 2, 12, 0, 0), counts);
+        var inp = svc.GetInput("2026-12-02", "2026-12-02");
+        Near(3, inp.Keys, "input stored");
+        Near(3, inp.Clicks, "clicks stored");
+        Eq("Code", inp.PerAppKeys[0].Name, "per-app keys named");
+        Near(2, inp.KeyCounts[65], "key counts");
+        Check(inp.Heat.ContainsKey(18 * InputAggregator.GridW + 32), "heatmap cell for centre click");
+        st.DeleteUsage("code.exe", null);
+        Check(svc.GetInput(null, null).PerAppKeys.Count == 0, "deleting an app removes its input stats");
+    }
+
+    static void TestSearchGamesDay()
+    {
+        var st = new UsageStore(NewDir());
+        st.EditSettings(x => { x.DayStartHour = 0; x.TrackTitles = true; });
+        var svc = Svc(st, new DateTime(2026, 12, 2));
+        var tr = MakeTracker(st);
+        tr.Reload();
+        DateTime t0 = new DateTime(2026, 12, 2, 9, 0, 0);
+        double now = 0;
+        for (int i = 0; i <= 30; i++) tr.Tick(now++, t0.AddSeconds(i), S("winword.exe", "Budget plan.docx - Word"));
+        tr.Tick(now++, t0.AddSeconds(31), null);
+        tr.Commit();
+        var hits = svc.Search("budget", 50);
+        Check(hits.Exists(h => h.Kind == "Title" && h.Text.Contains("Budget plan")), "title found");
+        Check(hits.Exists(h => h.Kind == "Document" && h.Text == "Budget plan.docx"), "document found");
+        Throws(() => svc.Search("x", 10), "too short");
+        Eq("Budget plan.docx", svc.GetDocuments(null, null)[0].Name, "documents list");
+
+        // games: segments within 15 min join into one play session
+        st.SetCategory("eldenring.exe", "Games");
+        st.AddUsage("2026-12-01", 20, "eldenring.exe", "", 3000);
+        st.AddUsage("2026-12-02", 20, "eldenring.exe", "", 1800);
+        st.AddSegment("2026-12-01", "eldenring.exe", 20 * 3600, 20 * 3600 + 1500);
+        st.AddSegment("2026-12-01", "discord.exe", 20 * 3600 + 1500, 20 * 3600 + 1600);
+        st.AddSegment("2026-12-01", "eldenring.exe", 20 * 3600 + 1700, 20 * 3600 + 3200);   // back after a short break
+        st.AddSegment("2026-12-02", "eldenring.exe", 20 * 3600, 20 * 3600 + 1800);
+        st.AddUsage("2026-12-02", 20, "steam.exe", "", 600);
+        var games = svc.GetGames();
+        Eq(1, games.Count, "launchers are not games");
+        Eq("eldenring.exe", games[0].Exe, "game listed");
+        Eq(2, games[0].Sessions, "two play sessions");
+        Near(3200, games[0].Longest, "longest session spans the short break");
+        Eq("2026-12-01", games[0].FirstDay, "first played");
+        Eq("2026-12-02", games[0].LastDay, "last played");
+        var sessions = svc.GetPlaySessions("eldenring.exe");
+        Check(sessions[0].Start > sessions[1].Start, "newest first");
+
+        var dl = svc.GetDayLength("2026-12-01");
+        Eq(new DateTime(2026, 12, 1, 20, 0, 0), dl.First.Value, "first activity");
+        Eq(new DateTime(2026, 12, 1, 20, 53, 20), dl.Last.Value, "last activity");
+        Near(3000, dl.ActiveSeconds, "active time");
+    }
+
+    static void TestHourAxis()
+    {
+        Check(HourAxis.IsNight(0, 0, 8) && HourAxis.IsNight(7, 0, 8) && !HourAxis.IsNight(8, 0, 8), "night 12-8 AM");
+        Check(HourAxis.IsNight(23, 22, 6) && HourAxis.IsNight(3, 22, 6) && !HourAxis.IsNight(12, 22, 6), "night range wraps past midnight");
+        Check(!HourAxis.IsNight(3, -1, 8) && !HourAxis.IsNight(3, 5, 5), "off, or start == end, means no night");
+
+        var lin = HourAxis.Linear(4);
+        Near(0.5, lin.At(12 * 3600), "linear axis: halfway is halfway");
+        Near(1 / 24.0, lin.Width(0), "linear hour width");
+
+        // day starts 4 AM, night 12-8 AM: 4-8 AM at the left, 12-4 AM at the right, 8 narrow hours of 24
+        var ax = new HourAxis(4, 0, 8);
+        double total = 16 + 8 * HourAxis.NightWeight;
+        Check(ax.IsNightSlot(0) && ax.IsNightSlot(3) && !ax.IsNightSlot(4) && ax.IsNightSlot(20) && ax.IsNightSlot(23), "night slots at both ends");
+        Eq(8, ax.ClockHour(4), "slot 4 is 8 AM");
+        Eq(20, ax.SlotOf(0), "midnight is slot 20");
+        Near(HourAxis.NightWeight / total, ax.Width(0), "night hour is narrow");
+        Near(1 / total, ax.Width(4), "day hour is wide");
+        Near(4 * HourAxis.NightWeight / total, ax.At(4 * 3600), "8 AM sits after the four narrow hours");
+        Near(ax.Left(4) + 0.5 * ax.Width(4), ax.At(4.5 * 3600), "within an hour, time is linear");
+        Near(0, ax.At(-50), "before the day clamps to the left");
+        Near(1, ax.At(90000), "after the day clamps to the right");
+        double sum = 0;
+        for (int i = 0; i < 24; i++) sum += ax.Width(i);
+        Near(1, sum, "widths add up to the whole axis");
+        Eq(4, ax.SlotAt(ax.Left(4) + 1e-9), "slot under a position");
+        Eq(-1, ax.SlotAt(1.0), "outside the axis");
+        for (int i = 0; i < 24; i++) Check(ax.SlotAt(ax.At(i * 3600 + 1800)) == i, "middle of hour " + i + " maps back to its slot");
+
+        var st = new UsageStore(NewDir());
+        var svc = Svc(st, new DateTime(2026, 12, 2));
+        Eq(0, st.GetSettings().NightStart, "night starts at 12 AM by default");
+        Eq(8, st.GetSettings().NightEnd, "night ends at 8 AM by default");
+        svc.SetNightHours(23, 7);
+        Eq(23, new UsageStore(st.Dir).GetSettings().NightStart, "night hours saved");
+        Check(svc.GetHourAxis().IsNightSlot(svc.GetHourAxis().SlotOf(23)), "service axis uses the saved night hours");
+        Throws(() => svc.SetNightHours(5, 5), "start and end must differ");
+        Throws(() => svc.SetNightHours(24, 3), "hour out of range");
+        svc.SetNightHours(-1, 8);
+        Check(!svc.GetHourAxis().IsNightSlot(svc.GetHourAxis().SlotOf(2)), "night squeeze can be turned off");
+    }
+
+    static void TestCategoryApps()
+    {
+        var st = new UsageStore(NewDir());
+        var svc = Svc(st, new DateTime(2026, 12, 2));
+        st.AddUsage("2026-12-02", 10, "code.exe", "", 3000);
+        st.AddUsage("2026-12-02", 11, "excel.exe", "", 600);
+        st.AddUsage("2026-12-02", 12, "chrome.exe", "", 900);
+        st.AddUsage("2026-12-02", 13, "chrome.exe", "Docs", "Work", 300);   // counted as Work by a title rule
+        st.AddUsage("2026-12-01", 10, "notepad.exe", "", 200);               // another day
+        var work = svc.AppsInCategory("Work", "2026-12-02", "2026-12-02");
+        Eq(3, work.Count, "apps in Work today (incl. one via a title rule)");
+        Eq("code.exe", work[0].Exe, "biggest first");
+        CategoryApp chrome = work.Find(a => a.Exe == "chrome.exe");
+        Check(chrome != null && chrome.OnlyByRule && chrome.Category == "Browsing", "chrome is in Work only by a title rule");
+        Check(!work[0].OnlyByRule, "code is in Work by its own category");
+        Eq(4, svc.AppsInCategory("cat:Work", null, null).Count, "accepts a cat: key, all time includes other days");
+
+        svc.SetCategory("excel.exe", "Games");
+        var work2 = svc.AppsInCategory("Work", "2026-12-02", "2026-12-02");
+        Check(work2.Find(a => a.Exe == "excel.exe") == null, "moved app leaves the category");
+        Eq(1, svc.AppsInCategory("Games", "2026-12-02", "2026-12-02").Count, "and joins the new one");
+        Eq(0, svc.AppsInCategory("Social", "2026-12-02", "2026-12-02").Count, "empty category");
+    }
+
+    static void TestDetailsByApp()
+    {
+        var st = new UsageStore(NewDir());
+        var svc = Svc(st, new DateTime(2026, 12, 2));
+        string S = UsageStore.Sep.ToString();
+        st.AddStat("2026-12-02", "site" + S + "chrome.exe" + S + "YouTube", 600);
+        st.AddStat("2026-12-02", "site" + S + "chrome.exe" + S + "GitHub", 900);
+        st.AddStat("2026-12-01", "site" + S + "chrome.exe" + S + "youtube", 500);   // other day, other case
+        st.AddStat("2026-12-02", "doc" + S + "chrome.exe" + S + "Report.pdf", 100);
+        st.AddStat("2026-12-02", "doc" + S + "code.exe" + S + "Program.cs", 1200);
+        var today = svc.DetailsByApp("2026-12-02", "2026-12-02");
+        Eq(2, today.Count, "details for two apps");
+        Eq(3, today["chrome.exe"].Count, "chrome: two sites and a document");
+        Eq("GitHub", today["chrome.exe"][0].Name, "biggest first");
+        Eq("doc", today["chrome.exe"][2].Detail, "kind kept");
+        var all = svc.DetailsByApp(null, null);
+        Eq("youtube", all["chrome.exe"][0].Name.ToLowerInvariant(), "same site in another case is merged (600 + 500)");
+        Near(1100, all["chrome.exe"][0].Seconds, "merged time");
+        Check(!all.ContainsKey("notepad.exe"), "apps without details are absent");
+    }
+
+    static void TestChangeAndTone()
+    {
+        Eq(1, Categories.Tone("Work"), "Work is productive");
+        Eq(0, Categories.Tone("cat:Games"), "Games is neutral (cat: key accepted)");
+        Eq(-1, Categories.Tone("cat:Entertainment"), "Entertainment is distracting (cat: key accepted)");
+        Eq(-1, Categories.Tone("social"), "case-insensitive");
+        Eq(0, Categories.Tone("Browsing"), "Browsing is neutral");
+        Eq(0, Categories.Tone(null), "no category");
+
+        var st = new UsageStore(NewDir());
+        var svc = Svc(st, new DateTime(2026, 12, 2));
+        st.AddUsage("2026-12-01", 10, "code.exe", "", 1800);
+        st.AddUsage("2026-12-01", 11, "steam.exe", "", 600);
+        st.AddUsage("2026-12-02", 10, "code.exe", "", 3600);
+        Comparison c = svc.GetComparison("2026-12-02", "2026-12-02", new DateTime(2026, 12, 3, 12, 0, 0));   // a finished day
+        Check(c != null, "comparison for a past day");
+        if (c == null) return;
+        Near(1800, c.PreviousOf("code.exe"), "previous seconds per app");
+        Near(0, c.PreviousOf("never.exe"), "unknown app = 0");
+        Near(1800, c.PreviousOf(Categories.KeyOf(Service.CategoryOf(st.GetApps(), "code.exe"))), "previous seconds per category");
+        Near(2400, c.Previous, "total still adds up");
+    }
+
+    // the hero's "click a category" narrows the list with GetSummary(..., onlyCategory); window placement / view are remembered
+    static void TestOnlyCategoryAndView()
+    {
+        string dir = NewDir();
+        var st = new UsageStore(dir);
+        st.SetCategory("eldenring.exe", "Games");
+        st.AddUsage("2026-11-10", 9, "code.exe", "", 3600);
+        st.AddUsage("2026-11-10", 20, "eldenring.exe", "", 1800);
+        st.AddUsage("2026-11-10", 21, "chrome.exe", "Lofi - YouTube", "Entertainment", 600);   // a title rule moved this part
+        st.AddUsage("2026-11-10", 22, "chrome.exe", "Docs", 900);
+        var svc = Svc(st, new DateTime(2026, 11, 10));
+
+        Summary games = svc.GetSummary("2026-11-10", "2026-11-10", false, "cat:Games");
+        Eq(1, games.Apps.Count, "only the Games app");
+        Near(1800, games.Total, "only Games time");
+        Summary ent = svc.GetSummary("2026-11-10", "2026-11-10", false, "cat:entertainment");
+        Check(ent.Apps.Count == 1 && ent.Apps[0].Exe == "chrome.exe", "a title rule's part of an app counts in its category (case ignored)");
+        Near(600, ent.Total, "just the YouTube part of Chrome");
+        Summary browsing = svc.GetSummary("2026-11-10", "2026-11-10", false, "cat:Browsing");
+        Near(900, browsing.Total, "the rest of Chrome stays in Browsing");
+        Near(600, ent.Buckets.Find(b => b.Key == "21").Total, "hour buckets are narrowed too");
+        Near(0, ent.Buckets.Find(b => b.Key == "22").Total, "other hours are empty");
+        Near(6900, svc.GetSummary("2026-11-10", "2026-11-10", false, null).Total, "no filter = everything");
+        Near(0, svc.GetSummary("2026-11-10", "2026-11-10", false, "cat:Nothing").Total, "an unused category = nothing");
+
+        Check(svc.WindowPlacement == null && svc.LastView == null, "no placement or view saved at first");
+        svc.SetWindowPlacement("100,120,1600,1700,1.92,0");
+        svc.SetLastView("30,categories");
+        st.Save();
+        var again = new UsageStore(dir);
+        Eq("100,120,1600,1700,1.92,0", again.GetSettings().WindowPlacement, "window placement is saved");
+        Eq("30,categories", again.GetSettings().LastView, "last view is saved");
+        svc.SetProgressSize("700,900");
+        st.Save();
+        Eq("700,900", new UsageStore(dir).GetSettings().ProgressSize, "the Progress window's size is saved");
+        svc.SetLastView("");
+        svc.SetProgressSize(null);
+        st.Save();
+        Check(new UsageStore(dir).GetSettings().LastView == null, "clearing the view removes it");
+        Check(new UsageStore(dir).GetSettings().ProgressSize == null, "clearing the Progress size removes it");
+        File.WriteAllText(Path.Combine(dir, "settings.ini"), "window=" + new string('9', 200) + "\n");
+        Check(new UsageStore(dir).GetSettings().WindowPlacement == null, "an absurd placement line is ignored");
+    }
+
+    static void TestUiScale()
+    {
+        string dir = NewDir();
+        var st = new UsageStore(dir);
+        Eq(120, st.GetSettings().UiScale, "window size defaults to 120%");
+        var svc = Svc(st, new DateTime(2026, 12, 2));
+        int changed = 0;
+        svc.SettingsChanged += delegate { changed++; };
+        svc.SetUiScale(150);
+        Eq(1, changed, "size change raises SettingsChanged (the app rebuilds its window)");
+        Eq(150, new UsageStore(dir).GetSettings().UiScale, "size is saved");
+        Throws(() => svc.SetUiScale(137), "only listed sizes");
+        Eq(150, st.GetSettings().UiScale, "a refused size changes nothing");
+        foreach (int p in Service.UiScales) Check(p >= 50 && p <= 300, "listed size " + p + " loads back");
+
+        Check(!svc.ChartFolded, "the hourly chart starts unfolded");
+        svc.SetChartFolded(true);
+        Check(svc.ChartFolded && new UsageStore(dir).GetSettings().ChartFolded, "chart fold is saved");
+        Eq(0, changed - 1, "folding the chart doesn't rebuild the window");
+        svc.SetChartFolded(false);
+        Check(!new UsageStore(dir).GetSettings().ChartFolded, "unfold is saved");
+
+        File.WriteAllText(Path.Combine(dir, "settings.ini"), "ui_scale=900\n");
+        Eq(120, new UsageStore(dir).GetSettings().UiScale, "out-of-range size in settings.ini is ignored");
+        File.WriteAllText(Path.Combine(dir, "settings.ini"), "ui_scale=140\n");
+        Eq(140, new UsageStore(dir).GetSettings().UiScale, "a hand-typed size in range is kept");
+    }
+
+    static void TestMilestonesSummaryReport()
+    {
+        var st = new UsageStore(NewDir());
+        st.EditSettings(x => x.DayStartHour = 0);
+        DateTime now = new DateTime(2026, 12, 2, 22, 30, 0);
+        var svc = Svc(st, now.Date);
+        st.AddUsage("2026-11-01", 10, "a.exe", "", 30 * 3600);
+        Eq(0, svc.NewMilestones().Count, "milestones passed before are remembered quietly");
+        st.AddUsage("2026-12-02", 10, "a.exe", "", 21 * 3600);   // 51h total
+        var ms = svc.NewMilestones();
+        Eq(1, ms.Count, "one new milestone");
+        Eq(50, ms[0].Value, "50 hours");
+        Eq(0, svc.NewMilestones().Count, "not repeated");
+
+        // an app that passed the old 25h step before 20h existed: 20h is filled in quietly
+        var stO = new UsageStore(NewDir());
+        var svcO = Svc(stO, now.Date);
+        stO.EditSettings(x => x.MilestonesSeeded = true);
+        stO.AddMilestone("c.exe|10"); stO.AddMilestone("c.exe|25");
+        stO.AddUsage("2026-11-01", 10, "c.exe", "", 30 * 3600);
+        Eq(0, svcO.NewMilestones().Count, "no late notification for a step below one already reached");
+        Check(stO.HasMilestone("c.exe|20"), "the new step is remembered");
+        stO.AddUsage("2026-12-02", 10, "c.exe", "", 21 * 3600);
+        Eq(50, svcO.NewMilestones()[0].Value, "the next one still notifies");
+
+        st.AddUsage("2026-12-02", 21, "b.exe", "", 600);
+        Check(svc.DueDaySummary(new DateTime(2026, 12, 2, 21, 0, 0)) == null, "not before 10 PM");
+        string sum = svc.DueDaySummary(now);
+        Check(sum != null && sum.Contains("today") && sum.Contains("Top:"), "summary due at 10 PM");
+        svc.MarkDaySummaryShown(now);
+        Check(svc.DueDaySummary(now.AddMinutes(30)) == null, "once a day");
+        svc.UpdateSettings2(null, null, null, null, null, -1);
+        Check(svc.DueDaySummary(now.AddDays(1)) == null, "can be turned off");
+
+        string html = Report.Period(svc, "2026-11-26", "2026-12-02", "Weekly report");
+        Check(html.StartsWith("<!DOCTYPE html>") && html.Contains("Weekly report") && html.Contains("<svg"), "period report");
+        Check(html.Contains("A") , "report lists apps");
+        string year = Report.Year(svc, 2026);
+        Check(year.Contains("Your 2026 in review") && year.Contains("Top 5 apps") && year.Contains("Busiest day"), "year in review");
+        Check(Report.Year(svc, 2019).Contains("Nothing was recorded"), "empty year");
+        Check(!Report.Period(svc, "2026-12-02", "2026-12-02", "<b>x</b>").Contains("<b>x</b>"), "html escaped");
+    }
+
+    // ------------------------------------------------------------------ the cached past part of long summaries
+    static string SummaryPrint(Summary s)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.Append(s.Start).Append('|').Append(s.End).Append('|').Append(s.Kind).Append('|').Append(s.Total.ToString("0.###", Fmt.Inv))
+          .Append('|').Append(s.Days).Append('\n');
+        foreach (AppTotal a in s.Apps) sb.Append(a.Exe).Append('=').Append(a.Seconds.ToString("0.###", Fmt.Inv)).Append(' ');
+        sb.Append('\n');
+        foreach (Bucket b in s.Buckets)
+        {
+            sb.Append(b.Key).Append(':').Append(b.Total.ToString("0.###", Fmt.Inv));
+            var keys = new List<string>(b.Apps.Keys);
+            keys.Sort(StringComparer.Ordinal);
+            foreach (string k in keys) sb.Append(' ').Append(k).Append('=').Append(b.Apps[k].ToString("0.###", Fmt.Inv));
+            sb.Append('\n');
+        }
+        return sb.ToString();
+    }
+
+    static void TestBreaks()
+    {
+        // segments (seconds since midnight): 9:00-10:00, 10:01-11:00 (a 1-minute gap is no break), 11:20-12:00,
+        // 13:00-13:30 and 13:32-14:00 (2 minutes: no break)
+        var segs = new List<Segment>
+        {
+            new Segment { Exe = "b.exe", Start = 11 * 3600 + 1200, End = 12 * 3600 },   // out of order on purpose
+            new Segment { Exe = "a.exe", Start = 9 * 3600, End = 10 * 3600 },
+            new Segment { Exe = "a.exe", Start = 10 * 3600 + 60, End = 11 * 3600 },
+            new Segment { Exe = "a.exe", Start = 13 * 3600, End = 13 * 3600 + 1800 },
+            new Segment { Exe = "c.exe", Start = 13 * 3600 + 1920, End = 14 * 3600 },
+        };
+        BreakDay bd = Service.BreaksOf("2026-12-02", segs);
+        Eq(2, bd.Breaks.Count, "two breaks: 11:00-11:20 and 12:00-13:00");
+        Near(20 * 60, bd.Breaks[0].Length, "first break 20 minutes");
+        Near(80 * 60, bd.Away, "80 minutes away in all");
+        Near(3600, bd.Longest, "longest break an hour");
+        Near(2 * 3600, bd.LongestStretch, "longest stretch 9:00-11:00, the short gap inside it counts");
+        Near(9 * 3600, bd.First, "first activity");
+        Near(14 * 3600, bd.Last, "last activity");
+        Eq(0, Service.BreaksOf("x", new List<Segment>()).Breaks.Count, "no segments, no breaks");
+
+        // through the service: today and yesterday, newest first; "without a break" right after use, not when away
+        var st = new UsageStore(NewDir());
+        DateTime today = new DateTime(2026, 12, 2);
+        foreach (Segment g in segs) st.AddSegment("2026-12-02", g.Exe, g.Start, g.End);
+        st.AddSegment("2026-12-01", "a.exe", 8 * 3600, 9 * 3600);
+        Service svc = Svc(st, today);
+        BreakInfo info = svc.GetBreaks(30, today.AddHours(14).AddMinutes(1));
+        Eq(2, info.Days.Count, "two days with use");
+        Eq("2026-12-02", info.Days[0].Day, "today first");
+        Check(info.Today != null && info.Today.Breaks.Count == 2, "today's breaks");
+        Near(61 * 60, info.SinceBreak, "without a break since 13:00");
+        Near(0, svc.GetBreaks(30, today.AddHours(15)).SinceBreak, "away for an hour: no stretch running");
+        Check(svc.GetBreaks(30, today.AddHours(15)).Days.Count == 2 && Svc(new UsageStore(NewDir()), today).GetBreaks(30, today).Today == null, "nothing tracked: no today");
+    }
+
+    static void TestTrends()
+    {
+        // from Oct 15 2025: Code 2h a day, then 1h a day for the last 91 days; Chrome 30 min a day, plus 20 min a day of
+        // YouTube (a title rule: Entertainment) in the last 91 days
+        var st = new UsageStore(NewDir());
+        DateTime today = new DateTime(2026, 11, 18), first = new DateTime(2025, 10, 15), recent = today.AddDays(-90);
+        for (DateTime d = first; d <= today; d = d.AddDays(1))
+        {
+            string ds = Fmt.Iso(d);
+            st.AddUsage(ds, 10, "code.exe", "", d < recent ? 7200 : 3600);
+            st.AddUsage(ds, 15, "chrome.exe", "", 1800);
+            if (d >= recent) st.AddUsage(ds, 20, "chrome.exe", "YouTube", "Entertainment", 1200);
+        }
+        DateTime now = today;
+        var svc = new Service(st, MakeTracker(st), () => now);
+        Trends t = svc.GetTrends(12);
+        Eq(12, t.Months.Count, "trends: 12 months");
+        Eq("2025-12", t.Months[0], "trends: oldest month first");
+        Eq("2026-11", t.Months[11], "trends: the current month last");
+        Near(18, t.Days[11], "trends: the current month counts the days so far");
+        TrendSeries code = t.Apps.Find(s => s.Key == "code.exe"), work = t.Categories.Find(s => s.Key == "cat:Work");
+        Check(code != null && work != null, "trends: the app and its category are listed");
+        if (code == null || work == null) return;
+        Eq("code.exe", t.Apps[0].Key, "trends: apps sorted by time");
+        Near(3600, code.PerDay[11], "trends: an average a day in the current month");
+        Near(7200, code.PerDay[0], "trends: and in an old one");
+        Near(3600, code.Recent, "trends: the last 91 days");
+        Near(7200, code.Before, "trends: the 91 before");
+        Near(-0.5, code.Change, "trends: down 50%");
+        Near(-0.5, code.YearChange, "trends: and 50% down on a year ago");
+        Check(t.HasYear, "trends: a year ago was recorded");
+        Eq(1, work.Tone, "trends: Work's tone");
+        TrendSeries chrome = t.Apps.Find(s => s.Key == "chrome.exe"), ent = t.Categories.Find(s => s.Key == "cat:Entertainment");
+        Check(chrome != null && chrome.Category == "Browsing", "trends: an app split by a title rule belongs to the category with most of its time");
+        Check(ent != null && double.IsNaN(ent.Change) && Math.Abs(ent.Recent - 1200) < 1e-6, "trends: a category new lately has no percentage");
+        Near(0, t.Categories.Find(s => s.Key == "cat:Browsing").Change, "trends: unchanged Browsing");
+
+        var texts = t.Notes.ConvertAll(n => n.Text);
+        Eq(4, t.Notes.Count, "trends: four notes: " + string.Join(" | ", texts.ToArray()));
+        if (t.Notes.Count == 4)
+        {
+            Eq("Work: 1h 00m a day lately, down 50% from 2h 00m", t.Notes[0].Text, "trends: the biggest category change first");
+            Check(t.Notes[0].Direction * t.Notes[0].Tone < 0, "trends: less Work is bad news");
+            Eq("Entertainment: new lately, 20m a day", t.Notes[1].Text, "trends: a new category");
+            Check(t.Notes[1].Direction * t.Notes[1].Tone < 0, "trends: more Entertainment is bad news");
+            Check(t.Notes[2].Key == "code.exe" && t.Notes[2].Text.EndsWith("a day lately, down 50% from 2h 00m"), "trends: then the biggest app change: " + t.Notes[2].Text);
+            Eq("All apps: 1h 50m a day this past month, 27% less than a year ago (2h 30m)", t.Notes[3].Text, "trends: the year on year change of everything");
+        }
+        Trends all = svc.GetTrends(0);
+        Eq("2025-10", all.Months[0], "trends: all months from the first");
+        Near(17, all.Days[0], "trends: the first month counts from the first day");
+        Near(7200, all.Apps.Find(s => s.Key == "code.exe").PerDay[0], "trends: so its average isn't diluted");
+
+        // the past is counted once: more time today shows without recounting, an edit to a past day recounts
+        int hits = svc.TrendCacheHits;
+        st.AddUsage(Fmt.Iso(today), 11, "code.exe", "", 1800);
+        t = svc.GetTrends(12);
+        Eq(hits + 1, svc.TrendCacheHits, "trends: today's time reuses the counted past");
+        Near((18 * 3600 + 1800) / 18.0, t.Apps.Find(s => s.Key == "code.exe").PerDay[11], "trends: and shows today's new time");
+        st.AddUsage("2026-11-02", 11, "code.exe", "", 18 * 60);
+        t = svc.GetTrends(12);
+        Eq(hits + 1, svc.TrendCacheHits, "trends: a past edit recounts");
+        Near((18 * 3600 + 1800 + 1080) / 18.0, t.Apps.Find(s => s.Key == "code.exe").PerDay[11], "trends: and counts the edit");
+
+        // short history: no year, no percentages, no notes
+        var st2 = new UsageStore(NewDir());
+        for (int i = 0; i < 40; i++) st2.AddUsage(Fmt.Iso(today.AddDays(-i)), 10, "code.exe", "", 3600);
+        Trends s2 = new Service(st2, MakeTracker(st2), () => today).GetTrends(12);
+        Check(!s2.HasYear && double.IsNaN(s2.Apps[0].YearChange) && double.IsNaN(s2.Apps[0].Before), "trends: 40 days: nothing to compare with");
+        Eq(0, s2.Notes.Count, "trends: and nothing to say");
+        Eq(2, s2.Months.Count, "trends: two months shown");
+        var st3 = new UsageStore(NewDir());
+        Trends s3 = new Service(st3, MakeTracker(st3), () => today).GetTrends(12);
+        Check(s3.Months.Count == 1 && s3.Apps.Count == 0 && s3.Notes.Count == 0, "trends: no data at all");
+    }
+
+    static void TestSummaryCache()
+    {
+        var st = new UsageStore(NewDir());
+        DateTime today = new DateTime(2026, 12, 3);
+        Func<DateTime> now = () => today;
+        var svc = new Service(st, MakeTracker(st), () => now());
+        var rnd = new Random(7);
+        string[] exes = { "code.exe", "chrome.exe", "game.exe", "discord.exe" };
+        for (int d = 400; d >= 1; d--)
+            for (int i = 0; i < 4; i++)
+                st.AddUsage(Fmt.Iso(today.AddDays(-d)), rnd.Next(24), exes[rnd.Next(exes.Length)], "t" + rnd.Next(3), i == 3 ? "Work" : "", 60 + rnd.Next(3000));
+        st.SetCategory("game.exe", "Games");
+        st.AddUsage(Fmt.Iso(today), 10, "code.exe", "", 600);   // the last write goes to today, as while tracking
+
+        // every view a long range can show, compared with a service that has nothing cached
+        Action<string> same = what =>
+        {
+            var fresh = new Service(st, MakeTracker(st), () => now());
+            string t = Fmt.Iso(now()), m = Fmt.Iso(now().AddDays(-29)), y = Fmt.Iso(now().AddDays(-200));
+            Eq(SummaryPrint(fresh.GetSummary(null, t, false)), SummaryPrint(svc.GetSummary(null, t, false)), "summary cache, all time apps: " + what);
+            Eq(SummaryPrint(fresh.GetSummary(null, t, true)), SummaryPrint(svc.GetSummary(null, t, true)), "summary cache, all time categories: " + what);
+            Eq(SummaryPrint(fresh.GetSummary(null, t, false, "cat:Work")), SummaryPrint(svc.GetSummary(null, t, false, "cat:Work")), "summary cache, one category: " + what);
+            Eq(SummaryPrint(fresh.GetSummary(m, t, false)), SummaryPrint(svc.GetSummary(m, t, false)), "summary cache, 30 days: " + what);
+            Eq(SummaryPrint(fresh.GetSummary(y, m, true)), SummaryPrint(svc.GetSummary(y, m, true)), "summary cache, a past range: " + what);
+        };
+        same("first look");
+        int hits = svc.SummaryCacheHits;
+        same("second look");
+        Check(svc.SummaryCacheHits >= hits + 5, "summary cache: the second look reuses the past part (" + (svc.SummaryCacheHits - hits) + " hits)");
+
+        st.AddUsage(Fmt.Iso(today), 11, "chrome.exe", "", 900);
+        hits = svc.SummaryCacheHits;
+        same("more time today");
+        Check(svc.SummaryCacheHits >= hits + 5, "summary cache: time added today doesn't rebuild the past");
+
+        st.SetDayTotal("code.exe", Fmt.Iso(today.AddDays(-100)), 7200);
+        same("a past day edited");
+        st.SetCategory("discord.exe", "Work");
+        same("an app's category changed");
+        st.SetRules(new List<TitleRule> { new TitleRule { Contains = "t1", Exe = "chrome.exe", Category = "Games" } });
+        same("title rules changed");
+        st.DeleteUsage("game.exe", Fmt.Iso(today.AddDays(-50)));
+        same("a day of an app deleted");
+        st.SetIgnored("discord.exe", true);
+        same("an app ignored");
+
+        today = today.AddDays(1);
+        same("the day rolled over");
+        st.AddUsage(Fmt.Iso(today.AddDays(-1)), 23, "code.exe", "", 300);   // still writing yesterday, just after the rollover
+        same("writing yesterday after the rollover");
+        st.AddUsage(Fmt.Iso(today.AddDays(-1)), 23, "code.exe", "", 300);   // again: no Epoch bump this time
+        same("writing yesterday again");
+    }
+}

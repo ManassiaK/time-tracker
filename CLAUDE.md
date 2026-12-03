@@ -51,7 +51,7 @@ Skills for recurring jobs: `release`, `add-badge`, `add-setting`, `screenshots`.
 | `Program.cs` | `Main`, tray (click = `ToggleGlance`, double-click = window), notifications, `Chores()` timers, `NewForm()`/`RebuildWindow` |
 | `Glance.cs` | The tray pop-up. Its `Game` field hides the `Game` class: write `TimeTracker.Game.X` there |
 | `Model.cs` | DTOs, `Settings`, `Categories` (exe→category, `Tone`), `HourAxis`, `Fmt`, `Log`, `Release.Version` |
-| `Store.cs` | `UsageStore`: in memory, thread-safe, atomic saves, file formats, settings.ini, backups, `_merged` per-day cache |
+| `Store.cs`, `StoreFiles.cs`, `StoreBackups.cs` | `UsageStore`: in memory, thread-safe, `_merged` per-day cache; `StoreFiles`: loading, saving (atomic), the file formats, settings.ini text; `StoreBackups`: backups and the extra copy |
 | `Tracker.cs` | `Tick` (credits the previous sample, drops gaps over 5 s), idle, pause, title rules, site/doc stats, title flags, `LogicalDay`; private windows store `Tracker.PrivateTitle` only |
 | `Extract.cs` | Site/doc names from window titles, `TitleFlags`, `IsPrivateWindow` |
 | `Service.cs`, `CoreFeatures.cs`, `CoreFocus.cs`, `CoreReport.cs`, `CoreTrends.cs`, `CoreBreaks.cs`, `CoreScreens.cs` | The UI-free API: summaries, comparison, limits, records, sites, games, calendar, focus, reports, trends (months as averages a day, past cached by Epoch), breaks (read from the timeline, no data of their own), other screens (`scr` stats), settings setters |
@@ -112,9 +112,9 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
   from `tools\out\samples-now` and decide whether `DataVersion` must go up.
 
 ## Tests (`source/tests`)
-- Harness: `Check`, `Eq`, `Near`, `Throws` (for `UserException`), `NoThrow`. Write a `TestX()` and call it from `Main`.
-- `Tests.cs` (+ `TestsGame.cs`): core, also runs on Mono. Temp dirs (`NewDir()`), fake times and samples, "today" injected into `Service`.
-- `UiTests.cs`: show forms at (-30000, -30000), location set **before** `Show()`. Assert content with `HasColour(bmp, ...)`.
+- Harness: `Check`, `Eq`, `Near`, `Throws` (for `UserException`), `NoThrow`. Write a `TestX()` and add `Run(TestX);` to `Main`: a `Test*` method that never runs fails the suite.
+- `Tests*.cs`: core, also runs on Mono. `Tests.cs` (harness, `Main`), `TestsTracker`, `TestsStore` (files, backups, samples), `TestsFeatures`, `TestsGame`. Temp dirs (`NewDir()`), fake times and samples, "today" injected into `Service`.
+- `UiTests*.cs` (`UiTestsWindow.cs`: the main window and dialogs): show forms at (-30000, -30000), location set **before** `Show()`. Assert content with `HasColour(bmp, ...)`.
   `TestScale` reruns at 90% and 200%. A new dialog goes in the `makers` list in `TestMainFormAndDialogs`. Tests only read
   state: never write to the registry or start the hooks.
 - `TestDocs` checks the README copy, the badge counts in the README and `docs/GAME.md`, and that every `src` file is in a file map.

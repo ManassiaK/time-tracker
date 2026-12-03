@@ -1,17 +1,17 @@
 @echo off
 rem Builds and runs both test suites with the C# compiler that ships with Windows. Run from this folder.
 rem   tests\Tests*.cs   core logic (also runs on Mono via build.sh); TestsGame.cs has the game tests
-rem   tests\UiTests.cs  Win32 calls, controls, main window and dialogs (Windows only; never shows a window)
+rem   tests\UiTests*.cs  Win32 calls, controls, main window and dialogs (Windows only; never shows a window)
 setlocal
 set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
 if not exist "%CSC%" set CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe
 if not exist build mkdir build
 set WF=/r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll
 
-"%CSC%" /nologo /warnaserror+ /target:library /out:build\core.dll src\Model.cs src\Store.cs src\Tracker.cs src\Service.cs src\Extract.cs src\Core*.cs || goto :fail
+"%CSC%" /nologo /warnaserror+ /target:library /out:build\core.dll src\Model.cs src\Store*.cs src\Tracker.cs src\Service.cs src\Extract.cs src\Core*.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /out:build\tests.exe /r:build\core.dll tests\Tests*.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /target:library /out:build\app.dll %WF% src\*.cs || goto :fail
-"%CSC%" /nologo /warnaserror+ /out:build\uitests.exe /r:build\app.dll %WF% tests\UiTests.cs || goto :fail
+"%CSC%" /nologo /warnaserror+ /out:build\uitests.exe /r:build\app.dll %WF% tests\UiTests*.cs || goto :fail
 rem the backup build (build-roslyn.bat: the .NET SDK's compiler, as C# 5) must keep working; checked when an SDK is installed
 call "%~dp0build-roslyn.bat" check >nul
 if errorlevel 2 (echo No .NET SDK: the backup build was not checked.) else if errorlevel 1 (call "%~dp0build-roslyn.bat" check & goto :fail)

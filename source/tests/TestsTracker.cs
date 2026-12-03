@@ -1,0 +1,344 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using TimeTracker;
+
+static partial class T
+{
+    // ------------------------------------------------------------------
+    static Tracker MakeTracker(UsageStore st, string describedName = null)
+    {
+        return new Tracker(st, () => null, p => describedName, 1.0);
+    }
+
+    static void TestTracker()
+    {
+        string dir = NewDir();
+        var st = new UsageStore(dir);
+        var tr = MakeTracker(st, "Fancy App");
+        DateTime t0 = new DateTime(2026, 12, 2, 10, 0, 0);
+
+        // First tick only starts the clock; time is credited for the interval that has ended.
+        tr.Tick(100, t0, S("a.exe"));
+        tr.Tick(101, t0.AddSeconds(1), S("a.exe"));
+        tr.Tick(102, t0.AddSeconds(2), S("b.exe"));
+        tr.Tick(103, t0.AddSeconds(3), S("b.exe"));
+        tr.Commit();
+        Near(3, Secs(st, "2026-12-02", "2026-12-02"), "3 seconds credited");
+        var apps = st.GetApps();
+        Eq("Fancy App", apps["a.exe"].Name, "friendly name stored");
+
+        // Long gaps (sleep) are not counted.
+        tr.Tick(1000, t0.AddSeconds(900), S("b.exe"));
+        tr.Commit();
+        Near(3, Secs(st, "2026-12-02", "2026-12-02"), "gap not counted");
+
+        // Idle: the idle interval is credited to the previous app up to the tick that notices.
+        tr.Tick(1001, t0.AddSeconds(901), S("b.exe", "", 400));
+        Eq("idle", tr.State, "idle state");
+        tr.Tick(1002, t0.AddSeconds(902), S("b.exe", "", 401));
+        tr.Commit();
+        Near(4, Secs(st, "2026-12-02", "2026-12-02"), "idle not credited after it is detected");
+
+        // Pause.
+        tr.Tick(1003, t0.AddSeconds(903), S("b.exe"));
+        tr.Paused = true;
+        tr.Tick(1004, t0.AddSeconds(904), S("b.exe"));
+        Eq("paused", tr.State, "paused state");
+        tr.Tick(1005, t0.AddSeconds(905), S("b.exe"));
+        tr.Paused = false;
+        tr.Commit();
+        Near(5, Secs(st, "2026-12-02", "2026-12-02"), "pause stops counting");
+
+        // No window.
+        tr.Tick(1006, t0.AddSeconds(906), null);
+        Eq("none", tr.State, "none state");
+        Check(tr.Current == null, "no current when none");
+
+        // Ignored apps are not tracked.
+        st.SetIgnored("secret.exe", true);
+        tr.Reload();
+        double before = Secs(st, "2026-12-02", "2026-12-02");
+        tr.Tick(1007, t0.AddSeconds(907), S("secret.exe"));
+        tr.Tick(1008, t0.AddSeconds(908), S("secret.exe"));
+        tr.Commit();
+        Eq("ignored", tr.State, "ignored state");
+        Near(before, Secs(st, "2026-12-02", "2026-12-02"), "ignored not counted");
+
+        // Idle limit 0 = never idle.
+        st.SetIdleMinutes(0);
+        tr.Reload();
+        tr.Tick(1009, t0.AddSeconds(909), S("b.exe", "", 99999));
+        Eq("active", tr.State, "idle limit 0 never pauses");
+
+        // Flush persists and survives a reload.
+        tr.Flush();
+        var st2 = new UsageStore(dir);
+        Near(Secs(st, "2026-12-02", "2026-12-02"), Secs(st2, "2026-12-02", "2026-12-02"), "persisted");
+
+        // Midnight rollover credits the day the interval ends in; nothing is lost.
+        var tr2 = MakeTracker(new UsageStore(NewDir()));
+        tr2.Tick(1, new DateTime(2026, 12, 2, 23, 59, 59), S("a.exe"));
+        tr2.Tick(2, new DateTime(2026, 12, 3, 0, 0, 0), S("a.exe"));
+        tr2.Commit();
+
+        // Thread start/stop works and flushes.
+        var st3 = new UsageStore(NewDir());
+        int n = 0;
+        var tr3 = new Tracker(st3, () => { n++; return S("t.exe"); }, null, 0.05);
+        tr3.Start();
+        System.Threading.Thread.Sleep(400);
+        tr3.Stop();
+        Check(n >= 3, "sampler ran in thread");
+        Check(Secs(st3, null, null) > 0.1, "thread credited time");
+        Check(Secs(new UsageStore(st3.Dir), null, null) > 0.1, "thread data on disk after Stop");
+    }
+
+    static void TestTitles()
+    {
+        var st = new UsageStore(NewDir());
+        st.SetTrackTitles(true);
+        var tr = MakeTracker(st);
+        DateTime t0 = new DateTime(2026, 12, 2, 10, 0, 0);
+        double now = 0;
+        for (int i = 0; i < 300; i++) { tr.Tick(now++, t0.AddSeconds(i), S("game.exe", "FPS " + i)); }
+        tr.Commit();
+        var titles = st.Titles("game.exe", null, null, 1000);
+        Check(titles.Count <= Tracker.MaxTitles + 1, "title cap holds (" + titles.Count + ")");
+        bool other = false;
+        foreach (var t in titles) if (t.Title == Tracker.OtherTitles) other = true;
+        Check(other, "overflow folds into (other titles)");
+        Near(299, Secs(st, null, null), "totals unaffected by title cap");
+
+        var st2 = new UsageStore(NewDir());
+        var tr2 = MakeTracker(st2);
+        tr2.Tick(0, t0, S("a.exe", "secret title"));
+        tr2.Tick(1, t0.AddSeconds(1), S("a.exe", "secret title"));
+        tr2.Commit();
+        Eq(0, st2.Titles("a.exe", null, null, 10).Count, "titles off = none stored");
+    }
+
+    static void TestPad()
+    {
+        PadState[] state = { null };
+        var pad = new PadMonitor(() => state);
+        Check(double.IsPositiveInfinity(pad.IdleSeconds(10)), "never used = infinity");
+        state = new[] { new PadState() };
+        Check(double.IsPositiveInfinity(pad.IdleSeconds(11)), "connected but untouched");
+        state = new[] { new PadState { Buttons = 4 } };
+        Near(0, pad.IdleSeconds(12), "button press");
+        state = new[] { new PadState() };
+        Near(0, pad.IdleSeconds(13), "releasing a button counts as activity");
+        state = new[] { new PadState { LX = 5000 } };
+        Near(1, pad.IdleSeconds(14), "stick inside deadzone ignored");
+        state = new[] { new PadState { LX = 20000 } };
+        Near(0, pad.IdleSeconds(15), "stick beyond deadzone");
+        state = new[] { new PadState { RightTrigger = 20 } };
+        Near(5, pad.IdleSeconds(20), "light trigger ignored");
+        state = new[] { new PadState { RightTrigger = 200 } };
+        Near(0, pad.IdleSeconds(21), "trigger pressed");
+        var bad = new PadMonitor(() => { throw new InvalidOperationException(); });
+        Check(double.IsPositiveInfinity(bad.IdleSeconds(1)), "read failure is safe");
+    }
+
+    static void TestExtract()
+    {
+        Eq("YouTube", Extract.SiteOf("chrome.exe", "Cat video compilation - YouTube - Google Chrome"), "youtube");
+        Eq("YouTube", Extract.SiteOf("msedge.exe", "Lofi beats - YouTube and 3 more pages - Profile 1 - Microsoft\u200b Edge"), "edge suffix");
+        Eq("The Verge", Extract.SiteOf("firefox.exe", "Some article headline - The Verge \u2014 Mozilla Firefox"), "last part = site");
+        Eq("Reddit", Extract.SiteOf("chrome.exe", "r/pcgaming on Reddit: New GPU - Google Chrome"), "reddit");
+        Check(Extract.SiteOf("chrome.exe", "New Tab - Google Chrome") == null, "new tab ignored");
+        Check(Extract.SiteOf("code.exe", "file.cs - YouTube") == null, "not a browser");
+        Eq("report.docx", Extract.DocOf("winword.exe", "report.docx - Word"), "word");
+        Eq("Tests.cs", Extract.DocOf("code.exe", "\u25cf Tests.cs - TimeTrackerNative - Visual Studio Code"), "vs code dirty marker");
+        Eq("notes.txt", Extract.DocOf("notepad++.exe", "C:\\Users\\me\\notes.txt - Notepad++"), "notepad++ path");
+        Eq("art.psd", Extract.DocOf("photoshop.exe", "art.psd @ 66.7% (RGB/8) - Adobe Photoshop"), "photoshop");
+        Check(Extract.DocOf("chrome.exe", "x.docx - Word") == null, "not an editor");
+
+        // private windows: their pages are never stored
+        Check(Extract.IsPrivateWindow("firefox.exe", "Secret page — Mozilla Firefox Private Browsing"), "firefox private");
+        Check(Extract.IsPrivateWindow("chrome.exe", "Secret page - Google Chrome (Incognito)"), "chrome incognito");
+        Check(Extract.IsPrivateWindow("msedge.exe", "Secret page - [InPrivate] - Microsoft​ Edge"), "edge inprivate");
+        Check(Extract.IsPrivateWindow("msedge.exe", "Secret page and 2 more pages - [InPrivate] - Microsoft Edge"), "edge inprivate, several tabs");
+        Check(Extract.IsPrivateWindow("brave.exe", "Secret page - Brave (Private)"), "brave private");
+        Check(!Extract.IsPrivateWindow("firefox.exe", "What is Private Browsing? — Mozilla Firefox"), "a page about private browsing isn't private");
+        Check(!Extract.IsPrivateWindow("chrome.exe", "Incognito - Wikipedia - Google Chrome"), "an article called Incognito isn't private");
+        Check(!Extract.IsPrivateWindow("chrome.exe", "Cat video - YouTube - Google Chrome"), "a normal window");
+        Check(!Extract.IsPrivateWindow("code.exe", "notes - Private"), "not a browser");
+
+        var st = new UsageStore(NewDir());
+        st.EditSettings(x => { x.DayStartHour = 0; x.TrackTitles = true; });
+        var svc = Svc(st, new DateTime(2026, 12, 2));
+        var tr = MakeTracker(st);
+        DateTime t0 = new DateTime(2026, 12, 2, 20, 0, 0);
+        double now = 0;
+        for (int i = 0; i <= 10; i++) tr.Tick(now++, t0.AddSeconds(i), S("firefox.exe", "Secret page - Reddit — Mozilla Firefox Private Browsing"));
+        for (int i = 11; i <= 20; i++) tr.Tick(now++, t0.AddSeconds(i), S("firefox.exe", "Open page - GitHub — Mozilla Firefox"));
+        tr.Tick(now++, t0.AddSeconds(21), null);
+        tr.Commit();
+        double secs = 0; bool leaked = false, placeholder = false;
+        foreach (UsageRow r in st.Rows("2026-12-02", "2026-12-02")) secs += r.Seconds;
+        foreach (TitleTotal t in st.Titles("firefox.exe", "2026-12-02", "2026-12-02", 50))
+        {
+            if ((t.Title ?? "").Contains("Secret")) leaked = true;
+            if (t.Title == Tracker.PrivateTitle && t.Seconds >= 9) placeholder = true;
+        }
+        Check(Math.Abs(secs - 21) < 0.5, "a private window's time still counts (" + secs + " s)");
+        Check(!leaked && placeholder, "its page titles are stored as \"" + Tracker.PrivateTitle + "\"");
+        var sites = st.StatsByDay("2026-12-02", "2026-12-02", "site" + UsageStore.Sep);
+        bool redditSite = false, githubSite = false;
+        foreach (var e in sites) { if (e.Value.Key.EndsWith("Reddit")) redditSite = true; if (e.Value.Key.EndsWith("GitHub")) githubSite = true; }
+        Check(!redditSite && githubSite, "no site is recorded for a private window");
+    }
+
+    static void TestRulesShift()
+    {
+        // title rules move matching time into another category without changing the app's total
+        var st = new UsageStore(NewDir());
+        st.EditSettings(x => x.DayStartHour = 0);
+        var svc = Svc(st, new DateTime(2026, 12, 2));
+        svc.AddRule("YouTube", "", "Entertainment");
+        Throws(() => svc.AddRule("", "", "Games"), "empty rule");
+        var tr = MakeTracker(st);
+        DateTime t0 = new DateTime(2026, 12, 2, 20, 0, 0);
+        double now = 0;
+        for (int i = 0; i <= 10; i++) tr.Tick(now++, t0.AddSeconds(i), S("chrome.exe", "Video - YouTube - Google Chrome"));
+        for (int i = 11; i <= 20; i++) tr.Tick(now++, t0.AddSeconds(i), S("chrome.exe", "Docs - Google Docs - Google Chrome"));
+        tr.Tick(now++, t0.AddSeconds(21), null);
+        tr.Commit();
+        var cats = svc.GetSummary("2026-12-02", "2026-12-02", true);
+        var by = new Dictionary<string, double>();
+        foreach (var a in cats.Apps) by[a.Name] = a.Seconds;
+        Near(11, by["Entertainment"], "rule category");
+        Near(10, by["Browsing"], "rest stays Browsing");
+        Near(21, svc.GetSummary("2026-12-02", "2026-12-02").Apps[0].Seconds, "app total unchanged");
+        var sites = svc.GetSites(null, null);
+        Eq("YouTube", sites[0].Name, "site recorded");
+        Near(11, sites[0].Seconds, "site time");
+        Eq("Google Docs", sites[1].Name, "second site");
+        Check(st.Segments("2026-12-02")[0].Cat == "Entertainment", "timeline knows the rule category");
+        Near(21, st.StatSums(null, null, "on")["on"], "PC-on time");
+        svc.RemoveRule(0);
+        Eq(0, svc.GetRules().Count, "rule removed");
+
+        // late-night shift: 1 AM still counts as the previous day; hours run 4 AM .. 3 AM
+        var st2 = new UsageStore(NewDir());
+        st2.EditSettings(x => x.DayStartHour = 4);
+        var tr2 = MakeTracker(st2);
+        DateTime late = new DateTime(2026, 12, 3, 1, 0, 0);
+        tr2.Tick(0, late, S("game.exe"));
+        tr2.Tick(1, late.AddSeconds(1), S("game.exe"));
+        tr2.Commit();
+        Near(1, Secs(st2, "2026-12-02", "2026-12-02"), "1 AM counts as the previous day");
+        Near(0, Secs(st2, "2026-12-03", "2026-12-03"), "not the calendar day");
+        Near(25 * 3600 + 1, st2.Segments("2026-12-02")[0].End, "timeline counts from midnight (1 AM next day = 25h)");
+        var svc2 = Svc(st2, new DateTime(2026, 12, 2));
+        var day = svc2.GetSummary("2026-12-02", "2026-12-02");
+        Eq("4", day.Buckets[0].Key, "first hour 4 AM");
+        Eq("3", day.Buckets[23].Key, "last hour 3 AM");
+        Eq(new DateTime(2026, 12, 2), Tracker.LogicalDay(new DateTime(2026, 12, 3, 3, 59, 0), 4), "3:59 AM is still yesterday");
+        Eq(new DateTime(2026, 12, 3), Tracker.LogicalDay(new DateTime(2026, 12, 3, 4, 0, 0), 4), "4 AM starts the new day");
+        Throws(() => svc2.UpdateSettings2(7, null, null, null, null, null), "day start too late");
+    }
+
+    // found by the stress harness (scratch Stress.cs): corrupt values, nameless windows, the per-day row cache
+    static void TestStressFixes()
+    {
+        string dir = NewDir();
+        File.WriteAllText(Path.Combine(dir, "usage-2026-11.tsv"), "2026-11-01\t10\tcode.exe\t\t1e308\n2026-11-01\t11\tcode.exe\t\t60\n");
+        File.WriteAllText(Path.Combine(dir, "stats-2026-11.tsv"), "2026-11-01\ton\t1e300\n2026-11-01\tin.keys\t500\n");
+        var st = new UsageStore(dir);
+        double tot = 0; foreach (UsageRow r in st.Rows(null, null)) tot += r.Seconds;
+        Near(60, tot, "an absurd seconds value on a corrupt line is skipped");
+        Check(!st.StatSums(null, null, "on").ContainsKey("on"), "an absurd stat value is skipped");
+        Near(500, st.StatSums(null, null, "in.keys")["in.keys"], "normal stats still load");
+
+        // a window with no exe name (Windows refused to tell) counts as nothing in front, without throwing
+        var tr = MakeTracker(st);
+        DateTime when = new DateTime(2026, 11, 2, 10, 0, 0);
+        tr.Tick(0, when, new Sample(null, null, "x", 0));
+        tr.Tick(1, when.AddSeconds(1), new Sample("", null, "x", 0));
+        tr.Tick(2, when.AddSeconds(2), new Sample(null, null, "x", 0));
+        Eq("none", tr.State, "nameless window = none");
+        tr.Commit();
+        double day2 = 0; foreach (UsageRow r in st.Rows("2026-11-02", "2026-11-02")) day2 += r.Seconds;
+        Near(0, day2, "no time credited to a nameless window");
+
+        // the merged-rows cache follows every kind of change
+        st.AddUsage("2026-11-05", 9, "a.exe", "t1", 100);
+        st.AddUsage("2026-11-05", 9, "a.exe", "t2", 50);
+        Func<double> day5 = () => { double s = 0; foreach (UsageRow r in st.Rows("2026-11-05", "2026-11-05")) s += r.Seconds; return s; };
+        Near(150, day5(), "titles merged");
+        List<UsageRow> got = st.Rows("2026-11-05", "2026-11-05");
+        got[0].Seconds = 99999;
+        Near(150, day5(), "callers can't corrupt the cache");
+        st.AddUsage("2026-11-05", 10, "a.exe", "", 30);
+        Near(180, day5(), "cache drops a day when usage is added");
+        st.SetDayTotal("a.exe", "2026-11-05", 90);
+        Near(90, day5(), "cache drops a day when its total is edited");
+        st.DeleteUsage("a.exe", "2026-11-05");
+        Near(0, day5(), "cache drops a day when usage is deleted");
+        st.AddUsage("2026-11-05", 9, "a.exe", "", 40);
+        Near(40, day5(), "and fills again");
+        st.ClearUsage();
+        Near(0, day5(), "cache is cleared with the data");
+
+        Run(TestSlowDiskDoesNotStallTicks);
+    }
+
+    // A save stuck on the disk (antivirus, a waking drive) must not hold up ticking: the tracker drops gaps over
+    // 5 s as sleep, so a stall would lose tracked time. Simulate the stall by holding the store's save lock.
+    static void TestSlowDiskDoesNotStallTicks()
+    {
+        string dir = NewDir();
+        var st = new UsageStore(dir);
+        var tr = MakeTracker(st);
+        object saveLock = typeof(UsageStore).GetField("_saveLock",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(st);
+        DateTime when = new DateTime(2026, 11, 3, 10, 0, 0);
+        System.Threading.Monitor.Enter(saveLock);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            for (int i = 0; i <= 20; i++)
+            {
+                tr.Tick(i, when.AddSeconds(i), new Sample("code.exe", null, "a.cs", 0));
+                if (i % 10 == 0) tr.FlushInBackground();
+            }
+            Check(sw.ElapsedMilliseconds < 1000, "ticks and flushes return at once while the disk is stuck (" + sw.ElapsedMilliseconds + " ms)");
+            System.Threading.Thread.Sleep(50);
+            Check(tr.Saving, "the stuck save is still pending");
+        }
+        finally { System.Threading.Monitor.Exit(saveLock); }
+        for (int i = 0; i < 200 && tr.Saving; i++) System.Threading.Thread.Sleep(10);
+        Check(!tr.Saving, "the background save finishes once the disk frees up");
+        tr.FlushInBackground();
+        for (int i = 0; i < 200 && tr.Saving; i++) System.Threading.Thread.Sleep(10);
+        double got = 0; foreach (UsageRow r in new UsageStore(dir).Rows("2026-11-03", "2026-11-03")) got += r.Seconds;
+        Near(20, got, "every second reaches the disk, including those committed during the stall");
+    }
+
+    static void TestOtherScreens()
+    {
+        // what the other screens show is credited like the app in front: per interval, only while you are there
+        var st = new UsageStore(NewDir());
+        Tracker tr = MakeTracker(st);
+        st.SetIgnored("secret.exe", true);
+        tr.Reload();
+        DateTime t0 = new DateTime(2026, 12, 2, 10, 0, 0);
+        string[] others = { "discord.exe", "secret.exe", "discord.exe", "spotify.exe" };
+        for (int i = 0; i <= 10; i++) tr.Tick(i, t0.AddSeconds(i), new Sample("code.exe", null, "", 0, others));
+        tr.Tick(11, t0.AddSeconds(11), new Sample("code.exe", null, "", 0));          // one screen again
+        tr.Tick(12, t0.AddSeconds(12), new Sample("code.exe", null, "", 9999, others)); // away: idle
+        tr.Tick(13, t0.AddSeconds(13), new Sample("code.exe", null, "", 9999, others));
+        tr.Commit();
+        Service svc = Svc(st, t0.Date);
+        List<NameTime> list = svc.GetOtherScreens("2026-12-02", "2026-12-02");
+        Eq(2, list.Count, "discord and spotify (ignored apps left out, repeats counted once)");
+        Near(11, list.Find(n => n.Detail == "discord.exe").Seconds, "10 intervals plus the one ending on the one-screen sample");
+        Near(12, Secs(st, "2026-12-02", "2026-12-02"), "the app in front keeps its own 12 seconds: totals unchanged");
+        Eq(0, svc.GetOtherScreens("2026-12-01", "2026-12-01").Count, "other days empty");
+        svc.DeleteUsage("discord.exe", null);
+        Eq(1, svc.GetOtherScreens(null, null).Count, "deleting an app deletes its other-screen time too");
+    }
+}
