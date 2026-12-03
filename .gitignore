@@ -11,3 +11,5 @@ dist/
 # Logs and scratch files
 *.log
 *.tmp
+
+source/tools/out/

@@ -1,0 +1,49 @@
+@echo off
+rem Developer tools (never shipped). Run from the source folder:
+rem   tools.bat shots [themes] [scales] [names]  PNGs of the main window, menus, glance, card, badge grid and every dialog
+rem                                              defaults: light,dark  90,200  all   e.g. tools.bat shots dark 200 progress,grid
+rem   tools.bat sim [years] [seeds] [families]   badge pacing: 5 simulated years per persona, a summary of what's off pace
+rem                                              e.g. tools.bat sim 5 2 ctrl,alt   (prints those families' tiers and days)
+rem   tools.bat glyphs [used ^| E700-E7FF ^| E715,E736]  a sheet of badge icons (default: every icon the badges use)
+rem   tools.bat counts                           badge, family, secret, one-off, input and setup counts, per section
+rem Output goes to tools\out\<tool>\ (ignored by git). Fake data in temp folders only: never your real data.
+setlocal
+cd /d "%~dp0.."
+set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
+if not exist "%CSC%" set CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe
+set BIN=tools\out\bin
+if not exist %BIN% mkdir %BIN%
+set WF=/r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll
+set TOOL=%1
+if "%TOOL%"=="" goto :usage
+rem the rest of the line as typed (cmd would split "ctrl,alt" at the comma)
+set "ARGS=%*"
+call set "ARGS=%%ARGS:*%TOOL%=%%"
+
+if /i "%TOOL%"=="shots"  goto :app
+if /i "%TOOL%"=="glyphs" goto :app
+if /i "%TOOL%"=="sim"    goto :core
+if /i "%TOOL%"=="counts" goto :core
+goto :usage
+
+:app
+"%CSC%" /nologo /target:library /out:%BIN%\app.dll %WF% src\*.cs || goto :fail
+"%CSC%" /nologo /out:%BIN%\%TOOL%.exe /r:%BIN%\app.dll %WF% tools\%TOOL%.cs || goto :fail
+goto :go
+
+:core
+"%CSC%" /nologo /target:library /out:%BIN%\core.dll src\Model.cs src\Store.cs src\Tracker.cs src\Service.cs src\Extract.cs src\Core*.cs || goto :fail
+"%CSC%" /nologo /out:%BIN%\%TOOL%.exe /r:%BIN%\core.dll /r:System.Core.dll tools\%TOOL%.cs || goto :fail
+
+:go
+if not exist tools\out\%TOOL% mkdir tools\out\%TOOL%
+%BIN%\%TOOL%.exe tools\out\%TOOL% %ARGS% || goto :fail
+exit /b 0
+
+:usage
+echo Usage: tools.bat shots^|sim^|glyphs^|counts [args]   (see the top of tools\tools.bat)
+exit /b 1
+
+:fail
+echo Tool failed.
+exit /b 1

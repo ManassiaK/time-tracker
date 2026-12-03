@@ -12,6 +12,11 @@ set WF=/r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.
 "%CSC%" /nologo /warnaserror+ /out:build\tests.exe /r:build\core.dll tests\Tests.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /target:library /out:build\app.dll %WF% src\*.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /out:build\uitests.exe /r:build\app.dll %WF% tests\UiTests.cs || goto :fail
+rem the dev tools (tools\tools.bat) must keep compiling as the app changes
+"%CSC%" /nologo /warnaserror+ /out:build\shots.exe /r:build\app.dll %WF% tools\shots.cs || goto :fail
+"%CSC%" /nologo /warnaserror+ /out:build\glyphs.exe /r:build\app.dll %WF% tools\glyphs.cs || goto :fail
+"%CSC%" /nologo /warnaserror+ /out:build\sim.exe /r:build\core.dll /r:System.Core.dll tools\sim.cs || goto :fail
+"%CSC%" /nologo /warnaserror+ /out:build\counts.exe /r:build\core.dll tools\counts.cs || goto :fail
 
 build\tests.exe || goto :fail
 build\uitests.exe || goto :fail

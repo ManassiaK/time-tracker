@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Windows.Forms;
+using TimeTracker;
+
+/// <summary>Screenshots of the app on fake data, for checking a UI change in each theme and size without opening it.
+/// Usage: shots.exe outDir [light,dark] [90,200] [name,name...]   Each theme and size runs in its own process.
+/// Names match by prefix: "dlg" = every dialog, "grid" = the badge grid views, "main" = the main window ones.</summary>
+static class Shots
+{
+    static string _out;
+    static string[] _only;
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        if (args.Length >= 4 && args[1] == "--one") return One(args[0], args[2], int.Parse(args[3]), args.Length > 4 ? args[4] : "");
+        string outDir = args[0];
+        string[] themes = (args.Length > 1 ? args[1] : "light,dark").Split(',');
+        string[] scales = (args.Length > 2 ? args[2] : "90,200").Split(',');
+        string only = args.Length > 3 ? args[3] : "";
+        string self = Process.GetCurrentProcess().MainModule.FileName;
+        int failed = 0;
+        foreach (string t in themes)
+            foreach (string s in scales)
+            {
+                var psi = new ProcessStartInfo(self, "\"" + outDir + "\" --one " + t + " " + s + (only != "" ? " " + only : "")) { UseShellExecute = false };
+                using (Process p = Process.Start(psi)) { p.WaitForExit(); if (p.ExitCode != 0) failed++; }
+            }
+        return failed;
+    }
+
+    static bool Want(string name)
+    {
+        if (_only == null || _only.Length == 0) return true;
+        foreach (string o in _only) if (name.StartsWith(o, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    static int One(string outRoot, string theme, int scale, string only)
+    {
+        _only = only.Length > 0 ? only.Split(',') : null;
+        _out = Path.Combine(outRoot, theme + "-" + scale);
+        Directory.CreateDirectory(_out);
+        Theme.MakeDpiAware();
+        Application.EnableVisualStyles();
+        string data = Path.Combine(Path.GetTempPath(), "tt-shots-" + Guid.NewGuid().ToString("N"));
+        int saved = 0;
+        try
+        {
+            DateTime today = DateTime.Today;
+            var store = new UsageStore(data);
+            FakeData(store, today);
+            var tracker = new Tracker(store, () => null, null, 1.0);
+            var svc = new Service(store, tracker, () => today);
+            Theme.Init(theme == "dark", scale);
+            string d = Fmt.Iso(today);
+            using (var f = new MainForm(svc, tracker))
+            {
+                f.ShowInTaskbar = false; f.Location = new Point(-30000, -30000); f.Show(); Application.DoEvents();
+                f.RefreshAll(true, false); Application.DoEvents();
+                saved += Save("main", f);
+                if (Want("main-header")) { saved++; using (Bitmap b = Grab(f)) using (Bitmap c = b.Clone(new Rectangle(0, 0, b.Width, Math.Max(1, b.Height / 6)), b.PixelFormat)) Write("main-header", c); }
+                if (Want("main-folded")) { f.SetChartFolded(true); Application.DoEvents(); saved += Save("main-folded", f); f.SetChartFolded(false); Application.DoEvents(); }
+                if (Want("main-hour"))
+                {
+                    int i15 = svc.GetSummary(d, d, false).Buckets.FindIndex(b => b.Key == "15");
+                    f.ClickBar(i15); Application.DoEvents(); saved += Save("main-hour", f); f.ClearFilters(); Application.DoEvents();
+                }
+                if (Want("main-games"))
+                {
+                    int games = f.Hero.Parts.FindIndex(p => p.Name == "Games");
+                    f.ClickCategory(games); Application.DoEvents(); saved += Save("main-games", f); f.ClearFilters(); Application.DoEvents();
+                }
+                if (Want("main-expanded"))
+                {
+                    f.ToggleExpand("chrome.exe"); Application.DoEvents(); f.ListControl.EnsureVisible(f.ListControl.Items.Count - 1); Application.DoEvents();
+                    saved += Save("main-expanded", f); f.ToggleExpand("chrome.exe"); Application.DoEvents();
+                }
+                if (Want("menu"))
+                {
+                    f.InsightsMenu.Show(new Point(-30000, -30000)); Application.DoEvents(); saved += Save("menu-insights", f.InsightsMenu); f.InsightsMenu.Close();
+                    f.ToolsMenu.Show(new Point(-30000, -30000)); Application.DoEvents(); saved += Save("menu-tools", f.ToolsMenu); f.ToolsMenu.Close();
+                }
+                if (Want("glance")) using (var gl = new GlanceForm(svc, tracker, f, null)) { gl.Location = new Point(-30000, -30000); gl.Show(); Application.DoEvents(); saved += Save("glance", gl); gl.Close(); }
+                if (Want("card") || Want("progress"))
+                    using (var pd = new ProgressDialog(f))
+                    {
+                        pd.Location = new Point(-30000, -30000); pd.Show(f); Application.DoEvents(); pd.Fill(); Application.DoEvents();
+                        saved += Save("progress", pd);
+                        if (Want("card")) { saved++; using (Bitmap cb = pd.CardPanel.Render()) Write("card", cb); }
+                        pd.Close();
+                    }
+                if (Want("grid"))
+                    using (var gf = new Form { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, ShowInTaskbar = false,
+                                               Location = new Point(-30000, -30000), Size = new Size(Theme.Px(640), Theme.Px(900)) })
+                    {
+                        var g = new BadgeGrid { Dock = DockStyle.Fill };
+                        gf.Controls.Add(g); gf.Show(); g.SetBadges(svc.GetGame().Badges); Application.DoEvents();
+                        saved += Save("grid-top", gf);
+                        g.ScrollOffset = g.SectionTop("Secret"); Application.DoEvents(); saved += Save("grid-secret", gf);
+                        g.ScrollOffset = int.MaxValue; Application.DoEvents(); saved += Save("grid-bottom", gf);
+                    }
+                if (Want("confetti"))
+                    using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, f.ClientSize.Width, f.ClientSize.Height), 3)) { cf.Show(); for (int k = 0; k < 30; k++) cf.Step(); Application.DoEvents(); saved += Save("confetti", cf); cf.Close(); }
+                if (Want("main-categories"))
+                {
+                    f.SetGrouping(true); Application.DoEvents(); saved += Save("main-categories", f);
+                    using (ContextMenuStrip m = f.BuildCategoryMenu("cat:Work"))
+                    {
+                        m.Show(new Point(-30000, -30000)); Application.DoEvents(); saved += Save("menu-category", m);
+                        m.Close();
+                    }
+                    f.SetGrouping(false); Application.DoEvents();
+                }
+                Recap recap = svc.GetRecap(today.AddDays(-7));
+                var dialogs = new List<KeyValuePair<string, Func<Form>>>
+                {
+                    new KeyValuePair<string, Func<Form>>("dlg-calendar", () => new CalendarDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-app", () => new AppDialog(f, "code.exe")),
+                    new KeyValuePair<string, Func<Form>>("dlg-settings", () => new SettingsDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-limits", () => new LimitsDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-records", () => new RecordsDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-recap", () => new RecapDialog(f, recap)),
+                    new KeyValuePair<string, Func<Form>>("dlg-backups", () => new BackupsDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-focus", () => new FocusDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-games", () => new GamesDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-sites", () => new SitesDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-input", () => new InputDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-search", () => new SearchDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-rules", () => new RulesDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-reports", () => new ReportDialog(f)),
+                    new KeyValuePair<string, Func<Form>>("dlg-rewards", () => new RewardsDialog(f)),
+                };
+                foreach (var kv in dialogs)
+                {
+                    if (!Want(kv.Key)) continue;
+                    using (Form dlg = kv.Value())
+                    {
+                        dlg.ShowInTaskbar = false; dlg.Location = new Point(-30000, -30000); dlg.Show(f); Application.DoEvents();
+                        saved += Save(kv.Key, dlg); dlg.Close();
+                    }
+                }
+                f.AllowClose = true;
+            }
+            Console.WriteLine(theme + " " + scale + "%: " + saved + " PNGs in " + _out);
+            return 0;
+        }
+        catch (Exception ex) { Console.WriteLine(theme + " " + scale + "%: failed: " + ex); return 1; }
+        finally { try { Directory.Delete(data, true); } catch { } }
+    }
+
+    static Bitmap Grab(Control c)
+    {
+        var b = new Bitmap(Math.Max(1, c.Width), Math.Max(1, c.Height));
+        c.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+        return b;
+    }
+
+    static int Save(string name, Control c)
+    {
+        if (!Want(name)) return 0;
+        using (Bitmap b = Grab(c)) Write(name, b);
+        return 1;
+    }
+
+    static void Write(string name, Bitmap b) { b.Save(Path.Combine(_out, name + ".png"), ImageFormat.Png); }
+
+    /// <summary>A few weeks of history (so the level, streak and badges show something) and a busy today.</summary>
+    static void FakeData(UsageStore store, DateTime today)
+    {
+        string d = Fmt.Iso(today);
+        store.AddUsage(d, 6, "code.exe", "", 1500);
+        store.AddUsage(d, 9, "code.exe", "", 3400); store.AddUsage(d, 10, "chrome.exe", "", 2400);
+        store.AddUsage(d, 13, "discord.exe", "", 1200); store.AddUsage(d, 15, "code.exe", "", 3000);
+        store.AddUsage(d, 15, "excel.exe", "", 600); store.AddUsage(d, 20, "eldenring.exe", "", 3600);
+        store.AddUsage(d, 1, "eldenring.exe", "", 2400);   // 1 AM: still "today" with a 4 AM day start
+        store.SetCategory("eldenring.exe", "Games");
+        string[] more = { "spotify.exe", "slack.exe", "outlook.exe", "notepad.exe", "explorer.exe", "steam.exe", "obs64.exe", "teams.exe", "word.exe", "photoshop.exe" };
+        for (int i = 0; i < more.Length; i++) store.AddUsage(d, 11 + i % 8, more[i], "", 1100 - i * 90);
+        var rnd = new Random(7);
+        for (int back = 2; back <= 45; back++)
+        {
+            if (back == 9 || back == 30 || back == 31) continue;   // missed days (a freeze covers one)
+            string hd = Fmt.Iso(today.AddDays(-back));
+            double work = 2.5 + rnd.NextDouble() * 3;
+            for (int h = 0; h < Math.Ceiling(work); h++) store.AddUsage(hd, 9 + h, "code.exe", "", Math.Min(3600, work * 3600 - h * 3600));
+            store.AddSegment(hd, "code.exe", 9 * 3600, 9 * 3600 + work * 3600);
+            store.AddUsage(hd, 15, "chrome.exe", "", 1800 + rnd.Next(1800));
+            if (back % 2 == 0) { store.AddUsage(hd, 20, "eldenring.exe", "", 3000 + rnd.Next(2400)); store.AddSegment(hd, "eldenring.exe", 20 * 3600, 21.2 * 3600); }
+            if (back % 5 == 0) store.AddUsage(hd, 1, "eldenring.exe", "", 2000);
+            store.AddStat(hd, "in.keys", 3000 + rnd.Next(4000));
+        }
+        store.AddFocus(new FocusRecord { Start = today.AddDays(-3).AddHours(10), Minutes = 25, Focused = 1500, Completed = true });
+        store.EditSettings(x => x.GameLevel = 1);
+        string y = Fmt.Iso(today.AddDays(-1));
+        store.AddUsage(y, 9, "code.exe", "", 3000); store.AddUsage(y, 10, "code.exe", "", 1000); store.AddUsage(y, 14, "discord.exe", "", 1800);
+        store.AddUsage(y, 19, "eldenring.exe", "", 2400); store.AddUsage(y, 11, "chrome.exe", "", 2600);
+        string[] sites = { "YouTube", "GitHub", "Stack Overflow", "Reddit", "Gmail", "Google Docs", "Wikipedia", "Amazon", "Twitch", "News", "Maps" };
+        for (int i = 0; i < sites.Length; i++) store.AddStat(d, "site" + UsageStore.Sep + "chrome.exe" + UsageStore.Sep + sites[i], 900 - i * 75);
+        store.AddStat(d, "doc" + UsageStore.Sep + "code.exe" + UsageStore.Sep + "Program.cs", 4000);
+        store.AddStat(d, "doc" + UsageStore.Sep + "code.exe" + UsageStore.Sep + "MainForm.cs", 2500);
+        store.AddSegment(d, "code.exe", 6 * 3600 + 600, 6 * 3600 + 2100);
+        store.AddSegment(d, "code.exe", 9 * 3600, 10 * 3600); store.AddSegment(d, "chrome.exe", 10 * 3600, 10.7 * 3600);
+        store.AddSegment(d, "discord.exe", 13 * 3600, 13.3 * 3600); store.AddSegment(d, "code.exe", 15 * 3600, 15.9 * 3600);
+        store.AddSegment(d, "eldenring.exe", 20 * 3600, 21 * 3600); store.AddSegment(d, "eldenring.exe", 25 * 3600, 25.66 * 3600);
+    }
+}
