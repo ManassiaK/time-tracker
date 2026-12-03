@@ -428,7 +428,8 @@ static partial class T
         Near(sections.Count, B("grandslam|1").Progress, "Grand Slam counts the sections with a badge");
         int lastLook = 1;
         foreach (Reward r in Game.Rewards) if (r.Kind == "color" || r.Kind == "frame") lastLook = Math.Max(lastLook, r.Level);
-        Eq(lastLook, (int)B("wardrobe|1").Target, "Wardrobe waits for the last colour or frame");
+        Eq(lastLook, (int)B("couturier|1").Target, "Couturier waits for the last colour or frame");
+        Eq(100, (int)B("wardrobe|1").Target, "Wardrobe stays at level 100, so nobody loses it");
 
         // ---- setup badges, from settings and little flags
         Check(!B("timelord|1").Earned && !B("cheese|1").Earned && !B("offrecord|1").Earned, "no setup badges yet");
@@ -499,19 +500,20 @@ static partial class T
             Eq(1, defaults, "one default " + kind);
         }
         Eq(0, Game.RewardsOf("perk").FindAll(r => r.IsDefault).Count, "no perk at level 1");
-        Eq(26, Game.Rewards.Length - Game.LookKinds.Length, "26 rewards beyond the defaults");
+        Eq(33, Game.Rewards.Length - Game.LookKinds.Length, "33 rewards beyond the defaults");
 
         // lookups
         Eq(5, Game.NextReward(1).Level, "the first reward comes at level 5");
         Eq(5, Game.NextReward(4).Level, "level 4: next at 5");
         Eq(10, Game.NextReward(5).Level, "level 5: next at 10");
-        Check(Game.NextReward(100) == null, "nothing after level 100");
+        Eq(110, Game.NextReward(100).Level, "past 100 they go on: next at 110");
+        Check(Game.NextReward(170) == null, "nothing after level 170");
         var b = Game.RewardsBetween(4, 10);
         Check(b.Count == 3 && b[0].Key == "teal" && b[1].Key == "bronze" && b[2].Key == "violet", "levels 5 to 10 unlock Lagoon, Bronze and Amethyst");
         Eq(0, Game.RewardsBetween(10, 11).Count, "nothing at level 11");
         Eq(3, Game.RewardsAt(25).Count, "three rewards at level 25");
         Eq(5, Game.RewardLevels()[0], "reward levels start at 5");
-        Eq(100, Game.RewardLevels()[Game.RewardLevels().Count - 1], "and end at 100");
+        Eq(170, Game.RewardLevels()[Game.RewardLevels().Count - 1], "and end at 170 (about 2 years for a regular user)");
         Eq("default", Game.Equipped("color", "gold", 10), "a locked colour falls back to the default");
         Eq("teal", Game.Equipped("color", "teal", 10), "an unlocked colour is used");
         Eq("default", Game.Equipped("color", "nope", 99), "an unknown colour falls back");

@@ -59,12 +59,21 @@ namespace TimeTracker
             new Reward("title", "luminary", 80, "Luminary title", "Call yourself a Luminary"),
             new Reward("title", "timelord", 90, "Time Lord title", "Call yourself a Time Lord"),
             new Reward("color", "prism", 100, "Prism colour", "A rainbow gradient"),
+            // past 100: a Regular user (~8 h a day) gets here at ~9 months; these last until ~2 years (tools.bat sim prints the levels)
+            new Reward("title", "archivist", 110, "Archivist title", "Call yourself an Archivist"),
+            new Reward("color", "sapphire", 120, "Sapphire colour", "A deep indigo level pill, XP bar and card"),
+            new Reward("frame", "master", 130, "Master frame", "An emerald border with corner gems"),
+            new Reward("confetti", "snow", 140, "Snowfall", "Soft flakes drifting down"),
+            new Reward("title", "chronarch", 150, "Chronarch title", "Call yourself a Chronarch"),
+            new Reward("color", "nebula", 160, "Nebula colour", "An indigo-to-magenta gradient"),
+            new Reward("frame", "legend", 170, "Legend frame", "A crimson border with a gold inner ring and gems"),
         };
 
         static readonly Dictionary<string, string> TitleWords = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             { "timekeeper", "Timekeeper" }, { "taskmaster", "Taskmaster" }, { "focusmonk", "Focus Monk" }, { "chronomancer", "Chronomancer" },
-            { "grandmaster", "Grandmaster" }, { "luminary", "Luminary" }, { "timelord", "Time Lord" }
+            { "grandmaster", "Grandmaster" }, { "luminary", "Luminary" }, { "timelord", "Time Lord" },
+            { "archivist", "Archivist" }, { "chronarch", "Chronarch" }
         };
 
         public const int FreezeBase = 2;              // freeze slots before the perks

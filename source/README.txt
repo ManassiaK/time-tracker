@@ -109,7 +109,7 @@ LEVELS, QUESTS, STREAKS AND BADGES
                     level 25, 4 from level 60): it is used
                     by itself on a missed day so the streak survives. Evenings, the tray pop-up reminds
                     you if no quest is done yet.
-  Badges            822 badges in 269 families, grouped in sections: Time, Rhythm, Calendar, Balance,
+  Badges            824 badges in 270 families, grouped in sections: Time, Rhythm, Calendar, Balance,
                     Apps & web, Games, Keyboard & mouse, Focus, Progress, Special days, Secret and Setup.
                     Most have tiers: bronze, silver, gold, platinum, diamond, master (emerald) and legend
                     (crimson, with a gold ring), worth 25 / 50 / 100 / 250 / 500 / 750 / 1,000 XP. The top
@@ -129,9 +129,10 @@ LEVELS, QUESTS, STREAKS AND BADGES
                     pops the window up by itself). Settings to turn off.
   Level rewards     Levels unlock looks and small perks; Progress shows the next few ("Rewards") and the
                     level-up notification names what you got. Progress > Customize... picks a colour for
-                    the level pill, XP bars and card (Lagoon at 5 up to a Prism gradient at 100), a confetti
-                    style (stars, your colour, fireworks, gold shower), a card frame (bronze to diamond, at
-                    the rank changes) and a title word ("Rising Timekeeper"). Perks: more streak freezes
+                    the level pill, XP bars and card (Lagoon at 5 up to a Nebula gradient at 160), a confetti
+                    style (stars, your colour, fireworks, gold shower, snowfall), a card frame (bronze up to
+                    legend at 170) and a title word ("Rising Timekeeper"). Rewards keep coming for about two
+                    years of regular use. Perks: more streak freezes
                     (above) and, from level 30, an optional bonus quest (+25 XP) that keeps a streak going
                     but is never needed for the +50. Perks follow your level at the start of the day, and
                     like everything else they count over your whole history.

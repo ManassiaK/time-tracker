@@ -51,7 +51,7 @@ gives the steps for a new badge, and `release` for shipping a build.
   field filled in `Service.Facts`.
 
 ## Badges
-- Badges live in `CoreBadges.cs` (269 families, 822 badges, 42 secret, 12 `Sections`). `TestDocs` fails until that line and
+- Badges live in `CoreBadges.cs` (270 families, 824 badges, 42 secret, 12 `Sections`). `TestDocs` fails until that line and
   the README match the code (`tools.bat counts` prints the numbers). Adding one: see the `add-badge` skill.
 - Ids are `family|index` (1-based). Tiers 1-7 = bronze, silver, gold, platinum, diamond, master (emerald), legend
   (crimson, gold inner ring; `Game.TopTier`); `Special` families are one-offs at `Game.SpecialTier` = 8 (pink). Rank tiers
@@ -65,6 +65,11 @@ gives the steps for a new badge, and `release` for shipping a build.
     Exceptions: Deep Diver (90 min is the longest focus option), Round the Clock and Twelve Months (capped at 24 hours /
     12 months: no new top), Better Than Yesterday and Upward Trend (whole numbers with no gap: one new top).
   - Keyboard tiers follow measured rates (Enter ~0.7% of keys, Tab ~0.15%, Shift ~2%, Space ~16%); System time is only minutes a day.
+  - 2026-12-03 (later): Badge Hunter got a 7th tier, 500 badges (Regular ~680 days, Heavy ~395). Run the sim with 4+ seeds
+    before acting on "fast"/"slow": with 2, Personal Best looked fast but takes ~3.8 years. Left alone on purpose:
+    Sysadmin (the sim's persona uses File Explorer between apps, far more than a real user), XP Olympian (set by the
+    badge flood of the first weeks, not by pace), early tiers below a top that is on pace (raising a number could take back
+    a badge already earned), and app-specific families (Spreadsheet Sage, Wordsmith: they depend on one app's use).
 - `Secret` cards show "???" until earned. `Input` families are hidden when key counting is off and no keys were ever counted.
   `Env` families (your setup: renames, categories, rules, limits, from `GameEnv`) are checked on today only and have no date.
 - In `Track`, anything that can still change before the day ends (a clean finish, limits, the time of day) waits for `!today`.
@@ -106,6 +111,11 @@ gives the steps for a new badge, and `release` for shipping a build.
   `BarXp`/`XpPen` (set in `MainForm.RenderGame`). Quest bars and `MilestoneBar` stay on `Theme.Accent`. No orange or green colours.
 - A new look needs: a row in `Game.Rewards` plus its drawing (`GamePaint.Palette`, `ConfettiForm.Styles`, `GamePaint.FrameTier`,
   or `Game.TitleWords`); a UI test checks every key has one. Update the reward count in `TestRewards` and the README.
+- Pacing: rewards run to level 170, about 2 years for a Regular user (`tools.bat sim` prints the level at the end of each year:
+  Regular 119 / 167 / 203, Heavy 141 / 198, Light 76 / 107). Never steepen the level curve instead: it would lower levels
+  people already have. Frames follow the medal tiers (master emerald, legend crimson with a gold inner ring).
+  Wardrobe stays at level 100 so nobody loses it; Couturier (`CouturierLevel`) waits for the last colour or frame, and a
+  test checks it against `Rewards`: move it when a new look goes past 170.
 - Perks follow `GameRun.DayLevel` (the level at the start of the day): `Game.FreezeMaxFor` (2 / 3 at 25 / 4 at 60) and the
   bonus quest from level 30 (`QuestsFor(..., bonus)`, appended last, `Quest.Bonus`, 25 XP). The bonus counts for the streak
   (`TodayCounts`) but never for "all three" or Clean Sweep; `QuestsDoneToday`/`MainQuestCount` count main quests; Glance hides it.

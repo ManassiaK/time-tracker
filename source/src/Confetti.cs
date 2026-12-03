@@ -22,7 +22,7 @@ namespace TimeTracker
         double _last;
         public const double Seconds = 2.4;
         /// <summary>The styles (Reward keys of kind "confetti", CoreRewards.cs).</summary>
-        public static readonly string[] Styles = { "classic", "stars", "yours", "fireworks", "goldshower" };
+        public static readonly string[] Styles = { "classic", "stars", "yours", "fireworks", "goldshower", "snow" };
 
         /// <summary>How long the card naming what you earned stays up (the pieces are gone after Seconds).</summary>
         public const double NewsSeconds = 6;
@@ -109,6 +109,8 @@ namespace TimeTracker
                 colors = new[] { Color.FromArgb(255, 214, 64), Color.FromArgb(255, 236, 150), Color.FromArgb(250, 250, 250), Color.FromArgb(120, 200, 255), Color.FromArgb(242, 166, 0) };
             else if (_style == "goldshower")
                 colors = new[] { Color.FromArgb(226, 166, 18), Color.FromArgb(255, 214, 64), Color.FromArgb(255, 240, 180), Color.FromArgb(196, 130, 20), Color.FromArgb(250, 250, 250) };
+            else if (_style == "snow")
+                colors = new[] { Color.FromArgb(110, 170, 235), Color.FromArgb(140, 190, 245), Color.FromArgb(80, 140, 215), Color.FromArgb(170, 205, 245), Color.FromArgb(125, 155, 200) };   // ice blues: seen on light and dark
             else if (_style == "yours")
             {
                 Color t = tint ?? Theme.Accent;
@@ -116,7 +118,7 @@ namespace TimeTracker
             }
             for (int i = 0; i < colors.Length; i++) if (colors[i].ToArgb() == Key.ToArgb()) colors[i] = Color.FromArgb(254, 0, 254);   // never the see-through colour
             float s = Theme.S;
-            int n = _style == "stars" ? 110 : _style == "fireworks" ? 135 : _style == "goldshower" ? 140 : 150;
+            int n = _style == "stars" ? 110 : _style == "fireworks" ? 135 : _style == "goldshower" ? 140 : _style == "snow" ? 130 : 150;
             for (int i = 0; i < n; i++)
             {
                 var p = new Piece
@@ -141,6 +143,15 @@ namespace TimeTracker
                     p.X = (float)(rnd.NextDouble() * area.Width); p.Y = -(float)(rnd.NextDouble() * area.Height * 0.6) - 10 * s;
                     ang = 90 + (rnd.NextDouble() - 0.5) * 30; speed = (180 + rnd.NextDouble() * 220) * s;
                     p.Gravity = 0.25f;
+                }
+                else if (_style == "snow")
+                {
+                    // small flakes drifting down from the top, slower than the gold and a little sideways
+                    p.X = (float)(rnd.NextDouble() * area.Width); p.Y = -(float)(rnd.NextDouble() * area.Height * 0.7) - 10 * s;
+                    ang = 90 + (rnd.NextDouble() - 0.5) * 50; speed = (90 + rnd.NextDouble() * 120) * s;
+                    p.Gravity = 0.08f;
+                    p.W = p.H = (3 + (float)rnd.NextDouble() * 4) * s;
+                    p.Spin *= 0.3f;
                 }
                 else
                 {

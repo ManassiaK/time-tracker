@@ -139,7 +139,7 @@ Phase 2, so the file map is written once.
 Done before it: picture comparison in `test.bat` (`tools\look.cs`) and two checks for the `_root` rule. Order: 6, then 3,
 then 8. Smallest and most contained first; 3 is the biggest. Each step gets its own commit, with tests and pictures passing.
 
-### Step 6: the game's full replay on a worker thread
+### Step 6: the game's full replay on a worker thread (done)
 - Today a change that reaches every day (a category, a rule, a setting in the cache key) replays all history on the UI
   thread: ~190 ms at 3 years, ~530 ms at 10, and the window stops for that long.
 - Change: `Service.ReplayInBackground` (off by default, so tests and tools stay synchronous; `Program` turns it on).
@@ -153,7 +153,7 @@ then 8. Smallest and most contained first; 3 is the biggest. Each step gets its 
   picked up. `GetGame` returns in a few ms while a replay runs.
   Stress: time a category change at 10 years.
 
-### Step 3: Trends (Insights > Trends)
+### Step 3: Trends (Insights > Trends) (done)
 - Core, `CoreTrends.cs`: `Service.GetTrends(months)` gives, per month, the **average per day** (fair to the current
   partial month and to the first month of history), for categories and apps.
   - For each series: values per month, the last 3 months vs the 3 before, and this month vs the same month last year.
@@ -171,7 +171,7 @@ then 8. Smallest and most contained first; 3 is the biggest. Each step gets its 
 - `shots`' fake data gets about 14 months of history, so the dialog has something to show. That changes some reference
   pictures (All time, calendar, records): review them, then accept.
 
-### Step 8: game balance, checked with `tools.bat sim` before anything ships
+### Step 8: game balance, checked with `tools.bat sim` before anything ships (done)
 The sim (Regular ~8 h/day, Heavy, Light, 5 years) found two things:
 - **The level rewards run out after about 9 months.** The last reward is at level 100, and a Regular user reaches it at
   ~0.75 years (level ~115 after 1 year, 258 after 5). Lowering levels would take back what people have, so instead the
@@ -189,3 +189,11 @@ The sim (Regular ~8 h/day, Heavy, Light, 5 years) found two things:
     someone uses that one app, which the personas only guess.
 - Checks: the sim before and after, the counts in README and `docs/GAME.md` (`TestDocs`), a drawing for every new reward
   key (UI test), and the pictures of Progress and Rewards.
+- **Done (2026-12-03).** What was measured and changed:
+  - Rewards go on past 100: Archivist title 110, Sapphire colour 120, Master frame 130, Snowfall confetti 140, Chronarch
+    title 150, Nebula colour 160, Legend frame 170. Level 170 is about 2 years for a Regular user (sim levels at the end of
+    each year: Regular 119 / 167 / 203, Heavy 141 / 198, Light 76 / 107), not level 250 as guessed above.
+  - Only Badge Hunter gets a 7th tier (500 badges: Regular ~680 days, Heavy ~395). With 4 seeds instead of 2, Personal
+    Best was not fast at all (its top takes ~3.8 years). XP Olympian is set by the badge flood of the first weeks, not by
+    pace, and Sysadmin by the sim persona's File Explorer time. All three were left alone.
+  - Wardrobe stays at level 100, so nobody loses it, with a new one-off, Couturier, at 170 for the last colour and frame.

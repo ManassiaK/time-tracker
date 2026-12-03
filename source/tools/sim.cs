@@ -218,6 +218,13 @@ static class Sim
 
     static Dictionary<string, List<int>> RunPersona(Persona p, int seed, DateTime start, int years, out GameState g)
     {
+        int[] levels;
+        return RunPersona(p, seed, start, years, out g, out levels);
+    }
+
+    /// <summary>levels: the level at the end of each year (to pace the level rewards).</summary>
+    static Dictionary<string, List<int>> RunPersona(Persona p, int seed, DateTime start, int years, out GameState g, out int[] levels)
+    {
         cur = p; rnd = new Random(seed);
         games.Clear(); favGames.Clear(); sitePool.Clear(); docs.Clear(); extraApps.Clear();
         siteCounter = docCounter = gameCounter = appCounter = 0;
@@ -232,6 +239,12 @@ static class Sim
         for (DateTime d = start; d < end; d = d.AddDays(1)) Day(d);
         var svc = new Service(st, new Tracker(st, () => null, q => null, 1.0), () => end);
         g = svc.GetGame();
+        levels = new int[years];
+        for (int y = 1; y <= years; y++)
+        {
+            DateTime at = start.AddYears(y).AddDays(-1);
+            levels[y - 1] = y == years ? g.Level : new Service(st, new Tracker(st, () => null, q => null, 1.0), () => at).GetGame().Level;
+        }
         var res = new Dictionary<string, List<int>>();
         foreach (Badge b in g.Badges)
         {
@@ -285,12 +298,18 @@ static class Sim
         {
             var all = new Dictionary<string, List<int>>();
             GameState last = null;
+            var levelRuns = new List<int[]>();
             for (int s = 0; s < seeds; s++)
             {
-                var r = RunPersona(p, 1000 + s * 7919, start, years, out last);
+                int[] lv;
+                var r = RunPersona(p, 1000 + s * 7919, start, years, out last, out lv);
+                levelRuns.Add(lv);
                 foreach (var kv in r) { List<int> l; if (!all.TryGetValue(kv.Key, out l)) all[kv.Key] = l = new List<int>(); l.AddRange(kv.Value); }
             }
-            Console.WriteLine(p.Name + ": level " + last.Level + " after " + years + " years (" + seeds + " runs)");
+            var byYear = new List<string>();
+            for (int y = 0; y < years; y++) byYear.Add(Median(levelRuns.Select(a => a[y]).ToList()).ToString());
+            Console.WriteLine(p.Name + ": level " + last.Level + " after " + years + " years (" + seeds + " runs); at the end of each year: " +
+                              string.Join(", ", byYear.ToArray()) + " (last level reward: " + Game.Rewards.Max(x => x.Level) + ")");
             byPersona[p.Name] = all;
             badges = last.Badges;
             foreach (Badge b in last.Badges)

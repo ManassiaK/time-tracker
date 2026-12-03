@@ -311,7 +311,7 @@ namespace TimeTracker
             F("Progress", "levelup", "Level Up", "trend", C(10, 25, 50, 75, 100, 150), t => "Reach level " + Num(t), r => LevelFor(r.Xp)),
             F("Progress", "xp", "XP Hoarder", "bank", C(10000, 100000, 200000, 300000, 750000), t => "Earn " + Num(t) + " XP in all", r => r.Xp),
             F("Progress", "olympian", "XP Olympian", "gauge", C(1000, 2500, 3500, 5000, 10000), t => "Earn " + Num(t) + " XP in one week", M("olympian")),
-            F("Progress", "hunter", "Badge Hunter", "ribbon", C(10, 25, 50, 75, 100, 400), t => "Earn " + Times(t, "badge"), r => r.Earned.Count),
+            F("Progress", "hunter", "Badge Hunter", "ribbon", C(10, 25, 50, 75, 100, 400, 500), t => "Earn " + Times(t, "badge"), r => r.Earned.Count),
             F("Progress", "pb", "Personal Best", "starfill", C(1, 5, 7, 10, 15), t => "Beat a personal record " + Times(t, "time"), M("pb")),
             F("Progress", "comebackkid", "Comeback Kid", "recycle", C(1, 3, 5, 10, 25), t => "A 3-day streak after losing 7+, " + Times(t, "time"), M("comebackkid")),
             One("Progress", "icecold", "Ice Cold", "thermo", "Hold 2 streak freezes at once", r => r.Get("freezes"), 2),
@@ -323,7 +323,8 @@ namespace TimeTracker
             AboutBadges(One("Progress", "grandslam", "Grand Slam", "starfill", "Earn a badge in every section", r => r.SectionsTouched, Sections.Length)),
             One("Progress", "xpfeast", "XP Feast", "pizza", "Earn 1,000 XP in one day", M("dayxp"), 1000),
             One("Progress", "igloo", "Igloo", "home", "Hold 4 streak freezes at once, the most there is", r => r.Get("freezes"), 4),
-            One("Progress", "wardrobe", "Wardrobe", "palette", "Unlock every colour and frame", r => LevelFor(r.Xp), WardrobeLevel),
+            One("Progress", "wardrobe", "Wardrobe", "palette", "Every colour and frame to level 100", r => LevelFor(r.Xp), WardrobeLevel),
+            One("Progress", "couturier", "Couturier", "brush", "Every colour and frame, Legend too", r => LevelFor(r.Xp), CouturierLevel),
 
             // ---------------------------------------------------------------- special days (only on that date)
             One("Special days", "newyear", "New Year", "sparkle", "Use your PC on New Year's Day", M("d.newyear")),
@@ -413,8 +414,11 @@ namespace TimeTracker
         /// <summary>Unix time 1,800,000,000, for Epoch Witness.</summary>
         internal static readonly DateTime EpochUtc = new DateTime(2027, 1, 15, 8, 0, 0, DateTimeKind.Utc);
 
-        /// <summary>The level that unlocks the last colour or frame (Wardrobe; a test checks it against Rewards).</summary>
+        /// <summary>Wardrobe's level: the last colour or frame before the rewards went past 100. It stays at 100 so that
+        /// nobody who earned it loses it.</summary>
         internal const int WardrobeLevel = 100;
+        /// <summary>The level that unlocks the last colour or frame (Couturier; a test checks it against Rewards).</summary>
+        internal const int CouturierLevel = 170;
 
         /// <summary>How many badges each section has (families that may be hidden don't count).</summary>
         internal static int[] SectionSize

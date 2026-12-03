@@ -24,6 +24,8 @@ namespace TimeTracker
             { "gold", new[] { new[] { "#8a6100" }, new[] { "#f2c230" } } },
             { "aurora", new[] { new[] { "#00796b", "#6a4ce2" }, new[] { "#4dd0c4", "#a593f2" } } },
             { "prism", new[] { new[] { "#c2185b", "#6a4ce2", "#0067c0" }, new[] { "#f48fb1", "#a593f2", "#4cc2ff" } } },
+            { "sapphire", new[] { new[] { "#3949ab" }, new[] { "#9fa8ff" } } },
+            { "nebula", new[] { new[] { "#3949ab", "#ad1457" }, new[] { "#9fa8ff", "#f48fb1" } } },
         };
 
         /// <summary>Whether a colour key has a palette entry ("default" draws with Theme.Accent).</summary>
@@ -101,7 +103,7 @@ namespace TimeTracker
             g.SmoothingMode = old;
         }
 
-        /// <summary>The tier colour behind a frame key (bronze 1 ... diamond 5), 0 for the plain frame.</summary>
+        /// <summary>The tier colour behind a frame key (bronze 1 ... diamond 5, master 6, legend 7), 0 for the plain frame.</summary>
         public static int FrameTier(string key)
         {
             switch (key)
@@ -111,6 +113,8 @@ namespace TimeTracker
                 case "gold": return 3;
                 case "platinum": return 4;
                 case "diamond": return 5;
+                case "master": return 6;
+                case "legend": return 7;
             }
             return 0;
         }
@@ -134,7 +138,7 @@ namespace TimeTracker
                 float inset = w + Theme.Px(3);
                 var inner = new RectangleF(box.X + inset, box.Y + inset, box.Width - inset * 2, box.Height - inset * 2);
                 using (GraphicsPath p = HeroPanel.Rounded(inner, Math.Max(1f, radius - inset)))
-                using (var pen = new Pen(Theme.Blend(c, Theme.Bg, 0.55), Math.Max(1f, Theme.S)))
+                using (var pen = new Pen(tier >= Game.TopTier ? TierColor(3) : Theme.Blend(c, Theme.Bg, 0.55), Math.Max(1f, Theme.S)))   // legend: a gold inner ring, like its medal
                     g.DrawPath(pen, p);
             }
             if (tier >= 5)
