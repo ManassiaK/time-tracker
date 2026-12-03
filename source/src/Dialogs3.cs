@@ -21,13 +21,13 @@ namespace TimeTracker
             foreach (var kv in new[] { new[] { "today", "Today" }, new[] { "7", "7 days" }, new[] { "30", "30 days" }, new[] { "all", "All time" } })
             {
                 string key = kv[0];
-                Button b = UI.MakeButton(kv[1], delegate { Mode = key; Paint(); var h = Changed; if (h != null) h(); }, key == Mode);
+                Button b = UI.MakeButton(kv[1], delegate { Mode = key; StyleButtons(); var h = Changed; if (h != null) h(); }, key == Mode);
                 _btns[key] = b;
                 Controls.Add(b);
             }
         }
 
-        void Paint() { foreach (var kv in _btns) UI.Style(kv.Value, kv.Key == Mode); }
+        void StyleButtons() { foreach (var kv in _btns) UI.Style(kv.Value, kv.Key == Mode); }
 
         public string Start
         {
@@ -283,7 +283,7 @@ namespace TimeTracker
     public sealed class KeyboardHeatmap : Control
     {
         sealed class Key { public string Label; public int Vk; public float X, Y, W; }
-        static readonly List<Key> Layout = BuildLayout();
+        static readonly List<Key> KeyLayout = BuildLayout();
         public Dictionary<int, double> Counts = new Dictionary<int, double>();
         public event Action<string> HoverChanged;
         int _hover = -1;
@@ -337,12 +337,12 @@ namespace TimeTracker
             g.Clear(BackColor);
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             double max = 0;
-            foreach (Key k in Layout) { double c; if (Counts.TryGetValue(k.Vk, out c)) max = Math.Max(max, c); }
+            foreach (Key k in KeyLayout) { double c; if (Counts.TryGetValue(k.Vk, out c)) max = Math.Max(max, c); }
             float u = Unit;
             using (var f = new Font(Theme.Base.FontFamily, Math.Max(6f, u * 0.24f), FontStyle.Regular, GraphicsUnit.Pixel))
-                for (int i = 0; i < Layout.Count; i++)
+                for (int i = 0; i < KeyLayout.Count; i++)
                 {
-                    Key k = Layout[i];
+                    Key k = KeyLayout[i];
                     double c; Counts.TryGetValue(k.Vk, out c);
                     double t = max > 0 ? Math.Sqrt(c / max) : 0;
                     Color fill = c > 0 ? Ui3.Heat(t) : Theme.Hover;
@@ -371,7 +371,7 @@ namespace TimeTracker
         {
             base.OnMouseMove(e);
             int found = -1;
-            for (int i = 0; i < Layout.Count; i++) if (RectOf(Layout[i]).Contains(e.Location)) { found = i; break; }
+            for (int i = 0; i < KeyLayout.Count; i++) if (RectOf(KeyLayout[i]).Contains(e.Location)) { found = i; break; }
             if (found == _hover) return;
             _hover = found;
             Invalidate();
@@ -379,7 +379,7 @@ namespace TimeTracker
             if (h != null)
             {
                 if (found < 0) h(null);
-                else { double c; Counts.TryGetValue(Layout[found].Vk, out c); h(Layout[found].Label + ": " + Ui3.Count(c) + (c == 1 ? " press" : " presses")); }
+                else { double c; Counts.TryGetValue(KeyLayout[found].Vk, out c); h(KeyLayout[found].Label + ": " + Ui3.Count(c) + (c == 1 ? " press" : " presses")); }
             }
         }
 

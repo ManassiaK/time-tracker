@@ -31,8 +31,8 @@ A native Windows time tracker: .NET Framework 4.x WinForms in a single exe with 
 - `test.bat` builds `build\core.dll` + `tests.exe` and `app.dll` + `uitests.exe`, runs both, and exits 0 only if both pass
   (currently `ALL 764 CHECKS PASSED` and `ALL 924 UI CHECKS PASSED`; on a screen too small for a test window, such checks print `SKIP:` and count as skipped, not failed: use `Skip(what, why)` for that, never to hide a real failure). `build.bat` doesn't run the tests. Delete `build\` afterwards.
 - From a tool shell, call it by full path from **PowerShell**: `& "<path>\source\test.bat"` (`cmd //c` from Git Bash fails).
-  Expected warnings: CS0108 in `Dialogs3.cs` only. A new CS0108 usually means a method named like a `Control` member
-  (`Paint`, `Layout`, `Select`...): rename it (e.g. `PaintRows`) instead of using `new`.
+  There are no warnings: `test.bat` builds with `/warnaserror+`, so any warning fails it. A CS0108 usually means a member
+  named like a `Control` member (`Paint`, `Layout`, `Select`...): rename it (e.g. `PaintRows`) instead of using `new`.
 - Shell gotchas on this machine:
   - There's no Python.
   - Prefer the Edit tool for source edits. Perl/sed one-liners with `\|`, `\x27` or Windows paths (`\C`) misfire or edit
