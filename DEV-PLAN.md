@@ -56,7 +56,11 @@ instead of 75+. These are pure moves: one file per commit, `test.bat` after each
 - `test.bat` builds core.dll from `src\Core*.cs` plus the named non-Core files, so a new core file needs no edit.
 - CLAUDE.md's file table is updated in the same commits. The goal: no source file over ~40 KB.
 
-## Phase 3: a smaller CLAUDE.md, with recipes loaded only when needed (one session)
+## Phase 3: a smaller CLAUDE.md, with recipes loaded only when needed (one session) — done 2026-12-03
+
+Result: CLAUDE.md went from 25 KB to 11 KB (about 3,500 fewer tokens per session). `docs/GAME.md` (11 KB) holds the game,
+and the two badge records are in `docs/`. The four skills are in `.claude/skills/`. `TestDocs` now also checks that every
+source file is in one of the two file maps.
 
 - **CLAUDE.md keeps** the hard constraints, build and test, the file map, the UI rules, the conventions and the commit
   rule (target ~9 KB, down from 22.5).
