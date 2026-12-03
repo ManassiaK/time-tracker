@@ -25,42 +25,7 @@ namespace TimeTracker
                     int eq = line.IndexOf('=');
                     if (eq <= 0) continue;
                     string k = line.Substring(0, eq).Trim(), v = line.Substring(eq + 1).Trim();
-                    int n;
-                    if (k == "idle_minutes" && int.TryParse(v, NumberStyles.Integer, Fmt.Inv, out n) && n >= 0 && n <= 240)
-                        _settings.IdleMinutes = n;
-                    else if (k == "track_titles")
-                        _settings.TrackTitles = v == "1";
-                    else if (k == "recap_week" && Fmt.TryParseDay(v, out _ignoredDay))
-                        _settings.RecapWeek = v;
-                    else if (k == "last_backup" && Fmt.TryParseDay(v, out _ignoredDay))
-                        _settings.LastBackup = v;
-                    else if (k == "backup_copy" && v.Length < 400) _settings.BackupCopy = v;
-                    else if (k == "day_start_hour" && int.TryParse(v, NumberStyles.Integer, Fmt.Inv, out n) && n >= 0 && n <= 6)
-                        _settings.DayStartHour = n;
-                    else if (k == "media_active") _settings.MediaActive = v == "1";
-                    else if (k == "track_sites") _settings.TrackSites = v == "1";
-                    else if (k == "track_docs") _settings.TrackDocs = v == "1";
-                    else if (k == "input_stats") _settings.InputStats = v == "1";
-                    else if (k == "summary_hour" && int.TryParse(v, NumberStyles.Integer, Fmt.Inv, out n) && n >= -1 && n <= 23)
-                        _settings.SummaryHour = n;
-                    else if (k == "last_summary" && Fmt.TryParseDay(v, out _ignoredDay)) _settings.LastSummaryDay = v;
-                    else if (k == "milestones_seeded") _settings.MilestonesSeeded = v == "1";
-                    else if (k == "year_review_shown" && int.TryParse(v, NumberStyles.Integer, Fmt.Inv, out n)) _settings.YearReviewShown = n;
-                    else if (k == "ui_scale" && int.TryParse(v, NumberStyles.Integer, Fmt.Inv, out n) && n >= 50 && n <= 300) _settings.UiScale = n;
-                    else if (k == "night_start" && int.TryParse(v, NumberStyles.Integer, Fmt.Inv, out n) && n >= -1 && n <= 23) _settings.NightStart = n;
-                    else if (k == "night_end" && int.TryParse(v, NumberStyles.Integer, Fmt.Inv, out n) && n >= 0 && n <= 23) _settings.NightEnd = n;
-                    else if (k == "chart_folded") _settings.ChartFolded = v == "1";
-                    else if (k == "window" && v.Length < 80) _settings.WindowPlacement = v;
-                    else if (k == "view" && v.Length < 40) _settings.LastView = v;
-                    else if (k == "progress_size" && v.Length < 24) _settings.ProgressSize = v;
-                    else if (k == "game_level" && int.TryParse(v, NumberStyles.Integer, Fmt.Inv, out n) && n >= 0) _settings.GameLevel = n;
-                    else if (k == "celebrate") _settings.Celebrate = v == "1";
-                    else if (k == "game_color" && IsLookKey(v)) _settings.GameColor = v;
-                    else if (k == "game_confetti" && IsLookKey(v)) _settings.GameConfetti = v;
-                    else if (k == "game_frame" && IsLookKey(v)) _settings.GameFrame = v;
-                    else if (k == "game_title" && IsLookKey(v)) _settings.GameTitle = v;
-                    else if (k == "data_version") { if (int.TryParse(v, NumberStyles.Integer, Fmt.Inv, out n) && n > DataVersion) _readOnly = true; }
-                    else if (!KnownSettings.Contains(k) && _extraSettings.Count < 500) _extraSettings.Add(Clean(k) + "=" + Clean(v));
+                    ReadSetting(k, v);
                 }
             }
 
@@ -313,42 +278,6 @@ namespace TimeTracker
                     }
                 }
             }
-        }
-
-        static string SettingsText(Settings s, List<string> extra)
-        {
-            Func<bool, string> b = v => v ? "1" : "0";
-            var sb = new StringBuilder();
-            sb.Append("data_version=").Append(DataVersion.ToString(Fmt.Inv)).Append('\n');
-            sb.Append("idle_minutes=").Append(s.IdleMinutes.ToString(Fmt.Inv)).Append('\n');
-            sb.Append("track_titles=").Append(b(s.TrackTitles)).Append('\n');
-            if (s.RecapWeek != null) sb.Append("recap_week=").Append(s.RecapWeek).Append('\n');
-            if (s.LastBackup != null) sb.Append("last_backup=").Append(s.LastBackup).Append('\n');
-            if (!string.IsNullOrEmpty(s.BackupCopy)) sb.Append("backup_copy=").Append(Clean(s.BackupCopy)).Append('\n');
-            sb.Append("day_start_hour=").Append(s.DayStartHour.ToString(Fmt.Inv)).Append('\n');
-            sb.Append("media_active=").Append(b(s.MediaActive)).Append('\n');
-            sb.Append("track_sites=").Append(b(s.TrackSites)).Append('\n');
-            sb.Append("track_docs=").Append(b(s.TrackDocs)).Append('\n');
-            sb.Append("input_stats=").Append(b(s.InputStats)).Append('\n');
-            sb.Append("summary_hour=").Append(s.SummaryHour.ToString(Fmt.Inv)).Append('\n');
-            if (s.LastSummaryDay != null) sb.Append("last_summary=").Append(s.LastSummaryDay).Append('\n');
-            sb.Append("milestones_seeded=").Append(b(s.MilestonesSeeded)).Append('\n');
-            if (s.YearReviewShown > 0) sb.Append("year_review_shown=").Append(s.YearReviewShown.ToString(Fmt.Inv)).Append('\n');
-            sb.Append("ui_scale=").Append(s.UiScale.ToString(Fmt.Inv)).Append('\n');
-            sb.Append("night_start=").Append(s.NightStart.ToString(Fmt.Inv)).Append('\n');
-            sb.Append("night_end=").Append(s.NightEnd.ToString(Fmt.Inv)).Append('\n');
-            sb.Append("chart_folded=").Append(s.ChartFolded ? "1" : "0").Append('\n');
-            if (!string.IsNullOrEmpty(s.WindowPlacement)) sb.Append("window=").Append(Clean(s.WindowPlacement)).Append('\n');
-            if (!string.IsNullOrEmpty(s.LastView)) sb.Append("view=").Append(Clean(s.LastView)).Append('\n');
-            if (!string.IsNullOrEmpty(s.ProgressSize)) sb.Append("progress_size=").Append(Clean(s.ProgressSize)).Append('\n');
-            if (s.GameLevel > 0) sb.Append("game_level=").Append(s.GameLevel.ToString(Fmt.Inv)).Append('\n');
-            sb.Append("celebrate=").Append(b(s.Celebrate)).Append('\n');
-            if (IsLookKey(s.GameColor) && s.GameColor.Length > 0) sb.Append("game_color=").Append(s.GameColor).Append('\n');
-            if (IsLookKey(s.GameConfetti) && s.GameConfetti.Length > 0) sb.Append("game_confetti=").Append(s.GameConfetti).Append('\n');
-            if (IsLookKey(s.GameFrame) && s.GameFrame.Length > 0) sb.Append("game_frame=").Append(s.GameFrame).Append('\n');
-            if (IsLookKey(s.GameTitle) && s.GameTitle.Length > 0) sb.Append("game_title=").Append(s.GameTitle).Append('\n');
-            foreach (string line in extra) sb.Append(line).Append('\n');   // from a newer build: kept, not understood
-            return sb.ToString();
         }
 
         /// <summary>A level-reward key as stored in settings.ini: short, lowercase letters and digits.</summary>

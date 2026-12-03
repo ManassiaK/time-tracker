@@ -51,7 +51,7 @@ Skills for recurring jobs: `release`, `add-badge`, `add-setting`, `screenshots`.
 | `Program.cs` | `Main`, tray (click = `ToggleGlance`, double-click = window), notifications, `Chores()` timers, `NewForm()`/`RebuildWindow` |
 | `Glance.cs` | The tray pop-up. Its `Game` field hides the `Game` class: write `TimeTracker.Game.X` there |
 | `Model.cs` | DTOs, `Settings`, `Categories` (exe→category, `Tone`), `HourAxis`, `Fmt`, `Log`, `Release.Version` |
-| `Store.cs`, `StoreFiles.cs`, `StoreBackups.cs` | `UsageStore`: in memory, thread-safe, `_merged` per-day cache; `StoreFiles`: loading, saving (atomic), the file formats, settings.ini text; `StoreBackups`: backups and the extra copy |
+| `Store.cs`, `StoreFiles.cs`, `StoreSettings.cs`, `StoreBackups.cs` | `UsageStore`: in memory, thread-safe, `_merged` per-day cache; `StoreFiles`: loading, saving (atomic), the file formats, settings.ini text; `StoreSettings`: the settings.ini table (`SettingDefs`); `StoreBackups`: backups and the extra copy |
 | `Tracker.cs` | `Tick` (credits the previous sample, drops gaps over 5 s), idle, pause, title rules, site/doc stats, title flags, `LogicalDay`; private windows store `Tracker.PrivateTitle` only |
 | `Extract.cs` | Site/doc names from window titles, `TitleFlags`, `IsPrivateWindow` |
 | `Service.cs`, `CoreFeatures.cs`, `CoreFocus.cs`, `CoreReport.cs`, `CoreTrends.cs`, `CoreBreaks.cs`, `CoreScreens.cs`, `CoreStatKeys.cs` | The UI-free API: summaries, comparison, limits, records, sites, games, calendar, focus, reports, trends (months as averages a day, past cached by Epoch), breaks (read from the timeline, no data of their own), other screens (`scr` stats), settings setters |
@@ -106,7 +106,7 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
   (plus an optional copy in `backup_copy`: `CopyBackupOut` never creates that folder and never throws).
 - Changing a past day must `_merged.Remove(day)` **and** bump `_epoch` (or write through `Touch(day)`), or the game and
   the cached past part of long summaries (`Service.SummaryPast`, checked by `TestSummaryCache`) go stale.
-- A new setting needs 4 changes plus its key in `KnownSettings`: the `add-setting` skill.
+- A new setting is a `Settings` field plus one row in `SettingDefs` (`StoreSettings.cs`): the `add-setting` skill.
 - Other versions: settings.ini keys this build doesn't know are kept and written back. `data_version`
   (`UsageStore.DataVersion`, now 1) goes up only when a file format changes in a way older builds would misread: data with a
   higher number opens **read-only** (`UsageStore.ReadOnly`: no saves, backups or restores; the header says so).

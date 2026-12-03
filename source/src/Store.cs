@@ -83,17 +83,7 @@ namespace TimeTracker
         /// so an old exe started by mistake can't damage it.</summary>
         public bool ReadOnly { get { lock (_lock) return _readOnly; } }
 
-        // every key Load reads: anything else in settings.ini is kept as it is (it may come from a newer build)
-        static readonly HashSet<string> KnownSettings = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "data_version", "idle_minutes", "track_titles", "recap_week", "last_backup", "backup_copy", "day_start_hour",
-            "media_active", "track_sites", "track_docs", "input_stats", "summary_hour", "last_summary", "milestones_seeded",
-            "year_review_shown", "ui_scale", "night_start", "night_end", "chart_folded", "window", "view", "progress_size",
-            "game_level", "celebrate", "game_color", "game_confetti", "game_frame", "game_title"
-        };
-
         public string Dir { get { return _dir; } }
-        static DateTime _ignoredDay;
 
         public UsageStore(string dir)
         {

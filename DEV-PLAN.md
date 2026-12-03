@@ -259,7 +259,7 @@ new pictures (that proves the UI didn't change), and `tests\samples` must stay b
 - A test checks that every `DialogBase` subclass is in the catalog or on a short exempt list (Progress, Calendar, Recap:
   opened from other places).
 
-### 7.4 One table for settings (medium)
+### 7.4 One table for settings (medium) — first part done (the dialog rows are still hand-built)
 - A `SettingDef` list in `StoreSettings.cs`. Each row has a key, how to write it, and how to read it back (with clamping).
   `Load`, `SettingsText` and `KnownSettings` all come from it.
 - The write order stays today's order, so `settings.ini` doesn't change (the samples test checks it byte for byte).
