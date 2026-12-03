@@ -3,6 +3,16 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.3.6
+
+- Insights > Breaks (new): today's breaks with their times, how long you were away, your longest stretch without a
+  break and how long since your last one, plus a row per day for the last 30 days. A break is 3 minutes or more
+  with nothing tracked (away, locked, asleep or paused). It reads the timeline you already have, so past days
+  show too.
+- Insights > Other screens (new): with more than one screen, the apps that showed on the screens you weren't
+  working on while you used the PC (Today, 7 days, 30 days, All time). Only app names are kept, and no total
+  changes. Counted from this version on.
+
 ## 2026.12.3.5
 
 - Insights > Trends (new): your history month by month, as time a day. A stacked chart by category, a few plain
