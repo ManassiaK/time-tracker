@@ -147,7 +147,7 @@ BACKUPS
   is saved as a "before-restore" copy first).
   Extra copy: in the same window, pick a folder (OneDrive or a USB drive is a good choice) and every
   backup is also copied into a "Time Tracker backups" folder inside it, keeping the last 14 there too.
-  To get your history back on a new PC, copy the files of one dated folder into %APPDATA%TimeTracker
+  To get your history back on a new PC, copy the files of one dated folder into %APPDATA%\TimeTracker
   (with Time Tracker closed).
 
 EDITING YOUR DATA
@@ -163,6 +163,10 @@ WHERE YOUR DATA LIVES
     rules.tsv, focus.tsv, milestones.tsv, reports\ (generated HTML reports)
     apps.tsv, limits.tsv, settings.ini, tracker.log, backups\
   Plain text, so you can back it up by copying the folder. Saves are atomic (no half-written files).
+  Older and newer versions (from 2026.12.3.2 on): settings a version doesn't know about are kept, not
+  dropped. If the data was saved by a newer version with a changed file format, an older exe opens it
+  read-only ("Read-only" at the top, and a warning at start): nothing is recorded or saved until you
+  start the newer exe again.
 
 UNINSTALL
   Turn off "Start with Windows" in Settings, quit from the tray, delete TimeTracker.exe and, if you
@@ -174,5 +178,6 @@ DIFFERENCES FROM THE PYTHON VERSION
 
 REBUILDING FROM SOURCE (optional)
   On Windows: run build.bat (uses the C# compiler already built into Windows) -> dist\TimeTracker.exe
+  If that compiler is ever missing: build-roslyn.bat does the same with the .NET SDK (https://dot.net).
   On Linux/macOS with Mono: ./build.sh (also runs the unit tests).
   Layout: src\ (app), tests\ (unit tests of the core logic), assets\ (icon + manifest).

@@ -3,6 +3,17 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.3.2
+
+Nothing new to look at: this one protects your data from mix-ups between versions.
+
+- Settings this version doesn't know about (written by a newer one) are kept instead of being dropped when it saves.
+- The data now carries a format number. If a future version ever changes a file format, an older exe started by
+  mistake opens the data read-only: "Read-only" shows at the top of the window, a warning appears at start, and
+  nothing is recorded, saved, backed up or restored, so your history can't be damaged.
+- Under the hood: every data file format is pinned by a test so old files keep reading, there's a second way to
+  build the exe if Windows' compiler ever goes away, and the code is split into smaller files for quicker changes.
+
 ## 2026.12.3
 
 The first date-numbered version. Earlier builds were numbered informally (the README spoke of v1.3) and their
