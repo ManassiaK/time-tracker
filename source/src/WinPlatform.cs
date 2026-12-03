@@ -1,0 +1,383 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+namespace TimeTracker
+{
+    /// <summary>Everything that talks to Windows. Kept in one place so the rest is plain, testable C#.</summary>
+    public static class WinPlatform
+    {
+        // ------------------------------------------------------------ P/Invoke
+        const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+        delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        /// <summary>Bring a window of ours to the front (e.g. the tray pop-up, so clicking elsewhere closes it).</summary>
+        public static void BringToForeground(IntPtr hwnd) { try { SetForegroundWindow(hwnd); } catch { } }
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextLengthW(IntPtr hWnd);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr hWnd, StringBuilder text, int max);
+        [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc callback, IntPtr lParam);
+        [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+        [DllImport("kernel32.dll")] static extern uint GetTickCount();
+        [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool QueryFullProcessImageNameW(IntPtr process, uint flags, StringBuilder name, ref uint size);
+
+        // ------------------------------------------------------------ foreground window
+        static uint PidOf(IntPtr hwnd)
+        {
+            uint pid;
+            GetWindowThreadProcessId(hwnd, out pid);
+            return pid;
+        }
+
+        static string ExePath(uint pid)
+        {
+            IntPtr h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (h == IntPtr.Zero) return null;
+            try
+            {
+                var sb = new StringBuilder(32768);
+                uint size = (uint)sb.Capacity;
+                return QueryFullProcessImageNameW(h, 0, sb, ref size) ? sb.ToString() : null;
+            }
+            finally { CloseHandle(h); }
+        }
+
+        static readonly Dictionary<uint, string> NameCache = new Dictionary<uint, string>();
+
+        /// <summary>
+        /// Exe name for a process we aren't allowed to open (protected / anti-cheat games). Never returns a
+        /// per-launch name like "pid-1234", so these apps still add up under one entry.
+        /// </summary>
+        static string ExeNameByPid(uint pid)
+        {
+            string name;
+            if (NameCache.TryGetValue(pid, out name)) return name;
+            name = "unknown.exe";
+            try
+            {
+                using (Process p = Process.GetProcessById((int)pid))
+                {
+                    string n = p.ProcessName;
+                    if (!string.IsNullOrEmpty(n)) name = n.ToLowerInvariant() + ".exe";
+                }
+            }
+            catch { }
+            if (NameCache.Count > 64) NameCache.Clear();
+            NameCache[pid] = name;
+            return name;
+        }
+
+        static string WindowTitle(IntPtr hwnd)
+        {
+            int n = GetWindowTextLengthW(hwnd);
+            if (n <= 0) return "";
+            var sb = new StringBuilder(n + 1);
+            GetWindowTextW(hwnd, sb, sb.Capacity);
+            return sb.ToString();
+        }
+
+        /// <summary>Store apps run inside ApplicationFrameHost.exe; the real app is a child window.</summary>
+        static uint UwpRealPid(IntPtr hwnd, uint hostPid)
+        {
+            uint found = 0;
+            EnumChildWindows(hwnd, delegate (IntPtr child, IntPtr lp)
+            {
+                uint pid = PidOf(child);
+                if (pid != 0 && pid != hostPid) { found = pid; return false; }
+                return true;
+            }, IntPtr.Zero);
+            return found != 0 ? found : hostPid;
+        }
+
+        /// <summary>Set by the app: whether the "media keeps me active" setting is on.</summary>
+        public static Func<bool> MediaKeepsActive;
+
+        public static Sample SampleForeground()
+        {
+            IntPtr hwnd = GetForegroundWindow();
+            if (hwnd == IntPtr.Zero) return null;
+            uint pid = PidOf(hwnd);
+            if (pid == 0) return null;
+
+            string path = ExePath(pid);
+            if (path != null && string.Equals(Path.GetFileName(path), "applicationframehost.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                uint real = UwpRealPid(hwnd, pid);
+                path = ExePath(real) ?? path;
+            }
+            string exe = path != null ? Path.GetFileName(path).ToLowerInvariant() : ExeNameByPid(pid);
+            double idle = IdleSeconds();
+            // Watching a video or playing full-screen without touching anything still counts as being here.
+            if (idle >= 30)
+            {
+                Func<bool> media = MediaKeepsActive;
+                try
+                {
+                    if (media != null && media() && (MediaDetect.IsFullScreen(hwnd) || MediaDetect.AppIsPlaying(exe))) idle = 0;
+                }
+                catch (Exception ex) { Log.Error("media check failed", ex); }
+            }
+            return new Sample(exe, path, WindowTitle(hwnd), idle);
+        }
+
+        // ------------------------------------------------------------ idle detection
+        public static double InputIdleSeconds()
+        {
+            var info = new LASTINPUTINFO();
+            info.cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO));
+            if (!GetLastInputInfo(ref info)) return 0.0;
+            uint ms = unchecked(GetTickCount() - info.dwTime);   // unsigned subtraction handles the 32-bit wrap
+            return ms / 1000.0;
+        }
+
+        const double PadCheckAfter = 10.0;   // only look at controllers once keyboard/mouse have been quiet this long
+        static readonly Stopwatch PadClock = Stopwatch.StartNew();
+        static readonly PadMonitor Pads = new PadMonitor(XInput.Read);
+
+        /// <summary>Seconds since any input: keyboard, mouse or game controller.</summary>
+        public static double IdleSeconds()
+        {
+            double idle = InputIdleSeconds();
+            if (idle >= PadCheckAfter) idle = Math.Min(idle, Pads.IdleSeconds(PadClock.Elapsed.TotalSeconds));
+            return idle;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct XINPUT_GAMEPAD
+        {
+            public ushort wButtons; public byte bLeftTrigger, bRightTrigger;
+            public short sThumbLX, sThumbLY, sThumbRX, sThumbRY;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct XINPUT_STATE { public uint dwPacketNumber; public XINPUT_GAMEPAD Gamepad; }
+
+        static class X14 { [DllImport("xinput1_4.dll")] public static extern uint XInputGetState(uint i, out XINPUT_STATE s); }
+        static class X13 { [DllImport("xinput1_3.dll")] public static extern uint XInputGetState(uint i, out XINPUT_STATE s); }
+        static class X910 { [DllImport("xinput9_1_0.dll")] public static extern uint XInputGetState(uint i, out XINPUT_STATE s); }
+
+        static class XInput
+        {
+            delegate uint GetState(uint i, out XINPUT_STATE s);
+            static GetState _fn;
+            static bool _tried;
+
+            static GetState Load()
+            {
+                if (_tried) return _fn;
+                _tried = true;
+                GetState[] candidates = { X14.XInputGetState, X13.XInputGetState, X910.XInputGetState };
+                foreach (GetState c in candidates)
+                {
+                    try { XINPUT_STATE probe; c(0, out probe); _fn = c; break; }
+                    catch (DllNotFoundException) { }
+                    catch (EntryPointNotFoundException) { }
+                    catch (BadImageFormatException) { }
+                }
+                return _fn;
+            }
+
+            public static PadState[] Read()
+            {
+                GetState fn = Load();
+                if (fn == null) return new PadState[0];
+                var result = new PadState[4];
+                for (uint i = 0; i < 4; i++)
+                {
+                    XINPUT_STATE st;
+                    if (fn(i, out st) == 0)
+                    {
+                        XINPUT_GAMEPAD g = st.Gamepad;
+                        result[i] = new PadState
+                        {
+                            Buttons = g.wButtons, LeftTrigger = g.bLeftTrigger, RightTrigger = g.bRightTrigger,
+                            LX = g.sThumbLX, LY = g.sThumbLY, RX = g.sThumbRX, RY = g.sThumbRY
+                        };
+                    }
+                }
+                return result;
+            }
+        }
+
+        // ------------------------------------------------------------ friendly names and icons
+        /// <summary>Friendly app name from the exe's version resource, e.g. "Google Chrome".</summary>
+        public static string Describe(string path)
+        {
+            try
+            {
+                FileVersionInfo v = FileVersionInfo.GetVersionInfo(path);
+                if (!string.IsNullOrWhiteSpace(v.FileDescription)) return v.FileDescription.Trim();
+                if (!string.IsNullOrWhiteSpace(v.ProductName)) return v.ProductName.Trim();
+            }
+            catch (Exception ex) { Log.Error("describe failed for " + path, ex); }
+            return Fmt.TitleCase(Fmt.Stem(path));
+        }
+
+        /// <summary>The exe's icon at 32x32, or null when it can't be read. Caller owns the bitmap.</summary>
+        public static Bitmap LoadIcon(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            try
+            {
+                using (Icon ico = Icon.ExtractAssociatedIcon(path))
+                {
+                    if (ico == null) return null;
+                    var bmp = new Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                    using (Graphics g = Graphics.FromImage(bmp))
+                    {
+                        g.Clear(Color.Transparent);
+                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                        g.DrawIcon(ico, new Rectangle(0, 0, 32, 32));
+                    }
+                    return bmp;
+                }
+            }
+            catch { return null; }
+        }
+
+        // ------------------------------------------------------------ start with Windows
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        const string RunValue = "TimeTracker";
+
+        static string AutostartCommand() { return "\"" + Application.ExecutablePath + "\" --minimized"; }
+
+        public static bool AutostartEnabled()
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey))
+                    return k != null && k.GetValue(RunValue) != null;
+            }
+            catch { return false; }
+        }
+
+        public static void SetAutostart(bool enabled)
+        {
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey))
+            {
+                if (k == null) throw new UserException("Windows would not let the app change its startup setting.");
+                if (enabled) k.SetValue(RunValue, AutostartCommand(), RegistryValueKind.String);
+                else if (k.GetValue(RunValue) != null) k.DeleteValue(RunValue, false);
+            }
+        }
+
+        /// <summary>If the exe was moved or updated, keep the startup entry pointing at it.</summary>
+        public static void RefreshAutostart()
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey, true))
+                {
+                    if (k == null) return;
+                    object cur = k.GetValue(RunValue);
+                    if (cur != null && !string.Equals(cur as string, AutostartCommand(), StringComparison.OrdinalIgnoreCase))
+                        k.SetValue(RunValue, AutostartCommand(), RegistryValueKind.String);
+                }
+            }
+            catch (Exception ex) { Log.Error("refresh autostart failed", ex); }
+        }
+
+        // ------------------------------------------------------------ single instance
+#pragma warning disable 414   // the mutex is held only to keep it alive for the life of the process
+        static Mutex _mutex;
+#pragma warning restore 414
+        static EventWaitHandle _showEvent;
+
+        /// <summary>True if we are the only instance. Otherwise asks the running one to show its window.</summary>
+        public static bool AcquireSingleInstance()
+        {
+            bool created;
+            _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\TimeTrackerNative.Show");
+            _mutex = new Mutex(true, @"Local\TimeTrackerNative.Singleton", out created);
+            if (created) return true;
+            try { _showEvent.Set(); } catch { }
+            return false;
+        }
+
+        /// <summary>Calls onShow (on a background thread) whenever a second launch asks us to come forward.</summary>
+        public static void ListenForShowRequests(Action onShow)
+        {
+            var t = new Thread(() =>
+            {
+                while (true)
+                {
+                    try { _showEvent.WaitOne(); onShow(); }
+                    catch { Thread.Sleep(1000); }
+                }
+            }) { IsBackground = true, Name = "show-listener" };
+            t.Start();
+        }
+    }
+
+    /// <summary>Paints the empty end of a ListView's column header (past the last column) in the theme colours.
+    /// Windows draws that strip itself and leaves it light, which shows as a white block in dark mode.</summary>
+    public sealed class HeaderFiller : NativeWindow
+    {
+        [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hWnd, out RECT r);
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+        const int LVM_GETHEADER = 0x101F, WM_PAINT = 0x000F, WM_PRINT = 0x0317, WM_PRINTCLIENT = 0x0318;
+        readonly ListView _list;
+
+        HeaderFiller(ListView list, IntPtr header) { _list = list; AssignHandle(header); }
+
+        /// <summary>Hook a list's header (call from OnHandleCreated). Returns null if it has none.</summary>
+        public static HeaderFiller Attach(ListView list)
+        {
+            try
+            {
+                IntPtr h = SendMessage(list.Handle, LVM_GETHEADER, IntPtr.Zero, IntPtr.Zero);
+                return h == IntPtr.Zero ? null : new HeaderFiller(list, h);
+            }
+            catch (Exception ex) { Log.Error("header filler failed", ex); return null; }
+        }
+
+        /// <summary>The header's empty strip right of the last column, in header coordinates (empty when the columns fill it).</summary>
+        public Rectangle EmptyStrip
+        {
+            get
+            {
+                RECT r;
+                if (Handle == IntPtr.Zero || !GetClientRect(Handle, out r)) return Rectangle.Empty;
+                int used = 0;
+                foreach (ColumnHeader c in _list.Columns) used += c.Width;
+                return used >= r.Right ? Rectangle.Empty : new Rectangle(used, 0, r.Right - used, r.Bottom);
+            }
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            bool print = m.Msg == WM_PRINT || m.Msg == WM_PRINTCLIENT;   // DrawToBitmap (screenshots, tests) prints instead of painting
+            if (m.Msg != WM_PAINT && !(print && m.WParam != IntPtr.Zero)) return;
+            try
+            {
+                Rectangle s = EmptyStrip;
+                if (s.Width <= 0 || s.Height <= 0) return;
+                using (Graphics g = print ? Graphics.FromHdc(m.WParam) : Graphics.FromHwnd(Handle))
+                {
+                    using (var b = new SolidBrush(Theme.Bg)) g.FillRectangle(b, s);
+                    using (var p = new Pen(Theme.Grid)) g.DrawLine(p, s.Left, s.Bottom - 1, s.Right, s.Bottom - 1);
+                }
+            }
+            catch (Exception ex) { Log.Error("header filler paint failed", ex); }
+        }
+    }
+}

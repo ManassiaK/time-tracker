@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+
+namespace TimeTracker
+{
+    /// <summary>
+    /// Pulls a website name out of a browser tab title, or a document name out of an editor title.
+    /// Titles only (no browser extension), so this is a best guess.
+    /// </summary>
+    public static class Extract
+    {
+        static readonly HashSet<string> Browsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "opera_gx.exe", "vivaldi.exe",
+            "iexplore.exe", "arc.exe", "zen.exe", "librewolf.exe", "waterfox.exe", "floorp.exe", "thorium.exe"
+        };
+
+        // Browser name suffixes, longest first so "Mozilla Firefox Private Browsing" wins over "Mozilla Firefox".
+        static readonly string[] BrowserSuffixes =
+        {
+            "Mozilla Firefox Private Browsing", "Mozilla Firefox", "Google Chrome", "Microsoft\u200b Edge", "Microsoft Edge",
+            "Brave", "Opera", "Vivaldi", "Firefox", "Chromium", "Arc", "Zen Browser", "LibreWolf", "Waterfox", "Floorp", "Thorium"
+        };
+
+        static readonly string[] Seps = { " - ", " \u2014 ", " \u2013 ", " | ", " \u00b7 ", " : " };
+
+        // Well-known sites: if the title mentions one, that's the site.
+        static readonly string[][] Known =
+        {
+            new[] { "YouTube", "YouTube" }, new[] { "Reddit", "Reddit" }, new[] { "Twitch", "Twitch" }, new[] { "Netflix", "Netflix" },
+            new[] { "Gmail", "Gmail" }, new[] { "Outlook", "Outlook" }, new[] { "Wikipedia", "Wikipedia" }, new[] { "GitHub", "GitHub" },
+            new[] { "Stack Overflow", "Stack Overflow" }, new[] { "Facebook", "Facebook" }, new[] { "Instagram", "Instagram" },
+            new[] { "LinkedIn", "LinkedIn" }, new[] { "TikTok", "TikTok" }, new[] { "Amazon", "Amazon" }, new[] { "eBay", "eBay" },
+            new[] { "Google Docs", "Google Docs" }, new[] { "Google Sheets", "Google Sheets" }, new[] { "Google Slides", "Google Slides" },
+            new[] { "Google Drive", "Google Drive" }, new[] { "Google Search", "Google Search" }, new[] { "Google Calendar", "Google Calendar" },
+            new[] { "Google Maps", "Google Maps" }, new[] { "ChatGPT", "ChatGPT" }, new[] { "Claude", "Claude" }, new[] { "Spotify", "Spotify" },
+            new[] { "Prime Video", "Prime Video" }, new[] { "Disney+", "Disney+" }, new[] { "Hulu", "Hulu" }, new[] { "Crunchyroll", "Crunchyroll" },
+            new[] { "Discord", "Discord" }, new[] { "WhatsApp", "WhatsApp" }, new[] { "Facebook Marketplace", "Facebook Marketplace" },
+            new[] { "Steam Community", "Steam" }, new[] { "Steam Store", "Steam" }, new[] { "Pinterest", "Pinterest" },
+            new[] { "Notion", "Notion" }, new[] { "Figma", "Figma" }, new[] { "Hacker News", "Hacker News" }, new[] { "Twitter", "X (Twitter)" },
+            new[] { " / X", "X (Twitter)" }, new[] { "Bluesky", "Bluesky" }, new[] { "Craigslist", "Craigslist" }
+        };
+
+        public static bool IsBrowser(string exe) { return exe != null && Browsers.Contains(exe); }
+
+        // How browsers mark a private window in its title. Only the browser's own parts at the end are looked at, so a page
+        // titled "What is Private Browsing" in a normal window doesn't count.
+        static readonly string[] PrivateEnds = { "Private Browsing", "(Incognito)", "(Private)", "(InPrivate)" };
+        static readonly string[] PrivateParts = { "[InPrivate]", "InPrivate", "Incognito", "Private", "Private Browsing" };
+
+        /// <summary>True for a browser's private / incognito / InPrivate window, whose pages should never be stored.</summary>
+        public static bool IsPrivateWindow(string exe, string title)
+        {
+            if (!IsBrowser(exe) || string.IsNullOrEmpty(title)) return false;
+            string t = title.Trim();
+            // the last part (the browser's name, e.g. "Mozilla Firefox Private Browsing" or "Google Chrome (Incognito)")
+            foreach (string e in PrivateEnds)
+                if (t.EndsWith(e, StringComparison.OrdinalIgnoreCase)) return true;
+            // or a part of its own just before the browser's name ("Page - [InPrivate] - Microsoft Edge")
+            for (int n = 0; n < 3; n++)
+            {
+                int cut = -1, len = 0;
+                foreach (string sep in Seps)
+                {
+                    int i = t.LastIndexOf(sep, StringComparison.Ordinal);
+                    if (i > cut) { cut = i; len = sep.Length; }
+                }
+                if (cut < 0) break;
+                string part = t.Substring(cut + len).Trim();
+                if (n == 1)
+                    foreach (string p in PrivateParts)
+                        if (string.Equals(part, p, StringComparison.OrdinalIgnoreCase)) return true;
+                if (n == 2 && string.Equals(part, "[InPrivate]", StringComparison.OrdinalIgnoreCase)) return true;
+                t = t.Substring(0, cut).TrimEnd();
+            }
+            return false;
+        }
+
+        /// <summary>Title with the trailing browser name (and Edge's "and N more pages" / profile parts) removed.</summary>
+        public static string StripBrowser(string title)
+        {
+            string t = (title ?? "").Trim();
+            bool changed = true;
+            while (changed)
+            {
+                changed = false;
+                foreach (string sep in Seps)
+                    foreach (string b in BrowserSuffixes)
+                        if (t.EndsWith(sep + b, StringComparison.OrdinalIgnoreCase)) { t = t.Substring(0, t.Length - sep.Length - b.Length).TrimEnd(); changed = true; }
+                // Edge: "Page and 3 more pages - Profile 1 - Microsoft Edge"
+                int idx = t.LastIndexOf(" - ", StringComparison.Ordinal);
+                if (idx > 0 && (t.Substring(idx + 3).StartsWith("Profile", StringComparison.OrdinalIgnoreCase) || t.Substring(idx + 3) == "Personal" || t.Substring(idx + 3) == "Work"))
+                { t = t.Substring(0, idx).TrimEnd(); changed = true; }
+                int more = t.IndexOf(" and ", StringComparison.Ordinal);
+                if (more > 0 && t.EndsWith("more pages", StringComparison.Ordinal)) { t = t.Substring(0, more).TrimEnd(); changed = true; }
+            }
+            return t;
+        }
+
+        /// <summary>Website name for a browser window, or null.</summary>
+        public static string SiteOf(string exe, string title)
+        {
+            if (!IsBrowser(exe) || string.IsNullOrWhiteSpace(title)) return null;
+            string t = StripBrowser(title);
+            if (t.Length == 0 || t == "New Tab" || t == "New tab" || t == "Start Page" || t == "New Private Tab") return null;
+            foreach (string[] k in Known)
+                if (t.IndexOf(k[0], StringComparison.OrdinalIgnoreCase) >= 0) return k[1];
+            // Otherwise the last short " - " part is usually the site name ("Article title - The Verge").
+            foreach (string sep in Seps)
+            {
+                int i = t.LastIndexOf(sep, StringComparison.Ordinal);
+                if (i > 0)
+                {
+                    string last = t.Substring(i + sep.Length).Trim();
+                    if (last.Length >= 2 && last.Length <= 32) return Clean(last);
+                }
+            }
+            if (t.Contains(".") && !t.Contains(" ") && t.Length <= 60) return Clean(t);   // "example.com/page" style titles
+            return "Other sites";
+        }
+
+        static readonly Dictionary<string, string[]> DocApps = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            // exe -> app names that appear at the end of the title
+            { "winword.exe", new[] { "Word" } }, { "excel.exe", new[] { "Excel" } }, { "powerpnt.exe", new[] { "PowerPoint" } },
+            { "onenote.exe", new[] { "OneNote" } }, { "code.exe", new[] { "Visual Studio Code" } }, { "devenv.exe", new[] { "Microsoft Visual Studio" } },
+            { "notepad.exe", new[] { "Notepad" } }, { "notepad++.exe", new[] { "Notepad++" } }, { "sublime_text.exe", new[] { "Sublime Text" } },
+            { "acrobat.exe", new[] { "Adobe Acrobat Pro DC", "Adobe Acrobat Pro", "Adobe Acrobat", "Adobe Acrobat Reader" } },
+            { "acrord32.exe", new[] { "Adobe Acrobat Reader DC", "Adobe Acrobat Reader" } }, { "sumatrapdf.exe", new[] { "SumatraPDF" } },
+            { "obsidian.exe", new[] { "Obsidian" } }, { "blender.exe", new[] { "Blender" } }, { "photoshop.exe", new[] { "Adobe Photoshop" } },
+            { "illustrator.exe", new[] { "Adobe Illustrator" } }, { "idea64.exe", new string[0] }, { "pycharm64.exe", new string[0] },
+            { "rider64.exe", new string[0] }, { "webstorm64.exe", new string[0] }, { "soffice.bin", new[] { "LibreOffice Writer", "LibreOffice Calc" } },
+            { "wordpad.exe", new[] { "WordPad" } }, { "gimp-2.10.exe", new[] { "GIMP" } }, { "krita.exe", new[] { "Krita" } }
+        };
+
+        /// <summary>Document name for an editor window, or null.</summary>
+        public static string DocOf(string exe, string title)
+        {
+            string[] names;
+            if (exe == null || !DocApps.TryGetValue(exe, out names) || string.IsNullOrWhiteSpace(title)) return null;
+            string t = title.Trim();
+            foreach (string n in names)
+                foreach (string sep in Seps)
+                    if (t.EndsWith(sep + n, StringComparison.OrdinalIgnoreCase)) { t = t.Substring(0, t.Length - sep.Length - n.Length).TrimEnd(); break; }
+            if (names.Length == 0)   // JetBrains: "project – file.cs" -> take the last part
+            {
+                int j = t.LastIndexOf(" \u2013 ", StringComparison.Ordinal);
+                if (j > 0) t = t.Substring(j + 3);
+            }
+            // "file.cs - folder" (VS Code), "C:\path\file.txt" (Notepad++), "Document1" (Word)
+            int k = t.IndexOf(" - ", StringComparison.Ordinal);
+            if (k < 0) k = t.IndexOf(" \u2014 ", StringComparison.Ordinal);
+            if (k > 0) t = t.Substring(0, k);
+            t = t.TrimStart('\u25cf', '*', ' ', '\u2022').TrimEnd('*', ' ');
+            int at = t.IndexOf(" @ ", StringComparison.Ordinal);   // Photoshop "file.psd @ 66.7% (RGB/8)"
+            if (at > 0) t = t.Substring(0, at);
+            int slash = Math.Max(t.LastIndexOf('\\'), t.LastIndexOf('/'));
+            if (slash >= 0 && slash < t.Length - 1) t = t.Substring(slash + 1);
+            t = t.Trim();
+            if (t.Length == 0 || t.Length > 120) return null;
+            if (t == "Welcome" || t == "Untitled" || t.StartsWith("Get Started", StringComparison.Ordinal)) return null;
+            return Clean(t);
+        }
+
+        // editors and git tools, for the "merge conflict" flag
+        static readonly HashSet<string> ConflictApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "code.exe", "cursor.exe", "windsurf.exe", "devenv.exe", "idea64.exe", "rider64.exe", "pycharm64.exe", "webstorm64.exe", "clion64.exe",
+            "goland64.exe", "phpstorm64.exe", "sublime_text.exe", "sublime_merge.exe", "zed.exe", "githubdesktop.exe", "gitkraken.exe", "fork.exe",
+            "smartgit.exe", "tortoisegitmerge.exe", "meld.exe", "kdiff3.exe", "notepad++.exe"
+        };
+
+        /// <summary>Little facts about a window title for the badges ("newtab", "404", "untitled", "hung", "error", "localhost",
+        /// "conflict", "rick", "cat", "99plus"), or null. Only these words are ever stored, never the title.</summary>
+        public static string[] TitleFlags(string exe, string title)
+        {
+            if (string.IsNullOrWhiteSpace(title)) return null;
+            bool browser = IsBrowser(exe);
+            string t = browser ? StripBrowser(title) : title.Trim();
+            var r = new List<string>(2);
+            if (browser && (t == "New Tab" || t == "New tab" || t == "Start Page" || t == "Speed Dial")) r.Add("newtab");
+            if (browser && (HasWord(t, "404") || t.IndexOf("not found", StringComparison.OrdinalIgnoreCase) >= 0)) r.Add("404");
+            if (t.TrimStart('*', '●', ' ').StartsWith("Untitled", StringComparison.OrdinalIgnoreCase)) r.Add("untitled");
+            if (title.IndexOf("(Not Responding)", StringComparison.OrdinalIgnoreCase) >= 0) r.Add("hung");
+            if (HasWord(t, "error")) r.Add("error");
+            if (browser && (t.IndexOf("localhost", StringComparison.OrdinalIgnoreCase) >= 0 || t.Contains("127.0.0.1"))) r.Add("localhost");
+            if (exe != null && ConflictApps.Contains(exe) && t.IndexOf("conflict", StringComparison.OrdinalIgnoreCase) >= 0) r.Add("conflict");
+            if (t.IndexOf("Rick Astley", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("Never Gonna Give You Up", StringComparison.OrdinalIgnoreCase) >= 0) r.Add("rick");
+            if (browser && (t.IndexOf("YouTube", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("TikTok", StringComparison.OrdinalIgnoreCase) >= 0)
+                && (HasWord(t, "cat") || HasWord(t, "cats") || HasWord(t, "kitten") || HasWord(t, "kittens") || HasWord(t, "kitty"))) r.Add("cat");
+            if (title.Contains("(99+)")) r.Add("99plus");
+            return r.Count == 0 ? null : r.ToArray();
+        }
+
+        /// <summary>The word on its own (not inside a longer word), ignoring case.</summary>
+        static bool HasWord(string s, string word)
+        {
+            for (int i = s.IndexOf(word, StringComparison.OrdinalIgnoreCase); i >= 0; i = s.IndexOf(word, i + 1, StringComparison.OrdinalIgnoreCase))
+            {
+                bool before = i == 0 || !char.IsLetterOrDigit(s[i - 1]);
+                bool after = i + word.Length >= s.Length || !char.IsLetterOrDigit(s[i + word.Length]);
+                if (before && after) return true;
+            }
+            return false;
+        }
+
+        static string Clean(string s)
+        {
+            return s.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Replace('\u001f', ' ').Trim();
+        }
+    }
+}

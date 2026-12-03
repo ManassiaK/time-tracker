@@ -1,0 +1,150 @@
+using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+namespace TimeTracker
+{
+    /// <summary>Colours, fonts and DPI scale shared by every window. Light or dark, following Windows.</summary>
+    public static class Theme
+    {
+        public static bool Dark;
+        /// <summary>Pixels per 96-DPI pixel: Windows' display scaling times the user's size setting. Use Px() for sizes.</summary>
+        public static float S = 1f;
+        /// <summary>The user's size setting alone (1.2 = 120%). Fonts are in points, which Windows already scales by DPI,
+        /// so fonts multiply by this (use Pt()), never by S.</summary>
+        public static float Zoom = 1f;
+        public static int ScalePercent = 100;
+
+        public static Color Bg, Fg, Muted, Grid, Hover, Input, Border, Button, ButtonHover, Accent, AccentText, Good, Warn, Bad, Other;
+        public static Color[] Series;
+
+        static readonly Color[] SeriesLight =
+        {
+            ColorTranslator.FromHtml("#257de0"), ColorTranslator.FromHtml("#f47230"), ColorTranslator.FromHtml("#00b894"),
+            ColorTranslator.FromHtml("#f2a600"), ColorTranslator.FromHtml("#ee7fac"), ColorTranslator.FromHtml("#008a17"),
+            ColorTranslator.FromHtml("#6a4ce2")
+        };
+        static readonly Color[] SeriesDark =
+        {
+            ColorTranslator.FromHtml("#338ced"), ColorTranslator.FromHtml("#e76624"), ColorTranslator.FromHtml("#00a888"),
+            ColorTranslator.FromHtml("#d28e05"), ColorTranslator.FromHtml("#e24d8b"), ColorTranslator.FromHtml("#0aac23"),
+            ColorTranslator.FromHtml("#9887ef")
+        };
+
+        public static Font Base, Title, Big, Mid, Small, Head, Hero, BaseBold;
+
+        public static int Slots { get { return SeriesLight.Length; } }
+        public static int Px(double v) { return (int)Math.Round(v * S); }
+        /// <summary>A font size in points, scaled by the user's size setting.</summary>
+        public static float Pt(float points) { return points * Zoom; }
+
+        public static Color Blend(Color a, Color b, double t)
+        {
+            return Color.FromArgb(
+                (int)Math.Round(b.R + (a.R - b.R) * t),
+                (int)Math.Round(b.G + (a.G - b.G) * t),
+                (int)Math.Round(b.B + (a.B - b.B) * t));
+        }
+
+        public static bool WindowsDark()
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                {
+                    object v = k == null ? null : k.GetValue("AppsUseLightTheme");
+                    return v is int && (int)v == 0;
+                }
+            }
+            catch { return false; }
+        }
+
+        public static void Init(bool dark) { Init(dark, 100); }
+
+        /// <summary>Set colours, fonts and scale. Windows created earlier keep the old ones: rebuild them after calling this.</summary>
+        public static void Init(bool dark, int scalePercent)
+        {
+            Dark = dark;
+            ScalePercent = Math.Max(50, Math.Min(300, scalePercent));
+            Zoom = ScalePercent / 100f;
+            float dpi;
+            try
+            {
+                using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) dpi = Math.Max(1f, g.DpiX / 96f);
+            }
+            catch { dpi = 1f; }
+            S = dpi * Zoom;
+
+            if (dark)
+            {
+                Bg = ColorTranslator.FromHtml("#1c1c1c"); Fg = ColorTranslator.FromHtml("#fafafa");
+                Accent = ColorTranslator.FromHtml("#4cc2ff"); AccentText = Color.Black;
+                Good = ColorTranslator.FromHtml("#3ccf5a"); Warn = ColorTranslator.FromHtml("#e0a030"); Bad = ColorTranslator.FromHtml("#ff8a8a");
+                Other = ColorTranslator.FromHtml("#6b6b70"); Series = SeriesDark;
+            }
+            else
+            {
+                Bg = ColorTranslator.FromHtml("#fafafa"); Fg = ColorTranslator.FromHtml("#1c1c1c");
+                Accent = ColorTranslator.FromHtml("#0067c0"); AccentText = Color.White;
+                Good = ColorTranslator.FromHtml("#0f7b0f"); Warn = ColorTranslator.FromHtml("#b36b00"); Bad = ColorTranslator.FromHtml("#c42b1c");
+                Other = ColorTranslator.FromHtml("#a8a8ad"); Series = SeriesLight;
+            }
+            Muted = Blend(Fg, Bg, 0.55);
+            Grid = Blend(Fg, Bg, 0.12);
+            Hover = Blend(Fg, Bg, 0.07);
+            Border = Blend(Fg, Bg, 0.20);
+            Input = dark ? Blend(Fg, Bg, 0.06) : Color.White;
+            Button = dark ? Blend(Fg, Bg, 0.10) : Color.White;
+            ButtonHover = dark ? Blend(Fg, Bg, 0.18) : Blend(Fg, Bg, 0.06);
+
+            string fam = "Segoe UI";
+            Base = new Font(fam, Pt(9.75f));
+            Title = new Font(fam, Pt(15f), FontStyle.Bold);
+            Big = new Font(fam, Pt(19f), FontStyle.Bold);
+            Mid = new Font(fam, Pt(13f), FontStyle.Bold);
+            Small = new Font(fam, Pt(9f));
+            Head = new Font(fam, Pt(11f), FontStyle.Bold);
+            Hero = new Font("Segoe UI Semibold", Pt(28f));   // the big total at the top of the main window
+            BaseBold = new Font(fam, Pt(9.75f), FontStyle.Bold);
+        }
+
+        // ------------------------------------------------------------ small native helpers
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr hwnd, string app, string idList);
+        [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+        [DllImport("shcore.dll")] static extern int SetProcessDpiAwareness(int value);
+
+        public static void MakeDpiAware()
+        {
+            try { SetProcessDpiAwareness(1); return; } catch { }
+            try { SetProcessDPIAware(); } catch { }
+        }
+
+        /// <summary>Dark caption bar on Windows 10 (1809+) and 11.</summary>
+        /// <summary>Rounded window corners on Windows 11 (ignored elsewhere), for borderless pop-ups.</summary>
+        public static void RoundCorners(IntPtr hwnd)
+        {
+            try { int round = 2; DwmSetWindowAttribute(hwnd, 33, ref round, 4); } catch { }
+        }
+
+        public static void DarkTitleBar(IntPtr hwnd)
+        {
+            if (!Dark) return;
+            try
+            {
+                int one = 1;
+                if (DwmSetWindowAttribute(hwnd, 20, ref one, 4) != 0) DwmSetWindowAttribute(hwnd, 19, ref one, 4);
+            }
+            catch { }
+        }
+
+        /// <summary>Dark scrollbars / list chrome for a native control.</summary>
+        public static void DarkControl(Control c)
+        {
+            if (!Dark || !c.IsHandleCreated) return;
+            try { SetWindowTheme(c.Handle, "DarkMode_Explorer", null); } catch { }
+        }
+    }
+}

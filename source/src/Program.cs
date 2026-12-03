@@ -1,0 +1,440 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+namespace TimeTracker
+{
+    /// <summary>Entry point: tracker thread + window + tray icon.</summary>
+    static class Program
+    {
+        static MainForm _form;
+        static Tracker _tracker;
+        static NotifyIcon _tray;
+        static ToolStripMenuItem _trayPause;
+        static bool _hintShown;
+        static bool _quitting;
+        static string _lastTrayTitle;
+        static string _balloonKind;      // what clicking the current tray notification should open
+        static Recap _pendingRecap;
+        static Service _svc;
+        static System.Windows.Forms.Timer _chores, _firstChores, _focusTimer;
+        static InputAggregator _agg;
+        static double _mmPerPx;
+        static int _choreCount, _pendingYear;
+        static int _backupRunning;   // 1 while the daily backup runs on a worker thread
+        static DateTime _lastNudge;
+
+        [STAThread]
+        static int Main(string[] args)
+        {
+            bool minimized = Array.IndexOf(args, "--minimized") >= 0;
+            string preview = null;     // --preview <dir>: run on a copy of the data folder (used for screenshots)
+            for (int i = 0; i + 1 < args.Length; i++) if (args[i] == "--data") preview = args[i + 1];
+
+            Theme.MakeDpiAware();   // before any window exists
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+
+            string dir = preview ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TimeTracker");
+            try
+            {
+                Directory.CreateDirectory(dir);
+                Log.Path = Path.Combine(dir, "tracker.log");
+            }
+            catch (Exception ex)
+            {
+                Fatal("Time Tracker can't use its data folder:\n" + dir + "\n\n" + ex.Message);
+                return 1;
+            }
+
+            if (preview == null && !WinPlatform.AcquireSingleInstance()) return 0;   // the running copy shows itself
+
+            Application.ThreadException += delegate(object s, System.Threading.ThreadExceptionEventArgs e) { OnUiError(e.Exception); };
+            AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
+            {
+                Log.Error("unhandled error", e.ExceptionObject as Exception);
+                try { if (_tracker != null) _tracker.Flush(); } catch { }
+            };
+
+            UsageStore store;
+            try { store = new UsageStore(dir); }
+            catch (Exception ex)
+            {
+                Log.Error("could not open data", ex);
+                Fatal("Time Tracker could not read its data in:\n" + dir + "\n\n" + ex.Message +
+                      "\n\nThe files were not changed. Close anything using them and try again.");
+                return 1;
+            }
+
+            // theme and size come after the store: the size is a saved setting
+            string forced = Environment.GetEnvironmentVariable("TIMETRACKER_THEME");   // "dark" / "light": for screenshots and testing
+            Theme.Init(forced == "dark" ? true : forced == "light" ? false : Theme.WindowsDark(), store.GetSettings().UiScale);
+
+            _tracker = new Tracker(store, WinPlatform.SampleForeground, WinPlatform.Describe, 1.0);
+            var svc = new Service(store, _tracker, delegate { return Tracker.LogicalDay(DateTime.Now, store.GetSettings().DayStartHour); });
+            svc.GetAutostart = WinPlatform.AutostartEnabled;
+            svc.SetAutostart = WinPlatform.SetAutostart;
+            WinPlatform.RefreshAutostart();
+            WinPlatform.MediaKeepsActive = () => store.GetSettings().MediaActive;
+
+            _svc = svc;
+            _form = NewForm();
+            svc.SettingsChanged += OnSizeSettingChanged;
+            _tracker.Start();
+            BuildTray();
+
+            // keyboard & mouse counting (started/stopped when the setting changes)
+            _agg = new InputAggregator();
+            _agg.CurrentExe = () => { string[] c = _tracker.Current; return c != null ? c[0] : null; };
+            _mmPerPx = InputHooks.MmPerPixel();
+            if (preview == null) { ApplyInputSetting(); svc.SettingsChanged += ApplyInputSetting; }
+
+            // focus sessions tick every second while one runs
+            _focusTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+            _focusTimer.Tick += delegate { FocusTick(); };
+            _focusTimer.Start();
+
+            // background chores: daily limits, backups, summaries, recap, milestones
+            _chores = new System.Windows.Forms.Timer { Interval = 30000 };
+            _chores.Tick += delegate { Chores(); };
+            _chores.Start();
+            _firstChores = new System.Windows.Forms.Timer { Interval = 15000 };   // shortly after start-up
+            _firstChores.Tick += delegate { _firstChores.Stop(); Chores(); };
+            _firstChores.Start();
+
+            // a second launch asks us to come forward
+            if (preview == null)
+                WinPlatform.ListenForShowRequests(delegate
+                {
+                    try { if (_form != null && _form.IsHandleCreated) _form.BeginInvoke(new Action(_form.ShowWindow)); } catch { }
+                });
+
+            SystemEvents.SessionEnding += delegate { try { _tracker.Flush(); } catch { } };
+            SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == PowerModes.Suspend) { try { _tracker.Flush(); } catch { } } };   // save before sleep
+
+            var _ = _form.Handle;   // create the window handle so other threads can marshal to it
+            if (!minimized) _form.Show();
+            Log.Info("started" + (minimized ? " (minimized)" : ""));
+            Application.Run(new ApplicationContext());
+
+            return 0;
+        }
+
+        // ------------------------------------------------------------ window
+        static MainForm NewForm()
+        {
+            var f = new MainForm(_svc, _tracker);
+            f.StatusChanged = UpdateTray;
+            f.HiddenToTray = OnHidden;
+            f.QuitRequested = Quit;
+            return f;
+        }
+
+        /// <summary>Every control takes its fonts and sizes when it is built, so a new size means a new window.
+        /// Runs after the Settings handler that changed it has returned (the old window and its dialogs go away).</summary>
+        static void OnSizeSettingChanged()
+        {
+            if (_quitting || _form == null || _svc.Store.GetSettings().UiScale == Theme.ScalePercent) return;
+            try { _form.BeginInvoke(new Action(RebuildWindow)); } catch (Exception ex) { Log.Error("resize failed", ex); }
+        }
+
+        static void RebuildWindow()
+        {
+            int scale = _svc.Store.GetSettings().UiScale;
+            if (_quitting || scale == Theme.ScalePercent) return;
+            MainForm old = _form;
+            bool visible = old.Visible, maximized = old.WindowState == FormWindowState.Maximized;
+            Rectangle was = old.Bounds;
+            try
+            {
+                Theme.Init(Theme.Dark, scale);
+                MainForm f = NewForm();
+                var _ = f.Handle;
+                // keep the window's centre where it was
+                Rectangle wa = Screen.FromRectangle(was).WorkingArea;
+                int x = was.Left + (was.Width - f.Width) / 2, y = was.Top + (was.Height - f.Height) / 2;
+                f.Location = new Point(Math.Max(wa.Left, Math.Min(x, wa.Right - f.Width)), Math.Max(wa.Top, Math.Min(y, wa.Bottom - f.Height)));
+                if (maximized) f.WindowState = FormWindowState.Maximized;
+                f.SavePlacement();
+                _form = f;
+                old.HandOverNews(f);   // a confetti burst still waiting for you isn't lost
+                old.CloseDialogs();
+                old.AllowClose = true;
+                old.Close();
+                old.Dispose();
+                if (visible) { f.Show(); f.OpenSettings(); }   // back where the change was made
+                Log.Info("window size " + scale + "%");
+            }
+            catch (Exception ex) { Log.Error("rebuild window failed", ex); }
+        }
+
+        // ------------------------------------------------------------ tray
+        static void BuildTray()
+        {
+            var menu = new ContextMenuStrip();
+            var open = new ToolStripMenuItem("Open Time Tracker") { Font = new Font(Theme.Base, FontStyle.Bold) };
+            open.Click += delegate { _form.ShowWindow(); };
+            _trayPause = new ToolStripMenuItem("Pause tracking") { CheckOnClick = true };
+            _trayPause.Click += delegate { _tracker.Paused = _trayPause.Checked; _form.RefreshAll(false, false); };
+            var quit = new ToolStripMenuItem("Quit");
+            quit.Click += delegate { Quit(); };
+            menu.Items.Add(open); menu.Items.Add(_trayPause); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add(quit);
+            menu.Opening += delegate { _trayPause.Checked = _tracker.Paused; };
+
+            Size sm = SystemInformation.SmallIconSize;
+            _tray = new NotifyIcon
+            {
+                Icon = AppIcon.Make(Math.Max(16, sm.Width)),
+                Text = "Time Tracker",
+                ContextMenuStrip = menu,
+                Visible = true
+            };
+            // one click: the quick glance; double-click: the full window
+            _tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ToggleGlance(); };
+            _tray.MouseDoubleClick += delegate(object s, MouseEventArgs e)
+            {
+                if (e.Button != MouseButtons.Left) return;
+                if (_glance != null) _glance.Close();
+                _form.ShowWindow();
+            };
+            _tray.BalloonTipClicked += delegate
+            {
+                if (_balloonKind == "year" && _pendingYear > 0) { _form.OpenYearInReview(_pendingYear); return; }
+                _form.ShowWindow();
+                if (_balloonKind == "recap" && _pendingRecap != null) _form.OpenRecap(_pendingRecap);
+                else if (_balloonKind == "limit") _form.OpenLimits();
+                else if (_balloonKind == "focus") _form.OpenFocus();
+                else if (_balloonKind == "game") _form.OpenProgress();
+            };
+        }
+
+        static GlanceForm _glance;
+        static DateTime _glanceClosedAt = DateTime.MinValue;
+
+        /// <summary>Open the tray's quick glance, or close it if it is open.</summary>
+        static void ToggleGlance()
+        {
+            if (_quitting) return;
+            if (_glance != null) { _glance.Close(); return; }
+            // clicking the tray icon while the glance is open first deactivates (and so closes) it: don't reopen it
+            if ((DateTime.Now - _glanceClosedAt).TotalMilliseconds < 300) return;
+            try
+            {
+                var g = new GlanceForm(_svc, _tracker, _form, () => _form.ShowWindow());
+                g.FormClosed += delegate { _glanceClosedAt = DateTime.Now; if (_glance == g) _glance = null; };
+                _glance = g;
+                g.ShowAt(Cursor.Position);
+            }
+            catch (Exception ex) { Log.Error("quick glance failed", ex); _glance = null; }
+        }
+
+        static void UpdateTray(Status st)
+        {
+            if (_tray == null) return;
+            string title = "Time Tracker · today " + Fmt.Dur(st.TodaySeconds);
+            if (st.State == "paused" || st.State == "idle") title += " · paused";
+            if (title == _lastTrayTitle) return;
+            _lastTrayTitle = title;
+            try { _tray.Text = Fmt.Clip(title, 63); } catch { }   // Windows allows at most 63 characters
+        }
+
+        static void Notify(string kind, string title, string text, ToolTipIcon icon)
+        {
+            if (_tray == null) return;
+            _balloonKind = kind;
+            try { _tray.ShowBalloonTip(10000, title, Fmt.Clip(text, 250), icon); } catch { }
+        }
+
+        static void ApplyInputSetting()
+        {
+            try
+            {
+                bool want = _svc.Store.GetSettings().InputStats;
+                if (want && !InputHooks.Running) InputHooks.Start(_agg);
+                else if (!want && InputHooks.Running) { InputHooks.Stop(); DrainInput(); }
+            }
+            catch (Exception ex) { Log.Error("input hooks failed", ex); }
+        }
+
+        static void DrainInput()
+        {
+            try { _svc.AddInput(DateTime.Now, _agg.Drain(_mmPerPx)); } catch (Exception ex) { Log.Error("input save failed", ex); }
+        }
+
+        static void FocusTick()
+        {
+            if (_quitting || _svc.Focus == null) return;
+            try
+            {
+                DateTime now = DateTime.Now;
+                FocusEvent ev = _svc.FocusTick(now);
+                if (ev == null) return;
+                if (ev.Kind == "finished")
+                {
+                    Notify("focus", "Focus session done", ev.Text, ToolTipIcon.Info);
+                    _form.RefreshAll(false, true);
+                }
+                else if (ev.Kind == "distracted" && (now - _lastNudge).TotalSeconds > 60)
+                {
+                    _lastNudge = now;
+                    FocusSession f = _svc.Focus;
+                    string left = f != null ? " " + Math.Ceiling(f.Remaining(now) / 60) + " min left." : "";
+                    Notify("focus", "Focus session", (ev.AppName ?? "This app") + " counts as " + ev.Category + "." + left, ToolTipIcon.Warning);
+                }
+            }
+            catch (Exception ex) { Log.Error("focus tick failed", ex); }
+        }
+
+        static void Chores()
+        {
+            if (_quitting) return;
+            DateTime now = DateTime.Now;
+            _choreCount++;
+            DrainInput();
+            InputHooks.RefreshScreen();
+            try
+            {
+                List<LimitStatus> hit = _svc.NewlyReachedLimits(now);
+                if (hit.Count > 0)
+                {
+                    LimitStatus h = hit[0];
+                    string more = hit.Count > 1 ? " (+" + (hit.Count - 1) + " more)" : "";
+                    Notify("limit", "Daily limit reached", h.Name + ": " + Fmt.Dur(h.UsedSeconds) + " today, limit " + Fmt.Dur(h.LimitSeconds) + more,
+                           ToolTipIcon.Warning);
+                    _form.RefreshAll(false, false);
+                    return;   // one notification at a time
+                }
+            }
+            catch (Exception ex) { Log.Error("limit check failed", ex); }
+
+            // the daily backup copies every data file: do it off the UI thread so the window never stalls
+            if (System.Threading.Interlocked.CompareExchange(ref _backupRunning, 1, 0) == 0)
+            {
+                DateTime day = _svc.Today;
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate
+                {
+                    try { if (_svc.AutoBackup(day)) Log.Info("daily backup made"); }
+                    catch (Exception ex) { Log.Error("backup failed", ex); }
+                    finally { System.Threading.Interlocked.Exchange(ref _backupRunning, 0); }
+                });
+            }
+
+            try
+            {
+                Recap r = _svc.DueRecap(now);
+                if (r != null)
+                {
+                    _svc.MarkRecapShown(now);
+                    _pendingRecap = r;
+                    string top = r.TopApps.Count > 0 ? " Top app: " + r.TopApps[0].Name + "." : "";
+                    Notify("recap", "Your week in review", Fmt.Dur(r.Total) + " last week. " +
+                           DialogUi.Delta(r.Total, r.PrevTotal, "vs the week before") + "." + top + " Click for details.", ToolTipIcon.Info);
+                    return;
+                }
+            }
+            catch (Exception ex) { Log.Error("recap failed", ex); }
+
+            try
+            {
+                string sum = _svc.DueDaySummary(now);
+                if (sum != null)
+                {
+                    _svc.MarkDaySummaryShown(now);
+                    Notify("summary", "Your day", sum, ToolTipIcon.Info);
+                    return;
+                }
+            }
+            catch (Exception ex) { Log.Error("day summary failed", ex); }
+
+            try
+            {
+                int year = _svc.DueYearReview(now);
+                if (year > 0)
+                {
+                    _svc.MarkYearReviewShown(year);
+                    _pendingYear = year;
+                    Notify("year", "Your " + year + " in review is ready", "Top apps, games, sites and records of the year. Click to open it.", ToolTipIcon.Info);
+                    return;
+                }
+            }
+            catch (Exception ex) { Log.Error("year review failed", ex); }
+
+            try
+            {
+                // level-ups and new badges: one notification at a time, with confetti if the window is up
+                List<GameEvent> evs = _svc.NewGameEvents();
+                if (evs.Count > 0)
+                {
+                    GameEvent ev = evs[0];
+                    Notify("game", ev.Title, ev.Text + (evs.Count > 1 ? " (+" + (evs.Count - 1) + " more)" : ""), ToolTipIcon.Info);
+                    _form.Celebrate(evs);
+                    return;
+                }
+            }
+            catch (Exception ex) { Log.Error("game check failed", ex); }
+
+            if (_choreCount % 10 == 1)   // every ~5 minutes
+            {
+                try
+                {
+                    var ms = _svc.NewMilestones();
+                    if (ms.Count > 0)
+                        Notify("milestone", "Milestone reached", ms[0].Value + " hours in " + ms[0].Key + (ms.Count > 1 ? " (and " + (ms.Count - 1) + " more)" : "") + ".", ToolTipIcon.Info);
+                }
+                catch (Exception ex) { Log.Error("milestones failed", ex); }
+            }
+        }
+
+        static void OnHidden()
+        {
+            if (_hintShown || _tray == null) return;
+            _hintShown = true;
+            _balloonKind = null;
+            try { _tray.ShowBalloonTip(4000, "Time Tracker", "Still tracking in the background. Right-click the tray icon to quit.", ToolTipIcon.Info); }
+            catch { }
+        }
+
+        // ------------------------------------------------------------ quit
+        static void Quit()
+        {
+            if (_quitting) return;
+            _quitting = true;
+            try
+            {
+                if (_chores != null) _chores.Stop();
+                if (_focusTimer != null) _focusTimer.Stop();
+                try { InputHooks.Stop(); } catch { }
+                DrainInput();
+                try { _form.SavePlacement(); } catch { }
+                _form.CloseDialogs();
+                if (_tray != null) { _tray.Visible = false; _tray.Dispose(); _tray = null; }
+                _tracker.Stop();   // final save
+                _form.AllowClose = true;
+                _form.Close();
+                _form.Dispose();
+            }
+            catch (Exception ex) { Log.Error("quit failed", ex); }
+            Log.Info("quit");
+            Application.ExitThread();
+        }
+
+        // ------------------------------------------------------------ errors
+        static void OnUiError(Exception ex)
+        {
+            Log.Error("UI error", ex);
+            // At most one error box a minute, so a repeating fault can't bury the user in dialogs.
+            if (_form == null || !_form.ShouldShowErrorBox()) return;
+            try { MessageBox.Show("Something went wrong:\n" + ex.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            catch { }
+        }
+
+        static void Fatal(string message)
+        {
+            try { MessageBox.Show(message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error); } catch { }
+        }
+    }
+}

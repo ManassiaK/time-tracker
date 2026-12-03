@@ -1,0 +1,497 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+
+namespace TimeTracker
+{
+    /// <summary>Bad input from the user (shown as a message, not logged as a crash).</summary>
+    public sealed class UserException : Exception
+    {
+        public UserException(string message) : base(message) { }
+    }
+
+    /// <summary>What the foreground window looked like at one instant.</summary>
+    public sealed class Sample
+    {
+        public readonly string Exe;          // lower-case file name, e.g. "chrome.exe"
+        public readonly string Path;         // full path, or null when Windows won't tell us
+        public readonly string Title;
+        public readonly double IdleSeconds;  // since last keyboard / mouse / controller input
+
+        public Sample(string exe, string path, string title, double idleSeconds)
+        {
+            Exe = exe; Path = path; Title = title ?? ""; IdleSeconds = idleSeconds;
+        }
+    }
+
+    public sealed class AppInfo
+    {
+        public string Exe, Path, Name, CustomName;
+        public string Category;                 // null = automatic (see Categories.Guess)
+        public bool Ignored;
+
+        public string CategoryName { get { return string.IsNullOrEmpty(Category) ? Categories.Guess(Exe, Path) : Category; } }
+
+        public AppInfo Clone() { return (AppInfo)MemberwiseClone(); }
+
+        public string DisplayName
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(CustomName)) return CustomName;
+                if (!string.IsNullOrEmpty(Name)) return Name;
+                return Fmt.TitleCase(Fmt.Stem(Exe));
+            }
+        }
+    }
+
+    /// <summary>One row of the list: an app, or a category when grouping (then Exe is "cat:Name").</summary>
+    public sealed class AppTotal { public string Exe, Name; public double Seconds; public bool Ignored; }
+
+    public sealed class Bucket
+    {
+        public string Key;                      // hour "0".."23", day "yyyy-MM-dd", or week-start day
+        public double Total;
+        public Dictionary<string, double> Apps = new Dictionary<string, double>();
+    }
+
+    public sealed class Summary
+    {
+        public string Start, End, Kind;         // Kind: hour | day | week
+        public double Total, DailyAvg;
+        public int Days;
+        public List<AppTotal> Apps = new List<AppTotal>();
+        public List<Bucket> Buckets = new List<Bucket>();
+    }
+
+    public sealed class DayTotal { public string Day; public double Seconds; }
+    public sealed class DayRecord { public string Day, TopApp; public double Seconds; }
+    public sealed class TitleTotal { public string Title; public double Seconds; }
+
+    public sealed class AppDetail
+    {
+        public string Exe, Name, CustomName, Category, AutoCategory;
+        public bool CategoryIsAuto;
+        public double? LimitSeconds;
+        public bool Ignored;
+        public List<DayTotal> Days = new List<DayTotal>();
+        public List<TitleTotal> Titles = new List<TitleTotal>();
+    }
+
+    public sealed class Status
+    {
+        public string State;                    // active | idle | paused | ignored | none
+        public string Exe, Name, Title;
+        public double TodaySeconds;
+    }
+
+    public sealed class Settings
+    {
+        public int IdleMinutes = 5;
+        public bool TrackTitles;
+        public string RecapWeek;                // Monday of the last week a recap was shown for
+        public string LastBackup;               // day of the last automatic backup
+        public string BackupCopy = "";          // folder that also gets each backup (in its "Time Tracker backups" subfolder); "" = off
+        public int DayStartHour = 4;            // 0..6: time before this counts as the previous day
+        public bool MediaActive = true;         // sound from the app in front / full-screen keeps you "active"
+        public bool TrackSites = true;          // website names from browser tab titles
+        public bool TrackDocs = true;           // document names from editor window titles
+        public bool InputStats = true;          // key / click / mouse counts
+        public int SummaryHour = 22;            // end-of-day notification hour, -1 = off
+        public string LastSummaryDay;
+        public bool MilestonesSeeded;
+        public int YearReviewShown;             // last year a "year in review is ready" notice was shown for
+        public int UiScale = 120;               // window size in percent, on top of Windows' display scaling (see Service.UiScales)
+        public int NightStart = 0, NightEnd = 8;   // hours drawn narrower on the hourly chart / timeline; NightStart -1 = off
+        public bool ChartFolded;                // hourly chart folded away on the main window, so the app list gets the room
+        public string WindowPlacement;          // main window "x,y,w,h,scale,maximized" (scale = Theme.S when saved), null = default
+        public string LastView;                 // main window "range,group", e.g. "7,categories"; null = today, apps
+        public string ProgressSize;             // Progress window client "w,h" in 96-DPI px (divided by Theme.S), null = default
+        public int GameLevel;                   // last level announced (0 = not yet: the first check is quiet, see Service.NewGameEvents)
+        public bool Celebrate = true;           // confetti in the window on a level-up or a new badge
+        // level rewards you chose (Reward keys, CoreRewards.cs); "" = the default. Kept even while locked (see Game.Equipped)
+        public string GameColor = "", GameConfetti = "", GameFrame = "", GameTitle = "";
+
+        public Settings Clone() { return (Settings)MemberwiseClone(); }
+    }
+
+    /// <summary>"If the window title contains X (in app Y) it counts as category Z."</summary>
+    public sealed class TitleRule
+    {
+        public string Contains, Exe, Category;   // Exe empty = any app
+
+        public bool Matches(string exe, string title)
+        {
+            if (string.IsNullOrEmpty(Contains) || string.IsNullOrEmpty(title)) return false;
+            if (!string.IsNullOrEmpty(Exe) && !string.Equals(Exe, exe, StringComparison.OrdinalIgnoreCase)) return false;
+            return title.IndexOf(Contains, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+    }
+
+    public sealed class FocusRecord
+    {
+        public DateTime Start;
+        public int Minutes;                      // planned length
+        public double Focused, Distracted;       // seconds
+        public bool Completed;
+    }
+
+    public sealed class NameTime { public string Name, Detail; public double Seconds; }
+
+    /// <summary>An app inside a category (see Service.AppsInCategory). Category is the app's own category.</summary>
+    public sealed class CategoryApp
+    {
+        public string Exe, Name, Category;
+        public double Seconds, RuleSeconds;
+        public bool OnlyByRule { get { return RuleSeconds >= Seconds - 0.5; } }
+    }
+
+    public sealed class SearchHit { public string Day, Kind, AppName, Text; public double Seconds; }
+
+    public sealed class InputSummary
+    {
+        public double Keys, LeftClicks, RightClicks, MiddleClicks, Scrolls, DistanceMm;
+        public double Clicks { get { return LeftClicks + RightClicks + MiddleClicks; } }
+        public List<NameTime> PerAppKeys = new List<NameTime>();     // Seconds field holds the count
+        public List<NameTime> PerAppClicks = new List<NameTime>();
+        public Dictionary<int, double> KeyCounts = new Dictionary<int, double>();          // virtual-key -> presses
+        public Dictionary<int, double> Heat = new Dictionary<int, double>();               // cell (y*GridW+x) -> clicks
+    }
+
+    public sealed class GameInfo
+    {
+        public string Exe, Name, FirstDay, LastDay;
+        public double Total, Longest;
+        public int Sessions;
+    }
+
+    public sealed class PlaySession { public DateTime Start, End; public double Length { get { return (End - Start).TotalSeconds; } } }
+
+    public sealed class DayLength
+    {
+        public DateTime? First, Last;            // first and last activity
+        public double OnSeconds, ActiveSeconds;  // app running with the PC awake / time actually counted
+    }
+
+    /// <summary>A stretch of continuous use of one app (seconds since midnight).</summary>
+    public sealed class Segment
+    {
+        public string Exe, Cat;                 // Cat: category from a title rule, or null
+        public double Start, End;
+        public double Length { get { return End - Start; } }
+    }
+
+    /// <summary>"vs last week" style comparison for the totals.</summary>
+    public sealed class Comparison
+    {
+        public double Current, Previous;
+        public string Label;                    // e.g. "vs previous 7 days"
+        /// <summary>Previous-period seconds per app (exe) and per category key ("cat:Name", title rules included).</summary>
+        public Dictionary<string, double> PrevApps = new Dictionary<string, double>(StringComparer.Ordinal);
+        public Dictionary<string, double> PrevCats = new Dictionary<string, double>(StringComparer.Ordinal);
+        /// <summary>Previous-period seconds for an app or "cat:" key (0 if none).</summary>
+        public double PreviousOf(string key)
+        {
+            double v;
+            if (Categories.IsKey(key)) PrevCats.TryGetValue(key, out v); else PrevApps.TryGetValue(key, out v);
+            return v;
+        }
+        public double Delta { get { return Current - Previous; } }
+    }
+
+    public sealed class LimitStatus
+    {
+        public string Key, Name;                // key: exe, or "cat:Name"
+        public double LimitSeconds, UsedSeconds;
+        public bool Over { get { return UsedSeconds >= LimitSeconds; } }
+    }
+
+    public sealed class Recap
+    {
+        public string WeekStart, WeekEnd;       // Monday .. Sunday
+        public double Total, PrevTotal, DailyAvg;
+        public List<AppTotal> TopApps = new List<AppTotal>();
+        public List<AppTotal> TopCategories = new List<AppTotal>();
+        public DayTotal BusiestDay;
+        public Segment LongestSession; public string LongestSessionDay, LongestSessionName;
+    }
+
+    public sealed class Records
+    {
+        public double AllTime; public int DaysTracked;
+        public DayTotal BusiestDay;
+        public List<DayRecord> TopDays = new List<DayRecord>();   // biggest days first (up to 5)
+        public AppTotal MostUsedApp;
+        public Segment LongestSession; public string LongestSessionDay, LongestSessionName;
+        public int CurrentStreak, BestStreak;  // days in a row within all limits
+        public bool HasLimits;
+        public int ActiveStreak, BestActiveStreak;   // days in a row with any tracked time
+        public int FocusSessions; public double FocusSeconds;   // completed focus sessions
+    }
+
+    /// <summary>Built-in categories and a best guess for well-known programs.</summary>
+    public static class Categories
+    {
+        public const string Prefix = "cat:";
+        public static readonly string[] Defaults = { "Games", "Work", "Browsing", "Social", "Entertainment", "System", "Other" };
+
+        /// <summary>
+        /// How time in a category reads: +1 productive (Work), -1 distracting (Social, Entertainment), 0 neutral (Games and the rest).
+        /// Colours the "change vs before" arrows: more productive / less distracting time is good news.
+        /// </summary>
+        public static int Tone(string category)
+        {
+            if (string.IsNullOrEmpty(category)) return 0;
+            if (category.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) category = category.Substring(Prefix.Length);
+            if (string.Equals(category, "Work", StringComparison.OrdinalIgnoreCase)) return 1;
+            foreach (string c in new[] { "Social", "Entertainment" })
+                if (string.Equals(category, c, StringComparison.OrdinalIgnoreCase)) return -1;
+            return 0;
+        }
+
+        static readonly Dictionary<string, string> Known = Build();
+
+        static Dictionary<string, string> Build()
+        {
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            Action<string, string> add = (cat, list) => { foreach (string e in list.Split(' ')) d[e + ".exe"] = cat; };
+            add("Browsing", "chrome msedge firefox brave opera opera_gx vivaldi iexplore arc zen librewolf waterfox");
+            add("Social", "discord slack teams ms-teams telegram whatsapp signal zoom skype messenger element");
+            add("Work", "code devenv winword excel powerpnt outlook onenote notepad notepad++ idea64 pycharm64 rider64 webstorm64 " +
+                        "clion64 goland64 sublime_text acrobat acrord32 obsidian notion windowsterminal cmd powershell pwsh wt " +
+                        "figma blender photoshop illustrator afterfx premiere resolve gimp-2.10 inkscape unity unrealeditor");
+            add("Entertainment", "spotify vlc mpc-hc64 mpc-be64 wmplayer itunes applemusic potplayermini64 mpv plex netflix twitch");
+            add("Games", "steam steamwebhelper epicgameslauncher galaxyclient battle.net riotclientservices ea origin " +
+                         "ubisoftconnect upc xboxapp gamebar minecraft javaw");
+            add("System", "explorer taskmgr systemsettings control mmc regedit searchhost searchapp startmenuexperiencehost " +
+                          "shellexperiencehost applicationframehost");
+            return d;
+        }
+
+        static readonly string[] GameFolders =
+        {
+            "\\steamapps\\common\\", "\\epic games\\", "\\gog galaxy\\games\\", "\\gog games\\", "\\xboxgames\\",
+            "\\riot games\\", "\\ea games\\", "\\ubisoft game launcher\\games\\", "\\battle.net\\", "\\games\\"
+        };
+
+        public static string Guess(string exe, string path)
+        {
+            string c;
+            if (exe != null && Known.TryGetValue(exe, out c)) return c;
+            if (!string.IsNullOrEmpty(path))
+            {
+                string p = path.ToLowerInvariant();
+                foreach (string f in GameFolders) if (p.Contains(f)) return "Games";
+            }
+            return "Other";
+        }
+
+        public static bool IsKey(string key) { return key != null && key.StartsWith(Prefix, StringComparison.Ordinal); }
+        public static string KeyOf(string category) { return Prefix + category; }
+        public static string NameOf(string key) { return IsKey(key) ? key.Substring(Prefix.Length) : key; }
+
+        public static string Clean(string name)
+        {
+            name = (name ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Trim();
+            if (name.Length > 30) name = name.Substring(0, 30).Trim();
+            return name;
+        }
+    }
+
+    public sealed class UsageRow { public string Day; public int Hour; public string Exe, Cat; public double Seconds; }
+
+    /// <summary>
+    /// The horizontal axis of the hourly chart and the timeline: 24 hour slots starting at the day-start hour, where
+    /// night hours (Settings.NightStart..NightEnd) are drawn narrower. Positions are fractions 0..1 of the plot width.
+    /// Both controls use the same axis, so a timeline moment always sits under its chart bar.
+    /// </summary>
+    public sealed class HourAxis
+    {
+        public const double NightWeight = 0.25;   // a night hour is this fraction of a normal hour's width
+
+        readonly double[] _left = new double[25];   // by slot (hours after day start); _left[24] = 1
+        readonly bool[] _night = new bool[24];
+        public readonly int DayStart;
+
+        public HourAxis(int dayStartHour, int nightStart, int nightEnd)
+        {
+            DayStart = ((dayStartHour % 24) + 24) % 24;
+            double total = 0;
+            for (int i = 0; i < 24; i++)
+            {
+                _night[i] = IsNight((DayStart + i) % 24, nightStart, nightEnd);
+                total += _night[i] ? NightWeight : 1;
+            }
+            double acc = 0;
+            for (int i = 0; i < 24; i++) { _left[i] = acc / total; acc += _night[i] ? NightWeight : 1; }
+            _left[24] = 1;
+        }
+
+        /// <summary>Evenly spaced hours (no night squeeze).</summary>
+        public static HourAxis Linear(int dayStartHour) { return new HourAxis(dayStartHour, -1, -1); }
+
+        /// <summary>Is this clock hour (0-23) a night hour? start &lt; 0 or start == end means off; the range may wrap past midnight.</summary>
+        public static bool IsNight(int clockHour, int start, int end)
+        {
+            if (start < 0 || end < 0 || start == end) return false;
+            return start < end ? clockHour >= start && clockHour < end : clockHour >= start || clockHour < end;
+        }
+
+        public int ClockHour(int slot) { return (DayStart + slot) % 24; }
+        public int SlotOf(int clockHour) { return ((clockHour - DayStart) % 24 + 24) % 24; }
+        public bool IsNightSlot(int slot) { return _night[slot]; }
+        public double Left(int slot) { return _left[slot]; }
+        public double Width(int slot) { return _left[slot + 1] - _left[slot]; }
+
+        /// <summary>Position of a moment, in seconds after the day-start hour (clamped to the 24 hours shown).</summary>
+        public double At(double secondsAfterDayStart)
+        {
+            if (secondsAfterDayStart <= 0) return 0;
+            if (secondsAfterDayStart >= 86400) return 1;
+            int slot = (int)(secondsAfterDayStart / 3600);
+            return _left[slot] + (secondsAfterDayStart - slot * 3600) / 3600 * Width(slot);
+        }
+
+        /// <summary>The slot under a position, or -1 outside 0..1.</summary>
+        public int SlotAt(double fraction)
+        {
+            if (fraction < 0 || fraction >= 1) return -1;
+            for (int i = 0; i < 24; i++) if (fraction < _left[i + 1]) return i;
+            return 23;
+        }
+    }
+
+    public static class Fmt
+    {
+        public static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+        public static string Iso(DateTime d) { return d.ToString("yyyy-MM-dd", Inv); }
+
+        public static bool TryParseDay(string s, out DateTime d)
+        {
+            d = default(DateTime);
+            if (s == null) return false;
+            if (!DateTime.TryParseExact(s.Trim(), "yyyy-MM-dd", Inv, DateTimeStyles.None, out d)) return false;
+            d = d.Date;
+            return true;
+        }
+
+        public static DateTime ParseDay(string s)
+        {
+            DateTime d;
+            if (TryParseDay(s, out d)) return d;
+            throw new UserException("Bad day \"" + s + "\". Use YYYY-MM-DD, for example 2026-12-02.");
+        }
+
+        /// <summary>"45s", "12m", "3h 05m".</summary>
+        public static string Dur(double seconds)
+        {
+            long s = (long)Math.Round(seconds, MidpointRounding.AwayFromZero);
+            if (s < 0) s = 0;
+            if (s < 60) return s + "s";
+            long h = s / 3600, m = s % 3600 / 60;
+            return h == 0 ? m + "m" : h + "h " + m.ToString("00", Inv) + "m";
+        }
+
+        public static string HourLabel(int h, bool shortForm)
+        {
+            if (shortForm)
+                return h == 0 ? "12a" : h < 12 ? h + "a" : h == 12 ? "12p" : (h - 12) + "p";
+            return h == 0 ? "12 AM" : h < 12 ? h + " AM" : h == 12 ? "12 PM" : (h - 12) + " PM";
+        }
+
+        public static string ShortDay(DateTime d) { return d.ToString("MMM d", CultureInfo.CurrentCulture); }
+
+        public static string DayLabel(DateTime d, bool withYear)
+        {
+            return d.ToString(withYear ? "ddd, MMM d, yyyy" : "ddd, MMM d", CultureInfo.CurrentCulture);
+        }
+
+        public static string Clip(string text, int max)
+        {
+            text = text ?? "";
+            return text.Length <= max ? text : text.Substring(0, max - 1) + "…";
+        }
+
+        public static string Stem(string pathOrExe)
+        {
+            if (string.IsNullOrEmpty(pathOrExe)) return "";
+            int slash = Math.Max(pathOrExe.LastIndexOf('\\'), pathOrExe.LastIndexOf('/'));
+            string file = slash >= 0 ? pathOrExe.Substring(slash + 1) : pathOrExe;
+            int dot = file.LastIndexOf('.');
+            return dot > 0 ? file.Substring(0, dot) : file;
+        }
+
+        public static string TitleCase(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            s = s.Replace('_', ' ').Replace('-', ' ').Trim();
+            return s.Length == 0 ? "" : Inv.TextInfo.ToTitleCase(s.ToLowerInvariant());
+        }
+
+        /// <summary>Nice axis for a stacked chart: unit (seconds per tick label), tick values, top value.</summary>
+        public static void NiceTicks(double maxSeconds, out double unit, out List<double> ticks, out double top, out bool hours)
+        {
+            hours = maxSeconds >= 5400;
+            unit = hours ? 3600 : 60;
+            double[] steps = hours ? new[] { 0.5, 1, 2, 3, 4, 6, 12, 24, 50, 100, 200, 500, 1000, 2000, 5000 } : new double[] { 1, 2, 5, 10, 15, 30 };
+            double v = Math.Max(maxSeconds / unit, 1);
+            double step = steps[steps.Length - 1];
+            foreach (double s in steps) { if (v / s <= 4) { step = s; break; } }
+            top = Math.Ceiling(v / step) * step;
+            ticks = new List<double>();
+            for (double t = 0; t <= top + 1e-9; t += step) ticks.Add(t);
+        }
+
+        public static string TickLabel(double t, bool hours)
+        {
+            string n = Math.Abs(t - Math.Round(t)) < 1e-9 ? ((long)Math.Round(t)).ToString(Inv) : t.ToString("0.0", Inv);
+            return n + (hours ? "h" : "m");
+        }
+
+        public static string CsvSafe(string text)
+        {
+            text = text ?? "";
+            if (text.Length > 0 && "=+-@\t\r".IndexOf(text[0]) >= 0) return "'" + text;
+            return text;
+        }
+
+        public static string CsvCell(string text)
+        {
+            text = CsvSafe(text);
+            if (text.IndexOfAny(new[] { ',', '"', '\n', '\r' }) >= 0) return "\"" + text.Replace("\"", "\"\"") + "\"";
+            return text;
+        }
+    }
+
+    /// <summary>Tiny rolling log file. Never throws.</summary>
+    public static class Log
+    {
+        static readonly object Gate = new object();
+        public static string Path;
+
+        public static void Info(string msg) { Write("INFO", msg); }
+        public static void Error(string msg, Exception ex) { Write("ERROR", msg + (ex != null ? "\n" + ex : "")); }
+
+        static void Write(string level, string msg)
+        {
+            if (Path == null) return;
+            try
+            {
+                lock (Gate)
+                {
+                    var fi = new FileInfo(Path);
+                    if (fi.Exists && fi.Length > 500000)
+                    {
+                        string old = Path + ".1";
+                        if (File.Exists(old)) File.Delete(old);
+                        File.Move(Path, old);
+                    }
+                    File.AppendAllText(Path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", Fmt.Inv) + " " + level + " " + msg + "\n");
+                }
+            }
+            catch { }
+        }
+    }
+}

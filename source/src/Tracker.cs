@@ -1,0 +1,331 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading;
+
+namespace TimeTracker
+{
+    /// <summary>One game-controller reading.</summary>
+    public sealed class PadState
+    {
+        public int Buttons, LeftTrigger, RightTrigger, LX, LY, RX, RY;
+    }
+
+    /// <summary>
+    /// Game-controller activity detection. Windows' idle timer only sees keyboard and mouse, so playing
+    /// with a controller for a few minutes would look like "away". The XInput read is injected so this
+    /// is plain logic that can be tested anywhere.
+    /// </summary>
+    public sealed class PadMonitor
+    {
+        public const int TriggerMin = 30;        // ignore light trigger noise (0-255)
+        public const int StickDeadzone = 7849;   // XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE; ignores stick drift
+
+        readonly Func<PadState[]> _read;
+        readonly Dictionary<int, PadState> _prev = new Dictionary<int, PadState>();
+        double? _lastActive;
+
+        public PadMonitor(Func<PadState[]> read) { _read = read; }
+
+        public static bool Engaged(PadState s)
+        {
+            int stick = Math.Max(Math.Max(Math.Abs(s.LX), Math.Abs(s.LY)), Math.Max(Math.Abs(s.RX), Math.Abs(s.RY)));
+            return s.Buttons != 0 || s.LeftTrigger > TriggerMin || s.RightTrigger > TriggerMin || stick > StickDeadzone;
+        }
+
+        /// <summary>Seconds since a controller was last used; +Infinity if never seen in use.</summary>
+        public double IdleSeconds(double now)
+        {
+            PadState[] states;
+            try { states = _read() ?? new PadState[0]; }
+            catch { states = new PadState[0]; }
+
+            for (int i = 0; i < states.Length; i++)
+            {
+                PadState s = states[i];
+                if (s == null) { _prev.Remove(i); continue; }   // empty slot / unplugged
+                PadState prev;
+                bool had = _prev.TryGetValue(i, out prev);
+                if (Engaged(s) || (had && s.Buttons != prev.Buttons)) _lastActive = now;
+                _prev[i] = s;
+            }
+            if (_lastActive == null) return double.PositiveInfinity;
+            return Math.Max(0.0, now - _lastActive.Value);
+        }
+    }
+
+    /// <summary>
+    /// Samples the foreground window once a second and accumulates time per app.
+    /// Platform independent: it only needs a sampler returning a Sample (or null).
+    /// </summary>
+    public sealed class Tracker
+    {
+        public const double MaxGap = 5.0;        // a longer gap between ticks (sleep, stall) is not counted
+        public const double FlushEvery = 10.0;   // seconds between disk writes
+        public const int MaxTitles = 200;        // distinct titles kept per app per day; the rest fold together
+        public const string OtherTitles = "(other titles)";
+        public const string PrivateTitle = "(private window)";   // stored instead of the page titles of a private browser window
+
+        struct BufKey : IEquatable<BufKey>
+        {
+            public string Day; public int Hour; public string Exe, Title, Cat;
+            public bool Equals(BufKey o) { return Hour == o.Hour && Day == o.Day && Exe == o.Exe && Title == o.Title && Cat == o.Cat; }
+            public override bool Equals(object o) { return o is BufKey && Equals((BufKey)o); }
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    int h = Hour;
+                    h = h * 31 + (Day ?? "").GetHashCode();
+                    h = h * 31 + (Exe ?? "").GetHashCode();
+                    h = h * 31 + (Title ?? "").GetHashCode();
+                    h = h * 31 + (Cat ?? "").GetHashCode();
+                    return h;
+                }
+            }
+        }
+
+        readonly UsageStore _store;
+        readonly Func<Sample> _sampler;
+        readonly Func<string, string> _describe;
+        readonly double _interval;
+        readonly object _lock = new object();
+        readonly Stopwatch _clock = Stopwatch.StartNew();
+        readonly ManualResetEvent _stop = new ManualResetEvent(false);
+        readonly HashSet<string> _known = new HashSet<string>(StringComparer.Ordinal);
+        readonly Dictionary<string, HashSet<string>> _titles = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+
+        Dictionary<BufKey, double> _buf = new Dictionary<BufKey, double>();
+        double? _lastT;
+        string _prevExe, _prevTitle;     // what was active during the interval now ending (null exe = nothing)
+        string _prevCat, _prevSite, _prevDoc;
+        string[] _prevFlags;             // title flags for the badges (Extract.TitleFlags), or null
+        string _titlesDay;
+        double _lastFlush;
+        Thread _thread;
+        string _lastTickError;
+
+        // Read by the UI thread, written by the tracker thread.
+        volatile string _state = "none";
+        volatile string[] _current;
+        volatile bool _paused;
+        volatile bool _trackTitles;
+        volatile HashSet<string> _ignored = new HashSet<string>();
+        volatile int _idleLimit;
+        volatile int _dayStart;
+        volatile bool _trackSites, _trackDocs;
+        volatile List<TitleRule> _rules = new List<TitleRule>();
+
+        /// <summary>The "day" a moment belongs to: before DayStartHour it still counts as the previous day.</summary>
+        public static DateTime LogicalDay(DateTime when, int dayStartHour) { return when.AddHours(-dayStartHour).Date; }
+
+        public Tracker(UsageStore store, Func<Sample> sampler, Func<string, string> describe, double interval)
+        {
+            _store = store; _sampler = sampler; _describe = describe; _interval = interval;
+            Reload();
+        }
+
+        public bool Paused
+        {
+            get { return _paused; }
+            set
+            {
+                _paused = value;
+                if (value) _store.AddMilestone("flag|paused");   // for the "Off the Record" badge
+            }
+        }
+
+        /// <summary>active | idle | paused | ignored | none</summary>
+        public string State { get { return _paused ? "paused" : _state; } }
+
+        /// <summary>(exe, title) while active, otherwise null.</summary>
+        public string[] Current { get { return _current; } }
+
+        public void Reload()
+        {
+            Settings s = _store.GetSettings();
+            _idleLimit = Math.Max(0, s.IdleMinutes) * 60;
+            _trackTitles = s.TrackTitles;
+            _ignored = _store.IgnoredSet();
+            _dayStart = s.DayStartHour;
+            _trackSites = s.TrackSites;
+            _trackDocs = s.TrackDocs;
+            _rules = _store.GetRules();
+        }
+
+        public void Tick(double now, DateTime when, Sample sample)
+        {
+            double dt = _lastT == null ? 0.0 : now - _lastT.Value;
+            _lastT = now;
+            int shift = _dayStart;
+            DateTime logical = LogicalDay(when, shift);
+            string day = Fmt.Iso(logical);
+            // Timeline position: seconds since midnight at the start of the (logical) day. Past midnight this goes
+            // beyond 24h (1 AM = 25h), so changing the day-start hour never shifts older timelines.
+            double sinceStart = (when - logical).TotalSeconds;
+
+            // How long the PC was on with the tracker running, whatever you were doing.
+            if (dt > 0 && dt <= MaxGap)
+            {
+                try { _store.AddStat(day, "on", dt); } catch (Exception ex) { Log.Error("stat failed", ex); }
+            }
+
+            // Credit the interval that just ended to whatever was active during it.
+            if (_prevExe != null && dt > 0 && dt <= MaxGap)
+            {
+                var key = new BufKey { Day = day, Hour = when.Hour, Exe = _prevExe, Title = _prevTitle, Cat = _prevCat ?? "" };
+                lock (_lock)
+                {
+                    double cur;
+                    _buf.TryGetValue(key, out cur);
+                    _buf[key] = cur + dt;
+                }
+                // the timeline: continuous stretches of one app
+                try
+                {
+                    _store.AddSegment(day, _prevExe, _prevCat, Math.Max(0, sinceStart - dt), sinceStart);
+                    if (_prevSite != null) _store.AddStat(day, "site" + UsageStore.Sep + _prevExe + UsageStore.Sep + _prevSite, dt);
+                    if (_prevDoc != null) _store.AddStat(day, "doc" + UsageStore.Sep + _prevExe + UsageStore.Sep + _prevDoc, dt);
+                    if (_prevFlags != null) foreach (string fl in _prevFlags) _store.AddStat(day, "tf" + UsageStore.Sep + _prevExe + UsageStore.Sep + fl, dt);
+                }
+                catch (Exception ex) { Log.Error("segment failed", ex); }
+            }
+
+            // Decide what is active now.
+            string exe = null, title = null, cat = null, site = null, doc = null;
+            string[] flags = null;
+            string state;
+            int idleLimit = _idleLimit;
+            if (_paused) state = "paused";
+            else if (sample == null || string.IsNullOrEmpty(sample.Exe)) state = "none";   // no window, or one Windows won't name
+            else if (idleLimit > 0 && sample.IdleSeconds >= idleLimit) state = "idle";
+            else if (_ignored.Contains(sample.Exe)) state = "ignored";
+            else
+            {
+                state = "active";
+                exe = sample.Exe;
+                // a private / incognito browser window: its time counts for the browser, but its pages are never written down
+                bool hidden = Extract.IsPrivateWindow(sample.Exe, sample.Title);
+                title = !_trackTitles ? "" : hidden ? CapTitle(day, sample.Exe, PrivateTitle)
+                      : CapTitle(day, sample.Exe, (sample.Title.Length > 200 ? sample.Title.Substring(0, 200) : sample.Title));
+                foreach (TitleRule r in _rules) if (r.Matches(sample.Exe, sample.Title)) { cat = r.Category; break; }
+                if (_trackSites && !hidden) site = Extract.SiteOf(sample.Exe, sample.Title);
+                if (_trackDocs && !hidden) doc = Extract.DocOf(sample.Exe, sample.Title);
+                if (_trackSites && !hidden) flags = Extract.TitleFlags(sample.Exe, sample.Title);
+                Remember(sample);
+            }
+            _prevExe = exe;
+            _prevTitle = title;
+            _prevCat = cat;
+            _prevSite = site;
+            _prevDoc = doc;
+            _prevFlags = flags;
+            _state = state;
+            _current = state == "active" ? new[] { sample.Exe, sample.Title } : null;
+        }
+
+        /// <summary>Titles that change every second (FPS counters, clocks) must not flood the files.</summary>
+        string CapTitle(string day, string exe, string title)
+        {
+            if (day != _titlesDay) { _titles.Clear(); _titlesDay = day; }
+            HashSet<string> seen;
+            if (!_titles.TryGetValue(exe, out seen)) { seen = new HashSet<string>(StringComparer.Ordinal); _titles[exe] = seen; }
+            if (seen.Contains(title)) return title;
+            if (seen.Count >= MaxTitles) return OtherTitles;
+            seen.Add(title);
+            return title;
+        }
+
+        void Remember(Sample sample)
+        {
+            if (!_known.Add(sample.Exe)) return;
+            string name = null;
+            if (_describe != null && sample.Path != null)
+            {
+                try { name = _describe(sample.Path); }
+                catch (Exception ex) { Log.Error("describe failed for " + sample.Path, ex); }
+            }
+            _store.UpsertApp(sample.Exe, sample.Path, name);
+        }
+
+        /// <summary>Move buffered seconds into the store's memory (cheap; used before every read).</summary>
+        public void Commit()
+        {
+            Dictionary<BufKey, double> items;
+            lock (_lock)
+            {
+                if (_buf.Count == 0) return;
+                items = _buf;
+                _buf = new Dictionary<BufKey, double>();
+            }
+            try
+            {
+                foreach (var kv in items) _store.AddUsage(kv.Key.Day, kv.Key.Hour, kv.Key.Exe, kv.Key.Title, kv.Key.Cat, kv.Value);
+            }
+            catch (Exception ex) { Log.Error("commit failed", ex); }
+        }
+
+        /// <summary>Commit, then write everything that changed to disk.</summary>
+        public void Flush()
+        {
+            Commit();
+            _store.Save();
+            _lastFlush = _clock.Elapsed.TotalSeconds;
+        }
+
+        int _saving;
+
+        /// <summary>Commit now, then write to disk on a worker thread, so a slow disk (antivirus, a drive waking up)
+        /// never stalls ticking. A stall over MaxGap would otherwise be dropped as if the PC had slept.
+        /// Skips the write if the previous one is still running; the next flush picks up the changes.</summary>
+        public void FlushInBackground()
+        {
+            Commit();
+            _lastFlush = _clock.Elapsed.TotalSeconds;
+            if (Interlocked.CompareExchange(ref _saving, 1, 0) != 0) return;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { _store.Save(); }
+                catch (Exception ex) { Log.Error("background save failed", ex); }
+                finally { Interlocked.Exchange(ref _saving, 0); }
+            });
+        }
+
+        /// <summary>True while a background save is running (for tests).</summary>
+        public bool Saving { get { return Interlocked.CompareExchange(ref _saving, 0, 0) != 0; } }
+
+        void Run()
+        {
+            _lastFlush = _clock.Elapsed.TotalSeconds;
+            while (!_stop.WaitOne((int)(_interval * 1000)))
+            {
+                try { Tick(_clock.Elapsed.TotalSeconds, DateTime.Now, _sampler()); _lastTickError = null; }
+                catch (Exception ex)
+                {
+                    // log a repeating fault once, not every second
+                    if (ex.GetType().Name + ex.Message != _lastTickError) Log.Error("tick failed", ex);
+                    _lastTickError = ex.GetType().Name + ex.Message;
+                }
+                if (_clock.Elapsed.TotalSeconds - _lastFlush >= FlushEvery)
+                {
+                    try { FlushInBackground(); } catch (Exception ex) { Log.Error("flush failed", ex); }
+                }
+            }
+            try { Flush(); } catch (Exception ex) { Log.Error("final flush failed", ex); }
+        }
+
+        public void Start()
+        {
+            _thread = new Thread(Run) { Name = "tracker", IsBackground = true };
+            _thread.Start();
+        }
+
+        public void Stop()
+        {
+            _stop.Set();
+            Thread t = _thread;
+            if (t != null) t.Join(3000);
+            Flush();
+        }
+    }
+}

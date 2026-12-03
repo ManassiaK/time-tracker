@@ -1,0 +1,363 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Globalization;
+using System.Windows.Forms;
+
+namespace TimeTracker
+{
+    /// <summary>A year as one strip of days, a column per week (Monday on top), shaded by hours. Hover for the day,
+    /// click to open it.</summary>
+    public sealed class CalendarStrip : Control
+    {
+        readonly ToolTip _tip = new ToolTip { InitialDelay = 200, AutoPopDelay = 15000, ShowAlways = true };
+        CalendarYear _year;
+        int _metric;
+        string _tipFor;
+        DateTime _hover = DateTime.MinValue;
+
+        /// <summary>Raised with the day you click (only days up to today).</summary>
+        public event Action<DateTime> DayClicked;
+
+        public CalendarStrip()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Theme.Bg;
+            Font = Theme.Small;
+        }
+
+        public void SetData(CalendarYear year, int metric)
+        {
+            _year = year; _metric = metric; _tipFor = null;
+            _tip.SetToolTip(this, null);
+            Invalidate();
+        }
+
+        const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+        static int LeftPad { get { return TextRenderer.MeasureText("Wed", Theme.Small, Size.Empty, Flags).Width + Theme.Px(8); } }
+        static int TopPad { get { return TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, Flags).Height + Theme.Px(6); } }
+        /// <summary>Square plus gap that fits 53 weeks in a width, never bigger than 16 + 3 px at 96 DPI.</summary>
+        static int UnitFor(int width) { return Math.Max(3, Math.Min(Theme.Px(19), (width - LeftPad) / 53)); }
+        static int GapFor(int width) { int u = UnitFor(width); return Math.Max(1, Math.Min(Theme.Px(3), (int)Math.Round(u * 0.18))); }
+
+        /// <summary>The square size at a width: the squares shrink so a whole year always fits.</summary>
+        public static int CellFor(int width) { return UnitFor(width) - GapFor(width); }
+
+        /// <summary>The height the strip needs at a width: month names, 7 rows, then the legend line.</summary>
+        public static int HeightFor(int width)
+        {
+            return TopPad + 7 * UnitFor(width) + Theme.Px(10) + TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, Flags).Height + Theme.Px(2);
+        }
+
+        public int Cell { get { return CellFor(Width); } }
+        int Gap { get { return GapFor(Width); } }
+
+        static int Column(DateTime d, out int row)
+        {
+            var jan1 = new DateTime(d.Year, 1, 1);
+            int idx = (d - jan1).Days + ((int)jan1.DayOfWeek + 6) % 7;   // Monday first
+            row = idx % 7;
+            return idx / 7;
+        }
+
+        /// <summary>Where a day's square is drawn.</summary>
+        public Rectangle CellRect(DateTime d)
+        {
+            int row, col = Column(d, out row), c = Cell;
+            return new Rectangle(LeftPad + col * (c + Gap), TopPad + row * (c + Gap), c, c);
+        }
+
+        /// <summary>The day under a point, or MinValue.</summary>
+        public DateTime DayAt(Point p)
+        {
+            if (_year == null) return DateTime.MinValue;
+            int c = Cell;
+            if (p.X < LeftPad || p.Y < TopPad) return DateTime.MinValue;
+            int col = (p.X - LeftPad) / (c + Gap), row = (p.Y - TopPad) / (c + Gap);
+            if (row > 6 || (p.X - LeftPad) % (c + Gap) >= c || (p.Y - TopPad) % (c + Gap) >= c) return DateTime.MinValue;
+            var jan1 = new DateTime(_year.Year, 1, 1);
+            int idx = col * 7 + row - ((int)jan1.DayOfWeek + 6) % 7;
+            if (idx < 0) return DateTime.MinValue;
+            DateTime d = jan1.AddDays(idx);
+            return d.Year == _year.Year ? d : DateTime.MinValue;
+        }
+
+        /// <summary>The colour of shade 0 (no use) to 4.</summary>
+        public Color Shade(int level)
+        {
+            if (level <= 0) return Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.09 : 0.07);
+            double t = new[] { 0, 0.22, 0.45, 0.7, 1.0 }[Math.Min(4, level)];
+            return Theme.Blend(Hue, Theme.Bg, 0.12 + 0.88 * t);
+        }
+
+        /// <summary>All = the accent; Work and Games use their category colours, as everywhere else.</summary>
+        Color Hue { get { return _metric == 1 ? Theme.Series[0] : _metric == 2 ? Theme.Series[1] : Theme.Accent; } }
+
+        /// <summary>The hover text for a point, or null.</summary>
+        public string TipAt(Point p)
+        {
+            DateTime d = DayAt(p);
+            if (d == DateTime.MinValue || _year == null) return null;
+            string head = d.ToString("ddd, MMM d, yyyy", CultureInfo.CurrentCulture);
+            if (d > _year.Today) return head;
+            double total = _year.At(d, 0), work = _year.At(d, 1), games = _year.At(d, 2);
+            if (total < CalendarYear.MinSeconds) return head + "\nNot used";
+            string s = head + "\n" + Fmt.Dur(total);
+            var parts = new List<string>();
+            if (work >= CalendarYear.MinSeconds) parts.Add("Work " + Fmt.Dur(work));
+            if (games >= CalendarYear.MinSeconds) parts.Add("Games " + Fmt.Dur(games));
+            if (parts.Count > 0) s += "  ·  " + string.Join("  ·  ", parts.ToArray());
+            return s + "\nClick to open this day";
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            DateTime d = DayAt(e.Location);
+            bool clickable = d != DateTime.MinValue && _year != null && d <= _year.Today;
+            Cursor = clickable ? Cursors.Hand : Cursors.Default;
+            if (d != _hover) { _hover = d; Invalidate(); }
+            string t = TipAt(e.Location);
+            if (t == _tipFor) return;
+            _tipFor = t;
+            _tip.SetToolTip(this, t);
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            _hover = DateTime.MinValue; _tipFor = null;
+            _tip.SetToolTip(this, null);
+            Invalidate();
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            if (e.Button != MouseButtons.Left || _year == null) return;
+            DateTime d = DayAt(e.Location);
+            if (d != DateTime.MinValue && d <= _year.Today && DayClicked != null) DayClicked(d);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Theme.Bg);
+            if (_year == null) return;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            int c = Cell;
+            float radius = Math.Max(1.5f, c / 4.5f);
+            int labelRight = -1;
+            Color future = Theme.Blend(Theme.Fg, Theme.Bg, 0.10);
+            for (DateTime d = new DateTime(_year.Year, 1, 1); d.Year == _year.Year; d = d.AddDays(1))
+            {
+                Rectangle r = CellRect(d);
+                if (d.Day == 1)
+                {
+                    // the month's name over the week its first day is in, unless the last one is still in the way
+                    string m = d.ToString("MMM", CultureInfo.CurrentCulture);
+                    if (r.Left > labelRight)
+                    {
+                        TextRenderer.DrawText(g, m, Theme.Small, new Point(r.Left, 0), Theme.Muted, Flags);
+                        labelRight = r.Left + TextRenderer.MeasureText(m, Theme.Small, Size.Empty, Flags).Width + Theme.Px(4);
+                    }
+                }
+                if (d > _year.Today)
+                {
+                    using (var p = new Pen(future)) using (var path = HeroPanel.Rounded(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), radius)) g.DrawPath(p, path);
+                    continue;
+                }
+                using (var b = new SolidBrush(Shade(CalendarYear.Level(_year.At(d, _metric), _metric))))
+                using (var path = HeroPanel.Rounded(r, radius)) g.FillPath(b, path);
+                if (d == _year.Today || d == _hover)
+                {
+                    float w = Math.Max(1.5f, Theme.S * 1.5f);
+                    using (var p = new Pen(d == _hover ? Theme.Accent : Theme.Fg, w))
+                    using (var path = HeroPanel.Rounded(new RectangleF(r.X - w / 2, r.Y - w / 2, r.Width + w, r.Height + w), radius + w / 2)) g.DrawPath(p, path);
+                }
+            }
+            string[] names = { CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames[1], "", CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames[3], "",
+                               CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames[5], "", "" };
+            for (int i = 0; i < 7; i++)
+                if (names[i] != "")
+                {
+                    // centred on the row, never clipped to it (the squares can be smaller than the text)
+                    Size ns = TextRenderer.MeasureText(names[i], Theme.Small, Size.Empty, Flags);
+                    TextRenderer.DrawText(g, names[i], Theme.Small, new Point(LeftPad - Theme.Px(6) - ns.Width, TopPad + i * (c + Gap) + (c - ns.Height) / 2), Theme.Muted, Flags);
+                }
+
+            // the legend under the grid: "Click a day to open it" on the left, Less [shades] More on the right
+            int ly = TopPad + 7 * (c + Gap) + Theme.Px(10), right = LeftPad + 53 * (c + Gap) - Gap;
+            Size more = TextRenderer.MeasureText("More", Theme.Small, Size.Empty, Flags);
+            int lx = right - more.Width;
+            TextRenderer.DrawText(g, "More", Theme.Small, new Point(lx, ly), Theme.Muted, Flags);
+            int sw = Math.Min(c, more.Height);
+            for (int l = 4; l >= 0; l--)
+            {
+                lx -= sw + Gap;
+                using (var b = new SolidBrush(Shade(l))) using (var path = HeroPanel.Rounded(new Rectangle(lx, ly + (more.Height - sw) / 2, sw, sw), radius)) g.FillPath(b, path);
+            }
+            Size less = TextRenderer.MeasureText("Less", Theme.Small, Size.Empty, Flags);
+            lx -= Theme.Px(6) + less.Width;
+            TextRenderer.DrawText(g, "Less", Theme.Small, new Point(lx, ly), Theme.Muted, Flags);
+            string hint = "Click a day to open it";
+            if (TextRenderer.MeasureText(hint, Theme.Small, Size.Empty, Flags).Width < lx - LeftPad - Theme.Px(12))
+                TextRenderer.DrawText(g, hint, Theme.Small, new Point(LeftPad, ly), Theme.Muted, Flags);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _tip.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>Insights > Calendar: the year at a glance.</summary>
+    public sealed class CalendarDialog : DialogBase
+    {
+        readonly CalendarStrip _strip;
+        readonly Segmented _metric;
+        readonly Label _yearLabel;
+        readonly Button _prev, _next;
+        readonly Label[] _factValue = new Label[4], _factText = new Label[4];
+        readonly RowStyle _stripRow;
+        int _year;
+        CalendarYear _data;
+
+        public CalendarStrip Strip { get { return _strip; } }
+        public int Year { get { return _year; } }
+        public string FactsText { get { var l = new List<string>(); for (int i = 0; i < 4; i++) l.Add(_factValue[i].Text + " " + _factText[i].Text); return string.Join(" | ", l.ToArray()); } }
+        public bool CanGoBack { get { return _prev.Enabled; } }
+        public bool CanGoForward { get { return _next.Enabled; } }
+
+        public CalendarDialog(MainForm app) : base(app, "Calendar")
+        {
+            var g = Grid(1);
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+            var head = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(0, 0, 0, Theme.Px(14)) };
+            head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var yr = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+            _prev = UI.MakeButton("‹", delegate { ShowYear(_year - 1); }, false);
+            _yearLabel = UI.MakeLabel("", Theme.Mid, Theme.Fg);
+            _yearLabel.Margin = new Padding(Theme.Px(8), Theme.Px(3), Theme.Px(8), 0);
+            _next = UI.MakeButton("›", delegate { ShowYear(_year + 1); }, false);
+            yr.Controls.Add(_prev); yr.Controls.Add(_yearLabel); yr.Controls.Add(_next);
+            head.Controls.Add(yr, 0, 0);
+            _metric = new Segmented("All", "Work", "Games") { Anchor = AnchorStyles.Right, Margin = new Padding(0, Theme.Px(2), 0, 0) };
+            _metric.Picked += delegate { Render(); };
+            head.Controls.Add(_metric, 2, 0);
+            g.Controls.Add(head, 0, 0);
+
+            _strip = new CalendarStrip { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            _strip.DayClicked += d => App.ShowDay(d);
+            g.Controls.Add(_strip, 0, 1);
+
+            var facts = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 4, Margin = new Padding(0, Theme.Px(14), 0, 0) };
+            for (int i = 0; i < 4; i++)
+            {
+                facts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
+                var p = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0, 0, Theme.Px(8), 0) };
+                _factValue[i] = UI.MakeLabel("", Theme.Mid, Theme.Fg);
+                _factText[i] = UI.MakeLabel("", Theme.Small, Theme.Muted);
+                p.Controls.Add(_factValue[i]); p.Controls.Add(_factText[i]);
+                facts.Controls.Add(p, i, 0);
+            }
+            g.Controls.Add(facts, 0, 2);
+            g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 3);
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            _stripRow = new RowStyle(SizeType.Absolute, Theme.Px(150));
+            g.RowStyles.Add(_stripRow);
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            Controls.Add(g);
+
+            // as wide as a year needs, but never wider than the screen (the squares shrink to fit)
+            Rectangle wa = Screen.FromControl(app).WorkingArea;
+            int maxW = (int)((wa.Width - 40) / Theme.S);
+            int w = Math.Max(480, Math.Min(900, maxW));
+            Place(w, 300);
+            MinimumSize = new Size(Math.Min(Width, Theme.Px(480)), Height);
+            _year = App.Svc.Today.Year;
+            ShowYear(_year);
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            // the strip's row follows its width (smaller squares, shorter strip), and the window grows to fit it
+            if (_strip != null)
+            {
+                int h = CalendarStrip.HeightFor(Math.Max(1, _strip.Width));
+                if (Math.Abs(_stripRow.Height - h) > 0.5f) _stripRow.Height = h;
+            }
+            base.OnLayout(e);
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            FitHeight();
+        }
+
+        protected override void OnResizeEnd(EventArgs e)
+        {
+            base.OnResizeEnd(e);
+            FitHeight();
+        }
+
+        /// <summary>Make the window just tall enough for its content.</summary>
+        void FitHeight()
+        {
+            PerformLayout();
+            var g = (TableLayoutPanel)Controls[0];
+            // the content's height at the current width (wrapped labels included)
+            int want = g.GetPreferredSize(new Size(g.ClientSize.Width, 0)).Height;
+            int h = want + (Height - ClientSize.Height);
+            Rectangle wa = Screen.FromControl(this).WorkingArea;
+            h = Math.Min(h, wa.Height);
+            MinimumSize = new Size(MinimumSize.Width, Math.Min(MinimumSize.Height, h));
+            if (Math.Abs(Height - h) > 2) Height = h;
+            MinimumSize = new Size(MinimumSize.Width, h);
+        }
+
+        public void ShowYear(int year)
+        {
+            try
+            {
+                _data = App.Svc.GetCalendar(year);
+                _year = Math.Max(_data.FirstYear, Math.Min(_data.LastYear, year));
+                if (_year != year) _data = App.Svc.GetCalendar(_year);
+                _yearLabel.Text = _year.ToString(CultureInfo.CurrentCulture);
+                _prev.Enabled = _year > _data.FirstYear;
+                _next.Enabled = _year < _data.LastYear;
+                Render();
+            }
+            catch (Exception ex) { Log.Error("calendar failed", ex); }
+        }
+
+        void Render()
+        {
+            if (_data == null) return;
+            int m = _metric.Selected;
+            _strip.SetData(_data, m);
+            int used, run; double total, best; string bestDay;
+            _data.Facts(m, out used, out total, out bestDay, out best, out run);
+            string what = m == 1 ? "with Work" : m == 2 ? "with games" : "with the PC on";
+            Set(0, used == 1 ? "1 day" : used.ToString("#,0", CultureInfo.CurrentCulture) + " days", what);
+            Set(1, Hours(total), m == 1 ? "of Work" : m == 2 ? "of games" : "in all");
+            Set(2, bestDay == null ? "–" : Fmt.Dur(best), bestDay == null ? "best day" : "best day, " + Fmt.ParseDay(bestDay).ToString("MMM d", CultureInfo.CurrentCulture));
+            Set(3, run == 1 ? "1 day" : run.ToString("#,0", CultureInfo.CurrentCulture) + " days", "longest run in a row");
+        }
+
+        void Set(int i, string value, string text) { _factValue[i].Text = value; _factText[i].Text = text; }
+
+        /// <summary>"2,353 h" for big totals, otherwise the usual "5h 20m".</summary>
+        public static string Hours(double seconds)
+        {
+            return seconds >= 100 * 3600 ? Math.Round(seconds / 3600).ToString("#,0", CultureInfo.CurrentCulture) + " h" : Fmt.Dur(seconds);
+        }
+    }
+}

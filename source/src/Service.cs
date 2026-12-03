@@ -1,0 +1,668 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace TimeTracker
+{
+    /// <summary>Settings as the UI sees them (adds the things stored outside our files).</summary>
+    public sealed class SettingsView
+    {
+        public int IdleMinutes;
+        public bool TrackTitles;
+        public bool Autostart;
+        public List<AppTotal> IgnoredApps = new List<AppTotal>();   // Exe + Name only
+    }
+
+    /// <summary>Everything the window needs, with no UI and no Windows calls, so it is easy to test.</summary>
+    public sealed partial class Service
+    {
+        readonly UsageStore _store;
+        readonly Tracker _tracker;
+        readonly Func<DateTime> _today;
+
+        /// <summary>Hooks for the one setting that lives in the registry. Null in tests.</summary>
+        public Func<bool> GetAutostart;
+        public Action<bool> SetAutostart;
+
+        public Service(UsageStore store, Tracker tracker, Func<DateTime> today)
+        {
+            _store = store; _tracker = tracker; _today = today ?? (() => DateTime.Today);
+        }
+
+        public UsageStore Store { get { return _store; } }
+
+        // ---------------------------------------------------------------- parsing
+        static readonly Regex ClockForm = new Regex(@"^([0-9]+):([0-9]{1,2})(?::([0-9]{1,2}))?$", RegexOptions.CultureInvariant);
+        static readonly Regex UnitForm = new Regex(
+            @"^(?:([0-9]+(?:\.[0-9]+)?)\s*h)?\s*(?:([0-9]+(?:\.[0-9]+)?)\s*m)?\s*(?:([0-9]+(?:\.[0-9]+)?)\s*s)?$",
+            RegexOptions.CultureInvariant);
+        static readonly Regex Bare = new Regex(@"^[0-9]+(?:\.[0-9]+)?$", RegexOptions.CultureInvariant);
+
+        static double Num(Group g)
+        {
+            return g.Success && g.Length > 0 ? double.Parse(g.Value, NumberStyles.Float, Fmt.Inv) : 0.0;
+        }
+
+        /// <summary>"1h 30m", "90m", "1:30", "45" (minutes), "1h30m10s", "2h" -> seconds.</summary>
+        public static double ParseDuration(string text)
+        {
+            try { return ParseDurationCore(text); }
+            catch (OverflowException) { throw new UserException("That duration is too large."); }
+            catch (FormatException) { throw new UserException("Can't read \"" + text + "\" as a duration. Try 1h 30m, 90m or 1:30."); }
+        }
+
+        static double ParseDurationCore(string text)
+        {
+            string s = (text ?? "").Trim().ToLowerInvariant();
+            if (s.Length == 0) throw new UserException("Enter a duration, for example 1h 30m.");
+            double result;
+            Match m = ClockForm.Match(s);
+            if (m.Success)
+            {
+                result = Num(m.Groups[1]) * 3600 + Num(m.Groups[2]) * 60 + Num(m.Groups[3]);
+            }
+            else if ((m = UnitForm.Match(s)).Success && (m.Groups[1].Length > 0 || m.Groups[2].Length > 0 || m.Groups[3].Length > 0))
+            {
+                result = Num(m.Groups[1]) * 3600 + Num(m.Groups[2]) * 60 + Num(m.Groups[3]);
+            }
+            else if (Bare.IsMatch(s))
+            {
+                result = double.Parse(s, NumberStyles.Float, Fmt.Inv) * 60;   // a bare number means minutes
+            }
+            else throw new UserException("Can't read \"" + text + "\" as a duration. Try 1h 30m, 90m or 1:30.");
+
+            if (double.IsNaN(result) || double.IsInfinity(result)) throw new UserException("That duration is too large.");
+            return result;
+        }
+
+        static string CleanExe(string exe)
+        {
+            if (exe == null || exe.Trim().Length == 0 || exe.Length > 260) throw new UserException("Unknown app.");
+            return exe.Trim().ToLowerInvariant();
+        }
+
+        // ---------------------------------------------------------------- reading
+        public Status GetStatus()
+        {
+            _tracker.Commit();
+            string[] cur = _tracker.Current;
+            string today = Fmt.Iso(_today());
+            double total = 0;
+            foreach (var r in _store.Rows(today, today)) total += r.Seconds;
+            var st = new Status { State = _tracker.State, TodaySeconds = total };
+            if (cur != null)
+            {
+                st.Exe = cur[0];
+                st.Title = cur[1];
+                AppInfo a;
+                st.Name = _store.GetApps().TryGetValue(cur[0], out a) ? a.DisplayName : new AppInfo { Exe = cur[0] }.DisplayName;
+            }
+            return st;
+        }
+
+        public Summary GetSummary(string start, string end) { return GetSummary(start, end, false); }
+
+        /// <summary>Totals and chart buckets. With byCategory, apps are folded into "cat:Name" entries.</summary>
+        public Summary GetSummary(string start, string end, bool byCategory) { return GetSummary(start, end, byCategory, null); }
+
+        /// <summary>As above; with onlyCategory (a "cat:Name" key) only time in that category counts, title rules
+        /// included, so "Entertainment" shows Chrome with just its YouTube time.</summary>
+        public Summary GetSummary(string start, string end, bool byCategory, string onlyCategory)
+        {
+            _tracker.Commit();
+            DateTime today = _today().Date;
+            DateTime endD = string.IsNullOrEmpty(end) ? today : Fmt.ParseDay(end);
+            string first = _store.FirstDay();
+            DateTime startD = !string.IsNullOrEmpty(start) ? Fmt.ParseDay(start) : (first != null ? Fmt.ParseDay(first) : endD);
+            if (startD > endD) throw new UserException("The start date is after the end date.");
+
+            int span = (int)(endD - startD).TotalDays + 1;
+            string kind = span == 1 ? "hour" : span <= 92 ? "day" : "week";
+
+            var buckets = new Dictionary<string, Bucket>();
+            var order = new List<string>();
+            Action<string> ensure = k =>
+            {
+                if (!buckets.ContainsKey(k)) { buckets[k] = new Bucket { Key = k }; order.Add(k); }
+            };
+
+            // pre-fill empty buckets so the chart has a continuous axis
+            int shift = DayStartHour;
+            if (kind == "hour") { for (int h = 0; h < 24; h++) ensure(((h + shift) % 24).ToString(Fmt.Inv)); }
+            else if (kind == "day") { for (int i = 0; i < span; i++) ensure(Fmt.Iso(startD.AddDays(i))); }
+            else
+            {
+                for (DateTime k = MondayOf(startD); k <= endD; k = k.AddDays(7)) ensure(Fmt.Iso(k));
+            }
+
+            var meta = _store.GetApps();
+            var totals = new Dictionary<string, double>();
+            // per-call caches: years of rows share a few hundred apps and days, so don't redo string work per row
+            var catIds = new Dictionary<string, string>(StringComparer.Ordinal);    // exe + Sep + rule category -> "cat:Name"
+            var weekOf = new Dictionary<string, string>(StringComparer.Ordinal);    // day -> its week's Monday
+            foreach (UsageRow r in _store.Rows(Fmt.Iso(startD), Fmt.Iso(endD)))
+            {
+                string id = r.Exe;
+                if (byCategory || onlyCategory != null)
+                {
+                    string ck = r.Cat == null ? r.Exe : r.Exe + UsageStore.Sep + r.Cat, cat;
+                    if (!catIds.TryGetValue(ck, out cat)) { cat = Categories.KeyOf(RowCategory(meta, r)); catIds[ck] = cat; }
+                    if (onlyCategory != null && !string.Equals(cat, onlyCategory, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (byCategory) id = cat;
+                }
+                string key;
+                if (kind == "hour") key = r.Hour.ToString(Fmt.Inv);
+                else if (kind == "day") key = r.Day;
+                else if (!weekOf.TryGetValue(r.Day, out key)) { key = Fmt.Iso(MondayOf(Fmt.ParseDay(r.Day))); weekOf[r.Day] = key; }
+                ensure(key);
+                Bucket b = buckets[key];
+                double cur;
+                b.Apps.TryGetValue(id, out cur);
+                b.Apps[id] = cur + r.Seconds;
+                b.Total += r.Seconds;
+                totals.TryGetValue(id, out cur);
+                totals[id] = cur + r.Seconds;
+            }
+
+            var sum = new Summary { Start = Fmt.Iso(startD), End = Fmt.Iso(endD), Kind = kind };
+            foreach (var kv in totals)
+            {
+                if (Categories.IsKey(kv.Key))
+                {
+                    sum.Apps.Add(new AppTotal { Exe = kv.Key, Name = Categories.NameOf(kv.Key), Seconds = kv.Value });
+                    sum.Total += kv.Value;
+                    continue;
+                }
+                AppInfo a;
+                bool known = meta.TryGetValue(kv.Key, out a);
+                sum.Apps.Add(new AppTotal
+                {
+                    Exe = kv.Key,
+                    Name = (known ? a : new AppInfo { Exe = kv.Key }).DisplayName,
+                    Seconds = kv.Value,
+                    Ignored = known && a.Ignored
+                });
+                sum.Total += kv.Value;
+            }
+            sum.Apps.Sort((x, y) => y.Seconds.CompareTo(x.Seconds));
+
+            // Average over the days we could actually have recorded, not days before first use.
+            DateTime avgFrom = first != null ? Max(startD, Fmt.ParseDay(first)) : startD;
+            DateTime avgTo = endD < today ? endD : today;
+            sum.Days = Math.Max(1, (int)(avgTo - avgFrom).TotalDays + 1);
+            sum.DailyAvg = sum.Total / sum.Days;
+
+            // hours run from the day's start (e.g. 4 AM) to the next morning
+            if (kind == "hour") order.Sort((x, y) => ((int.Parse(x, Fmt.Inv) - shift + 24) % 24).CompareTo((int.Parse(y, Fmt.Inv) - shift + 24) % 24));
+            else order.Sort(string.CompareOrdinal);
+            foreach (string k in order) sum.Buckets.Add(buckets[k]);
+            return sum;
+        }
+
+        static DateTime Max(DateTime a, DateTime b) { return a > b ? a : b; }
+
+        static DateTime MondayOf(DateTime d)
+        {
+            return d.Date.AddDays(-(((int)d.DayOfWeek + 6) % 7));
+        }
+
+        public AppDetail GetAppDetail(string exe, string start, string end)
+        {
+            _tracker.Commit();
+            DateTime endD = string.IsNullOrEmpty(end) ? _today().Date : Fmt.ParseDay(end);
+            string first = _store.FirstDay();
+            DateTime startD = !string.IsNullOrEmpty(start) ? Fmt.ParseDay(start) : (first != null ? Fmt.ParseDay(first) : endD);
+            string s = Fmt.Iso(startD), e = Fmt.Iso(endD);
+
+            AppInfo a;
+            bool known = _store.GetApps().TryGetValue(exe, out a);
+            AppInfo shown = known ? a : new AppInfo { Exe = exe };
+            double lim;
+            return new AppDetail
+            {
+                Exe = exe,
+                Name = shown.DisplayName,
+                CustomName = shown.CustomName,
+                Category = shown.CategoryName,
+                CategoryIsAuto = string.IsNullOrEmpty(shown.Category),
+                AutoCategory = Categories.Guess(exe, shown.Path),
+                LimitSeconds = _store.GetLimits().TryGetValue(exe, out lim) ? (double?)lim : null,
+                Ignored = shown.Ignored,
+                Days = _store.AppDays(exe, s, e),
+                Titles = _store.Titles(exe, s, e, 200)
+            };
+        }
+
+        public string ExportCsv()
+        {
+            _tracker.Commit();
+            var apps = _store.GetApps();
+            var sb = new StringBuilder();
+            sb.Append("date,app,exe,seconds,hh:mm:ss\r\n");
+            foreach (UsageRow r in _store.ExportRows())
+            {
+                long s = (long)Math.Round(r.Seconds, MidpointRounding.AwayFromZero);
+                AppInfo a;
+                string name = (apps.TryGetValue(r.Exe, out a) ? a : new AppInfo { Exe = r.Exe }).DisplayName;
+                sb.Append(r.Day).Append(',').Append(Fmt.CsvCell(name)).Append(',').Append(Fmt.CsvCell(r.Exe)).Append(',')
+                  .Append(s.ToString(Fmt.Inv)).Append(',')
+                  .Append((s / 3600).ToString(Fmt.Inv)).Append(':').Append((s % 3600 / 60).ToString("00", Fmt.Inv))
+                  .Append(':').Append((s % 60).ToString("00", Fmt.Inv)).Append("\r\n");
+            }
+            return sb.ToString();
+        }
+
+        // ---------------------------------------------------------------- editing
+        public void SetUsage(string exe, string day, string duration)
+        {
+            exe = CleanExe(exe);
+            DateTime d = Fmt.ParseDay(day);
+            if (d > _today().Date) throw new UserException("You can't set time in the future.");
+            double secs = ParseDuration(duration);
+            if (secs > 24 * 3600) throw new UserException("A day only has 24 hours.");
+            _tracker.Commit();
+            _store.SetDayTotal(exe, Fmt.Iso(d), secs);
+            _store.Save();
+        }
+
+        public void DeleteUsage(string exe, string day)
+        {
+            exe = CleanExe(exe);
+            string d = string.IsNullOrEmpty(day) ? null : Fmt.Iso(Fmt.ParseDay(day));
+            _tracker.Commit();
+            _store.DeleteUsage(exe, d);
+            _store.Save();
+        }
+
+        public void Rename(string exe, string name)
+        {
+            name = (name ?? "").Trim();
+            if (name.Length > 80) name = name.Substring(0, 80);
+            _store.SetCustomName(CleanExe(exe), name.Length == 0 ? null : name);
+            _store.Save();
+        }
+
+        public void SetIgnored(string exe, bool ignored)
+        {
+            _store.SetIgnored(CleanExe(exe), ignored);
+            _store.Save();
+            _tracker.Reload();
+        }
+
+        public void ClearAll()
+        {
+            _tracker.Commit();
+            _store.ClearUsage();
+            _store.EditSettings(s => s.GameLevel = 0);   // the badges and level earned again from new data are announced quietly
+            _store.Save();
+        }
+
+        // ---------------------------------------------------------------- categories
+        /// <summary>A row's category: from a title rule if one matched, otherwise the app's.</summary>
+        static string RowCategory(Dictionary<string, AppInfo> meta, UsageRow r)
+        {
+            return string.IsNullOrEmpty(r.Cat) ? CategoryOf(meta, r.Exe) : r.Cat;
+        }
+
+        public int DayStartHour { get { return _store.GetSettings().DayStartHour; } }
+        public bool ChartFolded { get { return _store.GetSettings().ChartFolded; } }
+
+        /// <summary>Today, as a day (respecting the day-start hour).</summary>
+        public DateTime Today { get { return _today().Date; } }
+
+        public static string CategoryOf(Dictionary<string, AppInfo> meta, string exe)
+        {
+            AppInfo a;
+            return meta.TryGetValue(exe, out a) ? a.CategoryName : Categories.Guess(exe, null);
+        }
+
+        /// <summary>The built-in categories plus any custom ones in use.</summary>
+        public List<string> AllCategories()
+        {
+            var list = new List<string>(Categories.Defaults);
+            var extra = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (AppInfo a in _store.GetApps().Values)
+                if (!string.IsNullOrEmpty(a.Category) && !list.Contains(a.Category)) extra.Add(a.Category);
+            foreach (string k in _store.GetLimits().Keys)
+                if (Categories.IsKey(k) && !list.Contains(Categories.NameOf(k))) extra.Add(Categories.NameOf(k));
+            list.AddRange(extra);
+            return list;
+        }
+
+        /// <summary>Set an app's category. Empty means "automatic".</summary>
+        public void SetCategory(string exe, string category)
+        {
+            exe = CleanExe(exe);
+            string c = Categories.Clean(category);
+            if (c.Length > 0)
+                foreach (string d in AllCategories())
+                    if (string.Equals(d, c, StringComparison.OrdinalIgnoreCase)) { c = d; break; }   // reuse existing spelling
+            _store.SetCategory(exe, c.Length == 0 ? null : c);
+            _store.Save();
+        }
+
+        // ---------------------------------------------------------------- comparison
+        /// <summary>The same-length period just before. For a period ending today, the previous period is cut
+        /// off at the same time of day, so a half-finished day is compared fairly. Null for "all time".</summary>
+        public Comparison GetComparison(string start, string end, DateTime now)
+        {
+            if (string.IsNullOrEmpty(start)) return null;
+            _tracker.Commit();
+            DateTime s = Fmt.ParseDay(start), e = string.IsNullOrEmpty(end) ? Tracker.LogicalDay(now, DayStartHour) : Fmt.ParseDay(end);
+            int n = (int)(e - s).TotalDays + 1;
+            if (n < 1) return null;
+            DateTime ps = s.AddDays(-n), pe = e.AddDays(-n);
+            string first = _store.FirstDay();
+            if (first == null || string.CompareOrdinal(Fmt.Iso(pe), first) < 0) return null;   // nothing recorded back then
+
+            bool live = e == Tracker.LogicalDay(now, DayStartHour);
+            string cutDay = Fmt.Iso(pe);
+            int shift = DayStartHour;
+            double cutoff = (now - Tracker.LogicalDay(now, shift).AddHours(shift)).TotalHours;   // hours into the day
+            var c = new Comparison();
+            foreach (UsageRow r in _store.Rows(Fmt.Iso(s), Fmt.Iso(e))) c.Current += r.Seconds;
+            var meta = _store.GetApps();
+            foreach (UsageRow r in _store.Rows(Fmt.Iso(ps), Fmt.Iso(pe)))
+            {
+                double secs = r.Seconds;
+                if (live && r.Day == cutDay)
+                {
+                    int li = (r.Hour - shift + 24) % 24;
+                    if (li + 1 <= cutoff) { }
+                    else if (li < cutoff) secs = r.Seconds * (cutoff - li);
+                    else continue;
+                }
+                c.Previous += secs;
+                double v;
+                c.PrevApps.TryGetValue(r.Exe, out v); c.PrevApps[r.Exe] = v + secs;
+                string ck = Categories.KeyOf(RowCategory(meta, r));
+                c.PrevCats.TryGetValue(ck, out v); c.PrevCats[ck] = v + secs;
+            }
+            c.Label = n == 1 ? (live ? "vs yesterday at this time" : "vs the day before")
+                    : n == 7 ? "vs the 7 days before" : "vs the " + n.ToString(Fmt.Inv) + " days before";
+            return c;
+        }
+
+        // ---------------------------------------------------------------- daily limits
+        readonly Dictionary<string, bool> _notified = new Dictionary<string, bool>();
+        string _notifiedDay;
+
+        static string KeyName(Dictionary<string, AppInfo> meta, string key)
+        {
+            if (Categories.IsKey(key)) return Categories.NameOf(key) + " (category)";
+            AppInfo a;
+            return (meta.TryGetValue(key, out a) ? a : new AppInfo { Exe = key }).DisplayName;
+        }
+
+        /// <summary>key = exe or "cat:Name"; duration like "2h" or empty to remove.</summary>
+        public void SetLimit(string key, string duration)
+        {
+            if (string.IsNullOrWhiteSpace(key)) throw new UserException("Pick an app or category.");
+            key = Categories.IsKey(key) ? Categories.KeyOf(Categories.Clean(Categories.NameOf(key))) : CleanExe(key);
+            if (key == Categories.Prefix) throw new UserException("Pick an app or category.");
+            double secs = string.IsNullOrWhiteSpace(duration) ? 0 : ParseDuration(duration);
+            if (secs > 24 * 3600) throw new UserException("A day only has 24 hours.");
+            if (secs > 0 && secs < 60) throw new UserException("Limits must be at least 1 minute.");
+            _store.SetLimit(key, secs);
+            _store.Save();
+        }
+
+        /// <summary>Every limit with today's usage, sorted by name.</summary>
+        public List<LimitStatus> GetLimitStatuses(DateTime today)
+        {
+            _tracker.Commit();
+            var meta = _store.GetApps();
+            var limits = _store.GetLimits();
+            var used = new Dictionary<string, double>();
+            string d = Fmt.Iso(today);
+            foreach (UsageRow r in _store.Rows(d, d))
+            {
+                foreach (string k in new[] { r.Exe, Categories.KeyOf(RowCategory(meta, r)) })
+                {
+                    double cur;
+                    used.TryGetValue(k, out cur);
+                    used[k] = cur + r.Seconds;
+                }
+            }
+            var list = new List<LimitStatus>();
+            foreach (var kv in limits)
+            {
+                double u;
+                used.TryGetValue(kv.Key, out u);
+                list.Add(new LimitStatus { Key = kv.Key, Name = KeyName(meta, kv.Key), LimitSeconds = kv.Value, UsedSeconds = u });
+            }
+            list.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
+            return list;
+        }
+
+        /// <summary>Limits that have just been reached today (each reported once per day and limit value).</summary>
+        public List<LimitStatus> NewlyReachedLimits(DateTime now)
+        {
+            DateTime lday = Tracker.LogicalDay(now, DayStartHour);
+            string day = Fmt.Iso(lday);
+            if (day != _notifiedDay) { _notified.Clear(); _notifiedDay = day; }
+            var result = new List<LimitStatus>();
+            foreach (LimitStatus st in GetLimitStatuses(lday))
+            {
+                string k = st.Key + "|" + st.LimitSeconds.ToString("0", Fmt.Inv);
+                if (st.Over && !_notified.ContainsKey(k)) { _notified[k] = true; result.Add(st); }
+            }
+            return result;
+        }
+
+        // ---------------------------------------------------------------- timeline
+        public List<Segment> GetTimeline(string day)
+        {
+            _tracker.Commit();
+            return _store.Segments(Fmt.Iso(Fmt.ParseDay(day)));
+        }
+
+        // ---------------------------------------------------------------- weekly recap
+        public Recap GetRecap(DateTime weekStart)
+        {
+            DateTime mon = MondayOf(weekStart), sun = mon.AddDays(6);
+            Summary s = GetSummary(Fmt.Iso(mon), Fmt.Iso(sun));
+            Summary cats = GetSummary(Fmt.Iso(mon), Fmt.Iso(sun), true);
+            var r = new Recap { WeekStart = Fmt.Iso(mon), WeekEnd = Fmt.Iso(sun), Total = s.Total, DailyAvg = s.Total / 7 };
+            foreach (UsageRow row in _store.Rows(Fmt.Iso(mon.AddDays(-7)), Fmt.Iso(mon.AddDays(-1)))) r.PrevTotal += row.Seconds;
+            for (int i = 0; i < s.Apps.Count && i < 5; i++) r.TopApps.Add(s.Apps[i]);
+            for (int i = 0; i < cats.Apps.Count && i < 3; i++) r.TopCategories.Add(cats.Apps[i]);
+            foreach (Bucket b in s.Buckets)
+                if (b.Total > 0 && (r.BusiestDay == null || b.Total > r.BusiestDay.Seconds)) r.BusiestDay = new DayTotal { Day = b.Key, Seconds = b.Total };
+            string ld;
+            r.LongestSession = _store.LongestSegment(Fmt.Iso(mon), Fmt.Iso(sun), out ld);
+            r.LongestSessionDay = ld;
+            if (r.LongestSession != null) r.LongestSessionName = KeyName(_store.GetApps(), r.LongestSession.Exe);
+            return r;
+        }
+
+        public const int RecapHour = 8;   // the recap appears from Monday 8 AM
+
+        /// <summary>Last week's recap, from Monday morning on, if it hasn't been shown yet this week
+        /// (and there is something to show). If the PC was off Monday morning it shows the next time we run.</summary>
+        public Recap DueRecap(DateTime now)
+        {
+            if (now < MondayOf(now).AddHours(RecapHour)) return null;
+            string thisWeek = Fmt.Iso(MondayOf(now));
+            if (_store.GetSettings().RecapWeek == thisWeek) return null;
+            Recap r = GetRecap(MondayOf(now).AddDays(-7));
+            if (r.Total < 60) { MarkRecapShown(now); return null; }
+            return r;
+        }
+
+        public void MarkRecapShown(DateTime now)
+        {
+            _store.SetRecapWeek(Fmt.Iso(MondayOf(now)));
+            _store.Save();
+        }
+
+        // ---------------------------------------------------------------- records and streaks
+        public Records GetRecords(DateTime today)
+        {
+            _tracker.Commit();
+            var meta = _store.GetApps();
+            var limits = _store.GetLimits();
+            var dayTotals = new SortedDictionary<string, double>(StringComparer.Ordinal);
+            var dayKeys = new Dictionary<string, Dictionary<string, double>>();   // day -> exe/cat -> seconds
+            var appTotals = new Dictionary<string, double>();
+            var dayApps = new Dictionary<string, Dictionary<string, double>>();   // day -> exe -> seconds
+            foreach (UsageRow r in _store.Rows(null, Fmt.Iso(today)))
+            {
+                double cur;
+                Dictionary<string, double> da;
+                if (!dayApps.TryGetValue(r.Day, out da)) { da = new Dictionary<string, double>(); dayApps[r.Day] = da; }
+                da.TryGetValue(r.Exe, out cur); da[r.Exe] = cur + r.Seconds;
+                dayTotals.TryGetValue(r.Day, out cur); dayTotals[r.Day] = cur + r.Seconds;
+                appTotals.TryGetValue(r.Exe, out cur); appTotals[r.Exe] = cur + r.Seconds;
+                if (limits.Count > 0)
+                {
+                    Dictionary<string, double> m;
+                    if (!dayKeys.TryGetValue(r.Day, out m)) { m = new Dictionary<string, double>(); dayKeys[r.Day] = m; }
+                    foreach (string k in new[] { r.Exe, Categories.KeyOf(RowCategory(meta, r)) })
+                    {
+                        m.TryGetValue(k, out cur); m[k] = cur + r.Seconds;
+                    }
+                }
+            }
+
+            var rec = new Records { HasLimits = limits.Count > 0 };
+            foreach (var kv in dayTotals)
+            {
+                rec.AllTime += kv.Value;
+                if (kv.Value >= 60) rec.DaysTracked++;
+                if (rec.BusiestDay == null || kv.Value > rec.BusiestDay.Seconds) rec.BusiestDay = new DayTotal { Day = kv.Key, Seconds = kv.Value };
+            }
+            var days = new List<KeyValuePair<string, double>>(dayTotals);
+            days.Sort((x, y) => y.Value != x.Value ? y.Value.CompareTo(x.Value) : string.CompareOrdinal(y.Key, x.Key));
+            for (int i = 0; i < days.Count && i < 5; i++)
+            {
+                if (days[i].Value < 60) break;
+                string top = null; double best = 0;
+                foreach (var a in dayApps[days[i].Key]) if (a.Value > best) { best = a.Value; top = a.Key; }
+                rec.TopDays.Add(new DayRecord { Day = days[i].Key, Seconds = days[i].Value, TopApp = top == null ? null : KeyName(meta, top) });
+            }
+            foreach (var kv in appTotals)
+                if (rec.MostUsedApp == null || kv.Value > rec.MostUsedApp.Seconds)
+                    rec.MostUsedApp = new AppTotal { Exe = kv.Key, Name = KeyName(meta, kv.Key), Seconds = kv.Value };
+            string ld;
+            rec.LongestSession = _store.LongestSegment(null, Fmt.Iso(today), out ld);
+            rec.LongestSessionDay = ld;
+            if (rec.LongestSession != null) rec.LongestSessionName = KeyName(meta, rec.LongestSession.Exe);
+
+            foreach (FocusRecord f in _store.GetFocus()) if (f.Completed) { rec.FocusSessions++; rec.FocusSeconds += f.Focused; }
+
+            string first = _store.FirstDay();
+            if (first == null) return rec;
+            DateTime d0 = Fmt.ParseDay(first);
+            int runOk = 0, runActive = 0;
+            for (DateTime d = d0; d <= today; d = d.AddDays(1))
+            {
+                string key = Fmt.Iso(d);
+                double tot;
+                dayTotals.TryGetValue(key, out tot);
+                bool active = tot >= 60;
+                bool ok = true;
+                Dictionary<string, double> m;
+                if (rec.HasLimits && dayKeys.TryGetValue(key, out m))
+                    foreach (var lim in limits) { double u; if (m.TryGetValue(lim.Key, out u) && u >= lim.Value) { ok = false; break; } }
+                runOk = ok ? runOk + 1 : 0;
+                // today with no use yet doesn't break the active streak
+                runActive = active ? runActive + 1 : (d == today ? runActive : 0);
+                rec.BestStreak = Math.Max(rec.BestStreak, runOk);
+                rec.BestActiveStreak = Math.Max(rec.BestActiveStreak, runActive);
+            }
+            rec.CurrentStreak = rec.HasLimits ? runOk : 0;
+            if (!rec.HasLimits) rec.BestStreak = 0;
+            rec.ActiveStreak = runActive;
+            return rec;
+        }
+
+        // ---------------------------------------------------------------- backups
+        public bool AutoBackup(DateTime today) { bool made = _store.AutoBackup(today); if (made) NoteBackup(today); return made; }
+        public List<string> ListBackups() { return _store.ListBackups(); }
+        public void BackupNow(DateTime today) { string day = Fmt.Iso(today); _store.CreateBackup(day); _store.CopyBackupOut(day); NoteBackup(today); }
+
+        /// <summary>A backup made on World Backup Day (31 March) is remembered for its badge.</summary>
+        void NoteBackup(DateTime day) { if (day.Month == 3 && day.Day == 31) _store.AddMilestone("flag|backupday"); }
+
+        /// <summary>The player card was saved as an image (the "Say Cheese" badge).</summary>
+        public void NoteCardSaved() { _store.AddMilestone("flag|card"); _store.Save(); }
+
+        /// <summary>The folder you picked for an extra copy of each backup ("" = off).</summary>
+        public string BackupCopy { get { return _store.GetSettings().BackupCopy ?? ""; } }
+
+        /// <summary>Also copy every backup to a folder (into its "Time Tracker backups" subfolder); "" turns it off.
+        /// Turning it on copies the newest backup straight away.</summary>
+        public void SetBackupCopy(string folder)
+        {
+            folder = (folder ?? "").Trim().TrimEnd('\\', '/');
+            if (folder.Length > 0)
+            {
+                string full;
+                try { full = Path.GetFullPath(folder); }
+                catch (Exception) { throw new UserException("That isn't a folder Time Tracker can use."); }
+                if (!Directory.Exists(full)) throw new UserException("That folder doesn't exist.");
+                char sep = Path.DirectorySeparatorChar;
+                string data = Path.GetFullPath(_store.Dir).TrimEnd(sep) + sep;
+                if ((full.TrimEnd(sep) + sep).StartsWith(data, StringComparison.OrdinalIgnoreCase))
+                    throw new UserException("Pick a folder outside Time Tracker's own data folder: the point is a second place.");
+                folder = full;
+            }
+            string f = folder;
+            _store.EditSettings(s => s.BackupCopy = f);
+            if (f.Length == 0) return;
+            List<string> have = _store.ListBackups();
+            if (have.Count == 0) { _store.CreateBackup(Fmt.Iso(_today())); have = _store.ListBackups(); }
+            string err = have.Count > 0 ? _store.CopyBackupOut(have[0]) : null;
+            if (err != null) throw new UserException("The folder is saved, but copying to it failed: " + err);
+        }
+
+        /// <summary>The copies in the extra folder, newest first.</summary>
+        public List<string> ListBackupCopies() { return _store.ListCopies(); }
+        public string BackupCopyRoot { get { return _store.CopyRoot; } }
+        public string BackupCopyError { get { return _store.CopyError; } }
+
+        public void RestoreBackup(string name)
+        {
+            _tracker.Commit();
+            _store.RestoreBackup(name);
+            _tracker.Reload();
+        }
+
+        // ---------------------------------------------------------------- settings
+        public SettingsView GetSettings()
+        {
+            Settings s = _store.GetSettings();
+            var v = new SettingsView { IdleMinutes = s.IdleMinutes, TrackTitles = s.TrackTitles };
+            try { v.Autostart = GetAutostart != null && GetAutostart(); }
+            catch (Exception ex) { Log.Error("read autostart failed", ex); }
+
+            var apps = _store.GetApps();
+            var ignored = new List<string>(_store.IgnoredSet());
+            ignored.Sort(string.CompareOrdinal);
+            foreach (string exe in ignored)
+            {
+                AppInfo a;
+                v.IgnoredApps.Add(new AppTotal
+                {
+                    Exe = exe,
+                    Name = (apps.TryGetValue(exe, out a) ? a : new AppInfo { Exe = exe }).DisplayName,
+                    Ignored = true
+                });
+            }
+            return v;
+        }
+
+        public void UpdateSettings(int? idleMinutes, bool? trackTitles, bool? autostart)
+        {
+            if (idleMinutes.HasValue) _store.SetIdleMinutes(idleMinutes.Value);
+            if (trackTitles.HasValue) _store.SetTrackTitles(trackTitles.Value);
+            _store.Save();
+            _tracker.Reload();
+            if (autostart.HasValue && SetAutostart != null) SetAutostart(autostart.Value);
+        }
+    }
+}

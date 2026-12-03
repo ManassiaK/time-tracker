@@ -1,0 +1,13 @@
+# Build output: rebuild with source\build.bat (or source\test.bat)
+build/
+dist/
+
+# The shipped exe at the top level is copied from source\dist after a build
+/TimeTracker.exe
+*.exe
+*.dll
+*.pdb
+
+# Logs and scratch files
+*.log
+*.tmp
