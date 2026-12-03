@@ -208,3 +208,192 @@ Both stay compatible with older builds and need no `DataVersion` change:
   and no total changes.
 - One dialog file for both (`DialogsBreaks.cs`), under Insights. Not done: a break reminder (it would need a setting
   and a notification: ask first, see the game-stays-unobtrusive note).
+
+## Phase 7: modular foundations, so a change touches 1–2 files (planned 2026-12-03)
+
+Goal: adding or changing a feature means one new file (or one table row) plus a test, instead of edits spread over
+5–7 files that each have to be read first. Measured on today's code:
+
+| Change | Places touched today | After Phase 7 |
+|---|---|---|
+| A new dialog in Insights or Tools | 6: the dialog, the menu in `MainForm.Build`, `Open*` in `MainFormMenus`, the `makers` list in `UiTests`, the `shots` views, the CLAUDE.md map (+ README) | 2: the dialog file with one catalog line, README |
+| A new setting | 5 spots in 3 files: `Settings` field, the `Load` parse chain (27 branches), `SettingsText` (28 lines), `KnownSettings`, a setter (+ a dialog row) | 2: the field and one table row (the dialog row included) |
+| Something new tracked every second (calls, music) | `Sample`, `Tracker.Tick` (a prev field, the credit, the decide step), `WinPlatform.SampleForeground`, stats key strings in 2–3 files | 1 collector file and one registration line |
+| A new notification | `Program.Chores`, a 90-line method nothing tests | 1 rule in core, with a test |
+| A new list insight (like Other screens) | ~130 lines of layout copied from another dialog | ~30 lines on a shared base |
+| A new core test | write it and remember to call it from `Main` | write it: a test that is never run fails the suite |
+
+Rules for every step: one commit each; pure refactors must pass `test.bat` with `ALL n PICTURES MATCH` **without** accepting
+new pictures (that proves the UI didn't change), and `tests\samples` must stay byte for byte (the files didn't change).
+`DataVersion` stays 1 throughout.
+
+### 7.1 No forgotten tests (small)
+- Each suite records which `Test*` methods ran; at the end it fails with the names of any `static void Test*()` that never
+  ran (found by reflection). The explicit order in `Main` stays, since some tests share setup.
+- Payoff: a new test can't silently not run.
+
+### 7.2 File names that say what's inside (pure moves, 1 session)
+- `Controls.cs` (970 lines, 47 KB) becomes `ChartControl.cs`, `TimelineControl.cs`, `AppList.cs` and `Controls.cs` (Toggle,
+  SimpleList, the `UI` factory).
+- The numbered dialog files go by topic. `Dialogs.cs` keeps `DialogBase` and `AppDialog`, plus:
+  - `DialogsSettings.cs`;
+  - `DialogsRecords.cs` (Limits, Records, Recap, Backups);
+  - `DialogsInsights.cs` (Games, Sites, Input, Search);
+  - `DialogsTools.cs` (Focus, Rules, Report, `RangePicker`).
+- `Store.cs` (1,178 lines) becomes:
+  - `Store.cs` (state, locking, epoch, reads);
+  - `StoreFiles.cs` (loading and saving every format);
+  - `StoreSettings.cs`;
+  - `StoreBackups.cs`.
+- `Tests.cs` (1,630 lines) splits by area into `TestsStore.cs`, `TestsTracker.cs` and `TestsFeatures.cs`. `UiTests.cs`
+  (1,020) splits into `UiTests*.cs`. The globs change in `test.bat`, and in `build-roslyn.bat` and `build.sh` if they list
+  tests.
+- Payoff: Claude finds code from the file name instead of grepping and reading the map. No file is left over ~30 KB.
+
+### 7.3 One catalog for dialogs (small)
+- A `DialogCatalog` table, one row per dialog: id, menu (Insights or Tools), label, maker, and where separators go.
+- Everything that lists dialogs reads it: `MainForm.Build` makes the menus from it in order, `OpenSingle` uses the id,
+  `UiTests` builds every entry (the `makers` list keeps only extra variants, such as an unknown app), and `shots` adds
+  `dlg-<id>`.
+- Ids match today's picture names (`dlg-sites`...), so no picture changes.
+- A test checks that every `DialogBase` subclass is in the catalog or on a short exempt list (Progress, Calendar, Recap:
+  opened from other places).
+
+### 7.4 One table for settings (medium)
+- A `SettingDef` list in `StoreSettings.cs`. Each row has a key, how to write it, and how to read it back (with clamping).
+  `Load`, `SettingsText` and `KnownSettings` all come from it.
+- The write order stays today's order, so `settings.ini` doesn't change (the samples test checks it byte for byte).
+- Typed `Service` setters stay where they check input (`UserException`). A plain toggle needs no setter of its own.
+- Second part: `SettingsDialog` rows declared as data (label, toggle/number/choice, get, set), checked against the
+  pictures (they must match).
+- Payoff: the `add-setting` skill goes from 5 steps to 2.
+
+### 7.5 Stats keys in one place (small)
+- `CoreStatKeys.cs`: constants and builders/parsers for every per-day key (`on`, `site␟`, `doc␟`, `tf␟`, `in.`, `scr␟`), each
+  with the version it appeared in.
+- The raw strings in `Tracker`, `Service`, the game and `Store.DeleteUsage` all go through it.
+- The rule in its header: a new per-day number is a new key, and older builds keep keys they don't know.
+
+### 7.6 Collectors in the tracker (medium; the step to be most careful with)
+- Today, every new tracked thing edits `Tick`, `Sample` and `SampleForeground`.
+- Instead: a `Collector` base class with `Capture(sample)` (for the active sample) and `Credit(store, day, dt)` (for the
+  interval that just ended). The tracker loops over its list, and each collector catches its own exceptions.
+- A collector can take a probe, a `Func<...>` that `WinPlatform` provides (as `OtherScreens` does), run only while you're
+  active. `Sample` then stops growing.
+- These move into collectors: sites/docs/title flags, and other screens. Usage rows, segments and `on` stay inline (the
+  hot path).
+- `TestTracker`, `TestTitles` and `TestOtherScreens` must pass unchanged. That is the guarantee.
+
+### 7.7 Notifications out of `Program` (medium)
+- `CoreNotices.cs`: `Service.DueNotices(now)` returns what to show (kind, title, text, what a click opens). Each rule is a
+  small function (limit reached, weekly recap, day summary, year in review, milestones, game), with the "already sent"
+  state kept in one place.
+- `Program.Chores` becomes a loop that shows them.
+- Tests first pin today's timing (summary at its hour, recap on Monday, year in review from Dec 31 evening) with a fake
+  clock. Then the move.
+- Payoff: notifications get tested for the first time, and a new one (the break reminder) is one rule.
+
+### 7.8 Shared parts for list dialogs (small)
+- `Period` in core: Today / 7 / 30 / All with labels and start/end. It is now written out 3 times (`MainForm`,
+  `RangePicker`, `ScreensDialog`).
+- A `ListDialog` base: note, optional period switch, `SimpleList`, empty text, Close. `ScreensDialog` moves onto it as the
+  first user.
+- Text that's worth testing moves to core (for example the Breaks facts line), so the cheap core tests cover it.
+
+### 7.9 Docs and skills last (small, docs only)
+- New skills:
+  - `add-dialog`: catalog row, README, accept the new pictures.
+  - `add-tracker`: collector, stats key, sample file, the `DataVersion` decision.
+- CLAUDE.md (13 KB, loaded every session): its Data and Tests sections move to `docs/DATA.md` and `docs/TESTING.md`,
+  read only when needed. A 6-row "where to change what" table goes at the top. Target ~9 KB, about 1,000 fewer tokens a
+  session. `TestDocs` checks the pointers.
+
+Order: 7.1 → 7.2 → 7.5 → 7.3 → 7.4 → 7.8 → 7.6 → 7.7 → 7.9. The pure moves come first, so the later steps edit small files.
+About 3 sessions.
+
+## Phase 8: features and quality of life (planned 2026-12-03)
+
+Each item says what you'd see, how it's built, and how it stays compatible. Small = under an hour, medium = a session,
+large = several. Everything stays in the app's rules: no network, no new notifications unless you turn them on, the game
+stays a light extra.
+
+### A. Quick quality of life (small)
+1. **Pause for a while.** Pause becomes a choice: 15 minutes, 1 hour, until tomorrow, or until I resume. It resumes by
+   itself, and the header says "Paused until 3:40 PM". Today a forgotten pause loses the rest of the day. Core:
+   `Tracker.PausedUntil`, kept in `settings.ini` (`pause_until`) so a restart honours it. Tests in core.
+2. **Keyboard shortcuts in the main window:**
+   - 1–4 pick the period, and ← → step days (today only buttons do);
+   - Ctrl+F opens Search, Ctrl+, opens Settings;
+   - C switches Apps/Categories.
+   Shown in the menus and the README.
+3. **Follow Windows' light/dark live.** When Windows switches, the window rebuilds in the new theme (the same path as a size
+   change, `Program.RebuildWindow`), unless `TIMETRACKER_THEME` forces one. Today it needs a restart.
+4. **A shortcut key for the quick glance** (opt-in setting, e.g. Ctrl+Alt+T), using `RegisterHotKey` in `WinPlatform`.
+   Never on in tests.
+5. **App icons in the small lists** (Games, Other screens, Limits), from the icon cache the app list already uses.
+6. **Tools > Open data folder** (and the log), for backups by hand or a bug report.
+7. **Several apps at once:** select several rows in the app list and set their category, or ignore them, in one go.
+
+### B. New insights (medium)
+8. **Insights > Rhythm.** A weekday × hour grid averaged over the last 4, 12 or 52 weeks, per category: when you usually
+   work, play or browse. It comes from the hourly usage you already have (no new data) and is cached by Epoch like Trends.
+9. **Break reminder (opt-in, off by default).** One quiet notification after a stretch you choose (e.g. 90 minutes)
+   without a break, using `BreakInfo.SinceBreak`. Built on 7.4 and 7.7.
+10. **Calls and meetings.** Windows records which app has the microphone or camera, and since when (the
+    `CapabilityAccessManager\ConsentStore` keys). A collector (7.6) credits `call␟exe`, which shows call time per app
+    even when the call window is in the background. Stats key: compatible.
+11. **Listening time.** An app playing sound while it isn't in front (music, a video in the background) is credited as
+    `aud␟exe`, through the same audio check `MediaDetect` already uses. Shown next to Other screens.
+12. **Projects.** Time per project across apps: the workspace name in code editors' titles, plus documents grouped by
+    folder where the title shows it. It's best effort from titles, labelled so, and stored going forward as `prj␟name`.
+    Your choice which apps count.
+13. **Finer than an hour for Today.** Today's chart could use 15-minute bars from the timeline's exact segments (other
+    periods keep hours). It needs care with `HourAxis` (night hours).
+
+### C. Control over your data (medium)
+14. **Remove a stretch of time** (someone else used the PC, or you forgot to pause): select a range on Today's timeline,
+    then "Remove this time".
+    - Usage rows of those hours shrink by the segments inside the range; sites/docs (daily) shrink in proportion.
+    - The day is written through `Touch`, so the game and caches follow.
+    - Backups cover mistakes, plus item 15.
+15. **Undo** the last delete or edit for the rest of the session ("Undo" right after it), by keeping the removed rows in
+    memory.
+16. **Goals, the opposite of limits.** For example "at least 3 h of Work on weekdays". Progress shows in the quick glance
+    and the hero chip; no notification unless you turn one on. They go in a new `goals.tsv`, because older builds would
+    read a goal row in `limits.tsv` as a limit.
+17. **Website limits** (e.g. YouTube 1 h a day), from the site stats. Before choosing between a `site:` key in
+    `limits.tsv` and a new file, check how an older build reads an unknown key there.
+18. **Weekday and weekend limits**, under the same check.
+19. **Tidy history:** an optional "forget window titles older than N months" (privacy), and the data size in Settings.
+
+### D. Bigger projects (large; ask first)
+20. **Two PCs, one history.** Each PC writes its own subfolder (fits OneDrive), and the views merge them, with a PC filter.
+    Only the PC's own files are ever written. It needs a data layout decision (`DataVersion` 2 or not). Only worth it if
+    you use more than one PC.
+21. **Ten years and beyond.** At 10 years the app starts in 2.1 s and takes ~400 MB. The fix: load the last 13 months in
+    full and older months as daily totals, with titles read on demand for search. Do it only when start-up on your real
+    data passes ~1 s.
+22. **A demo video per release** (idea 7 from before): `release` runs `tools.bat video` when an ffmpeg path is set.
+
+### Left out on purpose
+Cloud sync and update checks (the app never goes online), blocking or minimising apps (too intrusive), more game features
+(the game stays a light extra), and typing in offline activities (not a PC tracker's job).
+
+## Recommended order (Phases 7 and 8)
+
+| Session | Work | Why then |
+|---|---|---|
+| 1 | 7.1, 7.2, 7.5, 7.3 | Pure moves and small registries: every later change reads less |
+| 2 | 7.4, then A1 Pause for a while, A2 shortcuts, A3 live theme, A6 | The settings table pays off at once (A1 and A4 need settings) |
+| 3 | 7.8, 7.6, 7.7 | Collectors and notices, each with its tests pinned first |
+| 4 | B9 break reminder, B8 Rhythm, A5, A7 | Built on 7.6–7.8 |
+| 5 | B10 calls, B11 listening, C14 remove time, C15 undo | Collectors and data editing |
+| later | C16–C19, B12, B13, then D items if you want them | Each needs a choice from you |
+
+Each feature gets a release once it's tested (the `release` skill), so you can try it before the next one starts.
+
+### Decisions for you
+- **Two PCs (D20):** do you use more than one PC with Time Tracker?
+- **Projects (B12):** which apps should count (code editors only, or Office documents too)?
+- **Goals (C16):** they overlap a little with daily quests. Keep both, or only goals?
+- **Break reminder (B9):** off by default, as planned?
