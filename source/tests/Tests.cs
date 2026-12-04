@@ -106,6 +106,7 @@ static partial class T
         Run(TestCollectors);
         Run(TestCallsAndSound);
         Run(TestRemoveTime);
+        Run(TestSounds);
         Run(TestPauseForAWhile);
         Run(TestGame);
         Run(TestBadges);

@@ -37,7 +37,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   over the top-level exe. `build-roslyn.bat` is the backup build (the .NET SDK's compiler, still C# 5); `test.bat` checks it
   compiles whenever an SDK is installed. Call batch files by path (`%~dp0x.bat`): this machine sets `NoDefaultCurrentDirectoryInExePath`.
 - From a tool shell call them from **PowerShell** (`cmd //c` from Git Bash fails). In Git Bash csc's `/flags` become paths.
-- Dev tools (`source\tools`, never shipped, output in `tools\out\`): `.\tools\tools.bat shots | look | sim | glyphs | counts | video`
+- Dev tools (`source\tools`, never shipped, output in `tools\out\`): `.\tools\tools.bat shots | look | sim | glyphs | counts | video | sounds`
   (usage at the top of `tools.bat`). Use them instead of scratch programs; `shots` is how to look at the UI. `video` makes
   a ~20 s demo MP4 on made-up data; it needs an `ffmpeg.exe` path (not in the repo: download it to a temp folder).
 - Shell gotchas: no Python. Prefer the Edit tool; sed/perl with `\|` or Windows paths misfire (grep after), and Git
@@ -67,6 +67,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 | `Calendar.cs` | Insights > Calendar: `CalendarStrip` (a column per week, a year always fits), `CalendarDialog` |
 | `Dialogs*.cs` | By topic: `Dialogs.cs` (`DialogBase`, `ListDialog` (note, period switch, list: the small Insights lists), `DialogUi`, `RangePicker`, `Ui3`, `AppDialog`), `DialogsSettings.cs`, `DialogsRecords.cs` (Limits, Records, Recap, Backups), `DialogsInsights.cs` (Games, Sites, Input + heatmaps, Search), `DialogsTools.cs` (Focus, Rules, Report), `DialogsTrends.cs` (`TrendChart`, `TrendList`, `TrendNotesView`; `RhythmGrid`, `RhythmDialog`), `DialogsBreaks.cs` (Breaks, Other screens) |
 | `Theme.cs` | Colours (`Good`/`Bad`/`Warn`), fonts (`Base`, `BaseBold`, `Hero`...), `Px`/`Pt` scaling |
+| `CoreSounds.cs`, `SoundFx.cs` | Sound effects, no sound files: `Synth` (notes → WAV bytes in memory), `SoundBank` (the wood recipes, `ForNews`, `QuestDone`, the `sounds` setting); `SoundFx.Play` (quiet during a call, a smaller sound never cuts a bigger one; tests swap `Player`). Played through `WinPlatform.PlayWav` (pinned), only with the window in front; `tools.bat sounds` writes them as WAVs to listen to |
 
 Data flow: `SampleForeground` → `Tracker.Tick` → `Commit` → `UsageStore` → `Save()`, through `FlushInBackground` (a worker
 thread): the tracker must never wait on the disk, because `Tick` drops gaps over 5 s as sleep. Every `Service` read calls

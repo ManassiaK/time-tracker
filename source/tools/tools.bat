@@ -10,6 +10,7 @@ rem                                              e.g. tools.bat sim 5 2 ctrl,alt
 rem   tools.bat glyphs [used ^| E700-E7FF ^| E715,E736]  a sheet of badge icons (default: every icon the badges use)
 rem   tools.bat counts                           badge, family, secret, one-off, input and setup counts, per section
 rem   tools.bat video [ffmpeg.exe] [dark^|light]  a ~20 s demo video on made-up data (MP4 with ffmpeg, else PNG frames)
+rem   tools.bat sounds                           the app's sounds as WAV files (level-up, badge per tier, quest, all.wav)
 rem Output goes to tools\out\<tool>\ (ignored by git). Fake data in temp folders only: never your real data.
 setlocal
 cd /d "%~dp0.."
@@ -30,6 +31,7 @@ if /i "%TOOL%"=="video"  goto :app
 if /i "%TOOL%"=="look"   goto :look
 if /i "%TOOL%"=="sim"    goto :core
 if /i "%TOOL%"=="counts" goto :core
+if /i "%TOOL%"=="sounds" goto :core
 goto :usage
 
 :app
@@ -44,7 +46,7 @@ rem look.cs renders with shots.cs, so they build together
 goto :go
 
 :core
-"%CSC%" /nologo /target:library /out:%BIN%\core.dll src\Model.cs src\Store.cs src\Tracker.cs src\Service.cs src\Extract.cs src\Core*.cs || goto :fail
+"%CSC%" /nologo /target:library /out:%BIN%\core.dll src\Model.cs src\Store*.cs src\Tracker.cs src\Service.cs src\Extract.cs src\Core*.cs || goto :fail
 "%CSC%" /nologo /out:%BIN%\%TOOL%.exe /r:%BIN%\core.dll /r:System.Core.dll tools\%TOOL%.cs || goto :fail
 
 :go
@@ -53,7 +55,7 @@ if not exist tools\out\%TOOL% mkdir tools\out\%TOOL%
 exit /b 0
 
 :usage
-echo Usage: tools.bat shots^|look^|sim^|glyphs^|counts^|video [args]   (see the top of tools\tools.bat)
+echo Usage: tools.bat shots^|look^|sim^|glyphs^|counts^|video^|sounds [args]   (see the top of tools\tools.bat)
 exit /b 1
 
 :fail

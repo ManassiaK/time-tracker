@@ -237,9 +237,10 @@ namespace TimeTracker
         static string[] _playing = new string[0];
         static long _playingAt = long.MinValue, _playingWait = 5000;
         static readonly object PlayingLock = new object();
+        static readonly uint SelfPid = (uint)Process.GetCurrentProcess().Id;
 
-        /// <summary>Every app producing sound right now (exe names, lower case): "Media keeps me active" and the listening
-        /// collector (Insights > Calls &amp; sound). Asked at most every 5 s; if Windows' audio service is slow to answer,
+        /// <summary>Every app producing sound right now (exe names, lower case), except Time Tracker itself: "Media keeps
+        /// me active" and the listening collector (Insights > Calls &amp; sound). Asked at most every 5 s; if Windows' audio service is slow to answer,
         /// it waits a minute before asking again, so the tracker never stalls on it.</summary>
         public static string[] PlayingApps()
         {
@@ -273,6 +274,7 @@ namespace TimeTracker
                                         int state; uint pid; float peak;
                                         if (s.GetState(out state) != 0 || state != 1) continue;          // AudioSessionStateActive
                                         if (s.GetProcessId(out pid) != 0 || pid == 0) continue;           // 0: system sounds
+                                        if (pid == SelfPid) continue;                                    // our own sounds (SoundFx)
                                         var meter = s as IAudioMeterInformation;
                                         if (meter == null || meter.GetPeakValue(out peak) != 0 || peak <= 0.0005f) continue;
                                         string name = NameOf(pid);

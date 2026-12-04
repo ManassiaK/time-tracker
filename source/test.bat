@@ -22,6 +22,7 @@ rem the dev tools (tools\tools.bat) must keep compiling as the app changes
 "%CSC%" /nologo /warnaserror+ /main:Look /out:build\look.exe /r:build\app.dll %WF% tools\look.cs tools\shots.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /out:build\sim.exe /r:build\core.dll /r:System.Core.dll tools\sim.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /out:build\counts.exe /r:build\core.dll tools\counts.cs || goto :fail
+"%CSC%" /nologo /warnaserror+ /out:build\sounds.exe /r:build\core.dll tools\sounds.cs || goto :fail
 
 build\tests.exe || goto :fail
 build\uitests.exe || goto :fail
