@@ -1,0 +1,22 @@
+# Pushing a tag like v2026.12.4.7 publishes release/TimeTrackerSetup.exe and release/version.txt as that release.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the files belong together and to this tag
+        run: |
+          test "$(sed -n 2p release/version.txt)" = "$(sha256sum release/TimeTrackerSetup.exe | cut -d' ' -f1)"
+          test "v$(sed -n 1p release/version.txt)" = "$GITHUB_REF_NAME"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/TimeTrackerSetup.exe release/version.txt \
+            --title "Time Tracker ${GITHUB_REF_NAME#v}" --notes-file release/notes.md --latest
