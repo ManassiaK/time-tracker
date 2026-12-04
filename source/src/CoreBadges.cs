@@ -237,6 +237,9 @@ namespace TimeTracker
             F("Apps & web", "hunter404", "404 Hunter", "warn", C(1, 5, 10, 25, 50), t => "Land on a \"404 Not Found\" page on " + Days(t), M("404")),
             T("Apps & web", "purr", "Purr-crastinator", "heart", H(1, 3, 10, 25, 50), t => Hours(t) + " of cat videos", M("f.cat")),
             T("Apps & web", "localhost", "Localhost Hero", "code", H(1, 5, 10, 25, 50), t => Hours(t) + " on localhost pages", M("f.localhost")),
+            T("Apps & web", "dual", "Dual Wielder", "taskview", H(10, 100, 500, 1000, 2000), t => Hours(t) + " with an app showing on another screen", M("side.scr")),
+            T("Apps & web", "onair", "On Air", "mic", H(5, 25, 100, 250, 500), t => Hours(t) + " in calls (microphone or camera on)", M("side.call")),
+            T("Apps & web", "bgmusic", "Background Music", "headphones", H(10, 50, 250, 500, 1000), t => Hours(t) + " of sound playing behind what you're doing", M("side.aud")),
             T("Apps & web", "frozen", "Frozen Solid", "thermo", C(60, 600, 1800, 3600, 7200), t => Span(t) + " of windows Not Responding", M("f.hung")),
 
             // ---------------------------------------------------------------- games (playing is never bad news)
@@ -322,6 +325,7 @@ namespace TimeTracker
             AboutBadges(F("Progress", "sectionsweep", "Section Sweep", "check", C(1, 2, 3), t => "Earn every badge in " + Times(t, "section"), r => r.SectionsDone)),
             AboutBadges(One("Progress", "grandslam", "Grand Slam", "starfill", "Earn a badge in every section", r => r.SectionsTouched, Sections.Length)),
             One("Progress", "xpfeast", "XP Feast", "pizza", "Earn 1,000 XP in one day", M("dayxp"), 1000),
+            One("Progress", "leftoff", "Right Where You Left Off", "flame", "Come back after 3+ days with the PC off and carry your streak on", M("leftoff")),
             One("Progress", "igloo", "Igloo", "home", "Hold 4 streak freezes at once, the most there is", r => r.Get("freezes"), 4),
             One("Progress", "wardrobe", "Wardrobe", "palette", "Every colour and frame to level 100", r => LevelFor(r.Xp), WardrobeLevel),
             One("Progress", "couturier", "Couturier", "brush", "Every colour and frame, Legend too", r => LevelFor(r.Xp), CouturierLevel),

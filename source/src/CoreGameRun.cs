@@ -384,6 +384,7 @@ namespace TimeTracker
         {
             public Dictionary<string, DayFacts> Input = new Dictionary<string, DayFacts>(StringComparer.Ordinal);   // only the input fields are set
             public Dictionary<string, Dictionary<string, double>> Sites, Docs, Flags;
+            public Dictionary<string, double[]> Sides;   // day -> seconds on another screen, in calls, of background sound
             public Dictionary<string, List<FocusRecord>> Focus;
             public Dictionary<string, double> Limits;
         }
@@ -392,7 +393,7 @@ namespace TimeTracker
         {
             return new DaySources
             {
-                Input = InputByDay(from, to), Sites = NamesByDay(from, to, StatKeys.Site), Docs = NamesByDay(from, to, StatKeys.Doc), Flags = NamesByDay(from, to, StatKeys.TitleFlag),
+                Input = InputByDay(from, to), Sites = NamesByDay(from, to, StatKeys.Site), Docs = NamesByDay(from, to, StatKeys.Doc), Flags = NamesByDay(from, to, StatKeys.TitleFlag), Sides = SidesByDay(from, to),
                 Focus = FocusByDay(s.DayStartHour), Limits = _store.GetLimits()
             };
         }

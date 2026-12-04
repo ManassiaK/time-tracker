@@ -152,6 +152,7 @@ namespace TimeTracker
 
         static readonly Dictionary<string, double> NoNames = new Dictionary<string, double>();
         public double Kind(string k) { double v; Kinds.TryGetValue(k, out v); return v; }
+        public double OtherScreen, Calls, BackSound;   // seconds: an app on another screen / in a call / sound behind another app (never more than Total)
         public double Flag(string k) { double v; Flags.TryGetValue(k, out v); return v; }
         public double App(string exe) { double v; Apps.TryGetValue(exe, out v); return v; }
         /// <summary>Active at this minute of the clock (from the timeline).</summary>

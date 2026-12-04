@@ -40,7 +40,7 @@ namespace TimeTracker
         bool[] _dates = new bool[12 * 31], _weekGrid = new bool[7 * 24], _minutes = new bool[1440];
         int _dateCount, _gridCount, _minuteCount, _apphabet;
         double _prevStart = -1, _gh1 = -1, _gh2 = -1;
-        int _habitRun, _bedRun, _bigRun, _workRun, _focusRun, _lastUsed = -1;
+        int _habitRun, _bedRun, _bigRun, _workRun, _focusRun, _lastUsed = -1, _lastOn = -1;
         Dictionary<string, int> _appFirst = new Dictionary<string, int>(StringComparer.Ordinal), _appSeen = new Dictionary<string, int>(StringComparer.Ordinal);
         List<KeyValuePair<int, string>> _newApps = new List<KeyValuePair<int, string>>();   // (first day index, exe), oldest first
         int _newAppsPos;
@@ -296,6 +296,12 @@ namespace TimeTracker
             }
             if (Run == 0 && runBefore >= 7) _lostBig = true;
             if (_lostBig && Run == 3 && runBefore == 2) { Inc("comebackkid"); _lostBig = false; }
+            if (used)   // back after 3+ days with the PC off, and the paused streak goes on
+            {
+                If(quest && runBefore > 0 && _lastOn >= 0 && _dayIndex - _lastOn >= 4, "leftoff");
+                _lastOn = _dayIndex;
+            }
+            Add("side.scr", f.OtherScreen); Add("side.call", f.Calls); Add("side.aud", f.BackSound);
             Hi("freezes", Freezes);
             Hi("olympian", Xp - _weekXpStart);
 

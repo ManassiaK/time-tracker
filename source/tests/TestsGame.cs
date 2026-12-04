@@ -740,6 +740,29 @@ static partial class T
         Eq(0, g.Streak, "a day at the PC with no quest and no freeze breaks the streak");
         Eq(9, g.BestStreak, "the best streak stays");
 
+        // back after days with the PC off: the streak goes on, and three or more of them earn a badge
+        var stL = new UsageStore(NewDir());
+        var svcL = Svc(stL, new DateTime(2026, 11, 20));
+        foreach (int d5 in new[] { 1, 2, 3, 6, 7 }) WorkDay(stL, "2026-11-" + d5.ToString("00"), 4);   // Nov 4-5 off: only two days
+        g = svcL.GetGame();
+        Badge left = g.Badges.Find(b => b.Id == "leftoff|1");
+        Check(left != null && !left.Earned, "two days off are not enough for Right Where You Left Off");
+        WorkDay(stL, "2026-11-11", 4);   // Nov 8-10 off
+        stL.AddStat("2026-11-11", StatKeys.Of(StatKeys.Screen, "discord.exe"), 7200);
+        stL.AddStat("2026-11-11", StatKeys.Of(StatKeys.Screen, "chrome.exe"), 99 * 3600.0);
+        stL.AddStat("2026-11-11", StatKeys.Of(StatKeys.Call, "teams.exe"), 1800);
+        stL.AddStat("2026-11-11", StatKeys.Of(StatKeys.Sound, "spotify.exe"), 3600);
+        g = svcL.GetGame();
+        left = g.Badges.Find(b => b.Id == "leftoff|1");
+        Check(left.EarnedDay == "2026-11-11", "Right Where You Left Off: back after three days off with the streak alive");
+        Near(4 * 3600, g.Badges.Find(b => b.Id == "dual|1").Progress, "Dual Wielder: other-screen time, never more than the day itself");
+        Near(1800, g.Badges.Find(b => b.Id == "onair|1").Progress, "On Air counts call time");
+        Near(3600, g.Badges.Find(b => b.Id == "bgmusic|1").Progress, "Background Music counts sound behind another app");
+        var stN = new UsageStore(NewDir());
+        var svcN = Svc(stN, new DateTime(2026, 11, 20));
+        WorkDay(stN, "2026-11-10", 4);
+        Check(!svcN.GetGame().Badges.Find(b => b.Id == "leftoff|1").Earned, "a first day is not a comeback");
+
         var st4 = new UsageStore(NewDir());
         var svc4 = Svc(st4, new DateTime(2026, 11, 23));
         for (int i = 0; i < 22; i++) WorkDay(st4, Fmt.Iso(new DateTime(2026, 11, 1).AddDays(i)), 4);
