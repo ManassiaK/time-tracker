@@ -3,6 +3,17 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.3.8
+
+- Insights > Rhythm (new): when in the week you usually use the PC, as a weekday x hour grid of the average
+  time over the last 4, 12 or 52 weeks, for everything or one category, with your busiest and quietest days.
+  Hover a cell for its average. It reads the hourly usage you already have, so past weeks show at once.
+- Break reminder (new, off by default): in Settings, pick 45 minutes to 2 hours. After that long at the PC
+  without a break (3 minutes away counts as one), you get one quiet notification; clicking it opens Breaks.
+- App list: Ctrl+click or Shift+click several apps, then right-click to set their category or stop tracking
+  them in one go.
+- Games, Other screens and Daily limits now show each app's icon.
+
 ## 2026.12.3.7
 
 - Pause for a while: Pause tracking (the switch at the top right, or the tray menu) now asks for how long:

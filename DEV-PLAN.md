@@ -330,14 +330,14 @@ stays a light extra.
    change, `Program.RebuildWindow`), unless `TIMETRACKER_THEME` forces one. Today it needs a restart.
 4. **A shortcut key for the quick glance** (opt-in setting, e.g. Ctrl+Alt+T), using `RegisterHotKey` in `WinPlatform`.
    Never on in tests.
-5. **App icons in the small lists** (Games, Other screens, Limits), from the icon cache the app list already uses.
+5. **App icons in the small lists** (done) (Games, Other screens, Limits), from the icon cache the app list already uses.
 6. **Tools > Open data folder** (done) (and the log), for backups by hand or a bug report.
-7. **Several apps at once:** select several rows in the app list and set their category, or ignore them, in one go.
+7. **Several apps at once** (done): select several rows in the app list and set their category, or ignore them, in one go.
 
 ### B. New insights (medium)
-8. **Insights > Rhythm.** A weekday × hour grid averaged over the last 4, 12 or 52 weeks, per category: when you usually
+8. **Insights > Rhythm** (done). A weekday × hour grid averaged over the last 4, 12 or 52 weeks, per category: when you usually
    work, play or browse. It comes from the hourly usage you already have (no new data) and is cached by Epoch like Trends.
-9. **Break reminder (opt-in, off by default).** One quiet notification after a stretch you choose (e.g. 90 minutes)
+9. **Break reminder (opt-in, off by default)** (done). One quiet notification after a stretch you choose (e.g. 90 minutes)
    without a break, using `BreakInfo.SinceBreak`. Built on 7.4 and 7.7.
 10. **Calls and meetings.** Windows records which app has the microphone or camera, and since when (the
     `CapabilityAccessManager\ConsentStore` keys). A collector (7.6) credits `call␟exe`, which shows call time per app
@@ -386,7 +386,7 @@ Cloud sync and update checks (the app never goes online), blocking or minimising
 | 1 | 7.1, 7.2, 7.5, 7.3 | Pure moves and small registries: every later change reads less |
 | 2 (done) | 7.4, then A1 Pause for a while, A2 shortcuts, A3 live theme, A6 | The settings table pays off at once (A1 and A4 need settings) |
 | 3 (done) | 7.8, 7.6, 7.7 | Collectors and notices, each with its tests pinned first |
-| 4 | B9 break reminder, B8 Rhythm, A5, A7 | Built on 7.6–7.8 |
+| 4 (done) | B9 break reminder, B8 Rhythm, A5, A7 | Built on 7.6–7.8 |
 | 5 | B10 calls, B11 listening, C14 remove time, C15 undo | Collectors and data editing |
 | later | C16–C19, B12, B13, then D items if you want them | Each needs a choice from you |
 
