@@ -3,6 +3,11 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.3.9
+
+- Dark mode: drop-down boxes (Settings, Rhythm, Limits, Rules, Reports, Focus, app details) are dark now, with a
+  proper arrow, instead of white boxes.
+
 ## 2026.12.3.8
 
 - Insights > Rhythm (new): when in the week you usually use the PC, as a weekday x hour grid of the average
