@@ -3,6 +3,16 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.4
+
+- Colours: in the Apps view every app now has its category's colour (Work blue, Games orange...) in the chart,
+  the timeline, the legend and the list, the same as the bar above and the tray pop-up. A category's second and
+  third app are a shade fainter so they still differ.
+- App list: the Change column stays empty when there is nothing earlier to compare with, instead of "new" on
+  every row.
+- Lists: no more stray vertical lines under the last row, and an empty list says so ("No limits yet.").
+  Search shows "Nothing found" in the list instead of a message box.
+
 ## 2026.12.3.10
 
 - Insights > Calls & sound (new): how long each app had the microphone or camera (calls and meetings, even

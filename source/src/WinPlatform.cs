@@ -459,6 +459,9 @@ namespace TimeTracker
             catch (Exception ex) { Log.Error("header filler failed", ex); return null; }
         }
 
+        /// <summary>The header row's height in pixels (0 if unknown).</summary>
+        public int Height { get { RECT r; return Handle != IntPtr.Zero && GetClientRect(Handle, out r) ? r.Bottom : 0; } }
+
         /// <summary>The header's empty strip right of the last column, in header coordinates (empty when the columns fill it).</summary>
         public Rectangle EmptyStrip
         {

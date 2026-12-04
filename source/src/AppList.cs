@@ -121,6 +121,13 @@ namespace TimeTracker
 
         HeaderFiller _filler;
 
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            int h = _filler != null ? _filler.Height : 0;
+            ListTail.After(this, ref m, h > 0 ? h : Font.Height + Theme.Px(10), null);   // no column lines under the last row
+        }
+
         /// <summary>The header's empty end that HeaderFiller paints (for tests).</summary>
         public Rectangle HeaderStrip { get { return _filler != null ? _filler.EmptyStrip : Rectangle.Empty; } }
 
@@ -175,7 +182,7 @@ namespace TimeTracker
         public static string Text3(AppRow r)
         {
             if (!r.HasChange || r.IsDetail) return "";
-            if (r.IsNew) return "new";
+            if (r.IsNew) return "";   // nothing before to compare with: an empty cell, not a column full of "new"
             if (Math.Abs(r.Change) < 60) return "\u2013";
             return (r.Change > 0 ? "\u25B2 " : "\u25BC ") + Fmt.Dur(Math.Abs(r.Change));
         }

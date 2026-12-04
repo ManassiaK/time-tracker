@@ -39,7 +39,20 @@ namespace TimeTracker
                     if (_byCategory)
                         foreach (AppTotal a in ranked.Apps) slots[a.Exe] = CategorySlot(Categories.NameOf(a.Exe));   // fixed colour per category
                     else
-                        for (int i = 0; i < ranked.Apps.Count && i < Theme.Slots; i++) slots[ranked.Apps[i].Exe] = i;
+                    {
+                        // the top apps take their category's colour (as the bar above and the tray pop-up show it); a
+                        // category's 2nd and 3rd app are each a shade fainter, so they still differ in the chart
+                        var perCat = new Dictionary<int, int>();
+                        for (int i = 0; i < ranked.Apps.Count && i < Theme.Slots; i++)
+                        {
+                            AppInfo info;
+                            string exe = ranked.Apps[i].Exe;
+                            int cat = CategorySlot(_meta.TryGetValue(exe, out info) ? info.CategoryName : Categories.Guess(exe, null)), n;
+                            perCat.TryGetValue(cat, out n);
+                            perCat[cat] = n + 1;
+                            slots[exe] = cat + Theme.ShadeStep * Math.Min(2, n);
+                        }
+                    }
                     _slots = slots;
                     _slotsAt = now;
                 }

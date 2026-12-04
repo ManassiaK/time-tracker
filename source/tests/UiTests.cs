@@ -88,6 +88,7 @@ static partial class UiTests
         Application.EnableVisualStyles();
         Theme.Init(false);
         Run(TestWin32);
+        Run(TestListTail);
         Run(TestControls);
         Run(TestMainFormAndDialogs);
         Run(TestReadOnlyWindow);
@@ -99,6 +100,28 @@ static partial class UiTests
         CheckAllRan(typeof(UiTests));
         Console.WriteLine((failed == 0 ? "ALL " + passed + " UI CHECKS PASSED" : failed + " FAILED, " + passed + " passed") + (skipped > 0 ? " (" + skipped + " skipped: screen too small)" : ""));
         Environment.Exit(failed == 0 ? 0 : 1);
+    }
+
+    // ------------------------------------------------------------------ list tails, slot colours
+    static void TestListTail()
+    {
+        using (var l = new SimpleList("A", "B") { EmptyText = "None yet" })
+        {
+            using (Bitmap b = Render(l, 300, 200)) { }
+            Rectangle empty = ListTail.Area(l, l.HeaderHeight);
+            Check(l.HeaderHeight > 0 && empty.Top == l.HeaderHeight && empty.Bottom == l.ClientSize.Height, "an empty list: everything under the header is ours to paint (" + empty + ")");
+            l.SetRows(new List<string[]> { new[] { "x", "1" }, new[] { "y", "2" } }, null);
+            Rectangle tail = ListTail.Area(l, l.HeaderHeight);
+            Check(tail.Top > empty.Top && tail.Bottom == l.ClientSize.Height, "with rows: only the part under the last row (" + tail + ")");
+            using (Bitmap b = Render(l, 300, 200))
+                Check(b.GetPixel(250, 190).ToArgb() == Theme.Bg.ToArgb() && b.GetPixel(l.Columns[0].Width, 190).ToArgb() == Theme.Bg.ToArgb(), "no column line under the last row");
+        }
+        Eq(Theme.Series[1].ToArgb(), Theme.SlotColor(1).ToArgb(), "a plain slot is its series colour");
+        Eq(Theme.Other.ToArgb(), Theme.SlotColor(Theme.Slots).ToArgb(), "past the series: grey");
+        Check(Theme.SlotColor(1 + Theme.ShadeStep).ToArgb() != Theme.Series[1].ToArgb() && Theme.SlotColor(1 + 2 * Theme.ShadeStep).ToArgb() != Theme.SlotColor(1 + Theme.ShadeStep).ToArgb(), "shades of one colour differ");
+        var order = new List<int> { 101, 2, 1, 201, 0 };
+        order.Sort(Theme.SlotOrder);
+        Eq("0,1,101,201,2", string.Join(",", order.ConvertAll(x => x.ToString()).ToArray()), "a colour's shades sort together");
     }
 
     // ------------------------------------------------------------------ Win32
@@ -262,7 +285,7 @@ static partial class UiTests
         // change column text and colour
         Eq("\u25B2 30m", AppList.Text3(new AppRow { HasChange = true, Change = 1800 }), "change up");
         Eq("\u25BC 1h 00m", AppList.Text3(new AppRow { HasChange = true, Change = -3600 }), "change down");
-        Eq("new", AppList.Text3(new AppRow { HasChange = true, IsNew = true, Change = 600 }), "new app");
+        Eq("", AppList.Text3(new AppRow { HasChange = true, IsNew = true, Change = 600 }), "new app");
         Eq("", AppList.Text3(new AppRow { HasChange = false, Change = 600 }), "no comparison (All time)");
         Check(AppList.ChangeColor(new AppRow { HasChange = true, Change = 1800, Tone = -1 }) == Theme.Bad, "more distracting time is red");
         Check(AppList.ChangeColor(new AppRow { HasChange = true, Change = -1800, Tone = -1 }) == Theme.Good, "less distracting time is green");

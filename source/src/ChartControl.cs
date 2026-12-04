@@ -136,7 +136,7 @@ namespace TimeTracker
                 Bucket b = buckets[i];
                 float cx = bx[i] + bwid[i] / 2;
                 float bw = Math.Max(2f, Math.Min(bwid[i] * 0.72f, 40 * S));
-                var bySlot = new SortedDictionary<int, double>();
+                var bySlot = new SortedDictionary<int, double>(Comparer<int>.Create(Theme.SlotOrder));
                 foreach (var kv in b.Apps)
                 {
                     int k;
@@ -151,7 +151,7 @@ namespace TimeTracker
                     float y0 = y(acc), y1 = y(acc + kv.Value);
                     acc += kv.Value;
                     if (y0 - y1 < 0.5f) continue;
-                    Color color = kv.Key < Theme.Slots ? Theme.Series[kv.Key] : Theme.Other;
+                    Color color = Theme.SlotColor(kv.Key);
                     using (var br = new SolidBrush(color))
                         g.FillRectangle(br, cx - bw / 2, y1, bw, y0 - y1);
                     if (bw > 4)

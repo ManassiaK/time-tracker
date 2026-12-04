@@ -21,7 +21,7 @@ namespace TimeTracker
             var note = DialogUi.Note("Apps in the Games category. A play session ends after 15 minutes away from the game; " +
                                      "sessions are counted from this version on. Not seeing a game? Set its category to Games in its details window.", Theme.Px(680));
             g.Controls.Add(note, 0, 0); g.SetColumnSpan(note, 2);
-            _games = new SimpleList(new[] { "Game", "Played", "Sessions" }, new[] { 80, 70 }) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), Theme.Px(12), 0) };
+            _games = new SimpleList(new[] { "Game", "Played", "Sessions" }, new[] { 80, 70 }) { EmptyText = "No games yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), Theme.Px(12), 0) };
             _games.IconFor = app.IconFor;
             _games.SelectedIndexChanged += delegate { Pick(); };
             g.Controls.Add(_games, 0, 1);
@@ -84,8 +84,8 @@ namespace TimeTracker
             g.Controls.Add(_range, 0, 0); g.SetColumnSpan(_range, 2);
             g.Controls.Add(Ui3.Head("Websites"), 0, 1);
             g.Controls.Add(Ui3.Head("Documents"), 1, 1);
-            _sites = new SimpleList(new[] { "Website", "Time" }, new[] { 80 }) { Dock = DockStyle.Fill, Margin = new Padding(0, 0, Theme.Px(12), 0) };
-            _docs = new SimpleList(new[] { "Document", "App", "Time" }, new[] { 110, 80 }) { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            _sites = new SimpleList(new[] { "Website", "Time" }, new[] { 80 }) { EmptyText = "No websites in this period.", Dock = DockStyle.Fill, Margin = new Padding(0, 0, Theme.Px(12), 0) };
+            _docs = new SimpleList(new[] { "Document", "App", "Time" }, new[] { 110, 80 }) { EmptyText = "No documents in this period.", Dock = DockStyle.Fill, Margin = new Padding(0) };
             g.Controls.Add(_sites, 0, 2); g.Controls.Add(_docs, 1, 2);
             _note = DialogUi.Note("", Theme.Px(680));
             g.Controls.Add(_note, 0, 3); g.SetColumnSpan(_note, 2);
@@ -306,7 +306,7 @@ namespace TimeTracker
             g.Controls.Add(Ui3.Head("Where you click"), 0, row);
             g.Controls.Add(Ui3.Head("By app"), 1, row); row++;
             _clicks = new ClickHeatmap { Dock = DockStyle.Fill, Margin = new Padding(0, 0, Theme.Px(12), 0) };
-            _apps = new SimpleList(new[] { "App", "Keys", "Clicks" }, new[] { 80, 70 }) { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            _apps = new SimpleList(new[] { "App", "Keys", "Clicks" }, new[] { 80, 70 }) { EmptyText = "Nothing counted in this period.", Dock = DockStyle.Fill, Margin = new Padding(0) };
             g.Controls.Add(_clicks, 0, row); g.Controls.Add(_apps, 1, row); row++;
             _note = DialogUi.Note("Only counts are kept: never what you type or the order of keys. Can be turned off in Settings.", Theme.Px(700));
             g.Controls.Add(_note, 0, row); g.SetColumnSpan(_note, 2); row++;
@@ -372,7 +372,7 @@ namespace TimeTracker
             bar.Controls.Add(_query);
             bar.Controls.Add(UI.MakeButton("Search", delegate { Run(); }, true));
             g.Controls.Add(bar, 0, 0);
-            _list = new SimpleList(new[] { "Found", "App", "Type", "Day", "Time" }, new[] { 120, 80, 90, 70 }) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            _list = new SimpleList(new[] { "Found", "App", "Type", "Day", "Time" }, new[] { 120, 80, 90, 70 }) { EmptyText = "Type a word above, then Search.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _list.ItemActivate += delegate
             {
                 if (_list.SelectedItems.Count > 0) { App.ShowDay(Fmt.ParseDay((string)_list.SelectedItems[0].Tag)); }
@@ -406,7 +406,7 @@ namespace TimeTracker
                     keys.Add(h.Day);
                 }
                 _list.SetRows(rows, keys);
-                if (hits.Count == 0) MessageBox.Show(this, "Nothing found for \"" + _query.Text.Trim() + "\".", "Time Tracker");
+                _list.EmptyText = "Nothing found for \"" + _query.Text.Trim() + "\"."; _list.Invalidate();
             }
             catch (Exception ex) { Fail(ex); }
         }

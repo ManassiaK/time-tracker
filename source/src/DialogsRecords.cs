@@ -28,7 +28,7 @@ namespace TimeTracker
             g.Controls.Add(DialogUi.Note("Get a Windows notification when an app or a category reaches its limit for the day. " +
                                          "Limits also show next to the time in the main window.", Theme.Px(460)), 0, 0);
 
-            _list = new SimpleList("Limit for", "Today") { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            _list = new SimpleList("Limit for", "Today") { EmptyText = "No limits yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _list.IconFor = (k, t) => Categories.IsKey(k) ? null : app.IconFor(k, t);   // a category limit has no app icon
             _list.Columns[1].Width = Theme.Px(230);
             _list.SelectedIndexChanged += delegate { PickRow(); };
@@ -245,7 +245,7 @@ namespace TimeTracker
             g.Controls.Add(DialogUi.Note("A copy of your data is saved automatically once a day. The last " + UsageStore.KeepBackups +
                                          " days are kept. Restoring replaces everything with that day's copy; your current data is " +
                                          "saved as a \"before restore\" copy first.", Theme.Px(440)), 0, 0);
-            _list = new SimpleList("Backup", "Size") { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            _list = new SimpleList("Backup", "Size") { EmptyText = "No backups yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _list.ItemActivate += delegate { Restore(); };
             g.Controls.Add(_list, 0, 1);
 

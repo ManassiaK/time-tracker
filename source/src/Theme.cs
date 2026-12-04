@@ -36,6 +36,17 @@ namespace TimeTracker
         public static Font Base, Title, Big, Mid, Small, Head, Hero, BaseBold;
 
         public static int Slots { get { return SeriesLight.Length; } }
+        /// <summary>Slots at or above this carry a shade: slot = colour + ShadeStep * shade (1, 2: the 2nd and 3rd app of a
+        /// category in the Apps view, each a step fainter, so apps keep their category's colour and still differ).</summary>
+        public const int ShadeStep = 100;
+        public static Color SlotColor(int slot)
+        {
+            int c = slot % ShadeStep, shade = slot / ShadeStep;
+            Color col = c < Slots ? Series[c] : Other;
+            return shade == 0 ? col : Blend(col, Bg, 1 - 0.3 * Math.Min(2, shade));
+        }
+        /// <summary>Orders slots by colour, then shade, so one category's apps sit together in a stacked bar.</summary>
+        public static readonly Comparison<int> SlotOrder = (a, b) => a % ShadeStep != b % ShadeStep ? (a % ShadeStep).CompareTo(b % ShadeStep) : a.CompareTo(b);
         public static int Px(double v) { return (int)Math.Round(v * S); }
         /// <summary>A font size in points, scaled by the user's size setting.</summary>
         public static float Pt(float points) { return points * Zoom; }

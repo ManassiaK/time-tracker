@@ -236,8 +236,59 @@ namespace TimeTracker
         }
     }
 
+    /// <summary>Paints the part of a details list below its last row: Windows draws column lines down it, which look like
+    /// stray marks under a short or empty list. An empty list can say why it's empty there.</summary>
+    public static class ListTail
+    {
+        public const int WM_PAINT = 0x000F, WM_PRINT = 0x0317, WM_PRINTCLIENT = 0x0318;
+
+        /// <summary>Call from the list's WndProc, after base.WndProc.</summary>
+        public static void After(ListView lv, ref Message m, int headerHeight, string emptyText)
+        {
+            try
+            {
+                if (m.Msg == WM_PAINT && lv.IsHandleCreated)
+                    using (Graphics g = Graphics.FromHwnd(lv.Handle)) Paint(lv, g, headerHeight, emptyText);
+                else if ((m.Msg == WM_PRINT || m.Msg == WM_PRINTCLIENT) && m.WParam != IntPtr.Zero)   // DrawToBitmap: the pictures
+                    using (Graphics g = Graphics.FromHdc(m.WParam)) Paint(lv, g, headerHeight, emptyText);
+            }
+            catch (Exception) { }   // painting must never take the window down
+        }
+
+        /// <summary>Where the empty part starts (for tests).</summary>
+        public static Rectangle Area(ListView lv, int headerHeight)
+        {
+            int top = lv.Items.Count > 0 ? lv.GetItemRect(lv.Items.Count - 1).Bottom : headerHeight;
+            top = Math.Max(headerHeight, top);
+            Size c = lv.ClientSize;
+            return top >= c.Height ? Rectangle.Empty : new Rectangle(0, top, c.Width, c.Height - top);
+        }
+
+        static void Paint(ListView lv, Graphics g, int headerHeight, string emptyText)
+        {
+            Rectangle r = Area(lv, headerHeight);
+            if (r.IsEmpty) return;
+            using (var br = new SolidBrush(lv.BackColor)) g.FillRectangle(br, r);
+            if (lv.Items.Count == 0 && !string.IsNullOrEmpty(emptyText))
+                TextRenderer.DrawText(g, emptyText, Theme.Base, new Rectangle(r.Left + Theme.Px(8), r.Top + Theme.Px(8), r.Width - Theme.Px(16), r.Height - Theme.Px(8)),
+                                      Theme.Muted, lv.BackColor, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+        }
+    }
+
     public sealed class SimpleList : ListView
     {
+        /// <summary>Shown in place of rows while the list is empty ("No limits yet").</summary>
+        public string EmptyText;
+
+        /// <summary>The height of the column header row.</summary>
+        public int HeaderHeight { get { int h = _filler != null ? _filler.Height : 0; return h > 0 ? h : Font.Height + Theme.Px(10); } }
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            ListTail.After(this, ref m, HeaderHeight, EmptyText);
+        }
+
         /// <summary>An icon before the first column: (row key, text) -> picture, or null for none (the space is kept, so names line
         /// up). The app list's cache: MainForm.IconFor.</summary>
         public Func<string, string, Bitmap> IconFor;

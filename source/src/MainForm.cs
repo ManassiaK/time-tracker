@@ -656,7 +656,7 @@ namespace TimeTracker
         Color ColorOf(string exe)
         {
             int slot;
-            return _slots.TryGetValue(exe, out slot) && slot < Theme.Slots ? Theme.Series[slot] : Theme.Other;
+            return _slots.TryGetValue(exe, out slot) ? Theme.SlotColor(slot) : Theme.Other;
         }
 
         Bitmap IconOf(string exe, string name)

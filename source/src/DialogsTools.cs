@@ -115,7 +115,7 @@ namespace TimeTracker
             g.Controls.Add(DialogUi.Note("Sort time by window title. Example: title contains \"YouTube\" in Google Chrome → Entertainment. " +
                                          "Rules apply from now on and change the Categories view, category limits and the timeline; " +
                                          "app totals stay the same.", Theme.Px(560)), 0, 0);
-            _list = new SimpleList(new[] { "Title contains", "App", "Category" }, new[] { 140, 120 }) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            _list = new SimpleList(new[] { "Title contains", "App", "Category" }, new[] { 140, 120 }) { EmptyText = "No rules yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             g.Controls.Add(_list, 0, 1);
             var add = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _contains = UI.MakeTextBox(Theme.Px(150));
