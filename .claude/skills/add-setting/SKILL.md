@@ -31,8 +31,9 @@ builds keep keys they don't know and write them back.
 Then:
 - **Game?** If the setting changes what the game counts, add it to the `key` string in `Service.GetGame`
   (`CoreGameRun.cs`, kept as `_gameKey`): a change then replays everything. Look settings stay out (see `docs/GAME.md`).
-- **UI**: the control goes in `SettingsDialog` (`src\DialogsSettings.cs`) or the feature's dialog, calling the setter
-  through `App.Svc`. Follow the UI rules in CLAUDE.md and check it with the `screenshots` skill.
+- **UI**: in `SettingsDialog` (`src\DialogsSettings.cs`) build the control, then
+  `add("Tracking", "Title", "One line saying what it does.", control);` with one of `SettingsDialog.Groups` (Tracking,
+  Display, Notifications, General). Or put it in the feature's dialog. Call the setter through `App.Svc`. Follow the UI rules in CLAUDE.md and check it with the `screenshots` skill.
 - **Test** in `tests\TestsStore.cs` (or the feature's `Tests*.cs`, run with `Run(TestX)` from `Main`): default value, set
   it, then load a new `UsageStore` on the same dir and check it survived.
 - If the user should know about it, add a line to `README.txt` and copy it over `source\README.txt`.

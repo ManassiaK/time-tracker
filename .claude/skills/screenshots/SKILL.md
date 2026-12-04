@@ -27,4 +27,6 @@ The UI rule: every UI change is checked in **light and dark, at 90% and 200%**. 
 5. A view the tool lacks: add it to `tools\shots.cs` (it's compiled by `test.bat`, so it keeps working). Scrolled panels
    draw unscrolled with `DrawToBitmap`: render the control itself instead.
 6. To show the user options or a result, send the PNGs (SendUserFile), not ASCII drawings.
-7. The tests don't cover real clicks, hover, the tray or the live resize: ask the user to try those by hand.
+7. Pictures depend on the screen: on a narrow one (a remote session) dialogs at 200% are capped and everything differs.
+   Check the screen size before reading diffs, and don't accept there.
+8. The tests don't cover real clicks, hover, the tray or the live resize: ask the user to try those by hand.

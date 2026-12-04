@@ -19,8 +19,7 @@ gives the steps for a new badge, and `release` for shipping a build.
 | `GameStrip.cs` | Header `GameStrip` (flame, level, quests; `FlameZone`/`LevelZone`/`QuestZone` + `TipAt`) and `QuestList` |
 | `BadgeGrid.cs` | `BadgeGrid` (scrolls itself: all cards at 200% pass the 64K px a window can be) |
 | `ProgressDialog.cs`, `Confetti.cs` | `PlayerCardPanel`, `ProgressDialog`, `MilestoneBar`; `ConfettiForm` |
-| `docs/BADGE-IDEAS.md` | Unbuilt badge ideas, and what was built, dropped or changed |
-| `docs/badge-tier-changes.md` | The 2026-12-03 tier table (old and new tiers, simulated days) |
+| `docs/BADGE-IDEAS.md` | Badge ideas dropped or changed on the way in (check before proposing one), and new ideas |
 
 ## The replay
 - Everything is derived from history: `GetGame` replays every day from `FirstDay` (`GameRun.Apply`), so past data counts and edits re-score.
@@ -88,9 +87,10 @@ gives the steps for a new badge, and `release` for shipping a build.
 ## In the window
 - Header: 3 columns (title + `_status`, `GameStrip`, pause). `FitHeader` (on resize and in `RenderGame`) switches the strip to
   compact (no XP bar) when narrow; `_status` ellipsizes. Game visuals reuse `GamePaint` (`TierColor`, `DrawFlame`, `DrawMedal`, `Pill`, `Bar`).
-- App rows show their all-time milestone (ring + "42h / 50h") at the right of the name line, from `GameState.AppTotals`
+- App rows show their all-time milestone (ring + "46h / 50h") at the right of the name line only from 90% of the next
+  one (`AppRow.MilestoneClose`); the row's hover text and app details always have it. Data: `GameState.AppTotals`
   (`MainForm.AddMilestones`; so `RenderGame` runs before `RenderList`). Ring colour by hours (`Service.MedalHours`: 10 bronze,
-  20 silver, 50 gold, 100 platinum, 200 diamond = `TierColor(5)`). Shown from 1h, dropped when the name would get under 90 px.
+  20 silver, 50 gold, 100 platinum, 200 diamond = `TierColor(5)`). Dropped when the name would get under 90 px.
 - `ConfettiForm`: magenta `TransparencyKey` (so no anti-aliasing), click-through and no-activate, shown with `Show(this)` over the
   main form; only when `Celebrate` is on. `MainForm.Celebrate(events)` holds the burst (`_pendingNews`) until the window is in
   front (`InFront`: active, or one of its dialogs is), checked on `OnActivated` (400 ms later) and in `Poll`; it never brings the

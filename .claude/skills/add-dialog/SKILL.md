@@ -17,8 +17,8 @@ the UI test that builds and paints it, and the `dlg-<id>` picture. Nothing else 
      `ScreensDialog` is the example, about 30 lines: pass the title, the note, `periods`, the columns, their widths
      and the empty text to `base(...)`; override `Fill(Period p)`, ending in `SetRows(rows, keys)`; finish the
      constructor with `Pick(0); Place(w, h);`. `p.Start(today)` and `p.End(today)` give the days (`Period` is in core).
-   - **Anything else**: subclass `DialogBase`. Use `Grid(cols)`, `DialogUi.Note`, `Ui3.Head`, `SimpleList`, `Segmented`
-     or `RangePicker`, then `DialogUi.Buttons(...)` with Close, and `Place(w, h)` last.
+   - **Anything else**: subclass `DialogBase`. Use `Grid(cols)`, `DialogUi.Note`, `Ui3.Head`, `SimpleList` (set
+     `EmptyText`), `Segmented`, `RangePicker` (the period pill with `Start`/`End`), `ThemedCheckList`, then `DialogUi.Buttons(...)` with Close, and `Place(w, h)` last.
    - Add public read-only accessors for what the UI test checks: `Data`, `List`, `EmptyText`.
    - Follow the UI rules in CLAUDE.md: `Theme.Px` for pixels and `Theme` fonts and colours. At 200% on the
      1440×2560 screen there's room for about 600 px of width: stack the lists instead of putting them side by side.

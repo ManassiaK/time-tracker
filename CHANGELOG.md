@@ -132,7 +132,7 @@ history wasn't kept.
 - Badges: rounds 3 and 4 of new badges, now 822 badges in 269 families (42 secret). What was built, dropped or changed
   is in `docs/BADGE-IDEAS.md`.
 - Badge tiers: every tiered badge got a new tier just below its old top and a new, harder top (about two years of regular
-  use). The full table is in `docs/badge-tier-changes.md`.
+  use).
 - Badges about window titles (a 404 page, a new tab, a frozen window...) need "Track websites" on and count from this
   version on.
 - Progress: the badge grid scrolls itself, so every section can be reached at large window sizes (at 200% the cards
