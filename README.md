@@ -31,7 +31,7 @@ Your tracked time is kept unless you tick the box to delete it.
 
 ## More
 
-- [README.txt](README.txt): the full guide to every feature.
+- [README.txt](README.txt): the user guide.
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version.
 
 ## Building it yourself
