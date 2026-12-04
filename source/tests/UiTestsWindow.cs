@@ -338,6 +338,7 @@ static partial class UiTests
                 foreach (string want in new[] { "Progress && badges", "Games", "Sites && docs", "Records && streaks", "Keyboard && mouse", "Year in review", "Daily limits", "Focus session", "Title rules", "Export CSV", "Backups", "Search titles", "Printable report" })
                     Check(all.Exists(t => t.StartsWith(want, StringComparison.Ordinal)), "footer menus have " + want);
                 Check(form.InsightsMenu.Font.Equals(Theme.Base) && form.ToolsMenu.Font.Equals(Theme.Base), "footer menus use the theme font");
+                Eq(MainForm.QuitText, form.ToolsMenu.Items[form.ToolsMenu.Items.Count - 1].Text, "Quit is the last item of Tools");
             }, "footer menus");
 
             // the tray's quick glance
@@ -425,6 +426,7 @@ static partial class UiTests
                 {
                     pd.Location = new Point(-30000, -30000); pd.Show(form); Application.DoEvents();
                     Eq(3, pd.QuestControl.Quests.Count, "Progress lists today's three quests");
+                    Check(pd.XpDetails.Contains("a minute") && pd.XpDetails.Contains("Badges"), "the XP note keeps its numbers in the hover text");
                     BadgeGrid bg = pd.BadgeControl;
                     Check(bg.Families.Count > 100, "Progress has a card per achievement (" + bg.Families.Count + ")");
                     Check(bg.TipFor(0).Contains("Bronze") && bg.TipFor(0).Contains("Gold"), "a card's hover text lists its tiers");

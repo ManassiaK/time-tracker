@@ -3,6 +3,16 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.4.4
+
+- Footer: the Quit button is gone from the bottom of the window, where it sat one stray click from stopping the
+  tracker. "Quit Time Tracker" is now the last item in Tools, and still in the tray menu.
+- Wording: "from this version on" is gone from the notes in Games, Websites & documents, Records, Other screens
+  and Calls & sound. Long times read "2,031h 00m" instead of "2031h 00m".
+- Progress: the note about XP is one line; hover it for the numbers.
+- Records: the window is as tall as its content, without an empty band at the bottom.
+- Games: the session list gets more of the width.
+
 ## 2026.12.4.3
 
 - Main window: the label above the total now shows the date ("Friday, December 4") instead of a third "Today".

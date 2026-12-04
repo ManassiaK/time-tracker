@@ -46,7 +46,7 @@ VIEWS
     app to open the list of websites or documents under it (time and share of that app); click again
     to close it. Double-clicking still opens the app's details.
   - Today's timeline: the strip under the chart shows which app was in front at each moment.
-    Hover over it for exact times. (Recorded from this version on.)
+    Hover over it for exact times.
     Drag across it to pick a stretch (someone else used the PC, or you forgot to pause), then choose
     "Remove": that time goes from the timeline, the apps and their sites. PC-on time and input stay.
   - Click to drill down: click an hour bar to list just that hour's apps, a day bar (7 / 30 days) to open
@@ -68,7 +68,7 @@ VIEWS
     (in Today); C switches Apps / Categories; Ctrl+F opens Search; Ctrl+, opens Settings;
     Ctrl+Z undoes the last edit.
 
-MORE FEATURES  - at the bottom of the window: Insights ▾ and Tools ▾ menus, Settings, Quit
+MORE FEATURES  - at the bottom of the window: Insights ▾ and Tools ▾ menus, Settings (Quit is the last item in Tools)
   Tools > Focus     A Pomodoro-style focus session (15-90 min). Switching to an app in a category you
                     marked as distracting gives a gentle notification; at the end you get a summary.
   Insights > Games  Every game (apps in the Games category): total, play sessions, first/last played,

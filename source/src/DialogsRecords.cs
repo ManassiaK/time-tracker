@@ -167,7 +167,7 @@ namespace TimeTracker
                 DialogUi.Fact(g, ref row, Fmt.DayLabel(md, md.Year != App.Svc.Today.Year), Game.Num(m.Hours) + " hours in " + Fmt.Clip(m.Name, 28));
             }
             if (game.Milestones.Count > 3) DialogUi.Fact(g, ref row, "", "+" + (game.Milestones.Count - 3) + " earlier");
-            var note = DialogUi.Note("Longest session = the longest unbroken stretch in one app. It's recorded from this version on.", Theme.Px(440));
+            var note = DialogUi.Note("Longest session = the longest unbroken stretch in one app.", Theme.Px(440));
             note.Margin = new Padding(0, Theme.Px(10), 0, 0);
             g.Controls.Add(note, 0, row); g.SetColumnSpan(note, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
 
@@ -181,7 +181,9 @@ namespace TimeTracker
             g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             Controls.Add(g);
             Rectangle wa = Screen.FromControl(app).WorkingArea;
-            Place(580, Math.Min((int)(wa.Height / Theme.S) - 40, 800));
+            // as tall as its rows, so no empty band under the buttons
+            int need = (int)Math.Ceiling(g.GetPreferredSize(new Size(Theme.Px(580), 0)).Height / Theme.S) + 2;
+            Place(580, Math.Min((int)(wa.Height / Theme.S) - 40, Math.Max(400, Math.Min(800, need))));
             g.AutoScroll = true;
             Shown += delegate { g.AutoScrollPosition = Point.Empty; };
         }

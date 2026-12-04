@@ -16,10 +16,10 @@ namespace TimeTracker
         public GamesDialog(MainForm app) : base(app, "Games")
         {
             var g = Grid(2);
-            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
-            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
-            var note = DialogUi.Note("Apps in the Games category. A play session ends after 15 minutes away from the game; " +
-                                     "sessions are counted from this version on. Not seeing a game? Set its category to Games in its details window.", Theme.Px(680));
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));   // the list of games is short: the sessions get the room
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
+            var note = DialogUi.Note("Apps in the Games category. A play session ends after 15 minutes away from the game. " +
+                                     "Not seeing a game? Set its category to Games in its details window.", Theme.Px(680));
             g.Controls.Add(note, 0, 0); g.SetColumnSpan(note, 2);
             _games = new SimpleList(new[] { "Game", "Played", "Sessions" }, new[] { 80, 70 }) { EmptyText = "No games yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), Theme.Px(12), 0) };
             _games.IconFor = app.IconFor;
@@ -28,7 +28,7 @@ namespace TimeTracker
             var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             _facts = UI.MakeLabel("Pick a game to see its sessions.", Theme.Base, Theme.Fg);
-            _facts.MaximumSize = new Size(Theme.Px(300), 0);
+            _facts.MaximumSize = new Size(Theme.Px(400), 0);
             right.Controls.Add(_facts, 0, 0);
             _sessions = new SimpleList(new[] { "Session", "Length" }, new[] { 70 }) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             right.Controls.Add(_sessions, 0, 1);
@@ -107,7 +107,7 @@ namespace TimeTracker
             foreach (NameTime n in App.Svc.GetDocuments(_range.Start, _range.End)) rows.Add(new[] { n.Name, n.Detail, Fmt.Dur(n.Seconds) });
             _docs.SetRows(rows, null);
             Settings s = App.Svc.Store.GetSettings();
-            _note.Text = "Read from window titles, so it's a best guess (no browser extension needed). Recorded from this version on." +
+            _note.Text = "Read from window titles, so it's a best guess (no browser extension needed)." +
                          (!s.TrackSites ? " Website tracking is off in Settings." : "") + (!s.TrackDocs ? " Document tracking is off in Settings." : "");
         }
     }

@@ -417,7 +417,7 @@ namespace TimeTracker
             if (s < 0) s = 0;
             if (s < 60) return s + "s";
             long h = s / 3600, m = s % 3600 / 60;
-            return h == 0 ? m + "m" : h + "h " + m.ToString("00", Inv) + "m";
+            return h == 0 ? m + "m" : h.ToString("#,0", Inv) + "h " + m.ToString("00", Inv) + "m";   // "2,031h 05m"
         }
 
         public static string HourLabel(int h, bool shortForm)

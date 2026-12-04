@@ -170,6 +170,9 @@ namespace TimeTracker
     /// <summary>Insights → Progress & badges: the player card, today's quests, every achievement.</summary>
     public sealed class ProgressDialog : DialogBase
     {
+        readonly ToolTip _xpTip = new ToolTip { InitialDelay = 300, AutoPopDelay = 20000 };
+        /// <summary>How XP is earned, in full: the hover text of the note at the bottom.</summary>
+        public string XpDetails { get; private set; }
         readonly PlayerCardPanel _card;
         readonly QuestList _quests;
         readonly BadgeGrid _badges;
@@ -226,9 +229,13 @@ namespace TimeTracker
             _badges.Resize += delegate { FitTrack(); };
             add(_badges, SizeType.Percent, 100);
 
-            var note = DialogUi.Note("XP: 1 a minute (Work 2) · quests 50–75, all three +" + Game.AllQuestsBonus + " · badges " + Game.TierXp[1] + "–" + Game.TierXp[Game.TopTier] + " (one-offs " + Game.TierXp[Game.SpecialTier] + ")"
-                + " · focus sessions " + Game.FocusXpPerMinute + " a minute · streaks of 3, 7, 30 and 100 days. A day with a quest done keeps your streak."
-                + " Levels unlock looks (Customize…), more streak freezes and, from level " + Game.BonusQuestLevel + ", an optional bonus quest.", Theme.Px(560));
+            // one plain line; the numbers are in its hover text
+            var note = DialogUi.Note("XP comes from time at the PC, quests, badges, focus and streaks. Hover for the numbers.", Theme.Px(560));
+            XpDetails = "1 XP a minute at the PC (Work 2)\nQuests: 50–75 each, all three +" + Game.AllQuestsBonus
+                + "\nBadges: " + Game.TierXp[1] + "–" + Game.TierXp[Game.TopTier] + " (one-offs " + Game.TierXp[Game.SpecialTier] + ")"
+                + "\nFocus sessions: " + Game.FocusXpPerMinute + " a minute\nStreaks of 3, 7, 30 and 100 days: a bonus. A day with a quest done keeps your streak."
+                + "\nLevels unlock looks (Customize…), more streak freezes and, from level " + Game.BonusQuestLevel + ", an optional bonus quest.";
+            _xpTip.SetToolTip(note, XpDetails);
             note.Margin = new Padding(0, Theme.Px(10), 0, 0);
             add(note, SizeType.AutoSize, 0);
 

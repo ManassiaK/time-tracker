@@ -139,6 +139,7 @@ namespace TimeTracker
         /// <summary>Called when the window is closed to the tray.</summary>
         public Action HiddenToTray;
         public Action QuitRequested;
+        public const string QuitText = "Quit Time Tracker";
 
         public MainForm(Service svc, Tracker tracker)
         {
@@ -429,10 +430,12 @@ namespace TimeTracker
             tools.Margin = new Padding(0);
             menus.Controls.Add(insights); menus.Controls.Add(tools);
             var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.RightToLeft, Margin = new Padding(0), Anchor = AnchorStyles.Right };
-            var quit = UI.MakeButton("Quit", delegate { var q = QuitRequested; if (q != null) q(); }, false);
-            quit.Margin = new Padding(0);
+            // Quit is the last item of Tools (and in the tray menu): as a button here it was one stray click from stopping the tracker
+            _tools.Items.Add(new ToolStripSeparator());
+            AddItem(_tools, QuitText, delegate { var q = QuitRequested; if (q != null) q(); });
             var settings = UI.MakeButton("Settings", delegate { OpenSettings(); }, false);
-            buttons.Controls.Add(quit); buttons.Controls.Add(settings);
+            settings.Margin = new Padding(0);
+            buttons.Controls.Add(settings);
             foot.Controls.Add(menus, 0, 0);
             foot.Controls.Add(buttons, 1, 0);
             root.Controls.Add(foot); row(SizeType.AutoSize, 0);
