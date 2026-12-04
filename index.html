@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time Tracker for Windows</title>
+<meta name="description" content="A small Windows program that shows how long you use each program. Everything it records stays on your PC.">
+<link rel="icon" href="favicon.ico">
+<style>
+  :root {
+    --bg: #1c1c1c; --panel: #242424; --fg: #fafafa; --muted: #a3a3a3; --line: #333; --accent: #4cc2ff; --on-accent: #000;
+    --work: #338ced; --games: #e76624; --social: #e24d8b; --browsing: #00a888; --fun: #d28e05; --other: #6b6b70;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #fafafa; --panel: #fff; --fg: #1c1c1c; --muted: #636363; --line: #e2e2e2; --accent: #0067c0; --on-accent: #fff;
+      --work: #257de0; --games: #f47230; --social: #ee7fac; --browsing: #00b894; --fun: #f2a600; --other: #a8a8ad;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.55 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .brand { font-weight: 700; font-size: 21px; color: var(--fg); text-decoration: none; }
+  header nav a { color: var(--muted); text-decoration: none; margin-left: 22px; font-size: 15px; }
+  header nav a:hover { color: var(--fg); }
+  .bar { display: flex; gap: 3px; height: 8px; border-radius: 4px; overflow: hidden; }
+  .bar i { display: block; }
+  .hero { padding: 56px 0 28px; }
+  h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.08; margin: 0 0 18px; letter-spacing: -0.02em; max-width: 15em; }
+  .lead { font-size: 20px; color: var(--muted); max-width: 34em; margin: 0 0 30px; }
+  .btn { display: inline-block; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 18px;
+         padding: 14px 26px; border-radius: 6px; text-decoration: none; }
+  .btn:hover { filter: brightness(1.08); }
+  .under { color: var(--muted); font-size: 14.5px; margin: 14px 0 0; }
+  .shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px;
+          box-shadow: 0 18px 50px rgba(0,0,0,.28); }
+  .hero-shot { max-width: 820px; margin: 44px auto 0; }
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 30px; line-height: 1.2; margin: 0 0 14px; letter-spacing: -0.01em; }
+  h3 { font-size: 19px; margin: 0 0 6px; }
+  p { margin: 0 0 14px; }
+  .muted { color: var(--muted); }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .facts p { color: var(--muted); margin: 0; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 9px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+  .row + .row { margin-top: 64px; }
+  .row .pic { display: flex; justify-content: center; }
+  .row .pic img { max-height: 460px; width: auto; max-width: 100%; }
+  .row.flip .pic { order: 2; }
+  ul.plain { margin: 0; padding-left: 20px; color: var(--muted); }
+  ul.plain li { margin-bottom: 6px; }
+  ol.steps { list-style: none; counter-reset: s; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  ol.steps li { counter-increment: s; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px; }
+  ol.steps li::before { content: counter(s); display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+                        background: var(--accent); color: var(--on-accent); font-weight: 700; margin-bottom: 12px; }
+  ol.steps p { color: var(--muted); margin: 0; font-size: 16px; }
+  dl { margin: 0; }
+  dt { font-weight: 600; margin-top: 22px; }
+  dd { margin: 4px 0 0; color: var(--muted); max-width: 44em; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 44px; color: var(--muted); font-size: 14.5px; }
+  @media (max-width: 760px) {
+    .facts, .row, ol.steps { grid-template-columns: 1fr; }
+    .row { gap: 22px; }
+    .row.flip .pic { order: 0; }
+    .hero { padding-top: 30px; }
+    header nav a:not(.keep) { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="#">Time Tracker</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#questions">Questions</a>
+      <a class="keep" href="https://github.com/ManassiaK/time-tracker">GitHub</a>
+    </nav>
+  </header>
+  <div class="bar" aria-hidden="true">
+    <i style="flex:40;background:var(--work)"></i><i style="flex:25;background:var(--games)"></i><i style="flex:11;background:var(--social)"></i><i style="flex:10;background:var(--browsing)"></i><i style="flex:6;background:var(--fun)"></i><i style="flex:8;background:var(--other)"></i>
+  </div>
+
+  <div class="hero">
+    <h1>See where your time on the PC goes.</h1>
+    <p class="lead">Time Tracker is a small Windows program that shows how long you use each program. It counts only the window you are actually using, and everything it records stays on your PC.</p>
+    <a class="btn" href="https://github.com/ManassiaK/time-tracker/releases/latest/download/TimeTrackerSetup.exe">Download for Windows</a>
+    <p class="under">Free. Windows 10 and 11. Under 1 MB, no account, no administrator rights.</p>
+    <picture style="display:block" class="hero-shot">
+      <source srcset="img/main-light.png" media="(prefers-color-scheme: light)">
+      <img class="shot" src="img/main-dark.png" width="1213" height="1270" alt="The Time Tracker window: today's total, a bar of categories, an hourly chart and a list of apps with their time">
+    </picture>
+  </div>
+
+  <section>
+    <div class="facts">
+      <div><h3><span class="dot" style="background:var(--work)"></span>Only what you use</h3><p>One look a second at the window in front. Background programs, and time you are away from the keyboard, are not counted.</p></div>
+      <div><h3><span class="dot" style="background:var(--browsing)"></span>Stays on your PC</h3><p>Your time is saved as plain text files in your own user folder. Nothing is uploaded and there is no account.</p></div>
+      <div><h3><span class="dot" style="background:var(--games)"></span>Out of the way</h3><p>It sits in the tray next to the clock, follows your light or dark theme, and starts with Windows if you want.</p></div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="row">
+      <div class="pic"><img class="shot" src="img/glance.png" width="491" height="804" loading="lazy" alt="The quick glance pop-up: today's total, streak, quests and top apps"></div>
+      <div>
+        <h2>Today at a glance</h2>
+        <p class="muted">Click the tray icon for today's total, how it compares with yesterday, and your top apps. Open the full window for the hourly chart and the timeline.</p>
+        <ul class="plain">
+          <li>Apps grouped into Work, Games, Browsing, Entertainment and Social</li>
+          <li>Time per website and per document, read from window titles</li>
+          <li>Today, 7 days, 30 days or all time</li>
+        </ul>
+      </div>
+    </div>
+    <div class="row flip">
+      <div class="pic"><img class="shot" src="img/rhythm.png" width="866" height="679" loading="lazy" alt="A grid of weekdays and hours showing when in the week the PC is used most"></div>
+      <div>
+        <h2>Your week, your habits</h2>
+        <p class="muted">See when in the week you are usually at the PC, how each month compares with the last, and how long you go without a break.</p>
+        <ul class="plain">
+          <li>Daily limits per app or category, with a notification when you reach one</li>
+          <li>Focus sessions, a break reminder and a weekly recap</li>
+          <li>Search, records, a calendar of the year, and reports you can save</li>
+        </ul>
+      </div>
+    </div>
+    <div class="row">
+      <div class="pic"><img class="shot" src="img/progress.png" width="924" height="1299" loading="lazy" alt="The Progress window: level, streak, daily quests and badges"></div>
+      <div>
+        <h2>A little game, if you like</h2>
+        <p class="muted">Levels, a daily streak, three small quests a day and more than 800 badges to collect. It stays in the corner and never nags; ignore it and nothing changes.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Install in three clicks</h2>
+    <ol class="steps">
+      <li><h3>Download</h3><p><a href="https://github.com/ManassiaK/time-tracker/releases/latest/download/TimeTrackerSetup.exe">TimeTrackerSetup.exe</a>, then open it.</p></li>
+      <li><h3>Allow it</h3><p>Windows may say "Windows protected your PC", because the file is not code-signed. Click <b>More info</b>, then <b>Run anyway</b>.</p></li>
+      <li><h3>Install</h3><p>Choose a desktop shortcut and "Start with Windows" if you want them, and click Install. It installs for you only.</p></li>
+    </ol>
+  </section>
+
+  <section id="questions">
+    <h2>Questions</h2>
+    <dl>
+      <dt>What exactly does it record?</dt>
+      <dd>Which program is in front and for how long. If you leave them on: window titles (for time per website and document) and counts of key presses, clicks and mouse distance. It never records what you type.</dd>
+      <dt>Does it use the internet?</dt>
+      <dd>Once a day it reads one small text file from this project's GitHub page to see whether a newer version exists. It sends nothing about you or your PC, and you can turn the check off in Settings.</dd>
+      <dt>How do updates work?</dt>
+      <dd>When a newer version is out, Settings shows an "Update now" button. Your tracked time and settings are kept.</dd>
+      <dt>How do I remove it?</dt>
+      <dd>Windows Settings &gt; Apps &gt; Installed apps &gt; Time Tracker &gt; Uninstall. Your tracked time is kept unless you tick the box to delete it.</dd>
+      <dt>Where is the source code?</dt>
+      <dd>On <a href="https://github.com/ManassiaK/time-tracker">GitHub</a>, along with the <a href="https://github.com/ManassiaK/time-tracker/blob/main/CHANGELOG.md">list of changes</a> in each version and the <a href="https://github.com/ManassiaK/time-tracker/blob/main/README.txt">full guide</a>.</dd>
+    </dl>
+  </section>
+
+  <footer>Time Tracker for Windows. The screenshots show made-up example data.</footer>
+</div>
+</body>
+</html>
