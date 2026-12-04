@@ -3,6 +3,10 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.4.11
+- Streak: a day with the PC off no longer breaks it or uses a freeze. The streak waits and carries on with your
+  next quest. Freezes now only cover days you used the PC without finishing a quest.
+
 ## 2026.12.4.10
 - Look: buttons, text boxes and drop-downs have rounded corners, like the switches and cards already had. On
   Windows 11 the menus are rounded too.
