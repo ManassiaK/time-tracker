@@ -39,6 +39,14 @@ namespace TimeTracker
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
 
+            string setup = preview == null ? Installer.Mode(Application.ExecutablePath, args) : null;
+            if (setup != null)   // the setup file is this exe under a name with "Setup" in it; --uninstall comes from Windows' Apps list
+            {
+                Theme.Init(Theme.WindowsDark(), 110);
+                Application.Run(new SetupWizard(SetupPaths.ForThisPc(), setup == "uninstall"));
+                return 0;
+            }
+
             string dir = preview ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TimeTracker");
             try
             {
@@ -117,10 +125,17 @@ namespace TimeTracker
 
             // a second launch asks us to come forward
             if (preview == null)
+            {
                 WinPlatform.ListenForShowRequests(delegate
                 {
                     try { if (_form != null && _form.IsHandleCreated) _form.BeginInvoke(new Action(_form.ShowWindow)); } catch { }
                 });
+                // the setup asks a running copy to close before it replaces the exe
+                WinPlatform.ListenForQuitRequests(delegate
+                {
+                    try { if (_form != null && _form.IsHandleCreated) _form.BeginInvoke(new Action(Quit)); } catch { }
+                });
+            }
 
             SystemEvents.SessionEnding += delegate { try { _tracker.Flush(); } catch { } };
             SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == PowerModes.Suspend) { try { _tracker.Flush(); } catch { } } };   // save before sleep

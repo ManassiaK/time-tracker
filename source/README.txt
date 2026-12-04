@@ -4,7 +4,9 @@ Tracks how long each program is in the FOREGROUND (the window you are actually u
 Background apps are not counted. Shows per-app time, a chart, and lets you edit the data.
 
 HOW TO USE
-  1. Double-click TimeTracker.exe. That is the whole install - no Python, no setup, no admin rights.
+  1. Double-click TimeTracker.exe. It runs from wherever it is - no Python, no admin rights.
+     Or use TimeTrackerSetup.exe (see GIVING IT TO SOMEONE ELSE): a short setup window that installs it
+     and puts a shortcut on the desktop.
   2. The window shows today's usage. Closing it keeps tracking in the tray (bottom-right clock area);
      click the tray icon for a quick glance at today (total, change vs yesterday, streak, quests, top apps), double-click it
      for the window, right-click it for Open / Pause / Quit. "Pause tracking" is also at the top right of the window.
@@ -17,6 +19,16 @@ HOW TO USE
      window size (90-200%, default 120%; the window redraws at the new size straight away).
      The version (e.g. 2026.12.3, the date of the release) is at the bottom of Settings; CHANGELOG.md lists
      what changed in each one.
+
+GIVING IT TO SOMEONE ELSE
+  Send them TimeTrackerSetup.exe (it is the same program under another name). They double-click it,
+  choose whether they want a desktop shortcut and "Start with Windows", and click Install. Nothing to
+  type, no admin rights. It installs for their Windows user only, in
+  %LOCALAPPDATA%\Programs\Time Tracker, adds Start menu and desktop shortcuts, and shows up in
+  Windows Settings > Apps, where it can be removed again (removing asks whether to delete the tracked
+  time too; by default it is kept). Running a newer TimeTrackerSetup.exe later updates the install: it
+  closes the running copy first, and tracked time and settings are kept.
+  Their data stays on their PC; nothing of yours is in the file.
 
 REQUIREMENTS
   Windows 10 or 11 (the .NET Framework 4.x that comes with Windows is all it uses).
@@ -207,7 +219,8 @@ WHERE YOUR DATA LIVES
   start the newer exe again.
 
 UNINSTALL
-  Turn off "Start with Windows" in Settings, quit from the tray, delete TimeTracker.exe and, if you
+  Installed with TimeTrackerSetup.exe: Windows Settings > Apps > Installed apps > Time Tracker > Uninstall.
+  Just the exe in a folder: turn off "Start with Windows" in Settings, quit from the tray, delete TimeTracker.exe and, if you
   want your data gone too, the %APPDATA%\TimeTracker folder. Nothing else is installed.
 
 DIFFERENCES FROM THE PYTHON VERSION

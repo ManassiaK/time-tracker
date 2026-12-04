@@ -33,7 +33,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   `ALL n PICTURES MATCH`, or `SKIP:` when there's no reference yet or the DPI changed (that run becomes the reference).
   A UI change makes it fail on purpose: Read the before | after | magenta PNGs in `tools\out\look\diff`, and only if every
   change is intended run `.\tools\tools.bat look accept` (or `look accept main,dlg-app`) before committing.
-- `.\build.bat` writes `source\dist\TimeTracker.exe` (no tests). Then tell the user to quit the app from the tray and copy it
+- `.\build.bat` writes `source\dist\TimeTracker.exe` and an identical `TimeTrackerSetup.exe` (the file to send to friends) (no tests). Then tell the user to quit the app from the tray and copy it
   over the top-level exe. `build-roslyn.bat` is the backup build (the .NET SDK's compiler, still C# 5); `test.bat` checks it
   compiles whenever an SDK is installed. Call batch files by path (`%~dp0x.bat`): this machine sets `NoDefaultCurrentDirectoryInExePath`.
 - From a tool shell call them from **PowerShell** (`cmd //c` from Git Bash fails). In Git Bash csc's `/flags` become paths.
@@ -51,6 +51,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 | File | What's in it |
 |---|---|
 | `Program.cs` | `Main`, tray (click = `ToggleGlance`, double-click = window), `Chores()` (shows `Service.NextNotice`; the rules are in `CoreNotices.cs`), `NewForm()`/`RebuildWindow` |
+| `Setup.cs` | The setup wizard for friends: `Installer` (copy to `%LOCALAPPDATA%\Programs\Time Tracker`, shortcuts, the Apps-list entry, uninstall), `SetupPaths` (tests point it at temp folders with `Real` off), `SetupWizard`. The setup file is the same exe named `TimeTrackerSetup.exe` (`Installer.Mode`: a name with "setup", or `--uninstall`) |
 | `Glance.cs` | The tray pop-up. Its `Game` field hides the `Game` class: write `TimeTracker.Game.X` there |
 | `Model.cs` | DTOs, `Settings`, `Categories` (exe→category, `Tone`), `HourAxis`, `Fmt`, `Log`, `Release.Version` |
 | `Store.cs`, `StoreFiles.cs`, `StoreSettings.cs`, `StoreBackups.cs`, `StoreEdits.cs` | `UsageStore`: in memory, thread-safe, `_merged` per-day cache; `StoreFiles`: loading, saving (atomic), the file formats, settings.ini text; `StoreSettings`: the settings.ini table (`SettingDefs`); `StoreBackups`: backups and the extra copy; `StoreEdits`: `UndoRecord`, cutting time out of a day, `Undo` |
@@ -127,6 +128,8 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
 - `TestDocs` checks the README copy, the badge counts in the README and `docs/GAME.md`, and that every `src` file is in a file map.
 - Stress: `tests\stress\stress.bat [volume [years] | conc | edges | long | all]`. All-time `RefreshAll` stays under ~20 ms on
   3 years of data (~40 ms at 10; the past part of the summary is cached); slow work (backups) goes on a worker thread, never the UI thread.
+- Never run the setup for real here (`TimeTrackerSetup.exe`, `--setup`, `--uninstall`): it writes the registry and asks the
+  user's running app to quit. Exercise `Installer` with a `SetupPaths` in temp folders and `Real = false`, as `TestSetup` does.
 - Not covered: real clicks and hover, MessageBoxes, the tray, `Program.Main`, live resize. Ask the user to try these by hand.
   For `Program.Main`, start `dist\TimeTracker.exe --data <a copy of tests\samples>`, check it responds and `tracker.log` is clean, then close it.
 - **The screen matters.** On a narrow screen (a remote or phone session, under ~1300 px wide) dialogs at 200% are capped to

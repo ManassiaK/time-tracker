@@ -408,17 +408,36 @@ namespace TimeTracker
 #pragma warning disable 414   // the mutex is held only to keep it alive for the life of the process
         static Mutex _mutex;
 #pragma warning restore 414
-        static EventWaitHandle _showEvent;
+        static EventWaitHandle _showEvent, _quitEvent;
+        public const string QuitEventName = @"Local\TimeTrackerNative.Quit";
+        const string SingletonName = @"Local\TimeTrackerNative.Singleton";
 
         /// <summary>True if we are the only instance. Otherwise asks the running one to show its window.</summary>
         public static bool AcquireSingleInstance()
         {
             bool created;
             _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\TimeTrackerNative.Show");
-            _mutex = new Mutex(true, @"Local\TimeTrackerNative.Singleton", out created);
-            if (created) return true;
+            _mutex = new Mutex(true, SingletonName, out created);
+            if (created) { _quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName); return true; }
             try { _showEvent.Set(); } catch { }
             return false;
+        }
+
+        /// <summary>True while a Time Tracker (not this process, which must not hold the mutex) is running.</summary>
+        public static bool AnotherInstanceRuns()
+        {
+            try { using (Mutex.OpenExisting(SingletonName)) return true; }
+            catch { return false; }
+        }
+
+        /// <summary>Calls onQuit (on a background thread) when the setup asks this copy to close so it can be replaced.</summary>
+        public static void ListenForQuitRequests(Action onQuit)
+        {
+            var t = new Thread(() =>
+            {
+                try { _quitEvent.WaitOne(); onQuit(); } catch { }
+            }) { IsBackground = true, Name = "quit-listener" };
+            t.Start();
         }
 
         /// <summary>Calls onShow (on a background thread) whenever a second launch asks us to come forward.</summary>

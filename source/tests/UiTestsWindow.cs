@@ -823,4 +823,88 @@ static partial class UiTests
             form.Dispose();
         }
     }
+
+    // ------------------------------------------------------------------ setup wizard (in temp folders: no registry, no real shortcuts)
+    static SetupPaths TempSetup()
+    {
+        string d = NewDir();
+        return new SetupPaths
+        {
+            Source = Application.ExecutablePath, AppDir = Path.Combine(d, "app"), Desktop = Path.Combine(d, "desktop"),
+            StartMenu = Path.Combine(d, "start"), DataDir = Path.Combine(d, "data"), Real = false
+        };
+    }
+
+    static void TestSetup()
+    {
+        Eq(null, Installer.Mode(@"C:\x\TimeTracker.exe", new string[0]), "the program itself starts as usual");
+        Eq(null, Installer.Mode(@"C:\x\TimeTracker.exe", new[] { "--minimized" }), "start with Windows starts as usual");
+        Eq("install", Installer.Mode(@"C:\x\TimeTrackerSetup.exe", new string[0]), "a file named Setup shows the setup");
+        Eq("install", Installer.Mode(@"C:\Downloads\timetrackersetup (1).exe", new string[0]), "a renamed download is still the setup");
+        Eq("uninstall", Installer.Mode(@"C:\x\TimeTracker.exe", new[] { "--uninstall" }), "--uninstall removes");
+
+        SetupPaths p = TempSetup();
+        Directory.CreateDirectory(p.Desktop);
+        Eq(null, Installer.InstalledVersion(p), "nothing installed yet");
+        Installer.Install(p, true, true);
+        Check(File.Exists(p.Exe), "install copies the program");
+        Eq(new FileInfo(p.Source).Length, new FileInfo(p.Exe).Length, "the copy is complete");
+        Check(File.Exists(p.DesktopLink), "install makes the desktop shortcut");
+        Check(File.Exists(p.StartLink), "install makes the Start menu shortcut");
+        Check(Installer.InstalledVersion(p) != null, "the install is found afterwards");
+        Installer.Install(p, false, false);
+        Check(File.Exists(p.Exe) && !File.Exists(p.DesktopLink), "installing again without the desktop shortcut removes it");
+        bool refused = false;
+        try { Installer.Install(new SetupPaths { Source = p.Exe, AppDir = p.AppDir, Desktop = p.Desktop, StartMenu = p.StartMenu, DataDir = p.DataDir }, true, true); }
+        catch (UserException) { refused = true; }
+        Check(refused, "the installed copy can't install over itself");
+
+        Directory.CreateDirectory(p.DataDir);
+        File.WriteAllText(Path.Combine(p.DataDir, "settings.ini"), "x");
+        string other = Path.Combine(p.AppDir, "keep.txt");
+        File.WriteAllText(other, "not ours");
+        Installer.Uninstall(p, false);
+        Check(!File.Exists(p.Exe) && !File.Exists(p.StartLink), "uninstall removes the program and shortcuts");
+        Check(File.Exists(other), "uninstall never deletes a file that isn't its own");
+        Check(Directory.Exists(p.DataDir), "uninstall keeps the tracked time unless asked");
+        Installer.Uninstall(p, true);
+        Check(!Directory.Exists(p.DataDir), "uninstall deletes the tracked time when asked");
+
+        // the window: choices, install, ready, and the removal pages
+        p = TempSetup();
+        Directory.CreateDirectory(p.Desktop);
+        string started = null;
+        using (var w = new SetupWizard(p, false))
+        {
+            w.StartPosition = FormStartPosition.Manual;
+            w.Location = new Point(-30000, -30000);
+            w.Show(); Application.DoEvents();
+            Eq("install", w.Page, "setup opens on the choices");
+            Eq("Install", w.Primary.Text, "a first install says Install");
+            Check(w.Desktop.Checked && w.Autostart.Checked, "shortcut and start with Windows are on for a first install");
+            using (var bmp = new Bitmap(w.Width, w.Height)) { w.DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height)); Check(HasColour(bmp, Theme.Accent), "the setup paints its Install button"); }
+            w.Start = delegate(string exe) { started = exe; };
+            w.Primary.PerformClick(); Application.DoEvents();
+            Eq("ready", w.Page, "Install leads to the ready page");
+            Check(File.Exists(p.Exe) && File.Exists(p.DesktopLink), "the window's Install installs");
+            w.Primary.PerformClick(); Application.DoEvents();
+            Eq(p.Exe, started, "Finish opens the installed program");
+        }
+        using (var w = new SetupWizard(p, false))
+        {
+            Eq("Update", w.Primary.Text, "setup over an install says Update");
+            Check(!w.Autostart.Checked, "an update doesn't turn start with Windows on by itself");
+        }
+        using (var w = new SetupWizard(p, true))
+        {
+            w.StartPosition = FormStartPosition.Manual;
+            w.Location = new Point(-30000, -30000);
+            w.Show(); Application.DoEvents();
+            Eq("remove", w.Page, "removal opens on its question");
+            Check(!w.DeleteData.Checked, "deleting the tracked time is off by default");
+            w.Primary.PerformClick(); Application.DoEvents();
+            Eq("removed", w.Page, "Remove leads to the last page");
+            Check(!File.Exists(p.Exe) && !File.Exists(p.DesktopLink), "the window's Remove removes");
+        }
+    }
 }

@@ -24,6 +24,9 @@ and what was decided, so nothing gets proposed twice.
 
 - **Fewer permission prompts**: Claude can't change its own permission settings. Run `/fewer-permission-prompts`, or add a
   project `.claude/settings.json` allowing `test.bat`, `build.bat`, `stress.bat`, the tools and `git status/diff/log/add/commit`.
+- **Try the setup once for real** (2026.12.4.5): the tests install into temp folders only. On a PC (a friend's, or yours)
+  run `TimeTrackerSetup.exe`, check the desktop shortcut, the Apps-list entry and Uninstall. The exe is not code-signed, so
+  SmartScreen warns on first run; a certificate costs money and was not bought.
 - **Off-machine copy**: the repo lives in OneDrive, so it is synced. A private GitHub copy is optional (needs your sign-in).
 
 ## Decided (don't propose again)

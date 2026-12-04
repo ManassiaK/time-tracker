@@ -9,4 +9,6 @@ if not exist dist mkdir dist
   /win32icon:assets\TimeTracker.ico /win32manifest:assets\app.manifest ^
   /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll src\*.cs
 if errorlevel 1 (echo Build failed. & exit /b 1)
-echo Built dist\TimeTracker.exe
+rem the setup file for other people is the same program: a name with "Setup" in it shows the install wizard
+copy /y dist\TimeTracker.exe dist\TimeTrackerSetup.exe >nul
+echo Built dist\TimeTracker.exe and dist\TimeTrackerSetup.exe

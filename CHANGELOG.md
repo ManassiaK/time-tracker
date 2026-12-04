@@ -3,6 +3,14 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.4.5
+- Setup for friends: `TimeTrackerSetup.exe` opens a short setup window. One click installs Time Tracker for that person
+  (no admin rights, nothing to type), with a desktop shortcut, a Start menu entry and optional "Start with Windows".
+- Setup: running a newer setup file updates the install. It closes the running copy first; tracked time and settings stay.
+- Setup: an installed copy is listed in Windows Settings > Apps and can be removed there. Removing keeps the tracked time
+  unless you tick the box to delete it.
+- Your own `TimeTracker.exe` still runs from its folder as before.
+
 ## 2026.12.4.4
 
 - Footer: the Quit button is gone from the bottom of the window, where it sat one stray click from stopping the
