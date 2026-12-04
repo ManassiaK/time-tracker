@@ -301,6 +301,15 @@ namespace TimeTracker
                 If(quest && runBefore > 0 && _lastOn >= 0 && _dayIndex - _lastOn >= 4, "leftoff");
                 _lastOn = _dayIndex;
             }
+            Add("idleon", f.IdleOn);
+            If(f.BackSound >= 4 * 3600, "soundtrack");
+            If(dow == 2 && f.LunchBreak, "tacotuesday");
+            If(!today && dow == 4 && f.Total >= 3600 && f.LastHour >= 4 && f.LastHour < 18, "fridayeve");
+            double entMorning = 0;
+            for (int h = 4; h < 12; h++) entMorning += f.EntHours[h];
+            If(dow == 6 && entMorning >= 1800, "cartoons");
+            If(d.Month == 8 && d.Day == 8 && f.Flag("cat") >= 60, "d.cat");
+            If(d.Month == 11 && dow == 5 && d.Day >= 23 && d.Day <= 29 && f.Kind("shop") >= 600, "d.blackfriday");
             Add("side.scr", f.OtherScreen); Add("side.call", f.Calls); Add("side.aud", f.BackSound);
             Hi("freezes", Freezes);
             Hi("olympian", Xp - _weekXpStart);

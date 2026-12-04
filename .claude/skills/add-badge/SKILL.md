@@ -7,6 +7,26 @@ description: Add or retune a TimeTracker badge family - table row, counter, glyp
 
 Read `docs/GAME.md` first (Badges section): tiers, pacing rules, family flags, `!today` waits.
 
+## Fast path (most badges need only this)
+A badge on data the game already has is three edits and one test run; batch several badges into one round.
+- **What a day already knows** (`DayFacts`, `CoreGame.cs`): totals by category (`Cats`), by clock hour (`Hours`, `WorkHours`,
+  `GameHours`, `EntHours`), by kind of app or site (`Kind("code")`, `"shop"`, `"chat"`...: `CoreKinds.cs`), title flags
+  (`Flag("cat")`), `FirstHour`/`LastHour`, `LunchBreak`, breaks, switches, focus, limits, every key and click count, and
+  `OtherScreen`/`Calls`/`BackSound`/`IdleOn` (the `scr`, `call`, `aud`, `on` stats). In `Track`: `d` (date), `dow` (0 = Sunday),
+  `used` (1 min+), `seen` (15 min+), `quest`, `runBefore`, `_dayIndex` (every calendar day gets a `Track` call, days off too).
+- **Edits**: one row in `Game.Families` (reuse a name from `GamePaint.Glyphs`: no glyph step), one line in `Track`
+  (`If(cond, "id")` counts days, `Add("id", seconds)` sums, `Hi("id", v)` keeps the best), one check in `TestsGame.cs`
+  (a small store, `Svc(st, today)`, then `g.Badges.Find(b => b.Id == "id|1")`: `.Progress`, `.Earned`, `.EarnedDay`).
+- **A user action** (exported, saved, opened): `_store.AddMilestone("flag|x")` in a `Service.NoteX()` called by the UI, an
+  `int` in `GameEnv` filled in `CoreGameRun.cs` with `HasMilestone`, and an `Env(One("Setup", ...))` row.
+- **Counts**: add the new tiers to the two numbers by hand, then let `tools.bat counts` confirm (it prints the exact line).
+- **Traps**: a fact capped by `f.Total` goes after the usage loop in `Service.Facts` (the total is 0 before it). Test locals
+  share one long method: pick fresh names. The sim writes no `scr`/`call`/`aud`/`on`/title-flag stats: pace those by estimate
+  and say so in `docs/GAME.md`. `shots ... grid` shows only the top and bottom of the grid, not every section.
+- **Where the gaps are**: grep `StatKeys` for stats no counter reads, look for weekdays/months without a badge in Calendar
+  and Special days, and for app features (`DialogCatalog`) with no Setup badge.
+
+## Every step
 1. **Idea.** Check `docs/BADGE-IDEAS.md` (maybe it's there, or was dropped for a reason) and that no family already counts
    the same thing (grep `CoreBadges.cs` for the metric).
 2. **Data.** The counter reads `DayFacts` (built in `Service.Facts`, `CoreGameFacts.cs`). If the fact isn't there, add a

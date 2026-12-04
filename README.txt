@@ -55,7 +55,7 @@ NOTIFICATIONS
 
 LEVELS, QUESTS AND BADGES (OPTIONAL)
   A small game sits at the top of the window: a streak flame, your level and three quests a day.
-  Using the PC earns XP, Work counts double, and there are 840 badges in 274 families to collect.
+  Using the PC earns XP, Work counts double, and there are 864 badges in 282 families to collect.
   Click the level for details, rewards and your player card. It never interrupts you, and nothing
   changes if you ignore it. Confetti can be turned off in Settings.
 

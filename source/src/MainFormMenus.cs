@@ -349,7 +349,7 @@ namespace TimeTracker
             })
             {
                 if (dlg.ShowDialog(owner) != DialogResult.OK) return;
-                try { File.WriteAllText(dlg.FileName, _svc.ExportCsv(), new UTF8Encoding(true)); }
+                try { File.WriteAllText(dlg.FileName, _svc.ExportCsv(), new UTF8Encoding(true)); _svc.NoteExported(); }
                 catch (Exception ex)
                 {
                     MessageBox.Show(owner, ex.Message, "Export failed", MessageBoxButtons.OK, MessageBoxIcon.Error);

@@ -763,6 +763,34 @@ static partial class T
         WorkDay(stN, "2026-11-10", 4);
         Check(!svcN.GetGame().Badges.Find(b => b.Id == "leftoff|1").Earned, "a first day is not a comeback");
 
+        // the 2026-12-04 round: idle time, a day of background sound, weekday badges, two special days, the export flag
+        var stR = new UsageStore(NewDir());
+        var svcR = Svc(stR, new DateTime(2026, 12, 1));
+        string tue = "2026-11-24", thu = "2026-11-26", fri = "2026-11-27", sat = "2026-11-28";
+        stR.AddUsage(tue, 9, "code.exe", "", 3600); stR.AddSegment(tue, "code.exe", 9 * 3600, 12 * 3600);       // 9 to 12, lunch, 1 to 3
+        stR.AddUsage(tue, 13, "code.exe", "", 3600); stR.AddSegment(tue, "code.exe", 13 * 3600, 15 * 3600);
+        WorkDay(stR, thu, 4);                                                                                      // 9 to 1: done well before 6 PM
+        stR.AddStat(thu, StatKeys.On, 10 * 3600.0);                                                                // on for 10 hours, used for 4
+        stR.AddStat(thu, StatKeys.Of(StatKeys.Sound, "spotify.exe"), 4 * 3600.0);
+        WorkDay(stR, fri, 2);
+        stR.AddStat(fri, StatKeys.Of(StatKeys.Site, "chrome.exe", "Amazon"), 900);
+        stR.AddUsage(sat, 9, "vlc.exe", "", 2400); stR.AddSegment(sat, "vlc.exe", 9 * 3600, 9 * 3600 + 2400);
+        stR.AddUsage("2026-08-08", 10, "chrome.exe", "", 600);
+        stR.AddStat("2026-08-08", StatKeys.Of(StatKeys.TitleFlag, "chrome.exe", "cat"), 300);
+        g = svcR.GetGame();
+        Func<string, Badge> R = id => g.Badges.Find(b => b.Id == id);
+        Near(6 * 3600, R("screensaver|1").Progress, "Screensaver: the time the PC was on beyond the time it was used");
+        Check(R("soundtrack|1").EarnedDay == thu, "Soundtrack: four hours of background sound in a day");
+        Eq(1, (int)R("tacotuesday|1").Progress, "Taco Tuesday: a lunch break on a Tuesday");
+        Eq(1, (int)R("fridayeve|1").Progress, "Friday Eve: done by 6 PM on a Thursday");
+        Eq(1, (int)R("cartoons|1").Progress, "Saturday Morning Cartoons: Entertainment before noon on a Saturday");
+        Check(R("catday|1").EarnedDay == "2026-08-08", "International Cat Day: a cat video on August 8");
+        Check(R("blackfriday|1").EarnedDay == fri, "Black Friday: shopping sites on the Friday after the fourth Thursday of November");
+        Check(!R("papertrail|1").Earned, "Paper Trail waits for an export");
+        svcR.NoteExported();
+        g = svcR.GetGame();
+        Check(R("papertrail|1").Earned, "Paper Trail: exported a CSV");
+
         var st4 = new UsageStore(NewDir());
         var svc4 = Svc(st4, new DateTime(2026, 11, 23));
         for (int i = 0; i < 22; i++) WorkDay(st4, Fmt.Iso(new DateTime(2026, 11, 1).AddDays(i)), 4);

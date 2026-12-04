@@ -152,6 +152,7 @@ namespace TimeTracker
 
         static readonly Dictionary<string, double> NoNames = new Dictionary<string, double>();
         public double Kind(string k) { double v; Kinds.TryGetValue(k, out v); return v; }
+        public double IdleOn;                          // seconds the PC was on beyond the time you used it (the "on" stat)
         public double OtherScreen, Calls, BackSound;   // seconds: an app on another screen / in a call / sound behind another app (never more than Total)
         public double Flag(string k) { double v; Flags.TryGetValue(k, out v); return v; }
         public double App(string exe) { double v; Apps.TryGetValue(exe, out v); return v; }
@@ -163,7 +164,7 @@ namespace TimeTracker
     public sealed class GameEnv
     {
         public int Renamed, Categorized, Rules, Limits;
-        public int Dressed, DayStart, BackupCopy, CardSaved, Paused, Looks, BackupDay;
+        public int Dressed, DayStart, BackupCopy, CardSaved, Paused, Looks, BackupDay, Exported;
     }
 
     /// <summary>The rules: XP, levels, quests, streaks and badges. All of it is worked out again from your

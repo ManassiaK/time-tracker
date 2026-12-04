@@ -117,6 +117,7 @@ namespace TimeTracker
             T("Time", "bigday", "Big Day", "gauge", H(8, 10, 11, 12, 13), t => "Track " + Hours(t) + " in one day", M("bigday")),
             F("Time", "workweek", "Workweek Warrior", "briefcase", C(1, 4, 8, 12, 26), t => Weeks(t) + " with 40h+ of Work", M("workweek")),
             F("Time", "monthly", "Monthly Challenge", "chart", C(1, 3, 6, 12, 24), t => Times(t, "month") + " with 80h+ of Work", M("monthly")),
+            T("Time", "screensaver", "Screensaver", "power", H(10, 50, 250, 750, 1500), t => Hours(t) + " with the PC on and nobody at it", M("idleon")),
             F("Time", "settle", "Settle In", "home", C(5, 25, 50, 100, 500), t => "First session lasts 1h+, on " + Days(t), M("settle")),
             F("Time", "quickdraw", "Quickdraw", "bolt", C(1, 10, 25, 50, 500), t => "Work within 5 min of starting, " + Days(t), M("quickdraw")),
             // an April Fool: the card shows an impossible goal until April 1 gives it away
@@ -152,6 +153,9 @@ namespace TimeTracker
             F("Calendar", "humpday", "Hump Day", "chart", C(4, 12, 24, 36, 100), t => "2 hours of Work on " + Times(t, "Wednesday"), M("humpday")),
             F("Calendar", "tgif", "TGIF", "like", C(4, 12, 24, 36, 100), t => "Finish a quest on " + Times(t, "Friday"), M("tgif")),
             F("Calendar", "sundayfun", "Sunday Funday", "smile", C(4, 12, 20, 30, 75), t => "An hour of games on " + Times(t, "Sunday"), M("sundayfun")),
+            F("Calendar", "tacotuesday", "Taco Tuesday", "pizza", C(4, 12, 24, 36, 100), t => "A lunch break on " + Times(t, "Tuesday"), M("tacotuesday")),
+            F("Calendar", "fridayeve", "Friday Eve", "sun", C(4, 12, 24, 36, 100), t => "Done by 6 PM after 1h+, on " + Times(t, "Thursday"), M("fridayeve")),
+            F("Calendar", "cartoons", "Saturday Morning Cartoons", "tv", C(4, 12, 24, 36, 100), t => "30+ min of Entertainment before noon on " + Times(t, "Saturday"), M("cartoons")),
             F("Calendar", "weekendwork", "Weekend Warrior", "tools", C(1, 5, 10, 20, 52), t => "Work on both days of a weekend, " + Times(t, "weekend"), M("weekendwork")),
             F("Calendar", "fullweek", "Full Week", "grid", C(1, 4, 8, 12, 52), t => "Use your PC Monday to Sunday, " + Weeks(t), M("fullweek")),
             F("Calendar", "weekdays", "Weekday Sweep", "checklist", C(1, 4, 8, 12, 75), t => "Quests Monday to Friday, " + Weeks(t), M("weekdays")),
@@ -240,6 +244,7 @@ namespace TimeTracker
             T("Apps & web", "dual", "Dual Wielder", "taskview", H(10, 100, 500, 1000, 2000), t => Hours(t) + " with an app showing on another screen", M("side.scr")),
             T("Apps & web", "onair", "On Air", "mic", H(5, 25, 100, 250, 500), t => Hours(t) + " in calls (microphone or camera on)", M("side.call")),
             T("Apps & web", "bgmusic", "Background Music", "headphones", H(10, 50, 250, 500, 1000), t => Hours(t) + " of sound playing behind what you're doing", M("side.aud")),
+            One("Apps & web", "soundtrack", "Soundtrack", "music", "4 hours of background sound in one day", M("soundtrack")),
             T("Apps & web", "frozen", "Frozen Solid", "thermo", C(60, 600, 1800, 3600, 7200), t => Span(t) + " of windows Not Responding", M("f.hung")),
 
             // ---------------------------------------------------------------- games (playing is never bad news)
@@ -346,6 +351,7 @@ namespace TimeTracker
             Env(One("Special days", "backupday", "World Backup Day", "save", "Make a backup on March 31", r => r.Env.BackupDay)),
             One("Special days", "tau", "Tau Day", "calc", "Active at 6:28 PM on June 28 (twice as good as Pi Day)", M("d.tau")),
             One("Special days", "sysadminday", "Sysadmin Day", "gear", "Use your PC on the last Friday of July", M("d.sysadmin")),
+            One("Special days", "catday", "International Cat Day", "heart", "Watch a cat video on August 8", M("d.cat")),
             One("Special days", "pirate", "Talk Like a Pirate", "flag", "Use your PC on September 19. Arr!", M("d.pirate")),
             One("Special days", "equinox", "Equinox", "swap", "Work and everything else within 15 minutes on an equinox (Mar 20, Sep 22 or 23)", M("d.equinox")),
             One("Special days", "ada", "Ada Lovelace Day", "code", "An hour of Work on the second Tuesday of October", M("d.ada")),
@@ -353,6 +359,7 @@ namespace TimeTracker
             Input(One("Special days", "capsday", "INTERNATIONAL CAPS LOCK DAY", "up", "PRESS CAPS LOCK ON OCTOBER 22", M("d.caps"))),
             One("Special days", "mole", "Mole Day", "bulb", "Active at 6:02 on October 23", M("d.mole")),
             One("Special days", "wish", "Make a Wish", "sparkle", "Active at 11:11 on November 11", M("d.wish")),
+            One("Special days", "blackfriday", "Black Friday", "shop", "10+ min on shopping sites on the Friday after the fourth Thursday of November", M("d.blackfriday")),
             One("Special days", "shortest", "Shortest Day", "moon", "Use your PC on December 21", M("d.shortest")),
             One("Special days", "patch", "Patch Tuesday", "sync", "Open Windows Settings on the second Tuesday of a month", M("d.patch")),
 
@@ -412,6 +419,7 @@ namespace TimeTracker
             Env(One("Setup", "timelord", "Time Lord", "clock", "Change when your day starts", r => r.Env.DayStart)),
             Env(One("Setup", "belt", "Belt and Braces", "save", "Set an extra backup copy folder", r => r.Env.BackupCopy)),
             Env(One("Setup", "cheese", "Say Cheese", "camera", "Save your player card as an image", r => r.Env.CardSaved)),
+            Env(One("Setup", "papertrail", "Paper Trail", "doc", "Export your usage as a CSV file (Tools)", r => r.Env.Exported)),
             Env(One("Setup", "offrecord", "Off the Record", "power", "Pause tracking", r => r.Env.Paused)),
         };
 

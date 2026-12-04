@@ -668,6 +668,7 @@ namespace TimeTracker
         void NoteBackup(DateTime day) { if (day.Month == 3 && day.Day == 31) _store.AddMilestone("flag|backupday"); }
 
         /// <summary>The player card was saved as an image (the "Say Cheese" badge).</summary>
+        public void NoteExported() { _store.AddMilestone("flag|export"); _store.Save(); }   // for the "Paper Trail" badge
         public void NoteCardSaved() { _store.AddMilestone("flag|card"); _store.Save(); }
 
         /// <summary>The folder you picked for an extra copy of each backup ("" = off).</summary>

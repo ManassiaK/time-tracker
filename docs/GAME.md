@@ -50,7 +50,7 @@ gives the steps for a new badge, and `release` for shipping a build.
   field filled in `Service.Facts`.
 
 ## Badges
-- Badges live in `CoreBadges.cs` (274 families, 840 badges, 42 secret, 12 `Sections`). `TestDocs` fails until that line and
+- Badges live in `CoreBadges.cs` (282 families, 864 badges, 42 secret, 12 `Sections`). `TestDocs` fails until that line and
   the README match the code (`tools.bat counts` prints the numbers). Adding one: see the `add-badge` skill.
 - Ids are `family|index` (1-based). Tiers 1-7 = bronze, silver, gold, platinum, diamond, master (emerald), legend
   (crimson, gold inner ring; `Game.TopTier`); `Special` families are one-offs at `Game.SpecialTier` = 8 (pink). Rank tiers
@@ -70,7 +70,8 @@ gives the steps for a new badge, and `release` for shipping a build.
     badge flood of the first weeks, not by pace), early tiers below a top that is on pace (raising a number could take back
     a badge already earned), and app-specific families (Spreadsheet Sage, Wordsmith: they depend on one app's use).
   - 2026-12-04: Dual Wielder, On Air and Background Music (`scr`, `call`, `aud` stats, summed over apps and capped at the
-    day's total: `DayFacts.OtherScreen/Calls/BackSound`) are paced by estimate, the sim writes none of these stats.
+    day's total: `DayFacts.OtherScreen/Calls/BackSound`) are paced by estimate, the sim writes none of these stats. Same for Screensaver (`DayFacts.IdleOn`: the `on` stat minus the
+    day's total). A fact capped by `f.Total` must be set after the usage loop in `Service.Facts`, where the total is added up.
 - `Secret` cards show "???" until earned. `Input` families are hidden when key counting is off and no keys were ever counted.
   `Env` families (your setup: renames, categories, rules, limits, from `GameEnv`) are checked on today only and have no date.
 - In `Track`, anything that can still change before the day ends (a clean finish, limits, the time of day) waits for `!today`.

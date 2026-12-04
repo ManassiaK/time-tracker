@@ -100,6 +100,7 @@ namespace TimeTracker
             if (src.Sides.TryGetValue(day, out sides))   // several apps can show or play at once: a day never counts more than its own time
             {
                 f.OtherScreen = Math.Min(sides[0], f.Total); f.Calls = Math.Min(sides[1], f.Total); f.BackSound = Math.Min(sides[2], f.Total);
+                f.IdleOn = Math.Max(0, sides[3] - f.Total);
             }
             f.Lurk = launcher >= 1800 && otherGames < 60;
             for (int h = 0; h < 24; h++)   // games and voice chat in the same three hours
@@ -302,7 +303,7 @@ namespace TimeTracker
             return r;
         }
 
-        /// <summary>Per day, summed over apps: seconds on another screen, in calls, and of sound behind another app.</summary>
+        /// <summary>Per day, summed over apps: seconds on another screen, in calls, and of sound behind another app; then the seconds the PC was on.</summary>
         Dictionary<string, double[]> SidesByDay(string start, string end)
         {
             var r = new Dictionary<string, double[]>(StringComparer.Ordinal);
@@ -311,9 +312,16 @@ namespace TimeTracker
                 foreach (var e in _store.StatsByDay(start, end, kinds[i] + Sep))
                 {
                     double[] a;
-                    if (!r.TryGetValue(e.Key, out a)) { a = new double[kinds.Length]; r[e.Key] = a; }
+                    if (!r.TryGetValue(e.Key, out a)) { a = new double[kinds.Length + 1]; r[e.Key] = a; }
                     a[i] += e.Value.Value;
                 }
+            foreach (var e in _store.StatsByDay(start, end, StatKeys.On))
+            {
+                if (e.Value.Key != StatKeys.On) continue;
+                double[] a;
+                if (!r.TryGetValue(e.Key, out a)) { a = new double[kinds.Length + 1]; r[e.Key] = a; }
+                a[kinds.Length] += e.Value.Value;
+            }
             return r;
         }
 

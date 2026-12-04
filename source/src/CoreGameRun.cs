@@ -251,6 +251,7 @@ namespace TimeTracker
             e.BackupCopy = Set1(s.BackupCopy);
             e.CardSaved = _store.HasMilestone("flag|card") ? 1 : 0;
             e.Paused = _tracker.Paused || _store.HasMilestone("flag|paused") ? 1 : 0;
+            e.Exported = _store.HasMilestone("flag|export") ? 1 : 0;
             e.BackupDay = _store.HasMilestone("flag|backupday") ? 1 : 0;
             foreach (AppInfo a in meta.Values)
             {
@@ -384,7 +385,7 @@ namespace TimeTracker
         {
             public Dictionary<string, DayFacts> Input = new Dictionary<string, DayFacts>(StringComparer.Ordinal);   // only the input fields are set
             public Dictionary<string, Dictionary<string, double>> Sites, Docs, Flags;
-            public Dictionary<string, double[]> Sides;   // day -> seconds on another screen, in calls, of background sound
+            public Dictionary<string, double[]> Sides;   // day -> seconds on another screen, in calls, of background sound, with the PC on
             public Dictionary<string, List<FocusRecord>> Focus;
             public Dictionary<string, double> Limits;
         }
