@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -153,9 +154,58 @@ namespace TimeTracker
 
         /// <summary>Dark caption bar on Windows 10 (1809+) and 11.</summary>
         /// <summary>Rounded window corners on Windows 11 (ignored elsewhere), for borderless pop-ups.</summary>
-        public static void RoundCorners(IntPtr hwnd)
+        public static bool RoundCorners(IntPtr hwnd)
         {
-            try { int round = 2; DwmSetWindowAttribute(hwnd, 33, ref round, 4); } catch { }
+            try { int round = 2; return DwmSetWindowAttribute(hwnd, 33, ref round, 4) == 0; } catch { return false; }
+        }
+
+        /// <summary>The corner radius of buttons, text boxes and drop-downs.</summary>
+        public static int Radius { get { return Px(6); } }
+
+        /// <summary>The first solid background colour behind a control (labels and panels are often transparent).</summary>
+        public static Color BackOf(Control c)
+        {
+            for (Control p = c == null ? null : c.Parent; p != null; p = p.Parent)
+                if (p.BackColor.A == 255) return p.BackColor;
+            return Bg;
+        }
+
+        /// <summary>Turns a square, already painted box into a rounded one: paints what lies outside the rounded outline
+        /// in the colour behind the control, then draws the outline.</summary>
+        public static void RoundFrame(Graphics g, Rectangle r, Color behind, Color border)
+        {
+            if (r.Width < 4 || r.Height < 4) return;
+            var box = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1);
+            using (GraphicsPath path = HeroPanel.Rounded(box, Radius))
+            using (var outside = new Region(r))
+            using (var fill = new SolidBrush(behind))
+            using (var pen = new Pen(border))
+            {
+                outside.Exclude(path);
+                g.FillRegion(fill, outside);
+                SmoothingMode old = g.SmoothingMode;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.DrawPath(pen, path);
+                g.SmoothingMode = old;
+            }
+        }
+
+        [DllImport("user32.dll")] static extern IntPtr GetWindowDC(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+
+        /// <summary>Paints over a whole native control, its border included (a text box's border isn't in its client area).</summary>
+        public static void PaintWindow(Control c, Action<Graphics> paint)
+        {
+            if (!c.IsHandleCreated) return;
+            IntPtr dc = IntPtr.Zero;
+            try
+            {
+                dc = GetWindowDC(c.Handle);
+                if (dc == IntPtr.Zero) return;
+                using (Graphics g = Graphics.FromHdc(dc)) paint(g);
+            }
+            catch { }
+            finally { if (dc != IntPtr.Zero) ReleaseDC(c.Handle, dc); }
         }
 
         public static void DarkTitleBar(IntPtr hwnd)

@@ -112,6 +112,19 @@ namespace TimeTracker
 
         public ThemedMenuRenderer() : base(new Table()) { RoundedEdges = false; }
 
+        // Windows 11 rounds the menu window and draws its edge; elsewhere the menu keeps its square, drawn border
+        static bool _rounded;
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+        {
+            if (e.ToolStrip is ToolStripDropDown && e.ToolStrip.IsHandleCreated) _rounded = Theme.RoundCorners(e.ToolStrip.Handle);
+            base.OnRenderToolStripBackground(e);
+        }
+
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            if (!(_rounded && e.ToolStrip is ToolStripDropDown)) base.OnRenderToolStripBorder(e);
+        }
+
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
             // an item with its own colour keeps it; the rest follow the theme
@@ -123,6 +136,63 @@ namespace TimeTracker
         {
             e.ArrowColor = e.Item != null && !e.Item.Enabled ? Theme.Muted : Theme.Fg;
             base.OnRenderArrow(e);
+        }
+    }
+
+    /// <summary>A flat button with rounded corners. Colours come from the usual Button properties (UI.Style sets them).</summary>
+    public sealed class RoundButton : Button
+    {
+        bool _over, _down;
+        protected override void OnMouseEnter(EventArgs e) { _over = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _over = _down = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { _down = true; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { _down = false; Invalidate(); base.OnMouseUp(e); }
+        protected override void OnEnabledChanged(EventArgs e) { _over = _down = false; base.OnEnabledChanged(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Theme.BackOf(this));
+            Color over = FlatAppearance.MouseOverBackColor, down = FlatAppearance.MouseDownBackColor;
+            Color fill = !Enabled ? BackColor : _down && !down.IsEmpty ? down : (_over || _down) && !over.IsEmpty ? over : BackColor;
+            var box = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (GraphicsPath path = HeroPanel.Rounded(box, Theme.Radius))
+            {
+                using (var b = new SolidBrush(fill)) g.FillPath(b, path);
+                bool cue = Focused && ShowFocusCues;
+                if (FlatAppearance.BorderSize > 0 || cue)
+                    using (var pen = new Pen(cue ? Theme.Blend(Theme.Fg, Theme.Bg, 0.55) : FlatAppearance.BorderColor)) g.DrawPath(pen, path);
+            }
+            g.SmoothingMode = SmoothingMode.Default;
+            TextRenderer.DrawText(g, Text, Font, ClientRectangle, Enabled ? ForeColor : Theme.Blend(ForeColor, fill, 0.4),
+                                  TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                                  (UseMnemonic ? TextFormatFlags.HidePrefix : TextFormatFlags.NoPrefix));
+        }
+    }
+
+    /// <summary>A one-line text box with rounded corners: Windows paints it square, this rounds the frame afterwards.</summary>
+    public sealed class RoundTextBox : TextBox
+    {
+        const int WM_PAINT = 0x000F, WM_NCPAINT = 0x0085, WM_PRINT = 0x0317, WM_SETFOCUS = 0x0007, WM_KILLFOCUS = 0x0008;
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            try
+            {
+                if (m.Msg == WM_PAINT || m.Msg == WM_NCPAINT || m.Msg == WM_SETFOCUS || m.Msg == WM_KILLFOCUS) Theme.PaintWindow(this, Frame);
+                else if (m.Msg == WM_PRINT && m.WParam != IntPtr.Zero)   // DrawToBitmap: the pictures
+                    using (Graphics g = Graphics.FromHdc(m.WParam)) Frame(g);
+            }
+            catch (Exception) { }   // painting must never take the window down
+        }
+
+        void Frame(Graphics g)
+        {
+            var r = new Rectangle(0, 0, Width, Height);
+            using (var pen = new Pen(BackColor)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);   // the square border goes
+            Theme.RoundFrame(g, r, Theme.BackOf(this), Focused ? Theme.Accent : Theme.Border);
         }
     }
 
@@ -150,7 +220,7 @@ namespace TimeTracker
 
         public static Button MakeButton(string text, EventHandler onClick, bool selected)
         {
-            var b = new Button
+            var b = new RoundButton
             {
                 Text = text,
                 AutoSize = true,
@@ -188,7 +258,7 @@ namespace TimeTracker
 
         public static TextBox MakeTextBox(int widthPx)
         {
-            var t = new TextBox
+            var t = new RoundTextBox
             {
                 BorderStyle = BorderStyle.FixedSingle,
                 BackColor = Theme.Input,
@@ -295,8 +365,8 @@ namespace TimeTracker
                     g.DrawLines(pen, new[] { new PointF(cx - s, cy - s / 2), new PointF(cx, cy + s / 2), new PointF(cx + s, cy - s / 2) });
                 g.SmoothingMode = SmoothingMode.Default;
             }
-            using (var pen = new Pen(Theme.Input)) g.DrawRectangle(pen, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3);   // the flat style's inner ring
-            using (var pen = new Pen(Focused || DroppedDown ? Theme.Accent : Theme.Border)) g.DrawRectangle(pen, r.X, r.Y, r.Width - 1, r.Height - 1);
+            using (var pen = new Pen(Theme.Input)) { g.DrawRectangle(pen, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3); g.DrawRectangle(pen, r.X, r.Y, r.Width - 1, r.Height - 1); }   // the flat style's rings
+            Theme.RoundFrame(g, r, Theme.BackOf(this), Focused || DroppedDown ? Theme.Accent : Theme.Border);
         }
     }
 
