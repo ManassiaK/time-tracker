@@ -5,6 +5,8 @@
 A small Windows program that shows how long you use each program. It counts only the window you are
 actually using, runs quietly in the tray next to the clock, and keeps everything it records on your PC.
 
+**Website: https://manassiak.github.io/time-tracker/** (screenshots, what it does, download)
+
 ## Download
 
 **[Download TimeTrackerSetup.exe](https://github.com/ManassiaK/time-tracker/releases/latest/download/TimeTrackerSetup.exe)**

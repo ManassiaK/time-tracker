@@ -22,6 +22,9 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   no personal data or paths from `%APPDATA%`. Never force-push. Pushing a `v<version>` tag publishes a release: only with
   the user's yes for that release (the `release` skill). `.gitattributes` has `* -text`: files mix
   LF, CRLF and BOMs, so keep each file's line endings and BOM when writing it.
+- The public page is `site\` (one `index.html`, screenshots in `site\img` taken from `tools\out\look\base`, made-up data only),
+  live at https://manassiak.github.io/time-tracker/. After changing it: commit, push, then
+  `git subtree push --prefix site origin gh-pages` (GitHub Pages serves that branch). Keep its claims true when features change.
 - Versions are dates (`2026.12.3`, a second release that day `.2`) in `AssemblyInfo.cs`; a build for the user gets a bump and
   a `CHANGELOG.md` entry (the `release` skill). The shipped exe is `TimeTracker.exe` at the top level.
 
