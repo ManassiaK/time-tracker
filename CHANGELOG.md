@@ -3,6 +3,15 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.4.12
+- Badges: 12 new ones, 864 in all. They count things Time Tracker already recorded but no badge used:
+  time with an app on another screen (Dual Wielder), in calls (On Air), with sound playing behind your work
+  (Background Music, Soundtrack) and with the PC on and nobody at it (Screensaver).
+- Badges: Tuesday, Thursday and Saturday get one each (Taco Tuesday, Friday Eve, Saturday Morning Cartoons), and
+  there are two new special days: International Cat Day and Black Friday.
+- Badges: Right Where You Left Off, for coming back after 3 or more days with the PC off and carrying your streak
+  on, and Paper Trail, for exporting your usage as a CSV file.
+
 ## 2026.12.4.11
 - Streak: a day with the PC off no longer breaks it or uses a freeze. The streak waits and carries on with your
   next quest. Freezes now only cover days you used the PC without finishing a quest.
