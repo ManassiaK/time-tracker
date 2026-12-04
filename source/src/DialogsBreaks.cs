@@ -97,4 +97,36 @@ namespace TimeTracker
             SetRows(rows, keys);
         }
     }
+
+    // ===================================================================== Insights > Calls & sound
+    public sealed class CallsDialog : ListDialog
+    {
+        public List<AppCallsSound> Data { get; private set; }
+
+        public CallsDialog(MainForm app)
+            : base(app, "Calls & sound",
+                   "Calls: apps that had the microphone or camera (from the record Windows keeps for its privacy settings). " +
+                   "Sound: apps playing sound while you used another one, like music. Both count while you're at the PC, " +
+                   "kept apart from every total. Counted from this version on.",
+                   true, new[] { "App", "Calls", "Sound" }, new[] { 80, 80 }, "Nothing yet for this period.")
+        {
+            List.IconFor = app.IconFor;
+            Pick(1);
+            Place(600, 500);
+        }
+
+        protected override void Fill(Period period)
+        {
+            DateTime today = App.Svc.Today;
+            Data = App.Svc.GetCallsAndSound(period.Start(today), period.End(today));
+            var rows = new List<string[]>();
+            var keys = new List<string>();
+            foreach (AppCallsSound a in Data)
+            {
+                rows.Add(new[] { a.Name, a.Calls >= 1 ? Fmt.Dur(a.Calls) : "", a.Sound >= 1 ? Fmt.Dur(a.Sound) : "" });
+                keys.Add(a.Exe);
+            }
+            SetRows(rows, keys);
+        }
+    }
 }

@@ -248,6 +248,8 @@ static class Shots
         store.AddStat(d, "doc" + UsageStore.Sep + "code.exe" + UsageStore.Sep + "Program.cs", 4000);
         store.AddStat(d, "doc" + UsageStore.Sep + "code.exe" + UsageStore.Sep + "MainForm.cs", 2500);
         store.AddStat(d, StatKeys.Prefix(StatKeys.Screen) + "discord.exe", 5400); store.AddStat(d, StatKeys.Prefix(StatKeys.Screen) + "chrome.exe", 2300);
+        store.AddStat(d, StatKeys.Of(StatKeys.Call, "discord.exe"), 3100); store.AddStat(d, StatKeys.Of(StatKeys.Call, "teams.exe"), 2700);
+        store.AddStat(d, StatKeys.Of(StatKeys.Sound, "spotify.exe"), 7300); store.AddStat(d, StatKeys.Of(StatKeys.Sound, "chrome.exe"), 1200);
         store.AddSegment(d, "code.exe", 6 * 3600 + 600, 6 * 3600 + 2100);
         store.AddSegment(d, "code.exe", 9 * 3600, 10 * 3600); store.AddSegment(d, "chrome.exe", 10 * 3600, 10.7 * 3600);
         store.AddSegment(d, "discord.exe", 13 * 3600, 13.3 * 3600); store.AddSegment(d, "code.exe", 15 * 3600, 15.9 * 3600);

@@ -80,6 +80,9 @@ namespace TimeTracker
             Theme.Init(WantDark(), store.GetSettings().UiScale);
 
             _tracker = new Tracker(store, WinPlatform.SampleForeground, WinPlatform.Describe, 1.0);
+            // Insights > Calls & sound: apps with the microphone or camera, and apps playing sound behind the one in front
+            _tracker.Collectors.Add(new AppProbeCollector(StatKeys.Call, WinPlatform.CallApps, false));
+            _tracker.Collectors.Add(new AppProbeCollector(StatKeys.Sound, MediaDetect.PlayingApps, true));
             var svc = new Service(store, _tracker, delegate { return Tracker.LogicalDay(DateTime.Now, store.GetSettings().DayStartHour); });
             svc.ReplayInBackground = true;   // a category or rule change re-scores the game without freezing the window
             svc.GetAutostart = WinPlatform.AutostartEnabled;

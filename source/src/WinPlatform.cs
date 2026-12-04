@@ -161,6 +161,69 @@ namespace TimeTracker
             return found.Count > 0 ? found.ToArray() : null;
         }
 
+        // ------------------------------------------------------------ calls (Insights > Calls & sound)
+        const string ConsentStore = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore";
+        static string[] _callApps = new string[0];
+        static long _callAt = long.MinValue;
+        static readonly object CallLock = new object();
+        static readonly Stopwatch CallClock = Stopwatch.StartNew();
+
+        /// <summary>Apps using the microphone or the camera right now, from the record Windows keeps for its privacy
+        /// settings (only read: while an app uses one, its LastUsedTimeStop is 0). Desktop apps give their exe; Store apps
+        /// give their package name ("MSTeams" -> "msteams.exe"). Read at most every 5 s.</summary>
+        public static string[] CallApps()
+        {
+            lock (CallLock)
+            {
+                long now = CallClock.ElapsedMilliseconds;
+                if (_callAt != long.MinValue && now - _callAt < 5000) return _callApps;
+                var result = new List<string>();
+                try
+                {
+                    foreach (string cap in new[] { "microphone", "webcam" })
+                        using (RegistryKey k = Registry.CurrentUser.OpenSubKey(ConsentStore + "\\" + cap))
+                        {
+                            if (k == null) continue;
+                            foreach (string sub in k.GetSubKeyNames())
+                            {
+                                if (sub == "NonPackaged")
+                                {
+                                    using (RegistryKey np = k.OpenSubKey(sub))
+                                        if (np != null)
+                                            foreach (string app in np.GetSubKeyNames())
+                                                if (InUse(np, app)) AddCallApp(result, app.Substring(app.LastIndexOf('#') + 1));
+                                }
+                                else if (InUse(k, sub))
+                                {
+                                    string pkg = sub.Split('_')[0];
+                                    AddCallApp(result, pkg.Substring(pkg.LastIndexOf('.') + 1) + ".exe");
+                                }
+                            }
+                        }
+                }
+                catch (Exception ex) { Log.Error("call check failed", ex); }
+                _callApps = result.ToArray();
+                _callAt = now;
+                return _callApps;
+            }
+        }
+
+        static bool InUse(RegistryKey parent, string name)
+        {
+            using (RegistryKey k = parent.OpenSubKey(name))
+            {
+                if (k == null) return false;
+                object start = k.GetValue("LastUsedTimeStart"), stop = k.GetValue("LastUsedTimeStop");
+                return start is long && (long)start > 0 && stop is long && (long)stop == 0;
+            }
+        }
+
+        static void AddCallApp(List<string> list, string exe)
+        {
+            exe = (exe ?? "").ToLowerInvariant();
+            if (exe.Length > 4 && exe.EndsWith(".exe", StringComparison.Ordinal) && !list.Contains(exe)) list.Add(exe);
+        }
+
         public static Sample SampleForeground()
         {
             IntPtr hwnd = GetForegroundWindow();

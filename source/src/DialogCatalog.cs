@@ -40,6 +40,7 @@ namespace TimeTracker
             D("games", "Insights", "Games", f => new GamesDialog(f)),
             D("sites", "Insights", "Sites && docs", f => new SitesDialog(f)),
             D("screens", "Insights", "Other screens", f => new ScreensDialog(f)),
+            D("calls", "Insights", "Calls && sound", f => new CallsDialog(f)),
             D("records", "Insights", "Records && streaks", f => new RecordsDialog(f)),
             D("breaks", "Insights", "Breaks", f => new BreaksDialog(f)),
             D("calendar", "Insights", "Calendar", f => new CalendarDialog(f)),

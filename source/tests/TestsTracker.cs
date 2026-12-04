@@ -404,4 +404,33 @@ static partial class T
         Near(6, songs[StatKeys.Of("song", "Tune")], "5 intervals plus the one ending on the away sample");
         Near(6, Svc(st, t0.Date).GetOtherScreens(null, null)[0].Seconds, "the broken collector stops nothing else");
     }
+
+    static void TestCallsAndSound()
+    {
+        // calls count whichever app is in front; sound counts only apps behind it; ignored apps and repeats never
+        var st = new UsageStore(NewDir());
+        Tracker tr = MakeTracker(st);
+        st.SetIgnored("secret.exe", true);
+        tr.Reload();
+        tr.Collectors.Add(new AppProbeCollector(StatKeys.Call, () => new[] { "teams.exe", "Teams.exe", "secret.exe", "" }, false));
+        tr.Collectors.Add(new AppProbeCollector(StatKeys.Sound, () => new[] { "spotify.exe", "code.exe", null }, true));
+        DateTime t0 = new DateTime(2026, 12, 2, 10, 0, 0);
+        for (int i = 0; i <= 5; i++) tr.Tick(i, t0.AddSeconds(i), new Sample("code.exe", null, "", 0));
+        tr.Tick(6, t0.AddSeconds(6), new Sample("code.exe", null, "", 9999));   // away: nothing more
+        tr.Tick(7, t0.AddSeconds(7), new Sample("code.exe", null, "", 9999));
+        tr.Commit();
+        Service svc = Svc(st, t0.Date);
+        List<AppCallsSound> list = svc.GetCallsAndSound(null, null);
+        Eq(2, list.Count, "teams and spotify (the app in front and ignored apps left out)");
+        AppCallsSound teams = list.Find(a => a.Exe == "teams.exe"), spotify = list.Find(a => a.Exe == "spotify.exe");
+        Check(teams != null && spotify != null, "both listed");
+        if (teams == null || spotify == null) return;
+        Near(6, teams.Calls, "call time: 6 intervals, once though the name came twice");
+        Near(0, teams.Sound, "no sound for teams");
+        Near(6, spotify.Sound, "sound behind the app in front");
+        Near(6, Secs(st, "2026-12-02", "2026-12-02"), "totals unchanged");
+        Eq(0, svc.GetCallsAndSound("2026-12-01", "2026-12-01").Count, "other days empty");
+        svc.DeleteUsage("spotify.exe", null);
+        Eq(1, svc.GetCallsAndSound(null, null).Count, "deleting an app deletes its sound time too");
+    }
 }

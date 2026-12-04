@@ -96,6 +96,12 @@ MORE FEATURES  - at the bottom of the window: Insights ▾ and Tools ▾ menus, 
                     With more than one screen: the apps that showed on the screens you weren't working
                     on, while you used the PC (Today, 7 days, 30 days, All time). Only app names are
                     kept, and it never changes any total, which counts only the window in front.
+  Insights > Calls & sound
+                    Calls: time per app with the microphone or camera on (Teams, Zoom, Discord...), even
+                    with the call behind another window. It reads the record Windows keeps for its privacy
+                    settings; Store apps show by their package name. Sound: apps playing sound while you
+                    used another one (music, a video in the background). Both count while you're at the
+                    PC (not while away), never change a total, and are counted from 2026.12.3.10 on.
   Insights > Printable report / Year in review
                     Clean reports that open in your browser; print them to save a PDF. A "year in
                     review" notice appears on Dec 31 evening / in the first week of January.

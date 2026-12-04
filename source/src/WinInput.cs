@@ -213,9 +213,6 @@ namespace TimeTracker
         }
 
         static readonly Dictionary<uint, string> PidNames = new Dictionary<uint, string>();
-        static string _cacheExe;
-        static bool _cacheResult;
-        static long _cacheAt;
         static readonly Stopwatch Clock = Stopwatch.StartNew();
 
         static string NameOf(uint pid)
@@ -233,53 +230,74 @@ namespace TimeTracker
         public static bool AppIsPlaying(string exe)
         {
             if (string.IsNullOrEmpty(exe)) return false;
-            long now = Clock.ElapsedMilliseconds;
-            if (exe == _cacheExe && now - _cacheAt < 5000) return _cacheResult;
-            bool result = false;
-            object enumObj = null, mgrObj = null;
-            IMMDevice dev = null;
-            IAudioSessionEnumerator sessions = null;
-            try
+            foreach (string p in PlayingApps()) if (string.Equals(p, exe, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        static string[] _playing = new string[0];
+        static long _playingAt = long.MinValue, _playingWait = 5000;
+        static readonly object PlayingLock = new object();
+
+        /// <summary>Every app producing sound right now (exe names, lower case): "Media keeps me active" and the listening
+        /// collector (Insights > Calls &amp; sound). Asked at most every 5 s; if Windows' audio service is slow to answer,
+        /// it waits a minute before asking again, so the tracker never stalls on it.</summary>
+        public static string[] PlayingApps()
+        {
+            lock (PlayingLock)
             {
-                enumObj = new MMDeviceEnumeratorCom();
-                var en = (IMMDeviceEnumerator)enumObj;
-                if (en.GetDefaultAudioEndpoint(0, 1, out dev) == 0 && dev != null)   // eRender, eMultimedia
+                long now = Clock.ElapsedMilliseconds;
+                if (_playingAt != long.MinValue && now - _playingAt < _playingWait) return _playing;
+                var result = new List<string>();
+                object enumObj = null, mgrObj = null;
+                IMMDevice dev = null;
+                IAudioSessionEnumerator sessions = null;
+                try
                 {
-                    Guid iid = typeof(IAudioSessionManager2).GUID;
-                    if (dev.Activate(ref iid, 23, IntPtr.Zero, out mgrObj) == 0)       // CLSCTX_ALL
+                    enumObj = new MMDeviceEnumeratorCom();
+                    var en = (IMMDeviceEnumerator)enumObj;
+                    if (en.GetDefaultAudioEndpoint(0, 1, out dev) == 0 && dev != null)   // eRender, eMultimedia
                     {
-                        var mgr = (IAudioSessionManager2)mgrObj;
-                        int count;
-                        if (mgr.GetSessionEnumerator(out sessions) == 0 && sessions.GetCount(out count) == 0)
+                        Guid iid = typeof(IAudioSessionManager2).GUID;
+                        if (dev.Activate(ref iid, 23, IntPtr.Zero, out mgrObj) == 0)       // CLSCTX_ALL
                         {
-                            for (int i = 0; i < count && !result; i++)
+                            var mgr = (IAudioSessionManager2)mgrObj;
+                            int count;
+                            if (mgr.GetSessionEnumerator(out sessions) == 0 && sessions.GetCount(out count) == 0)
                             {
-                                IAudioSessionControl2 s = null;
-                                try
+                                for (int i = 0; i < count; i++)
                                 {
-                                    if (sessions.GetSession(i, out s) != 0 || s == null) continue;
-                                    int state; uint pid; float peak;
-                                    if (s.GetState(out state) != 0 || state != 1) continue;          // AudioSessionStateActive
-                                    if (s.GetProcessId(out pid) != 0 || !string.Equals(NameOf(pid), exe, StringComparison.OrdinalIgnoreCase)) continue;
-                                    var meter = s as IAudioMeterInformation;
-                                    if (meter != null && meter.GetPeakValue(out peak) == 0 && peak > 0.0005f) result = true;
+                                    IAudioSessionControl2 s = null;
+                                    try
+                                    {
+                                        if (sessions.GetSession(i, out s) != 0 || s == null) continue;
+                                        int state; uint pid; float peak;
+                                        if (s.GetState(out state) != 0 || state != 1) continue;          // AudioSessionStateActive
+                                        if (s.GetProcessId(out pid) != 0 || pid == 0) continue;           // 0: system sounds
+                                        var meter = s as IAudioMeterInformation;
+                                        if (meter == null || meter.GetPeakValue(out peak) != 0 || peak <= 0.0005f) continue;
+                                        string name = NameOf(pid);
+                                        if (name.Length > 0 && !result.Contains(name)) result.Add(name);
+                                    }
+                                    finally { if (s != null) Marshal.ReleaseComObject(s); }
                                 }
-                                finally { if (s != null) Marshal.ReleaseComObject(s); }
                             }
                         }
                     }
                 }
+                catch (Exception ex) { Log.Error("audio check failed", ex); }
+                finally
+                {
+                    if (sessions != null) Marshal.ReleaseComObject(sessions);
+                    if (mgrObj != null) Marshal.ReleaseComObject(mgrObj);
+                    if (dev != null) Marshal.ReleaseComObject(dev);
+                    if (enumObj != null) Marshal.ReleaseComObject(enumObj);
+                }
+                long took = Clock.ElapsedMilliseconds - now;
+                _playingWait = took > 500 ? 60000 : 5000;
+                _playing = result.ToArray();
+                _playingAt = Clock.ElapsedMilliseconds;
+                return _playing;
             }
-            catch (Exception ex) { Log.Error("audio check failed", ex); }
-            finally
-            {
-                if (sessions != null) Marshal.ReleaseComObject(sessions);
-                if (mgrObj != null) Marshal.ReleaseComObject(mgrObj);
-                if (dev != null) Marshal.ReleaseComObject(dev);
-                if (enumObj != null) Marshal.ReleaseComObject(enumObj);
-            }
-            _cacheExe = exe; _cacheResult = result; _cacheAt = now;
-            return result;
         }
 
         // ---------------- full screen

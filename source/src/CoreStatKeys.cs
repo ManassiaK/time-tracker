@@ -16,6 +16,8 @@ namespace TimeTracker
         public const string Doc = "doc";            // doc|exe|name: seconds on a document, from window titles
         public const string TitleFlag = "tf";       // tf|exe|flag: seconds with a title flag (Extract.TitleFlags), for badges
         public const string Screen = "scr";         // scr|exe: seconds the app showed on another screen (2026.12.3.6)
+        public const string Call = "call";          // call|exe: seconds the app had the microphone or camera while you were there (2026.12.3.10)
+        public const string Sound = "aud";          // aud|exe: seconds the app played sound while another was in front (2026.12.3.10)
 
         // keyboard and mouse counts (Insights > Keyboard & mouse), all starting with "in."
         public const string Input = "in.";

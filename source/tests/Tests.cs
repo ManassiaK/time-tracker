@@ -104,6 +104,7 @@ static partial class T
         Run(TestRhythm);
         Run(TestOtherScreens);
         Run(TestCollectors);
+        Run(TestCallsAndSound);
         Run(TestPauseForAWhile);
         Run(TestGame);
         Run(TestBadges);

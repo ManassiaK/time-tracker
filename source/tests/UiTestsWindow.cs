@@ -44,6 +44,7 @@ static partial class UiTests
         store.AddSegment(y, "eldenring.exe", 20 * 3600, 21.5 * 3600);
         store.AddSegment(d, "chrome.exe", 11.5 * 3600, 12 * 3600);   // a 30-minute break after Code
         store.AddStat(d, StatKeys.Prefix(StatKeys.Screen) + "discord.exe", 1800);
+        store.AddStat(d, StatKeys.Of(StatKeys.Call, "discord.exe"), 900); store.AddStat(d, StatKeys.Of(StatKeys.Sound, "spotify.exe"), 600);
         store.SetLimit("chrome.exe", 600);
         for (int s = 0; s < 10; s++) store.AddStat(d, "site" + UsageStore.Sep + "chrome.exe" + UsageStore.Sep + "Site " + s, 60 + s * 10);
 
@@ -704,6 +705,17 @@ static partial class UiTests
                     sd.Close();
                 }
             }, "breaks and other screens dialogs");
+
+            NoThrow(() =>
+            {
+                using (var cd = new CallsDialog(form))
+                {
+                    cd.Location = new Point(-30000, -30000); cd.Show(form); Application.DoEvents();
+                    Eq(2, cd.List.Items.Count, "calls & sound: discord (calls) and spotify (sound)");
+                    Check(cd.Data.Count == 2 && cd.Data[0].Calls > 0 && cd.Data[1].Sound > 0, "calls & sound: the columns");
+                    cd.Close();
+                }
+            }, "calls and sound dialog");
 
             NoThrow(() =>
             {

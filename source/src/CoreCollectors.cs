@@ -90,7 +90,39 @@ namespace TimeTracker
     }
 
     /// <summary>
-    /// A collector fed by a probe: <paramref name="probe"/> returns names (or null) for the sample in front, and each name is
+    /// Apps that Windows says are doing something (using the microphone, playing sound), from a probe that returns exe
+    /// names: each is credited as <c>StatKeys.Of(kind, exe)</c>, ignored apps and repeats left out. With
+    /// <paramref name="skipFront"/>, the app in front is left out too (listening counts only what plays behind it).
+    /// </summary>
+    public sealed class AppProbeCollector : Collector
+    {
+        readonly string _kind;
+        readonly Func<string[]> _probe;
+        readonly bool _skipFront;
+
+        public AppProbeCollector(string kind, Func<string[]> probe, bool skipFront) : base(kind)
+        {
+            _kind = kind; _probe = probe; _skipFront = skipFront;
+        }
+
+        public override void Capture(Sample s, CollectInfo info, List<string> keys)
+        {
+            string[] apps = _probe();
+            if (apps == null) return;
+            var seen = new List<string>();
+            foreach (string a in apps)
+            {
+                string exe = (a ?? "").ToLowerInvariant();
+                if (exe.Length == 0 || seen.Contains(exe) || (info.Ignored != null && info.Ignored.Contains(exe))) continue;
+                if (_skipFront && exe == s.Exe) continue;
+                seen.Add(exe);
+                keys.Add(StatKeys.Of(_kind, exe));
+            }
+        }
+    }
+
+    /// <summary>
+    /// A collector fed by a probe:<paramref name="probe"/> returns names (or null) for the sample in front, and each name is
     /// credited as <c>StatKeys.Of(kind, name)</c>. The probe runs once a second while you're active, on the tracker thread:
     /// keep it fast.
     /// </summary>

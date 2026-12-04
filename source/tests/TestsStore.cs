@@ -271,6 +271,8 @@ static partial class T
         st.AddStat("2026-11-02", "doc" + sep + "code.exe" + sep + "Program.cs", 3600);
         st.AddStat("2026-11-02", "in.keys", 12345);
         st.AddStat("2026-11-02", "tf" + sep + "chrome.exe" + sep + "404", 2);
+        st.AddStat("2026-11-02", "call" + sep + "teams.exe", 600);                       // 2026.12.3.10
+        st.AddStat("2026-11-02", "aud" + sep + "spotify.exe", 900);
         st.SetLimit("game.exe", 7200);
         st.SetLimit("cat:Social", 1800);
         st.SetRules(new List<TitleRule> { new TitleRule { Contains = "Docs", Exe = "chrome.exe", Category = "Work" } });
