@@ -111,7 +111,6 @@ namespace TimeTracker
         public string ProgressSize;             // Progress window client "w,h" in 96-DPI px (divided by Theme.S), null = default
         public int GameLevel;                   // last level announced (0 = not yet: the first check is quiet, see Service.NewGameEvents)
         public bool Celebrate = true;           // confetti in the window on a level-up or a new badge
-        public bool Sounds = true;              // soft sounds on a level-up, a new badge or a quest done, with the window in front
         // level rewards you chose (Reward keys, CoreRewards.cs); "" = the default. Kept even while locked (see Game.Equipped)
         public string GameColor = "", GameConfetti = "", GameFrame = "", GameTitle = "";
         public string PauseUntil = "";          // when a timed pause ends ("yyyy-MM-ddTHH:mm:ss", Tracker.PauseFor); "" = none

@@ -120,14 +120,6 @@ namespace TimeTracker
             party.CheckedChanged += delegate { Save2(delegate { App.Svc.SetCelebrate(party.Checked); }); };
             AddSetting(g, ref row, "Celebrations", "A burst of confetti in the window when you level up or earn a badge.", party);
 
-            var sounds = new Toggle { Checked = App.Svc.Sounds, BackColor = Theme.Bg };
-            sounds.CheckedChanged += delegate
-            {
-                Save2(delegate { App.Svc.SetSounds(sounds.Checked); });
-                if (sounds.Checked) SoundFx.Play(SoundBank.Level);   // so you hear what you turned on
-            };
-            AddSetting(g, ref row, "Sounds", "Soft sounds when you level up, earn a badge or finish a quest, only while this window is in front.", sounds);
-
             var rules = UI.MakeButton("Title rules…", delegate { App.OpenRules(); }, false);
             AddSetting(g, ref row, "Title rules", "Count time by window title, e.g. YouTube in Chrome as Entertainment.", rules);
 

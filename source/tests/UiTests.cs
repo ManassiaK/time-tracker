@@ -82,18 +82,12 @@ static partial class UiTests
             { failed++; Console.WriteLine("FAIL: " + m.Name + " is never run (call it with Run from Main)"); }
     }
 
-    /// <summary>Sounds the app asked for: the tests swap the player for this, so they never make a sound.</summary>
-    static readonly List<string> Heard = new List<string>();
-
     [STAThread]
     static void Main()
     {
-        SoundFx.Player = delegate(string kind, byte[] wav) { Heard.Add(kind); };
-        SoundFx.InCall = delegate { return false; };
         Application.EnableVisualStyles();
         Theme.Init(false);
         Run(TestWin32);
-        Run(TestSoundFx);
         Run(TestControls);
         Run(TestMainFormAndDialogs);
         Run(TestReadOnlyWindow);
@@ -105,29 +99,6 @@ static partial class UiTests
         CheckAllRan(typeof(UiTests));
         Console.WriteLine((failed == 0 ? "ALL " + passed + " UI CHECKS PASSED" : failed + " FAILED, " + passed + " passed") + (skipped > 0 ? " (" + skipped + " skipped: screen too small)" : ""));
         Environment.Exit(failed == 0 ? 0 : 1);
-    }
-
-    // ------------------------------------------------------------------ sound effects
-    static void TestSoundFx()
-    {
-        Heard.Clear(); SoundFx.Forget();
-        Check(SoundFx.Play(SoundBank.Quest), "a quest tap plays");
-        Check(SoundFx.Play(SoundBank.Level), "a level-up cuts in over a quest tap");
-        Check(!SoundFx.Play(SoundBank.Quest), "a quest tap never cuts a level-up short");
-        Check(!SoundFx.Play(SoundBank.Badge, 3), "nor does a badge");
-        Check(SoundFx.Play(SoundBank.Level), "another level-up does");
-        SoundFx.Forget();
-        SoundFx.InCall = delegate { return true; };
-        Check(!SoundFx.Play(SoundBank.Level), "quiet during a call");
-        SoundFx.InCall = delegate { return false; };
-        Eq("quest,level,level", string.Join(",", Heard.ToArray()), "what played");
-        Action<string, byte[]> keep = SoundFx.Player;
-        SoundFx.Player = delegate { throw new InvalidOperationException("no audio device"); };
-        bool played = true;
-        NoThrow(() => { played = SoundFx.Play(SoundBank.Badge, 5); }, "a sound that fails never throws");
-        Check(!played, "and says it stayed quiet");
-        SoundFx.Player = keep;
-        Heard.Clear(); SoundFx.Forget();
     }
 
     // ------------------------------------------------------------------ Win32

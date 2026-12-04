@@ -95,10 +95,6 @@ gives the steps for a new badge, and `release` for shipping a build.
   main form; only when `Celebrate` is on. `MainForm.Celebrate(events)` holds the burst (`_pendingNews`) until the window is in
   front (`InFront`: active, or one of its dialogs is), checked on `OnActivated` (400 ms later) and in `Poll`; it never brings the
   window forward. `SetNews` adds a card naming what was earned (up to 3 titles + "+N more"), up for `NewsSeconds`.
-- Sounds (`sounds` setting, on by default; `CoreSounds.cs`, `SoundFx.cs`): `ShowNews` plays one per burst (`SoundBank.ForNews`:
-  level-up, else the best badge, pitched by tier), so news also waits when only sounds are on; `RenderGame` taps when a quest
-  that was open is done (`SoundBank.QuestDone`), only if the window is in front, never saved for later. No sound with tray
-  notices (Windows plays its own).
 - `Program.Chores()`: `NewGameEvents` → `Notify("game")` + `_form.Celebrate()`; the "game" balloon opens Progress.
 - Progress remembers its size (`progress_size`, 96-DPI px, via `DialogBase.RestoreSize`/`SizeText`) and folds the reward
   track (row height 0) when the badges would get under ~150 px.

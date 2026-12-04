@@ -525,10 +525,8 @@ static partial class UiTests
                 form.Celebrate(news.GetRange(0, 1));
                 Check(form.PendingNews == 0 || form.PendingNews == 1, "news is shown now or kept for later");
                 svc.SetCelebrate(false);
-                svc.SetSounds(false);
                 form.Celebrate(news.GetRange(0, 1));
-                Eq(0, form.PendingNews, "celebrations and sounds off: nothing waits");
-                svc.SetSounds(true);
+                Eq(0, form.PendingNews, "celebrations off: nothing waits");
                 svc.SetCelebrate(true);
 
                 // level rewards: the track in Progress, the game colour, card frames, confetti styles, Customize
@@ -638,18 +636,12 @@ static partial class UiTests
                     Eq("Last 30 days", f2.Hero.Caption, "and on the last range");
                     Check(f2.ListControl.Items.Count > 0 && ((AppRow)f2.ListControl.Items[0].Tag).Exe.StartsWith("cat:"), "and on the last grouping");
                     // a hidden window keeps news for later, and a rebuilt window (size change) takes it over
-                    Heard.Clear();
                     f2.Celebrate(new List<GameEvent> { new GameEvent { Kind = "level", Level = 3, Title = "Level up! You're level 3", Text = "x" } });
                     Eq(1, f2.PendingNews, "a hidden window keeps the news for later");
-                    svc.SetCelebrate(false);
-                    f2.Celebrate(new List<GameEvent> { new GameEvent { Kind = "badge", Tier = 2, Title = "Badge unlocked: x", Text = "x" } });
-                    Eq(2, f2.PendingNews, "with only sounds on, news still waits (for its sound)");
-                    svc.SetCelebrate(true);
-                    Eq(0, Heard.Count, "a hidden window makes no sound");
                     using (var f3 = new MainForm(svc, tracker))
                     {
                         f2.HandOverNews(f3);
-                        Check(f2.PendingNews == 0 && f3.PendingNews == 2, "a rebuilt window takes over waiting news");
+                        Check(f2.PendingNews == 0 && f3.PendingNews == 1, "a rebuilt window takes over waiting news");
                         f3.AllowClose = true;
                     }
                     f2.AllowClose = true;

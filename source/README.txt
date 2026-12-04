@@ -156,10 +156,6 @@ LEVELS, QUESTS, STREAKS AND BADGES
   Celebrations      A burst of confetti on a level-up or a new badge, with a card naming what you earned.
                     If the window is not in front, it waits and plays when you next switch to it (it never
                     pops the window up by itself). Settings to turn off.
-  Sounds            Soft wooden sounds: a short rising chime on a level-up, a ding on a new badge (higher
-                    for a better tier) and a light tap when a quest is done. Only while the window is in
-                    front, never during a call (microphone or camera in use), and never counted as sound
-                    in Calls & sound. Settings to turn off; Windows' volume mixer has a slider for them.
   Level rewards     Levels unlock looks and small perks; Progress shows the next few ("Rewards") and the
                     level-up notification names what you got. Progress > Customize... picks a colour for
                     the level pill, XP bars and card (Lagoon at 5 up to a Nebula gradient at 160), a confetti

@@ -80,10 +80,7 @@ namespace TimeTracker
         // ------------------------------------------------------------ game: XP, quests, streak
         void RenderGame()
         {
-            GameState before = _gameState;
             _gameState = _svc.GetGame();
-            // a quest just done: a soft tap, only while you're looking (no sound saved up for later)
-            if (SoundBank.QuestDone(before, _gameState) && _svc.Sounds && InFront()) SoundFx.Play(SoundBank.Quest);
             GamePaint.ColorKey = _svc.GetLook(_gameState).Color;   // the level-reward colour of the pill and XP bars
             FitHeader();
         }
@@ -111,13 +108,13 @@ namespace TimeTracker
         /// <summary>Events waiting for the window to come to the front (for tests).</summary>
         public int PendingNews { get { return _pendingNews.Count; } }
 
-        /// <summary>A confetti burst for a level-up or new badges, naming them, and its sound. If celebrations or sounds are
-        /// on, it waits until the window is in front (it never pulls the window up), so you see it when you switch to the app.</summary>
+        /// <summary>A confetti burst for a level-up or new badges, naming them. If celebrations are on, it waits until the
+        /// window is in front (it never pulls the window up), so you see it when you switch to the app.</summary>
         public void Celebrate(List<GameEvent> news = null)
         {
             try
             {
-                if (!_svc.Celebrate && !_svc.Sounds) { _pendingNews.Clear(); return; }
+                if (!_svc.Celebrate) { _pendingNews.Clear(); return; }
                 if (news != null) _pendingNews.AddRange(news);
                 if (InFront()) ShowNews(); else _hasPending = true;
             }
@@ -149,11 +146,7 @@ namespace TimeTracker
             _hasPending = false;
             List<GameEvent> news = new List<GameEvent>(_pendingNews);
             _pendingNews.Clear();
-            if (!Visible || WindowState == FormWindowState.Minimized) return;
-            int tier;
-            string sound = SoundBank.ForNews(news, out tier);
-            if (sound != null && _svc.Sounds) SoundFx.Play(sound, tier);
-            if (!_svc.Celebrate) return;
+            if (!_svc.Celebrate || !Visible || WindowState == FormWindowState.Minimized) return;
             var c = new ConfettiForm(RectangleToScreen(ClientRectangle), Environment.TickCount, _svc.GetLook(_gameState ?? _svc.GetGame()).Confetti, GamePaint.Xp);
             c.SetNews(news);
             c.FormClosed += delegate { c.Dispose(); };

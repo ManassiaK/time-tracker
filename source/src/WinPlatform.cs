@@ -161,22 +161,6 @@ namespace TimeTracker
             return found.Count > 0 ? found.ToArray() : null;
         }
 
-        // ------------------------------------------------------------ sound effects (SoundFx)
-        [DllImport("winmm.dll")] static extern bool PlaySound(IntPtr sound, IntPtr module, uint flags);
-        const uint SND_ASYNC = 0x1, SND_NODEFAULT = 0x2, SND_MEMORY = 0x4;
-        static readonly Dictionary<byte[], GCHandle> PinnedSounds = new Dictionary<byte[], GCHandle>();
-
-        /// <summary>Play a WAV file held in memory, in the background; a new sound stops the one playing. Each array stays
-        /// pinned for good (Windows reads it while it plays, and the garbage collector must not move it): pass only the
-        /// few cached sounds of <see cref="SoundBank"/>.</summary>
-        public static void PlayWav(byte[] wav)
-        {
-            GCHandle h;
-            lock (PinnedSounds)
-                if (!PinnedSounds.TryGetValue(wav, out h)) PinnedSounds[wav] = h = GCHandle.Alloc(wav, GCHandleType.Pinned);
-            PlaySound(h.AddrOfPinnedObject(), IntPtr.Zero, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
-        }
-
         // ------------------------------------------------------------ calls (Insights > Calls & sound)
         const string ConsentStore = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore";
         static string[] _callApps = new string[0];
