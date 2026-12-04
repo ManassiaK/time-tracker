@@ -446,11 +446,10 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>Today / 7 days / 30 days / All time buttons for the stats windows.</summary>
+    /// <summary>The Today / 7 days / 30 days / All time switch for the stats windows: the same pill as everywhere else.</summary>
     sealed class RangePicker : FlowLayoutPanel
     {
         readonly Service _svc;
-        readonly Dictionary<string, Button> _btns = new Dictionary<string, Button>();
         public string Mode = "7";
         public event Action Changed;
 
@@ -458,16 +457,11 @@ namespace TimeTracker
         {
             _svc = svc; Mode = initial;
             AutoSize = true; WrapContents = false; Margin = new Padding(0, 0, 0, Theme.Px(10));
-            foreach (Period p in Period.All)
-            {
-                string key = p.Key;
-                Button b = UI.MakeButton(p.Label, delegate { Mode = key; StyleButtons(); var h = Changed; if (h != null) h(); }, key == Mode);
-                _btns[key] = b;
-                Controls.Add(b);
-            }
+            var seg = new Segmented(Period.Labels()) { Margin = new Padding(0) };
+            for (int i = 0; i < Period.All.Length; i++) if (Period.All[i].Key == Mode) seg.Selected = i;
+            seg.Picked += delegate(int i) { Mode = Period.All[i].Key; var h = Changed; if (h != null) h(); };
+            Controls.Add(seg);
         }
-
-        void StyleButtons() { foreach (var kv in _btns) UI.Style(kv.Value, kv.Key == Mode); }
 
         public string Start { get { return Period.Find(Mode).Start(_svc.Today); } }
         public string End { get { return Period.Find(Mode).End(_svc.Today); } }

@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyDescription("Tracks how long each program is in the foreground.")]
 // The version is the date of the change: year.month.day (a second release that day adds .2, .3...).
 // Bump all three lines together and add an entry to CHANGELOG.md.
-[assembly: AssemblyVersion("2026.12.4.2")]
-[assembly: AssemblyFileVersion("2026.12.4.2")]
-[assembly: AssemblyInformationalVersion("2026.12.4.2")]
+[assembly: AssemblyVersion("2026.12.4.3")]
+[assembly: AssemblyFileVersion("2026.12.4.3")]
+[assembly: AssemblyInformationalVersion("2026.12.4.3")]
 [assembly: ComVisible(false)]

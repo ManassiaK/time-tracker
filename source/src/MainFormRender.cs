@@ -255,7 +255,8 @@ namespace TimeTracker
         {
             Summary d = _data;
             DateTime today = _svc.Today;
-            _hero.Caption = DayMode ? (_day == today ? "Today" : Fmt.DayLabel(_day, _day.Year != today.Year))
+            // the day switch above already says "Today": here the date itself
+            _hero.Caption = DayMode ? _day.ToString(_day.Year != today.Year ? "dddd, MMMM d, yyyy" : "dddd, MMMM d", System.Globalization.CultureInfo.CurrentCulture)
                           : Period.Find(_mode).Caption;
             _hero.Total = Fmt.Dur(d.Total);
 

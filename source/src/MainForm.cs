@@ -606,7 +606,7 @@ namespace TimeTracker
 
         void ShowRangeMenu(ContextMenuStrip menu) { menu.Show(Cursor.Position); }
 
-        const string AppsHint ="Click a browser to see its sites · double-click an app to edit it";
+        const string AppsHint = "Double-click an app to edit it";
         const string CategoriesHint = "Right-click a category to see its apps and move them";
 
         public void SetGrouping(bool byCategory)

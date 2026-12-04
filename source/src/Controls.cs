@@ -390,4 +390,47 @@ namespace TimeTracker
         }
     }
 
+    /// <summary>A list of tick boxes in the theme's colours (a plain CheckedListBox draws white boxes in dark mode).</summary>
+    public sealed class ThemedCheckList : CheckedListBox
+    {
+        public ThemedCheckList()
+        {
+            BorderStyle = BorderStyle.None; BackColor = Theme.Bg; ForeColor = Theme.Fg; Font = Theme.Base;
+            CheckOnClick = true; IntegralHeight = false;
+            DrawMode = DrawMode.OwnerDrawFixed;
+            ItemHeight = Theme.Px(26);
+        }
+
+        public override int ItemHeight { get { return Theme.Px(26); } set { } }
+
+        protected override void OnDrawItem(DrawItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= Items.Count) return;
+            Graphics g = e.Graphics;
+            Rectangle b = e.Bounds;
+            bool on = GetItemChecked(e.Index);
+            bool focus = Focused && (e.State & DrawItemState.Selected) != 0;
+            using (var back = new SolidBrush(focus ? Theme.Hover : Theme.Bg)) g.FillRectangle(back, b);
+            int d = Theme.Px(16);
+            var box = new RectangleF(b.Left + Theme.Px(2), b.Top + (b.Height - d) / 2f, d, d);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (System.Drawing.Drawing2D.GraphicsPath p = HeroPanel.Rounded(box, Theme.Px(3)))
+            {
+                using (var fill = new SolidBrush(on ? Theme.Accent : Theme.Input)) g.FillPath(fill, p);
+                if (!on) using (var pen = new Pen(Theme.Blend(Theme.Fg, Theme.Bg, 0.45), Math.Max(1f, Theme.S))) g.DrawPath(pen, p);
+            }
+            if (on)
+                using (var pen = new Pen(Theme.AccentText, Math.Max(1.5f, 1.6f * Theme.S)))
+                    g.DrawLines(pen, new[]
+                    {
+                        new PointF(box.Left + d * 0.24f, box.Top + d * 0.52f), new PointF(box.Left + d * 0.43f, box.Top + d * 0.70f),
+                        new PointF(box.Left + d * 0.77f, box.Top + d * 0.31f)
+                    });
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.Default;
+            var tr = new Rectangle((int)box.Right + Theme.Px(8), b.Top, b.Right - (int)box.Right - Theme.Px(8), b.Height);
+            TextRenderer.DrawText(g, GetItemText(Items[e.Index]), Theme.Base, tr, Theme.Fg,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+        }
+    }
+
 }

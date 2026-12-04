@@ -263,21 +263,22 @@ static partial class UiTests
         var msList = new AppList { ColorFor = exe => Theme.Series[0], IconFor = (exe, name) => null };
         NoThrow(() =>
         {
-            var ms = new AppRow { Exe = "code.exe", Name = "Code", Seconds = 3600, Share = 1, Lifetime = 42 * 3600, MsPrev = 20, MsNext = 50 };
+            var ms = new AppRow { Exe = "code.exe", Name = "Code", Seconds = 3600, Share = 1, Lifetime = 46 * 3600, MsPrev = 20, MsNext = 50 };
             var small = new AppRow { Exe = "a.exe", Name = "A", Seconds = 60, Share = 0.1, Lifetime = 0.9 * 3600, MsNext = 10 };
             var done = new AppRow { Exe = "b.exe", Name = "B", Seconds = 60, Share = 0.1, Lifetime = 5200 * 3600, MsPrev = 5000 };
             Check(ms.HasMilestone && !small.HasMilestone && done.HasMilestone, "milestones show from 1 hour");
-            Eq("42h / 50h", ms.MsText, "milestone text");
+            Eq("46h / 50h", ms.MsText, "milestone text");
+            Check(ms.MilestoneClose && !new AppRow { Lifetime = 42 * 3600, MsPrev = 20, MsNext = 50 }.MilestoneClose && !done.MilestoneClose, "the row shows a milestone only when the next one is close");
             Eq("5,200h", done.MsText, "every milestone passed: just the total");
-            Check(ms.MsTip.StartsWith("Next milestone: 50 hours (8h") && ms.MsTip.Contains("Reached 20 hours"), "milestone hover text");
+            Check(ms.MsTip.StartsWith("Next milestone: 50 hours (4h") && ms.MsTip.Contains("Reached 20 hours"), "milestone hover text");
             Check(!new AppRow { Parent = "x", Lifetime = 99 * 3600 }.HasMilestone, "detail rows have no milestone");
             msList.SetRows(new List<AppRow> { ms, small, done });
             Eq(ms.MsTip, msList.Items[0].ToolTipText, "the row's tooltip is the milestone text");
             msList.Columns[0].Width = Theme.Px(320);
             using (Bitmap b = Render(msList, Theme.Px(560), Theme.Px(160)))
             {
-                Check(HasColour(b, GamePaint.TierColor(2)), "42h: the ring is silver (20h+)");
-                Check(HasColour(b, GamePaint.TierColor(5)), "200h+: diamond");
+                Check(HasColour(b, GamePaint.TierColor(2)), "46h of 50: the ring shows, silver (20h+)");
+                Check(!HasColour(b, GamePaint.TierColor(5)), "every milestone passed: nothing in the row");
             }
         }, "app list draws milestones");
         Eq("67%", tree.Items[1].SubItems[2].Text, "detail share = share of its app");

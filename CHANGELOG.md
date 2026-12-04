@@ -3,6 +3,15 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.4.3
+
+- Main window: the label above the total now shows the date ("Friday, December 4") instead of a third "Today".
+- App list: a row shows its hours milestone only when the next one is close (90% there). Hover a row for the
+  milestone at any time; app details still show it. The hint above the list is shorter.
+- Focus session: the tick boxes follow the theme instead of plain white boxes.
+- Websites & documents, Keyboard & mouse: the Today / 7 days / 30 days / All time switch is the same pill as
+  in the main window.
+
 ## 2026.12.4.2
 
 - Breaks: a gap of 2 hours or more (out, asleep, PC off) is now time away, not a break. It still ends a stretch

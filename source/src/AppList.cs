@@ -34,6 +34,8 @@ namespace TimeTracker
         public int MsPrev, MsNext;     // milestones either side (MsNext 0 = all passed)
         /// <summary>Shown from 1 hour in all, so apps used for a few minutes don't get clutter.</summary>
         public bool HasMilestone { get { return !IsDetail && !MoreRow && Lifetime >= 3600; } }
+        /// <summary>The row itself shows the milestone only when the next one is close (90%); the hover text always has it.</summary>
+        public bool MilestoneClose { get { return HasMilestone && MsNext > 0 && MsFraction >= 0.9; } }
         public double MsFraction { get { return MsNext > 0 ? Math.Min(1, Lifetime / (MsNext * 3600.0)) : 1; } }
         /// <summary>"42h / 50h", or "5,000h" when every milestone is passed.</summary>
         public string MsText
@@ -319,7 +321,7 @@ namespace TimeTracker
                 x += icon + gap;
                 int right = Math.Min(b.Right, b.Left + Columns[0].Width);   // never paint over the Time column
                 int nameRight = right;
-                if (row.HasMilestone)
+                if (row.MilestoneClose)
                 {
                     int w = MilestoneWidth(g, row);
                     if (right - Theme.Px(16) - w - x >= Theme.Px(90))   // only when the name keeps room

@@ -11,7 +11,7 @@ namespace TimeTracker
     {
         readonly Panel _setup, _running;
         readonly ComboBox _length;
-        readonly CheckedListBox _cats;
+        readonly ThemedCheckList _cats;
         readonly Label _clock, _detail;
         readonly Timer _timer = new Timer { Interval = 500 };
 
@@ -30,11 +30,7 @@ namespace TimeTracker
             lenRow.Controls.Add(ll); lenRow.Controls.Add(_length);
             g.Controls.Add(lenRow, 0, 1);
             g.Controls.Add(Ui3.Head("Count as distractions"), 0, 2);
-            _cats = new CheckedListBox
-            {
-                BorderStyle = BorderStyle.None, BackColor = Theme.Bg, ForeColor = Theme.Fg, Font = Theme.Base, CheckOnClick = true,
-                Dock = DockStyle.Fill, IntegralHeight = false
-            };
+            _cats = new ThemedCheckList { Dock = DockStyle.Fill };
             foreach (string c in app.Svc.AllCategories())
                 _cats.Items.Add(c, c == "Social" || c == "Entertainment" || c == "Games");
             g.Controls.Add(_cats, 0, 3);

@@ -115,10 +115,10 @@ MORE FEATURES  - at the bottom of the window: Insights ▾ and Tools ▾ menus, 
   End-of-day summary     A notification at a time you choose (default 10 PM, can be turned off).
   Break reminder    Off by default. In Settings, pick 45 minutes to 2 hours: after that long at the PC without a
                     break (3 minutes away counts as one), one quiet notification. Clicking it opens Breaks.
-  Milestones        A notification when an app passes 10, 20, 50, 100, 200, 500... hours. The app list shows
-                    each app's progress to the next one (e.g. "42h / 50h") right of its name, with a
-                    ring coloured by its hours: bronze 10h, silver 20h, gold 50h, platinum 100h, diamond 200h; hover
-                    for details. Records lists the ones reached.
+  Milestones        A notification when an app passes 10, 20, 50, 100, 200, 500... hours. When an app is close to
+                    the next one (90% there), the app list shows its progress (e.g. "46h / 50h") right of
+                    its name, with a ring coloured by its hours: bronze 10h, silver 20h, gold 50h, platinum
+                    100h, diamond 200h. Hover any app for its milestone. Records lists the ones reached.
   Media keeps you active  Watching a video or playing full-screen without touching anything no longer
                     pauses tracking: sound from the app in front, or a full-screen window, counts as
                     activity (music playing in the background does not).
