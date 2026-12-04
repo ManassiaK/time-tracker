@@ -51,6 +51,12 @@ namespace TimeTracker
         int _idleSaved;
         /// <summary>The headings, in order.</summary>
         public static readonly string[] Groups = { "Tracking", "Display", "Notifications", "General" };
+        /// <summary>The tab switch at the top: one tab per group.</summary>
+        public Segmented Tabs { get; private set; }
+        Action<int> _show;
+        /// <summary>Switches to a tab (0 = Tracking ... 3 = General), as a click on it does.</summary>
+        public void ShowTab(int tab) { Tabs.Selected = tab; _show(tab); }
+        static int _lastTab;   // Settings reopens on the tab used last (for this run of the app)
 
         public SettingsDialog(MainForm app) : base(app, "Settings")
         {
@@ -190,14 +196,22 @@ namespace TimeTracker
                 add("General", "Uninstall Time Tracker", "Removes the program and its shortcuts. It asks first, and your tracked time is kept unless you choose to delete it.", UninstallButton);
             }
 
-            foreach (string grp in Groups)
+            // one tab per group: every row is in the grid, and only the chosen group's rows are visible (a hidden row
+            // takes no height), so the window never needs to scroll
+            Tabs = new Segmented(Groups) { Margin = new Padding(0, 0, 0, Theme.Px(10)) };
+            g.Controls.Add(Tabs, 0, row); g.SetColumnSpan(Tabs, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+            var perGroup = new List<Control>[Groups.Length];
+            int mostRows = 0, trackRows = 0;
+            for (int gi = 0; gi < Groups.Length; gi++)
             {
-                var h = UI.MakeLabel(grp, Theme.Head, Theme.Fg);
-                h.Margin = new Padding(0, row == 0 ? 0 : Theme.Px(14), 0, Theme.Px(2));
-                g.Controls.Add(h, 0, row); g.SetColumnSpan(h, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+                perGroup[gi] = new List<Control>();
+                int n = 0;
                 foreach (Tuple<string, string, string, Control> it in items)
-                    if (it.Item1 == grp) AddSetting(g, ref row, it.Item2, it.Item3, it.Item4);
+                    if (it.Item1 == Groups[gi]) { AddSetting(g, ref row, it.Item2, it.Item3, it.Item4, perGroup[gi]); n++; }
+                mostRows = Math.Max(mostRows, n);
+                if (gi == 0) trackRows = n;
             }
+            var tracking = perGroup[0];   // the "Not tracked" list below belongs to Tracking
 
             var ignored = new List<AppTotal>();
             foreach (AppTotal a in s.IgnoredApps)
@@ -207,6 +221,7 @@ namespace TimeTracker
                 var sep = new Panel { Height = 1, Dock = DockStyle.Fill, BackColor = Theme.Grid, Margin = new Padding(0, Theme.Px(10), 0, Theme.Px(10)) };
                 g.Controls.Add(sep, 0, row); g.SetColumnSpan(sep, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
                 var nt = UI.MakeLabel("Not tracked", Theme.Head, Theme.Fg);
+                tracking.Add(sep); tracking.Add(nt);
                 g.Controls.Add(nt, 0, row); g.SetColumnSpan(nt, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
                 foreach (AppTotal a in ignored)
                 {
@@ -216,10 +231,12 @@ namespace TimeTracker
                     var b = UI.MakeButton("Track again", delegate { Untrack(exe); }, false);
                     b.Margin = new Padding(0, Theme.Px(2), 0, Theme.Px(2));
                     g.Controls.Add(l, 0, row); g.Controls.Add(b, 1, row);
+                    tracking.Add(l); tracking.Add(b);
                     g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
                 }
             }
 
+            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); row++;   // absorbs spare height, so the bottom rows stay put on every tab
             var line = new Panel { Height = 1, Dock = DockStyle.Fill, BackColor = Theme.Grid, Margin = new Padding(0, Theme.Px(12), 0, Theme.Px(12)) };
             g.Controls.Add(line, 0, row); g.SetColumnSpan(line, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
 
@@ -238,15 +255,26 @@ namespace TimeTracker
             VersionLabel.Margin = new Padding(0, Theme.Px(10), 0, 0);
             g.Controls.Add(VersionLabel, 0, row); g.SetColumnSpan(VersionLabel, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
 
-            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));   // absorbs spare height
+            Action<int> show = tab =>
+            {
+                g.SuspendLayout();
+                for (int gi = 0; gi < perGroup.Length; gi++)
+                    foreach (Control c in perGroup[gi]) c.Visible = gi == tab;
+                g.ResumeLayout(true);
+                _lastTab = tab;
+            };
+            _show = show;
+            Tabs.Picked += show;
+            Tabs.Selected = Math.Max(0, Math.Min(_lastTab, Groups.Length - 1));
+            show(Tabs.Selected);
             Controls.Add(g);
             g.AutoScroll = true;
             Rectangle wa = Screen.FromControl(app).WorkingArea;
             Shown += delegate { ActiveControl = null; };   // not the first box with its text selected
-            Place(620, Math.Min((int)(wa.Height / Theme.S) - 40, 1185 + (newer != null ? 75 : 0) + (installed ? 75 : 0) + 34 * ignored.Count + (ignored.Count > 0 ? 50 : 0)));
+            Place(620, Math.Min((int)(wa.Height / Theme.S) - 40, 205 + Math.Max(63 * mostRows, 63 * trackRows + 34 * ignored.Count + (ignored.Count > 0 ? 50 : 0))));
         }
 
-        static void AddSetting(TableLayoutPanel g, ref int row, string title, string desc, Control widget)
+        static void AddSetting(TableLayoutPanel g, ref int row, string title, string desc, Control widget, List<Control> into)
         {
             var box = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(6), 0, Theme.Px(6)) };
             box.Controls.Add(UI.MakeLabel(title, Theme.Base, Theme.Fg));
@@ -258,6 +286,7 @@ namespace TimeTracker
             widget.Anchor = AnchorStyles.Right;
             widget.Margin = new Padding(Theme.Px(12), 0, 0, 0);
             g.Controls.Add(widget, 1, row);
+            into.Add(box); into.Add(widget);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             row++;
         }
