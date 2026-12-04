@@ -1,0 +1,31 @@
+# After every push: build everything with the compiler that ships with Windows and run the tests (source\test.bat ci).
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        shell: pwsh
+        working-directory: source
+        run: |
+          cmd /c ".\test.bat ci" 2>&1 | Tee-Object -FilePath out.txt
+          $code = $LASTEXITCODE
+          # show the important lines on the run's page (and as annotations) without opening the log
+          Get-Content out.txt | Where-Object { $_ -match '^FAIL:|error CS|^Tests failed' } | Select-Object -First 30 | ForEach-Object { if ($code -ne 0) { Write-Host "::error::$_" } else { Write-Host "::warning::$_" } }
+          Get-Content out.txt | Where-Object { $_ -match 'CHECKS PASSED|FAILED,|^NOTE:|^SKIP:|No \.NET SDK' } | Select-Object -First 10 | ForEach-Object { Write-Host "::notice::$_" }
+          exit $code
+      - name: Build the release files
+        shell: pwsh
+        working-directory: source
+        run: |
+          cmd /c ".\build.bat"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-Content dist\version.txt
