@@ -11,7 +11,8 @@ if not exist dist mkdir dist
 if errorlevel 1 (echo Build failed. & exit /b 1)
 rem the setup file for other people is the same program: a name with "Setup" in it shows the install wizard
 copy /y dist\TimeTracker.exe dist\TimeTrackerSetup.exe >nul
+rem (only .NET calls, no cmdlets: Windows PowerShell started from PowerShell 7 can fail to load its own modules)
 rem version.txt goes on the downloads page next to the setup file: the version, then the setup file's SHA-256 (CoreUpdate.cs)
-powershell -NoProfile -Command "$f='dist\TimeTrackerSetup.exe'; [IO.File]::WriteAllText('dist\version.txt', (Get-Item $f).VersionInfo.ProductVersion + [char]10 + (Get-FileHash $f -Algorithm SHA256).Hash.ToLower() + [char]10)"
+powershell -NoProfile -Command "$f=[IO.Path]::GetFullPath('dist\TimeTrackerSetup.exe'); $h=[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($f))).Replace('-','').ToLower(); [IO.File]::WriteAllText([IO.Path]::GetFullPath('dist\version.txt'), [Diagnostics.FileVersionInfo]::GetVersionInfo($f).ProductVersion + [char]10 + $h + [char]10)"
 if errorlevel 1 (echo Could not write dist\version.txt. & exit /b 1)
 echo Built dist\TimeTracker.exe, dist\TimeTrackerSetup.exe and dist\version.txt

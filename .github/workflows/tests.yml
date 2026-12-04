@@ -11,7 +11,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build and test
         shell: pwsh
         working-directory: source
@@ -23,9 +23,8 @@ jobs:
           Get-Content out.txt | Where-Object { $_ -match 'CHECKS PASSED|FAILED,|^NOTE:|^SKIP:|No \.NET SDK' } | Select-Object -First 10 | ForEach-Object { Write-Host "::notice::$_" }
           exit $code
       - name: Build the release files
-        shell: pwsh
+        shell: cmd
         working-directory: source
         run: |
-          cmd /c ".\build.bat"
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          Get-Content dist\version.txt
+          call .\build.bat || exit /b 1
+          type dist\version.txt
