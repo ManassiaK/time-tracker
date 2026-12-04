@@ -13,6 +13,8 @@ namespace TimeTracker
         public Label VersionLabel { get; private set; }
         /// <summary>"Update now", only there when the daily check found a newer version.</summary>
         public Button UpdateButton { get; private set; }
+        /// <summary>"Uninstall...", only in the copy the setup installed.</summary>
+        public Button UninstallButton { get; private set; }
 
         /// <summary>Downloads the new setup on a worker thread, then opens it (it closes this copy and replaces it).</summary>
         void StartUpdate(UpdateInfo u)
@@ -176,6 +178,18 @@ namespace TimeTracker
                 add("General", "Version " + newer.Version + " is available", "Downloads it and opens its setup. Your tracked time and settings are kept.", UpdateButton);
             }
 
+            // only the installed copy can remove itself; one run from a folder is removed by deleting it
+            SetupPaths setup = SetupPaths.ForThisPc();
+            bool installed = Installer.IsInstalledCopy(Application.ExecutablePath, setup);
+            if (installed)
+            {
+                UninstallButton = UI.MakeButton("Uninstall...", delegate
+                {
+                    try { Installer.OpenUninstall(setup); } catch (Exception ex) { Fail(ex); }
+                }, false);
+                add("General", "Uninstall Time Tracker", "Removes the program and its shortcuts. It asks first, and your tracked time is kept unless you choose to delete it.", UninstallButton);
+            }
+
             foreach (string grp in Groups)
             {
                 var h = UI.MakeLabel(grp, Theme.Head, Theme.Fg);
@@ -228,7 +242,7 @@ namespace TimeTracker
             Controls.Add(g);
             g.AutoScroll = true;
             Rectangle wa = Screen.FromControl(app).WorkingArea;
-            Place(620, Math.Min((int)(wa.Height / Theme.S) - 40, 1185 + (newer != null ? 75 : 0) + 34 * ignored.Count + (ignored.Count > 0 ? 50 : 0)));
+            Place(620, Math.Min((int)(wa.Height / Theme.S) - 40, 1185 + (newer != null ? 75 : 0) + (installed ? 75 : 0) + 34 * ignored.Count + (ignored.Count > 0 ? 50 : 0)));
         }
 
         static void AddSetting(TableLayoutPanel g, ref int row, string title, string desc, Control widget)

@@ -852,6 +852,8 @@ static partial class UiTests
         Check(File.Exists(p.DesktopLink), "install makes the desktop shortcut");
         Check(File.Exists(p.StartLink), "install makes the Start menu shortcut");
         Check(Installer.InstalledVersion(p) != null, "the install is found afterwards");
+        Check(Installer.IsInstalledCopy(p.Exe, p), "the installed exe knows it is the installed copy");
+        Check(!Installer.IsInstalledCopy(p.Source, p), "a copy run from another folder is not");
         Installer.Install(p, false, false);
         Check(File.Exists(p.Exe) && !File.Exists(p.DesktopLink), "installing again without the desktop shortcut removes it");
         bool refused = false;

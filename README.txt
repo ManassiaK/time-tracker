@@ -228,7 +228,9 @@ WHERE YOUR DATA LIVES
   start the newer exe again.
 
 UNINSTALL
-  Installed with TimeTrackerSetup.exe: Windows Settings > Apps > Installed apps > Time Tracker > Uninstall.
+  Installed with TimeTrackerSetup.exe: Settings > General > Uninstall Time Tracker in the app, or
+  Windows Settings > Apps > Installed apps > Time Tracker > Uninstall. Both open the same window, which
+  asks first and keeps your tracked time unless you tick the box to delete it.
   Just the exe in a folder: turn off "Start with Windows" in Settings, quit from the tray, delete TimeTracker.exe and, if you
   want your data gone too, the %APPDATA%\TimeTracker folder. Nothing else is installed.
 

@@ -67,6 +67,12 @@ namespace TimeTracker
             catch { return null; }
         }
 
+        /// <summary>True when <paramref name="exePath"/> is the copy the setup installed (not one run from a folder).</summary>
+        public static bool IsInstalledCopy(string exePath, SetupPaths p) { return SamePath(exePath, p.Exe) && File.Exists(p.Exe); }
+
+        /// <summary>Opens the remove window of the installed copy (the same one Windows' Apps list opens).</summary>
+        public static void OpenUninstall(SetupPaths p) { Process.Start(p.Exe, "--uninstall").Dispose(); }
+
         public static bool SamePath(string a, string b)
         {
             try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }

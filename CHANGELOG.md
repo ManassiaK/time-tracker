@@ -3,6 +3,10 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.4.8
+- Settings > General: "Uninstall Time Tracker" in the installed copy. It opens the same remove window as Windows' Apps
+  list: it asks first, and your tracked time is kept unless you tick the box to delete it.
+
 ## 2026.12.4.7
 - Updates: once a day Time Tracker looks for a newer version on its downloads page. When there is one, a single tray
   notification says so and Settings > General shows "Update now": it downloads the setup, checks it is the genuine file
