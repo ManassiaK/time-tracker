@@ -1,7 +1,9 @@
 # TimeTracker: notes for Claude
 
 A native Windows time tracker: .NET Framework 4.x WinForms, one exe, no dependencies. It counts only the **foreground**
-window, sampled once a second. User docs: `README.txt` (`source/README.txt` must stay an identical copy).
+window, sampled once a second. The same exe is its own setup wizard and uninstaller (`Setup.cs`). It goes online for one
+thing only: the daily update check (`CoreUpdate.cs`), which sends nothing about the user and has a Settings switch.
+Public on GitHub: source, releases, tests on every push, and a web page (see Hard constraints). User docs: `README.txt` (`source/README.txt` must stay an identical copy).
 **Before touching the game** (XP, quests, streaks, badges, rewards, Progress, confetti), read `docs/GAME.md`.
 Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count something new), `add-notice`, `add-setting`,
 `add-badge`, `screenshots`.
@@ -26,7 +28,9 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   live at https://manassiak.github.io/time-tracker/. After changing it: commit, push, then
   `git subtree push --prefix site origin gh-pages` (GitHub Pages serves that branch). Keep its claims true when features change.
 - Versions are dates (`2026.12.3`, a second release that day `.2`) in `AssemblyInfo.cs`; a build for the user gets a bump and
-  a `CHANGELOG.md` entry (the `release` skill). The shipped exe is `TimeTracker.exe` at the top level.
+  a `CHANGELOG.md` entry (the `release` skill). The user's own copy is `TimeTracker.exe` at the top level, run from that folder (never installed);
+  `TimeTrackerSetup.exe` next to it is the latest setup file. Friends run installed copies, which update themselves from
+  the published release: what is built but not published reaches nobody.
 
 ## Build and test (PowerShell, with `source\` as the working directory)
 ```powershell
@@ -64,7 +68,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 | File | What's in it |
 |---|---|
 | `Program.cs` | `Main`, tray (click = `ToggleGlance`, double-click = window), `Chores()` (shows `Service.NextNotice`; the rules are in `CoreNotices.cs`), `NewForm()`/`RebuildWindow` |
-| `Setup.cs` | The setup wizard for friends: `Installer` (copy to `%LOCALAPPDATA%\Programs\Time Tracker`, shortcuts, the Apps-list entry, uninstall), `SetupPaths` (tests point it at temp folders with `Real` off), `SetupWizard`. The setup file is the same exe named `TimeTrackerSetup.exe` (`Installer.Mode`: a name with "setup", or `--uninstall`) |
+| `Setup.cs` | The setup wizard for friends: `Installer` (copy to `%LOCALAPPDATA%\Programs\Time Tracker`, shortcuts, the Apps-list entry, uninstall; Settings shows "Uninstall" only in the installed copy, `IsInstalledCopy`), `SetupPaths` (tests point it at temp folders with `Real` off), `SetupWizard`. The setup file is the same exe named `TimeTrackerSetup.exe` (`Installer.Mode`: a name with "setup", or `--uninstall`) |
 | `CoreUpdate.cs`, `Update.cs` | Updates: `Updates` (the public downloads address, `version.txt` = version + SHA-256 of the setup file, version compare) and the `Service` side (`UpdateCheckDue` once a day, `TakeManifest`, the `update` notice); `Updater` does the network part on a worker thread (fetch, download to temp, verify the hash, run the setup). Tests never go online |
 | `Glance.cs` | The tray pop-up. Its `Game` field hides the `Game` class: write `TimeTracker.Game.X` there |
 | `Model.cs` | DTOs, `Settings`, `Categories` (exe→category, `Tone`), `HourAxis`, `Fmt`, `Log`, `Release.Version` |

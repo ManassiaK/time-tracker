@@ -2,7 +2,9 @@
 
 The cleanup and feature phases planned on 2026-12-03 are done (dev tools in the repo, split files, skills, the settings
 table, collectors, notices, data versioning, the backup build, Trends, Rhythm, Breaks, Calls & sound, remove time, undo,
-and the December 2026 UI sweep). Their history is in git and `CHANGELOG.md`. This file keeps only what is still open
+and the December 2026 UI sweep). On 2026-12-04 the app became shareable: a setup wizard and uninstaller in the exe, a
+daily update check, the public GitHub repository with releases, tests on every push, and a web page. Their history is in
+git and `CHANGELOG.md`. This file keeps only what is still open
 and what was decided, so nothing gets proposed twice.
 
 ## Open ideas (none started; each needs a go-ahead)
@@ -18,18 +20,23 @@ and what was decided, so nothing gets proposed twice.
 | Ten years of data | large | At 10 years the app starts in ~2.1 s and takes ~400 MB. Fix: load the last 13 months in full, older months as daily totals, titles on demand for search. Only when start-up on real data passes ~1 s |
 | A demo video per release | small | `release` would run `tools.bat video` when an ffmpeg path is set |
 | Settings rows as data | small | The rows are already one `add(group, title, text, control)` call each; a table would only pay off with many more settings |
+| GitHub builds the release | small | The release workflow would run `build.bat` on the tagged source instead of taking the exe from `release\`: the built file stays out of history and the download provably matches the code |
+| Code-signing certificate | costs money | The only thing that removes the "Windows protected your PC" warning (roughly $100 to $400 a year). The user's call |
 | Split CLAUDE.md | small | Move its Data and Tests sections to `docs/` (about 1,000 fewer tokens a session). `TestDocs` reads the file maps, so update it too |
 
 ## Still yours to do
 
 - **Fewer permission prompts**: Claude can't change its own permission settings. Run `/fewer-permission-prompts`, or add a
   project `.claude/settings.json` allowing `test.bat`, `build.bat`, `stress.bat`, the tools and `git status/diff/log/add/commit`.
-- **Try the setup once for real** (2026.12.4.5): the tests install into temp folders only. On a PC (a friend's, or yours)
-  run `TimeTrackerSetup.exe`, check the desktop shortcut, the Apps-list entry and Uninstall. The exe is not code-signed, so
-  SmartScreen warns on first run; a certificate costs money and was not bought.
-- **Publish releases** (from 2026.12.4.7): friends' copies update from github.com/ManassiaK/time-tracker. Claude can publish a release
-  there when you say so (the `release` skill has the steps); 2026.12.4.7 is the first one published.
-  After a normal-screen `test.bat`, the Settings picture needs `look accept dlg-settings` (two new rows).
+- **Try the setup for real**: the tests install into temp folders only, and nobody has reported a real install yet. On a PC
+  (a friend's, or yours) run `TimeTrackerSetup.exe`; check the desktop shortcut, the Apps-list entry, Settings > Uninstall.
+- **Try an update for real**: someone with an installed 2026.12.4.7 or later should see "Update now" in Settings within a
+  day of the next published release. Unproven until one person has done it.
+- **Accept the Settings picture**: after a `test.bat` on the normal (wide) screen, `look accept dlg-settings` (new rows:
+  Check for updates, and Update / Uninstall when shown). The session of 2026-12-04 ran on a narrow screen and could not.
+- **GitHub's command-line tool** (optional): `gh` is not installed. With it, signed in once, Claude could read issues and
+  test logs and change repository settings; without it only pushes and public pages work.
+- **A licence** (optional): the public repository has none, so others may read the code but not reuse it.
 
 ## Decided (don't propose again)
 
@@ -40,5 +47,9 @@ and what was decided, so nothing gets proposed twice.
 - **Break reminder** is off by default.
 - **Quit** is in Tools and the tray menu, not a footer button.
 - **The game stays a light extra**: no new main-window controls or notifications for it.
-- **Left out on purpose**: cloud sync and update checks (the app never goes online), blocking or minimising apps, typing
+- **One public repository** (github.com/ManassiaK/time-tracker) for source, releases and the web page; commits use the
+  GitHub noreply address. Releases are published only on the user's yes, each time.
+- **Our own setup wizard**, not Inno Setup or similar: one build, matches the app. Revisit only for wide public distribution.
+- **The update check** is on by default, once a day, sends nothing, and never installs without a click.
+- **Left out on purpose**: cloud sync (the app goes online only for the update check), blocking or minimising apps, typing
   in offline activities.

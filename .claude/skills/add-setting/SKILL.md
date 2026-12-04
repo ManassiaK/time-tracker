@@ -33,7 +33,7 @@ Then:
   (`CoreGameRun.cs`, kept as `_gameKey`): a change then replays everything. Look settings stay out (see `docs/GAME.md`).
 - **UI**: in `SettingsDialog` (`src\DialogsSettings.cs`) build the control, then
   `add("Tracking", "Title", "One line saying what it does.", control);` with one of `SettingsDialog.Groups` (Tracking,
-  Display, Notifications, General). Or put it in the feature's dialog. Call the setter through `App.Svc`. Follow the UI rules in CLAUDE.md and check it with the `screenshots` skill.
+  Display, Notifications, General). A new row needs about 75 more in the height passed to `Place(...)` at the end of the constructor. Or put it in the feature's dialog. Call the setter through `App.Svc`. Follow the UI rules in CLAUDE.md and check it with the `screenshots` skill.
 - **Test** in `tests\TestsStore.cs` (or the feature's `Tests*.cs`, run with `Run(TestX)` from `Main`): default value, set
   it, then load a new `UsageStore` on the same dir and check it survived.
 - If the user should know about it, add a line to `README.txt` and copy it over `source\README.txt`.

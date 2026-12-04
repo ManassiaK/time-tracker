@@ -1,6 +1,6 @@
 ---
 name: release
-description: Ship a new TimeTracker build to the user - bump the date version, write the changelog entry, test, build, commit, and give the copy command. Use when the user asks for a build, a release, a new exe, or to "ship" or "give me" a finished change.
+description: Ship a new TimeTracker build - bump the date version, write the changelog entry, test, build, commit, push, give the copy command, and (only on the user's yes) publish it on GitHub so friends' copies update, with the web page kept in step. Use when the user asks for a build, a release, a new exe, to "ship" or "give me" a finished change, or to publish a version.
 ---
 
 # Release a build
@@ -15,17 +15,21 @@ Run from `C:\Users\manas\OneDrive\Desktop\TimeTracker\source` in PowerShell (`Se
    user, not code names: what they will notice, one bullet per change, grouped by area ("Progress: ...", "App list: ...").
    Take it from `git log` since the last release commit. Leave out pure refactors and test-only changes.
 3. **Docs.** If a feature changed, check `README.txt` says so, and copy it over `source\README.txt` (they must be identical).
-4. **Test**: `.\test.bat`. It must end in `All tests passed.` Delete `build\` afterwards.
+4. **Test**: `.\test.bat`. It must end in `All tests passed.` Delete `build\` afterwards. (On a narrow screen three header
+   checks fail and the pictures are skipped: see CLAUDE.md, Tests. Say so in the commit and to the user.)
 5. **Build**: `.\build.bat` writes `source\dist\TimeTracker.exe` and the identical `TimeTrackerSetup.exe` (the setup file
    for friends). Copy `dist\TimeTrackerSetup.exe` over the top-level one yourself (it is never running); never run it.
 6. **Commit**: `git add -A` the version, changelog and docs, with the message `Release <v>` and a line on what's in it.
-7. **Push**: `git push origin main`.
+7. **Push**: `git push origin main`, then check GitHub's test run for that commit passed (CLAUDE.md has the curl lines).
 8. **Publish for friends** (public: only with the user's yes for that release). Copy `source\dist\TimeTrackerSetup.exe` and
    `source\dist\version.txt` (same build: version.txt holds that exe's hash) into `release\`, write `release\notes.md` (the
    changelog entry in plain words), commit ("Publish <v>"), then `git tag v<v>`, `git push origin main`, `git push origin v<v>`.
    The workflow checks the hash and the tag and creates the release. After about half a minute
    `curl -sL https://github.com/ManassiaK/time-tracker/releases/latest/download/version.txt` must show `<v>`.
-   Installed copies offer the update within a day.
+   Installed copies offer the update within a day. Do not rebuild between the build and this step: every build has a
+   different hash. In the same step bring the public wording in line with what the download now does: `README.md` and
+   `site\index.html` (then `git subtree push --prefix site origin gh-pages`). Until a version is published, those two
+   describe the published one, not the newest code.
 9. **Tell the user** to quit Time Tracker from the tray icon (right-click > Quit), then run this, then start it again:
 
    ```powershell
