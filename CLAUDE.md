@@ -33,7 +33,9 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   `ALL n PICTURES MATCH`, or `SKIP:` when there's no reference yet or the DPI changed (that run becomes the reference).
   A UI change makes it fail on purpose: Read the before | after | magenta PNGs in `tools\out\look\diff`, and only if every
   change is intended run `.\tools\tools.bat look accept` (or `look accept main,dlg-app`) before committing.
-- `.\build.bat` writes `source\dist\TimeTracker.exe` and an identical `TimeTrackerSetup.exe` (the file to send to friends) (no tests). Then tell the user to quit the app from the tray and copy it
+- `.\build.bat` writes `source\dist\TimeTracker.exe` and an identical `TimeTrackerSetup.exe` (the file to send to friends)
+  plus `dist\version.txt` (no tests). A release for friends = those two files uploaded to a new release on
+  github.com/ManassiaK/time-tracker (public, downloads only: the source is not there; the user uploads, or approves each upload). Then tell the user to quit the app from the tray and copy it
   over the top-level exe. `build-roslyn.bat` is the backup build (the .NET SDK's compiler, still C# 5); `test.bat` checks it
   compiles whenever an SDK is installed. Call batch files by path (`%~dp0x.bat`): this machine sets `NoDefaultCurrentDirectoryInExePath`.
 - From a tool shell call them from **PowerShell** (`cmd //c` from Git Bash fails). In Git Bash csc's `/flags` become paths.
@@ -52,6 +54,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 |---|---|
 | `Program.cs` | `Main`, tray (click = `ToggleGlance`, double-click = window), `Chores()` (shows `Service.NextNotice`; the rules are in `CoreNotices.cs`), `NewForm()`/`RebuildWindow` |
 | `Setup.cs` | The setup wizard for friends: `Installer` (copy to `%LOCALAPPDATA%\Programs\Time Tracker`, shortcuts, the Apps-list entry, uninstall), `SetupPaths` (tests point it at temp folders with `Real` off), `SetupWizard`. The setup file is the same exe named `TimeTrackerSetup.exe` (`Installer.Mode`: a name with "setup", or `--uninstall`) |
+| `CoreUpdate.cs`, `Update.cs` | Updates: `Updates` (the public downloads address, `version.txt` = version + SHA-256 of the setup file, version compare) and the `Service` side (`UpdateCheckDue` once a day, `TakeManifest`, the `update` notice); `Updater` does the network part on a worker thread (fetch, download to temp, verify the hash, run the setup). Tests never go online |
 | `Glance.cs` | The tray pop-up. Its `Game` field hides the `Game` class: write `TimeTracker.Game.X` there |
 | `Model.cs` | DTOs, `Settings`, `Categories` (exe→category, `Tone`), `HourAxis`, `Fmt`, `Log`, `Release.Version` |
 | `Store.cs`, `StoreFiles.cs`, `StoreSettings.cs`, `StoreBackups.cs`, `StoreEdits.cs` | `UsageStore`: in memory, thread-safe, `_merged` per-day cache; `StoreFiles`: loading, saving (atomic), the file formats, settings.ini text; `StoreSettings`: the settings.ini table (`SettingDefs`); `StoreBackups`: backups and the extra copy; `StoreEdits`: `UndoRecord`, cutting time out of a day, `Undo` |

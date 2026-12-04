@@ -11,6 +11,41 @@ namespace TimeTracker
         Toggle _titles, _auto;
         /// <summary>"Time Tracker 2026.12.3" at the bottom.</summary>
         public Label VersionLabel { get; private set; }
+        /// <summary>"Update now", only there when the daily check found a newer version.</summary>
+        public Button UpdateButton { get; private set; }
+
+        /// <summary>Downloads the new setup on a worker thread, then opens it (it closes this copy and replaces it).</summary>
+        void StartUpdate(UpdateInfo u)
+        {
+            UpdateButton.Enabled = false;
+            UpdateButton.Text = "Downloading...";
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                Exception problem = null;
+                string path = null;
+                try { path = Updater.Download(u); } catch (Exception ex) { problem = ex; }
+                try
+                {
+                    if (IsDisposed || !IsHandleCreated) return;
+                    BeginInvoke(new Action(delegate
+                    {
+                        try
+                        {
+                            if (problem != null) throw problem;
+                            Updater.RunSetup(path);
+                            UpdateButton.Text = "Setup is open";
+                        }
+                        catch (Exception ex)
+                        {
+                            UpdateButton.Text = "Update now";
+                            UpdateButton.Enabled = true;
+                            Fail(ex);
+                        }
+                    }));
+                }
+                catch { }
+            });
+        }
         int _idleSaved;
         /// <summary>The headings, in order.</summary>
         public static readonly string[] Groups = { "Tracking", "Display", "Notifications", "General" };
@@ -131,6 +166,16 @@ namespace TimeTracker
             var backups = UI.MakeButton("Backups…", delegate { App.OpenBackups(); }, false);
             add("General", "Backups", "Your data is copied automatically once a day; the last " + UsageStore.KeepBackups + " days are kept.", backups);
 
+            var upd = new Toggle { Checked = App.Svc.UpdateCheck, BackColor = Theme.Bg };
+            upd.CheckedChanged += delegate { Save2(delegate { App.Svc.SetUpdateCheck(upd.Checked); }); };
+            add("General", "Check for updates", "Looks for a newer version once a day. Nothing about you or this PC is sent.", upd);
+            UpdateInfo newer = App.Svc.AvailableUpdate;
+            if (newer != null)
+            {
+                UpdateButton = UI.MakeButton("Update now", delegate { StartUpdate(newer); }, true);
+                add("General", "Version " + newer.Version + " is available", "Downloads it and opens its setup. Your tracked time and settings are kept.", UpdateButton);
+            }
+
             foreach (string grp in Groups)
             {
                 var h = UI.MakeLabel(grp, Theme.Head, Theme.Fg);
@@ -183,7 +228,7 @@ namespace TimeTracker
             Controls.Add(g);
             g.AutoScroll = true;
             Rectangle wa = Screen.FromControl(app).WorkingArea;
-            Place(620, Math.Min((int)(wa.Height / Theme.S) - 40, 1110 + 34 * ignored.Count + (ignored.Count > 0 ? 50 : 0)));
+            Place(620, Math.Min((int)(wa.Height / Theme.S) - 40, 1185 + (newer != null ? 75 : 0) + 34 * ignored.Count + (ignored.Count > 0 ? 50 : 0)));
         }
 
         static void AddSetting(TableLayoutPanel g, ref int row, string title, string desc, Control widget)

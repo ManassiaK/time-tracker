@@ -886,6 +886,11 @@ static partial class UiTests
         using (var w = new SetupWizard(TempSetup(), true))
             Eq("missing", w.Page, "removing when nothing is installed only says so");
 
+        // the update download is checked against this fingerprint ("abc" is the standard test input)
+        string abc = Path.Combine(NewDir(), "abc.txt");
+        File.WriteAllText(abc, "abc");
+        Eq("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Updater.Sha256(abc), "SHA-256 of a file");
+
         // the window: choices, install, ready, and the removal pages
         p = TempSetup();
         Directory.CreateDirectory(p.Desktop);

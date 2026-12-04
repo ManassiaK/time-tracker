@@ -100,6 +100,7 @@ static partial class T
         Run(TestPeriods);
         Run(TestYearReviewTiming);
         Run(TestNotices);
+        Run(TestUpdates);
         Run(TestBreakReminder);
         Run(TestRhythm);
         Run(TestOtherScreens);

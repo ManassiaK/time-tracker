@@ -6,7 +6,7 @@ namespace TimeTracker
     /// <summary>A tray notification to show, and what clicking it opens.</summary>
     public sealed class Notice
     {
-        public string Kind;              // limit | break | recap | summary | year | game | milestone: says what a click opens
+        public string Kind;              // limit | break | recap | summary | year | game | milestone | update: says what a click opens
         public string Title, Text;
         public bool Warning;             // a warning icon instead of info
         public Recap Recap;              // recap: the week a click opens
@@ -37,6 +37,7 @@ namespace TimeTracker
                 Rule("year", YearNotice),
                 Rule("game", GameNotice),
                 Rule("milestone", MilestoneNotice),
+                Rule("update", UpdateNotice),
             };
         }
 

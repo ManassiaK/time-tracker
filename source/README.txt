@@ -30,6 +30,15 @@ GIVING IT TO SOMEONE ELSE
   closes the running copy first, and tracked time and settings are kept.
   Their data stays on their PC; nothing of yours is in the file.
 
+UPDATES
+  Once a day Time Tracker reads one small text file from its downloads page
+  (github.com/ManassiaK/time-tracker) to see whether a newer version exists. Nothing about you or the
+  PC is sent. When there is one, a single tray notification says so and Settings > General shows
+  "Version ... is available" with an "Update now" button: it downloads the setup, checks it is the
+  genuine file, and opens it. Click Update there; the running copy closes, is replaced and starts
+  again with your tracked time and settings kept. Nothing installs without those clicks.
+  Turn it off with Settings > General > Check for updates.
+
 REQUIREMENTS
   Windows 10 or 11 (the .NET Framework 4.x that comes with Windows is all it uses).
 

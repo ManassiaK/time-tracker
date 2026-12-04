@@ -3,6 +3,12 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.4.7
+- Updates: once a day Time Tracker looks for a newer version on its downloads page. When there is one, a single tray
+  notification says so and Settings > General shows "Update now": it downloads the setup, checks it is the genuine file
+  and opens it. Nothing about you is sent, and nothing installs without your click.
+- Settings > General: "Check for updates" turns this off.
+
 ## 2026.12.4.6
 - Setup: the window now looks like the app: the "Time Tracker" header with the colour bar, choices as Settings-style rows
   with a note under each, buttons under a line. The button says "Installing..." while it works.

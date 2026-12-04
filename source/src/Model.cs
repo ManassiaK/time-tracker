@@ -115,6 +115,8 @@ namespace TimeTracker
         public string GameColor = "", GameConfetti = "", GameFrame = "", GameTitle = "";
         public string PauseUntil = "";          // when a timed pause ends ("yyyy-MM-ddTHH:mm:ss", Tracker.PauseFor); "" = none
         public int BreakReminder = 0;           // minutes without a break before one quiet notification (CoreNotices); 0 = off
+        public bool UpdateCheck = true;         // look for a newer version once a day (CoreUpdate.cs); nothing about the user is sent
+        public string UpdateNotified = "";      // the newest version already announced in the tray: one notice per version
 
         public Settings Clone() { return (Settings)MemberwiseClone(); }
     }

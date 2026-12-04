@@ -26,6 +26,7 @@ namespace TimeTracker
         static int _pendingYear;
         static int _backupRunning;   // 1 while the daily backup runs on a worker thread
         static DateTime _lastNudge;
+        static bool _checkUpdates;   // off when run on a copy of the data (--data)
 
         [STAThread]
         static int Main(string[] args)
@@ -108,6 +109,7 @@ namespace TimeTracker
             _agg = new InputAggregator();
             _agg.CurrentExe = () => { string[] c = _tracker.Current; return c != null ? c[0] : null; };
             _mmPerPx = InputHooks.MmPerPixel();
+            _checkUpdates = preview == null;
             if (preview == null) { ApplyInputSetting(); svc.SettingsChanged += ApplyInputSetting; }
 
             // focus sessions tick every second while one runs
@@ -261,6 +263,7 @@ namespace TimeTracker
                 else if (_balloonKind == "focus") _form.OpenFocus();
                 else if (_balloonKind == "game") _form.OpenProgress();
                 else if (_balloonKind == "break") _form.Open("breaks");
+                else if (_balloonKind == "update") _form.OpenSettings();
             };
         }
 
@@ -359,6 +362,14 @@ namespace TimeTracker
                     finally { System.Threading.Interlocked.Exchange(ref _backupRunning, 0); }
                 });
             }
+
+            // once a day, when the setting is on: is there a newer version? (reads one small text file, off the UI thread)
+            if (_checkUpdates && _svc.UpdateCheckDue(now))
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate
+                {
+                    try { UpdateInfo u = _svc.TakeManifest(Updater.FetchManifest()); if (u != null) Log.Info("update available: " + u.Version); }
+                    catch (Exception ex) { Log.Info("update check skipped: " + ex.Message); }   // offline is normal
+                });
 
             // limits, recap, day summary, year in review, level-ups and badges, milestones: one at a time (CoreNotices.cs)
             Notice n = _svc.NextNotice(now);

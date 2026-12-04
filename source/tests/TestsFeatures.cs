@@ -759,6 +759,48 @@ static partial class T
         Check(DrainNotices(svc, now.AddMinutes(6)).Contains("milestone"), "after 5 minutes: the milestone");
     }
 
+    static void TestUpdates()
+    {
+        string sha = new string('a', 64);
+        UpdateInfo p = Updates.Parse(Updates.Manifest("2026.12.5", sha.ToUpperInvariant()));
+        Check(p != null && p.Version == "2026.12.5" && p.Sha256 == sha, "version.txt reads back");
+        Check(Updates.Parse("2026.12.5\r\n" + sha + "\r\n") != null, "Windows line endings are fine");
+        Check(Updates.Parse(null) == null && Updates.Parse("") == null && Updates.Parse("<html>Not Found</html>") == null, "an error page is not a release");
+        Check(Updates.Parse("2026.12.5\n" + sha.Substring(1)) == null && Updates.Parse("2026.12.5\n" + sha.Substring(1) + "z") == null, "a bad fingerprint is refused");
+        Check(Updates.Parse("v2026\n" + sha) == null && Updates.Parse("1.2.3.4.5\n" + sha) == null, "a bad version is refused");
+        Check(Updates.Compare("2026.12.4.10", "2026.12.4.9") > 0, "parts compare as numbers, not text");
+        Check(Updates.Compare("2026.12.5", "2026.12.4.9") > 0 && Updates.Compare("2026.12.4", "2026.12.4.2") < 0, "a missing part counts as 0");
+        Check(Updates.Compare("2026.12.4", "2026.12.4.0") == 0 && Updates.Compare("2027.1.1", "junk") > 0, "equal versions; junk is the oldest");
+
+        string dir = NewDir();
+        var st = new UsageStore(dir);
+        DateTime now = new DateTime(2026, 12, 4, 12, 0, 0);
+        Service svc = Svc(st, now.Date);
+        svc.CurrentVersion = "2026.12.4.6";
+        svc.NewGameEvents(); svc.NewMilestones();
+        Check(svc.UpdateCheck, "checking for updates is on by default");
+        Check(svc.UpdateCheckDue(now), "the first look is due at once");
+        Check(!svc.UpdateCheckDue(now.AddHours(23)), "not again within a day");
+        Check(svc.UpdateCheckDue(now.AddHours(24)), "again a day later");
+        Check(svc.TakeManifest(Updates.Manifest("2026.12.4.6", sha)) == null && svc.AvailableUpdate == null, "the same version is no update");
+        Check(svc.TakeManifest(Updates.Manifest("2026.12.3", sha)) == null, "an older version is no update");
+        Check(svc.TakeManifest("garbage") == null && svc.AvailableUpdate == null, "garbage is no update");
+        Check(!DrainNotices(svc, now).Contains("update"), "no notice without an update");
+        UpdateInfo u = svc.TakeManifest(Updates.Manifest("2026.12.5", sha));
+        Check(u != null && svc.AvailableUpdate != null && svc.AvailableUpdate.Version == "2026.12.5", "a newer version is an update");
+        Check(DrainNotices(svc, now).Contains("update"), "a new version is announced");
+        Check(!DrainNotices(svc, now.AddDays(1)).Contains("update"), "only once");
+        Eq("2026.12.5", new UsageStore(dir).GetSettings().UpdateNotified, "the announced version is remembered across restarts");
+        svc.TakeManifest(Updates.Manifest("2026.12.6", sha));
+        Check(DrainNotices(svc, now.AddDays(2)).Contains("update"), "the next version is announced again");
+
+        svc.SetUpdateCheck(false);
+        Check(!svc.UpdateCheckDue(now.AddDays(9)) && svc.AvailableUpdate == null, "off: no look and nothing offered");
+        Check(!new UsageStore(dir).GetSettings().UpdateCheck, "off survives a restart");
+        svc.SetUpdateCheck(true);
+        Check(svc.UpdateCheckDue(now.AddDays(9)), "turning it on looks straight away");
+    }
+
     static void TestBreakReminder()
     {
         // off by default; once on, one notice per stretch without a break, and again after a real break

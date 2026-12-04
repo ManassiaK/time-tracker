@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+
+namespace TimeTracker
+{
+    /// <summary>A newer release: its version and the SHA-256 its setup file must have.</summary>
+    public sealed class UpdateInfo
+    {
+        public string Version, Sha256;
+    }
+
+    /// <summary>Where updates come from and how a release describes itself. Each release on the public downloads page
+    /// carries TimeTrackerSetup.exe and version.txt (the version on line 1, the setup file's SHA-256 on line 2); both
+    /// are written by build.bat. The check reads version.txt only: nothing about the user or the PC is sent.</summary>
+    public static class Updates
+    {
+        public const string Latest = "https://github.com/ManassiaK/time-tracker/releases/latest/download/";
+        public const string ManifestUrl = Latest + "version.txt", SetupUrl = Latest + "TimeTrackerSetup.exe";
+
+        /// <summary>Reads version.txt; null when it isn't one (an error page, a cut-off download).</summary>
+        public static UpdateInfo Parse(string text)
+        {
+            if (text == null || text.Length > 400) return null;
+            string[] lines = text.Replace("\r", "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            if (lines.Length < 2) return null;
+            string v = lines[0].Trim(), h = lines[1].Trim().ToLowerInvariant();
+            if (Parts(v) == null || h.Length != 64) return null;
+            foreach (char c in h) if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return null;
+            return new UpdateInfo { Version = v, Sha256 = h };
+        }
+
+        public static string Manifest(string version, string sha256) { return version + "\n" + sha256.ToLowerInvariant() + "\n"; }
+
+        /// <summary>Above 0 when version a is newer than b ("2026.12.4.10" is newer than "2026.12.4.9"; a missing part is 0).
+        /// A version that isn't numbers and dots counts as the oldest.</summary>
+        public static int Compare(string a, string b)
+        {
+            int[] x = Parts(a) ?? new int[0], y = Parts(b) ?? new int[0];
+            for (int i = 0; i < Math.Max(x.Length, y.Length); i++)
+            {
+                int p = i < x.Length ? x[i] : 0, q = i < y.Length ? y[i] : 0;
+                if (p != q) return p.CompareTo(q);
+            }
+            return 0;
+        }
+
+        static int[] Parts(string v)
+        {
+            if (string.IsNullOrEmpty(v) || v.Length > 40) return null;
+            string[] s = v.Split('.');
+            if (s.Length < 2 || s.Length > 4) return null;
+            var r = new int[s.Length];
+            for (int i = 0; i < s.Length; i++)
+                if (s[i].Length == 0 || s[i].Length > 6 || !int.TryParse(s[i], System.Globalization.NumberStyles.None, Fmt.Inv, out r[i])) return null;
+            return r;
+        }
+    }
+
+    public sealed partial class Service
+    {
+        public const double UpdateCheckEvery = 24 * 3600;
+        /// <summary>This build's version; the tests set it.</summary>
+        public string CurrentVersion = Release.Version;
+        readonly object _updateGate = new object();
+        UpdateInfo _update;
+        DateTime _lastUpdateCheck = DateTime.MinValue;
+
+        public bool UpdateCheck { get { return _store.GetSettings().UpdateCheck; } }
+
+        public void SetUpdateCheck(bool on)
+        {
+            _store.EditSettings(s => s.UpdateCheck = on);
+            _store.Save();
+            lock (_updateGate) { _lastUpdateCheck = DateTime.MinValue; if (!on) _update = null; }
+        }
+
+        /// <summary>True when the caller should fetch version.txt now (on a worker thread) and hand it to
+        /// <see cref="TakeManifest"/>: the setting is on and the last look was a day ago or more.</summary>
+        public bool UpdateCheckDue(DateTime now)
+        {
+            if (!UpdateCheck) return false;
+            lock (_updateGate)
+            {
+                if (_lastUpdateCheck != DateTime.MinValue && Math.Abs((now - _lastUpdateCheck).TotalSeconds) < UpdateCheckEvery) return false;
+                _lastUpdateCheck = now;
+                return true;
+            }
+        }
+
+        /// <summary>Takes what the check downloaded. Returns the update when it is a newer version, else null.</summary>
+        public UpdateInfo TakeManifest(string text)
+        {
+            UpdateInfo u = Updates.Parse(text);
+            if (u != null && Updates.Compare(u.Version, CurrentVersion) <= 0) u = null;
+            lock (_updateGate) _update = u;
+            return u;
+        }
+
+        /// <summary>The newer version the last check found, or null.</summary>
+        public UpdateInfo AvailableUpdate { get { lock (_updateGate) return UpdateCheck ? _update : null; } }
+
+        /// <summary>One notification per new version; after that it waits in Settings.</summary>
+        Notice UpdateNotice(DateTime now)
+        {
+            UpdateInfo u = AvailableUpdate;
+            if (u == null || _store.GetSettings().UpdateNotified == u.Version) return null;
+            _store.EditSettings(s => s.UpdateNotified = u.Version);
+            _store.Save();
+            return new Notice
+            {
+                Kind = "update", Title = "Time Tracker " + u.Version + " is available",
+                Text = "Click to open Settings, where one click installs it. Your tracked time is kept."
+            };
+        }
+    }
+}

@@ -18,6 +18,10 @@ Run from `C:\Users\manas\OneDrive\Desktop\TimeTracker\source` in PowerShell (`Se
 4. **Test**: `.\test.bat`. It must end in `All tests passed.` Delete `build\` afterwards.
 5. **Build**: `.\build.bat` writes `source\dist\TimeTracker.exe` and the identical `TimeTrackerSetup.exe` (the setup file
    for friends). Copy `dist\TimeTrackerSetup.exe` over the top-level one yourself (it is never running); never run it.
+   **For friends to get it** (only when the user wants this release published): the user uploads
+   `source\dist\TimeTrackerSetup.exe` and `source\dist\version.txt` (both from the same build: version.txt holds that exe's
+   hash) to a new release tagged `v<v>` at https://github.com/ManassiaK/time-tracker/releases/new and publishes it as the
+   latest. Installed copies find it within a day. Publishing is public: never do it without the user's yes for that release.
 6. **Commit**: `git add -A` the version, changelog and docs, with the message `Release <v>` and a line on what's in it.
 7. **Tell the user** to quit Time Tracker from the tray icon (right-click > Quit), then run this, then start it again:
 
