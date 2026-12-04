@@ -88,7 +88,7 @@ namespace TimeTracker
             _root.SuspendLayout();
             _fold.Text = _chartFolded ? "▸  Show hourly chart" : "▾";
             _foldTip.SetToolTip(_fold, _chartFolded ? "Show the hourly chart" : "Hide the hourly chart to see more apps");
-            if (_info.Text.StartsWith("Hover over", StringComparison.Ordinal)) _info.Text = HoverHint;
+            if (_info.Text.StartsWith("Hover ", StringComparison.Ordinal)) _info.Text = HoverHint;
             _legend.Visible = !_chartFolded;   // inside its own panel with fixed cells, so hiding it is safe
             // Never hide _chart itself: a hidden control gives up its cell in _root and every row below shifts up one.
             _chart.Margin = new Padding(0, _chartFolded ? 0 : Theme.Px(4), 0, 0);
@@ -108,6 +108,8 @@ namespace TimeTracker
         AppList _list;
         public AppList ListControl { get { return _list; } }   // for tests
         public string StatusText { get { return _status.Text; } }   // for tests
+        public string ListHintText { get { return _listHint.Text; } }   // for tests
+        public TimelineControl TimelineStrip { get { return _timeline; } }   // for tests
 
         /// <summary>For tests: null when every row of _root holds its own visible control, else what's wrong. A hidden
         /// control gives up its cell in _root and every row below shifts up one (size its row to 0 instead).</summary>
@@ -370,6 +372,8 @@ namespace TimeTracker
             root.Controls.Add(_chart); row(SizeType.Absolute, Theme.Px(ChartMax));
             _timeline = new TimelineControl { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(2), 0, 0), ColorFor = SegmentColor };
             _timeline.HoverChanged += OnTimelineHover;
+            _timeline.Dragging += (a, b) => _info.Text = RangeText(a, b);
+            _timeline.RangeSelected += (a, b) => ShowRangeMenu(RangeMenu(a, b));
             _timelineRow = root.RowStyles.Count;
             root.Controls.Add(_timeline); row(SizeType.Absolute, Theme.Px(22));
             _info = new Label
@@ -390,7 +394,7 @@ namespace TimeTracker
             lh.Controls.Add(_group, 0, 0);
             _listHint = UI.MakeLabel(AppsHint, Theme.Small, Theme.Muted);
             _listHint.Anchor = AnchorStyles.Right;
-            _listHint.Click += delegate { if (Filtering) ClearFilters(); };
+            _listHint.Click += delegate { if (Filtering) ClearFilters(); else if (UndoShowing) Undo(); };
             lh.Controls.Add(_listHint, 1, 0);
             root.Controls.Add(lh); row(SizeType.AutoSize, 0);
 
@@ -482,11 +486,11 @@ namespace TimeTracker
         {
             get
             {
-                if (_chartFolded) return "Hover over the timeline for details";
+                if (_chartFolded) return "Hover over the timeline for details  ·  drag across it to remove time";
                 string kind = _view != null ? _view.Kind : "hour";
                 return kind == "day" ? "Hover over a bar for details  ·  click a day to open it"
                      : kind == "week" ? "Hover over a bar for details  ·  click a week to see just its apps"
-                     : "Hover over a bar or the timeline for details  ·  click an hour to see just its apps";
+                     : "Hover for details  ·  click an hour to see just its apps  ·  drag across the timeline to remove time";
             }
         }
 
@@ -538,6 +542,15 @@ namespace TimeTracker
         {
             if (!Filtering)
             {
+                if (_svc.UndoSerial != _undoSeen) { _undoSeen = _svc.UndoSerial; _undoUntil = DateTime.Now.AddSeconds(60); }
+                if (UndoShowing)
+                {
+                    _listHint.Text = _svc.UndoText + "     ↶ Undo";
+                    _listHint.ForeColor = Theme.Accent;
+                    _listHint.Cursor = Cursors.Hand;
+                    return;
+                }
+                _undoUntil = DateTime.MinValue;
                 _listHint.Text = _byCategory ? CategoriesHint : AppsHint;
                 _listHint.ForeColor = Theme.Muted;
                 _listHint.Cursor = Cursors.Default;
@@ -550,7 +563,50 @@ namespace TimeTracker
             _listHint.ForeColor = Theme.Accent;
             _listHint.Cursor = Cursors.Hand;
         }
-        const string AppsHint = "Click a browser to see its sites · double-click an app to edit it";
+        // ---- undo: the list hint offers it for a minute after an edit (here or in a dialog); Ctrl+Z works all session
+        int _undoSeen;
+        DateTime _undoUntil = DateTime.MinValue;
+        bool UndoShowing { get { return _svc.UndoText != null && DateTime.Now < _undoUntil; } }
+
+        /// <summary>Undo the last edit (Ctrl+Z, the list hint). False when there's nothing to undo.</summary>
+        public bool Undo()
+        {
+            if (_svc.UndoText == null) return false;
+            Guard(_svc.Undo);
+            RefreshAll(true, false);
+            return true;
+        }
+
+        string RangeText(double a, double b)
+        {
+            DateTime d = _day.Date;   // timeline seconds count from midnight
+            var cul = System.Globalization.CultureInfo.CurrentCulture;
+            return d.AddSeconds(a).ToString("h:mm tt", cul) + " – " + d.AddSeconds(b).ToString("h:mm tt", cul) + "  (" + Fmt.Dur(b - a) + ")";
+        }
+
+        /// <summary>What a stretch chosen on the timeline offers: removing it (with undo), or nothing.</summary>
+        public ContextMenuStrip RangeMenu(double a, double b)
+        {
+            string day = Fmt.Iso(_day);
+            var menu = new ContextMenuStrip { Font = Theme.Base };
+            menu.Items.Add("Remove " + RangeText(a, b), null, delegate
+            {
+                Guard(delegate { _svc.RemoveTime(day, a, b); });
+                _timeline.ClearSelection();
+                RefreshAll(true, false);
+            });
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Cancel", null, delegate { _timeline.ClearSelection(); });
+            menu.Closed += delegate
+            {
+                BeginInvoke((Action)delegate { _timeline.ClearSelection(); _info.Text = HoverHint; menu.Dispose(); });
+            };
+            return menu;
+        }
+
+        void ShowRangeMenu(ContextMenuStrip menu) { menu.Show(Cursor.Position); }
+
+        const string AppsHint ="Click a browser to see its sites · double-click an app to edit it";
         const string CategoriesHint = "Right-click a category to see its apps and move them";
 
         public void SetGrouping(bool byCategory)
@@ -579,6 +635,7 @@ namespace TimeTracker
 
         void OnTimelineHover(Segment seg)
         {
+            if (_timeline.IsDragging || _timeline.HasSelection) return;   // the info line shows the stretch being chosen
             if (seg == null) { _info.Text = HoverHint; return; }
             DateTime d = _day.Date;   // timeline seconds count from midnight
             string who = NameOf(seg.Exe);

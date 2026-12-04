@@ -105,6 +105,7 @@ static partial class T
         Run(TestOtherScreens);
         Run(TestCollectors);
         Run(TestCallsAndSound);
+        Run(TestRemoveTime);
         Run(TestPauseForAWhile);
         Run(TestGame);
         Run(TestBadges);

@@ -537,7 +537,7 @@ namespace TimeTracker
         }
 
         /// <summary>Make the app's total for the day exactly `seconds` (0 or less deletes it).</summary>
-        public void SetDayTotal(string exe, string day, double seconds)
+        public void SetDayTotal(string exe, string day, double seconds, UndoRecord rec = null)
         {
             lock (_lock)
             {
@@ -552,18 +552,19 @@ namespace TimeTracker
                 {
                     if (d != null)
                     {
-                        foreach (var k in KeysFor(d, exe)) d.Remove(k);
+                        foreach (var k in KeysFor(d, exe)) { if (rec != null) rec.Usage(day, k, d[k]); d.Remove(k); }
                         if (d.Count == 0) _days.Remove(day);
                     }
                 }
                 else if (seconds < cur)
                 {
                     double f = seconds / cur;
-                    foreach (var k in KeysFor(d, exe)) d[k] = d[k] * f;
+                    foreach (var k in KeysFor(d, exe)) { if (rec != null) rec.Usage(day, k, d[k] * (1 - f)); d[k] = d[k] * f; }
                 }
                 else if (seconds > cur)
                 {
                     AddLocked(day, 12, exe, "", "", seconds - cur, false);
+                    if (rec != null) rec.Usage(day, new RowKey(12, exe, "", ""), -(seconds - cur));
                 }
                 EnsureApp(exe);
                 _dirtyMonths.Add(day.Substring(0, 7));
@@ -572,7 +573,7 @@ namespace TimeTracker
         }
 
         /// <summary>Delete an app's usage for one day, or for all days when day is null.</summary>
-        public void DeleteUsage(string exe, string day)
+        public void DeleteUsage(string exe, string day, UndoRecord rec = null)
         {
             lock (_lock)
             {
@@ -583,7 +584,7 @@ namespace TimeTracker
                     if (day != null && kv.Key != day) continue;
                     var keys = KeysFor(kv.Value, exe);
                     if (keys.Count == 0) continue;
-                    foreach (var k in keys) kv.Value.Remove(k);
+                    foreach (var k in keys) { if (rec != null) rec.Usage(kv.Key, k, kv.Value[k]); kv.Value.Remove(k); }
                     _merged.Remove(kv.Key);
                     _dirtyMonths.Add(kv.Key.Substring(0, 7));
                     if (kv.Value.Count == 0) emptied.Add(kv.Key);
@@ -593,6 +594,7 @@ namespace TimeTracker
                 foreach (var kv in _segments)
                 {
                     if (day != null && kv.Key != day) continue;
+                    if (rec != null) foreach (Segment g in kv.Value) if (g.Exe == exe) rec.Piece(kv.Key, g);
                     if (kv.Value.RemoveAll(g => g.Exe == exe) > 0) _dirtySegMonths.Add(kv.Key.Substring(0, 7));
                 }
                 string mark = Sep + exe + Sep, tail = Sep + exe;
@@ -601,7 +603,7 @@ namespace TimeTracker
                     if (day != null && kv.Key != day) continue;
                     var gone = new List<string>();
                     foreach (string k in kv.Value.Keys) if (k.Contains(mark) || k.EndsWith(tail, StringComparison.Ordinal)) gone.Add(k);
-                    foreach (string k in gone) kv.Value.Remove(k);
+                    foreach (string k in gone) { if (rec != null) rec.StatAmount(kv.Key, k, kv.Value[k]); kv.Value.Remove(k); }
                     if (gone.Count > 0) _dirtyStatMonths.Add(kv.Key.Substring(0, 7));
                 }
             }

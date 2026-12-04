@@ -31,6 +31,54 @@ static partial class UiTests
         }
     }
 
+    static void Near(double want, double got, string what) { Check(Math.Abs(want - got) < 0.01, what + ": " + got + " (want " + want + ")"); }
+
+    static double Secs(UsageStore st, string a, string b)
+    {
+        double t = 0;
+        foreach (var r in st.Rows(a, b)) t += r.Seconds;
+        return t;
+    }
+
+    // a stretch chosen on Today's timeline: the menu removes it, the list hint offers Undo, Ctrl+Z undoes
+    static void TestRemoveTimeWindow()
+    {
+        var store = new UsageStore(NewDir());
+        DateTime today = DateTime.Today;
+        string d = Fmt.Iso(today);
+        store.AddUsage(d, 10, "code.exe", "", 3600);
+        store.AddSegment(d, "code.exe", 10 * 3600, 11 * 3600);
+        var tracker = new Tracker(store, () => new Sample("code.exe", null, "x", 0), null, 1.0);
+        var svc = new Service(store, tracker, () => today);
+        using (var form = new MainForm(svc, tracker))
+        {
+            form.ShowInTaskbar = false; form.Location = new Point(-30000, -30000); form.Show(); Application.DoEvents();
+            form.PickRange("today"); Application.DoEvents();
+            TimelineControl tl = form.TimelineStrip;
+            double origin = tl.Origin;
+            float x10 = 0;
+            for (int x = 0; x < tl.Width; x++) if (tl.SecondsAt(x) >= 10 * 3600) { x10 = x; break; }
+            Check(Math.Abs(tl.SecondsAt(x10) - 10 * 3600) <= 15 * 60, "the timeline turns x back into the time under it: " + tl.SecondsAt(x10));
+            Check(tl.SecondsAt(-100) == origin && tl.SecondsAt(tl.Width + 100) == origin + 86400, "outside the strip: its ends");
+            Check(Math.Abs(tl.SecondsAt(x10 + 1) % 60) < 1e-6, "rounded to the minute");
+
+            Check(!form.ListHintText.Contains("Undo"), "no undo offered before an edit");
+            using (ContextMenuStrip m = form.RangeMenu(10 * 3600, 10.5 * 3600))
+            {
+                Check(m.Items[0].Text.StartsWith("Remove ") && m.Items[0].Text.Contains("30m"), "the menu says what it removes: " + m.Items[0].Text);
+                m.Items[0].PerformClick();
+            }
+            Application.DoEvents();
+            Near(1800, Secs(store, d, d), "half an hour removed");
+            Check(!tl.HasSelection, "the shading goes once it's done");
+            Check(form.ListHintText.StartsWith("Removed ") && form.ListHintText.Contains("Undo"), "the list hint offers undo: " + form.ListHintText);
+            Check(form.Shortcut(Keys.Control | Keys.Z), "Ctrl+Z undoes");
+            Near(3600, Secs(store, d, d), "the time is back");
+            Check(!form.ListHintText.Contains("Undo"), "nothing left to undo: " + form.ListHintText);
+            Check(!form.Shortcut(Keys.Control | Keys.Z), "Ctrl+Z with nothing to undo does nothing");
+        }
+    }
+
     static void TestMainFormAndDialogs()
     {
         var store = new UsageStore(NewDir());

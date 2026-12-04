@@ -328,7 +328,9 @@ namespace TimeTracker
             double secs = ParseDuration(duration);
             if (secs > 24 * 3600) throw new UserException("A day only has 24 hours.");
             _tracker.Commit();
-            _store.SetDayTotal(exe, Fmt.Iso(d), secs);
+            var rec = new UndoRecord();
+            _store.SetDayTotal(exe, Fmt.Iso(d), secs, rec);
+            Keep(rec, "Changed " + NameOf(exe) + " on " + Fmt.ShortDay(d));
             _store.Save();
         }
 
@@ -337,8 +339,16 @@ namespace TimeTracker
             exe = CleanExe(exe);
             string d = string.IsNullOrEmpty(day) ? null : Fmt.Iso(Fmt.ParseDay(day));
             _tracker.Commit();
-            _store.DeleteUsage(exe, d);
+            var rec = new UndoRecord();
+            _store.DeleteUsage(exe, d, rec);
+            Keep(rec, "Deleted " + NameOf(exe) + (d == null ? "" : " on " + Fmt.ShortDay(Fmt.ParseDay(d))));
             _store.Save();
+        }
+
+        string NameOf(string exe)
+        {
+            AppInfo a;
+            return _store.GetApps().TryGetValue(exe, out a) ? a.DisplayName : exe;
         }
 
         public void Rename(string exe, string name)

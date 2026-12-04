@@ -24,7 +24,7 @@ namespace TimeTracker
                 if (cb != null) cb(st);
                 RenderStatus(st);
                 if (_pause.Checked != _tracker.Paused) _pause.SetSilently(_tracker.Paused);
-                if (light) return;
+                if (light) { if (_undoUntil != DateTime.MinValue && !Filtering && !UndoShowing) RenderFilterHint(); return; }
 
                 string start, end;
                 GetRange(out start, out end);
@@ -63,7 +63,7 @@ namespace TimeTracker
                 _chart.SetData(view, _slots);
                 _chart.Selected = sel;
                 RenderFilterHint();
-                if (_info.Text.StartsWith("Hover over", StringComparison.Ordinal)) _info.Text = HoverHint;
+                if (_info.Text.StartsWith("Hover ", StringComparison.Ordinal)) _info.Text = HoverHint;
                 RenderGame();   // before the list: its rows show each app's milestone from the game's all-time totals
                 RenderList();
                 RenderTimeline();
