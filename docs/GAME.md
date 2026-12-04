@@ -43,7 +43,7 @@ gives the steps for a new badge, and `release` for shipping a build.
 ## XP, quests, streaks
 - Numbers (all in `CoreGame.cs`): 1 XP/min (Work ×2); quests 50–75, +50 for all three; badge tiers 25/50/100/250/500/750/1000, special 50
   (`TierXp`, by `Family.TierOf`); focus 2 XP/min; streak 3/7/30/100 days = 50/150/750/2500. `XpForLevel(n) = 100(n-1) + 25(n-1)(n-2)`.
-- Streak: a day counts with 1+ quest; a freeze per 7 days (max `FreezeMaxFor(level)`: 2, more at 25/60) covers a missed day; today never breaks it.
+- Streak: a day counts with 1+ quest; a freeze per 7 days (max `FreezeMaxFor(level)`: 2, more at 25/60) covers a missed day; today never breaks it, and a day with under a minute tracked (`Game.StreakDaySeconds`: the PC was off) is skipped: no gain, no loss, no freeze used.
 - Quests are picked from the date (`Game.Hash`), never random, so a day's quests are stable and checkable later. The user wants
   games treated as neutral: the games quest rewards playing over an hour; don't add "play less" quests.
 - Adding a quest: a `QuestDef` in the right slot pool in `QuestsFor` (Work / play-variety / habit), plus any new `DayFacts`

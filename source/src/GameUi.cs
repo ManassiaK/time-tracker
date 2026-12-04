@@ -236,7 +236,7 @@ namespace TimeTracker
                 : s.TodayCounts ? Days(s.Streak) + " streak. Today counts!"
                 : Days(s.Streak) + " streak. Finish a quest today to keep it going.";
             return head + "\nBest: " + Days(s.BestStreak) + "\nFreezes: " + s.Freezes + " of " + s.FreezeMax
-                 + " (you earn one every " + Game.FreezeEvery + " days; it saves your streak on a missed day)";
+                 + " (you earn one every " + Game.FreezeEvery + " days; it saves your streak on a missed day)\nDays with the PC off don't count against it.";
         }
 
         public static string LevelTip(GameState s)

@@ -716,7 +716,8 @@ static partial class T
         DateTime today3 = new DateTime(2026, 11, 10);
         var svc3 = new Service(st3, MakeTracker(st3), () => today3);
         for (int i = 1; i <= 7; i++) WorkDay(st3, "2026-11-0" + i, 4);
-        WorkDay(st3, "2026-11-09", 4);   // Nov 8 missed
+        st3.AddUsage("2026-11-08", 12, "notepad.exe", "", 120);   // Nov 8: at the PC, no quest done
+        WorkDay(st3, "2026-11-09", 4);
         g = svc3.GetGame();
         Eq(8, g.Streak, "an 8-day streak through yesterday (a freeze covered Nov 8)");
         Check(!g.TodayCounts, "today doesn't count yet, and doesn't break the streak");
@@ -730,9 +731,13 @@ static partial class T
         WorkDay(st3, "2026-11-10", 4);
         g = svc3.GetGame();
         Check(g.TodayCounts && g.Streak == 9 && g.QuestsDoneToday >= 1, "today counts once a quest is done: 9 days");
-        today3 = new DateTime(2026, 11, 13);   // Nov 11 and 12 missed, no freeze left
+        today3 = new DateTime(2026, 11, 13);   // Nov 11 and 12 with the PC off
         g = svc3.GetGame();
-        Eq(0, g.Streak, "missed days with no freeze break the streak");
+        Eq(9, g.Streak, "days with the PC off pause the streak");
+        Eq(1, g.FreezesUsed, "and use no freeze");
+        st3.AddUsage("2026-11-12", 12, "notepad.exe", "", 120);   // at the PC with no quest done, no freeze left
+        g = svc3.GetGame();
+        Eq(0, g.Streak, "a day at the PC with no quest and no freeze breaks the streak");
         Eq(9, g.BestStreak, "the best streak stays");
 
         var st4 = new UsageStore(NewDir());

@@ -37,7 +37,8 @@ namespace TimeTracker
             return c;
         }
 
-        /// <summary>Add one day. Today (still going) never breaks the streak or uses a freeze.</summary>
+        /// <summary>Add one day. Today (still going) never breaks the streak or uses a freeze, and neither does a day
+        /// with the PC off.</summary>
         public void Apply(DayFacts f, bool today, bool sites, bool keys)
         {
             // the level at the start of the day decides the perks (CoreRewards.cs), so a day stays the same all day
@@ -70,7 +71,7 @@ namespace TimeTracker
                 int step = Array.IndexOf(Game.StreakSteps, Run);
                 if (step >= 0) StreakXp += Game.StreakBonus[step];
             }
-            else if (!today)
+            else if (!today && f.Total >= Game.StreakDaySeconds)   // a day off the PC pauses the streak: no gain, no loss
             {
                 if (Run > 0 && Freezes > 0) { Freezes--; FreezesUsed++; froze = true; }   // a freeze covers the missed day
                 else Run = 0;

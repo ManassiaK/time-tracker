@@ -177,6 +177,7 @@ namespace TimeTracker
         public static int TierWeight(int tier) { return tier == SpecialTier ? 3 : tier; }
         public const int AllQuestsBonus = 50;          // all three quests in a day
         public const int FocusXpPerMinute = 2;         // on top of the time itself, for finished focus sessions
+        public const double StreakDaySeconds = 60;     // under a minute tracked = a day off: the streak waits
         public const int FreezeEvery = 7;              // how many you can hold: FreezeMaxFor(level), CoreRewards.cs
         public static readonly int[] StreakSteps = { 3, 7, 30, 100 };
         public static readonly int[] StreakBonus = { 50, 150, 750, 2500 };
