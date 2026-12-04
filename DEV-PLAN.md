@@ -27,8 +27,8 @@ and what was decided, so nothing gets proposed twice.
 - **Try the setup once for real** (2026.12.4.5): the tests install into temp folders only. On a PC (a friend's, or yours)
   run `TimeTrackerSetup.exe`, check the desktop shortcut, the Apps-list entry and Uninstall. The exe is not code-signed, so
   SmartScreen warns on first run; a certificate costs money and was not bought.
-- **Publish releases** (from 2026.12.4.7): friends' copies update from github.com/ManassiaK/time-tracker. Each release you
-  want them to get: upload `source\dist\TimeTrackerSetup.exe` and `version.txt` there (the `release` skill has the steps).
+- **Publish releases** (from 2026.12.4.7): friends' copies update from github.com/ManassiaK/time-tracker. Claude can publish a release
+  there when you say so (the `release` skill has the steps); 2026.12.4.7 is the first one published.
   After a normal-screen `test.bat`, the Settings picture needs `look accept dlg-settings` (two new rows).
 - **Off-machine copy**: the repo lives in OneDrive, so it is synced. A private GitHub copy is optional (needs your sign-in).
 

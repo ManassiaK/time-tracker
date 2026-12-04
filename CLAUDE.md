@@ -35,7 +35,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   change is intended run `.\tools\tools.bat look accept` (or `look accept main,dlg-app`) before committing.
 - `.\build.bat` writes `source\dist\TimeTracker.exe` and an identical `TimeTrackerSetup.exe` (the file to send to friends)
   plus `dist\version.txt` (no tests). A release for friends = those two files uploaded to a new release on
-  github.com/ManassiaK/time-tracker (public, downloads only: the source is not there; the user uploads, or approves each upload). Then tell the user to quit the app from the tray and copy it
+  github.com/ManassiaK/time-tracker (public, downloads only: the source is not there; publish only with the user's yes for that release, steps in the `release` skill). Then tell the user to quit the app from the tray and copy it
   over the top-level exe. `build-roslyn.bat` is the backup build (the .NET SDK's compiler, still C# 5); `test.bat` checks it
   compiles whenever an SDK is installed. Call batch files by path (`%~dp0x.bat`): this machine sets `NoDefaultCurrentDirectoryInExePath`.
 - From a tool shell call them from **PowerShell** (`cmd //c` from Git Bash fails). In Git Bash csc's `/flags` become paths.
