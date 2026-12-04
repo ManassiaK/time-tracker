@@ -39,7 +39,7 @@ namespace TimeTracker
             AddSetting(g, ref row, "Start with Windows", "Launch quietly in the tray when you sign in.", _auto);
 
             Settings s2 = app.Svc.Store.GetSettings();
-            var size = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
+            var size = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
             int[] scales = Service.UiScales;
             int cur = Array.IndexOf(scales, s2.UiScale);
             foreach (int p in scales) size.Items.Add(p + "%");
@@ -51,14 +51,14 @@ namespace TimeTracker
             };
             AddSetting(g, ref row, "Window size", "Make text and controls bigger or smaller (on top of Windows' display scaling). The window redraws at the new size.", size);
 
-            var dayStart = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
+            var dayStart = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
             for (int h = 0; h <= 6; h++) dayStart.Items.Add(Fmt.HourLabel(h, false));
             dayStart.SelectedIndex = Math.Max(0, Math.Min(6, s2.DayStartHour));
             dayStart.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(dayStart.SelectedIndex, null, null, null, null, null); }); };
             AddSetting(g, ref row, "New day starts at", "Late nights count toward the day before, until this time. Applies from now on.", dayStart);
 
             // night hours: [Off | 12 AM..11 PM] to [12 AM..11 PM]
-            Func<ComboBox> hourCombo = () => new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(86), Margin = new Padding(0) };
+            Func<ComboBox> hourCombo = () => new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(86), Margin = new Padding(0) };
             ComboBox nFrom = hourCombo(), nTo = hourCombo();
             nFrom.Items.Add("Off");
             for (int h = 0; h < 24; h++) { nFrom.Items.Add(Fmt.HourLabel(h, false)); nTo.Items.Add(Fmt.HourLabel(h, false)); }
@@ -102,14 +102,14 @@ namespace TimeTracker
             input.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, null, null, input.Checked, null); }); };
             AddSetting(g, ref row, "Keyboard & mouse stats", "Count keys, clicks, scrolls and mouse distance (never what you type). Some antivirus tools flag this kind of counting.", input);
 
-            var summary = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
+            var summary = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
             int[] hours = { -1, 18, 19, 20, 21, 22, 23 };
             foreach (int h in hours) summary.Items.Add(h < 0 ? "Off" : Fmt.HourLabel(h, false));
             summary.SelectedIndex = Math.Max(0, Array.IndexOf(hours, s2.SummaryHour));
             summary.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, null, null, null, hours[summary.SelectedIndex]); }); };
             AddSetting(g, ref row, "End-of-day summary", "A notification with today's total, top apps and limits.", summary);
 
-            var brk = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
+            var brk = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
             int[] brkMins = Service.BreakReminderChoices;
             foreach (int m in brkMins) brk.Items.Add(m == 0 ? "Off" : Fmt.Dur(m * 60));
             brk.SelectedIndex = Math.Max(0, Array.IndexOf(brkMins, App.Svc.BreakReminder));

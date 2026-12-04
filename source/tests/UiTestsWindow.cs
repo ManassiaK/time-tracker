@@ -666,6 +666,14 @@ static partial class UiTests
                     {
                         made.Add(f.GetType());
                         f.Location = new Point(-30000, -30000); f.Show(form); Application.DoEvents();
+                        // a plain ComboBox draws a white border and button in dark mode: every one must be a ThemedCombo
+                        var stack = new Stack<Control>(); stack.Push(f);
+                        while (stack.Count > 0)
+                        {
+                            Control c = stack.Pop();
+                            if (c is ComboBox) Check(c is ThemedCombo, mk.Key + ": " + c.Name + " is a ThemedCombo");
+                            foreach (Control ch in c.Controls) stack.Push(ch);
+                        }
                         using (Bitmap b = new Bitmap(Math.Max(1, f.Width), Math.Max(1, f.Height)))
                             f.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
                         f.Close();

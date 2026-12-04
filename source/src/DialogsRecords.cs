@@ -35,7 +35,7 @@ namespace TimeTracker
             g.Controls.Add(_list, 0, 1);
 
             var add = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0) };
-            _target = new ComboBox
+            _target = new ThemedCombo
             {
                 DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg,
                 Font = Theme.Base, Width = Theme.Px(230), Margin = new Padding(0, Theme.Px(1), Theme.Px(8), 0), MaxDropDownItems = 16

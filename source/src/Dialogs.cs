@@ -146,7 +146,7 @@ namespace TimeTracker
             var cl = UI.MakeLabel("Category", Theme.Base, Theme.Fg);
             cl.Margin = new Padding(0, Theme.Px(12), 0, 0);
             g.Controls.Add(cl, 0, 2);
-            _cat = new ComboBox
+            _cat = new ThemedCombo
             {
                 DropDownStyle = ComboBoxStyle.DropDown, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg,
                 Font = Theme.Base, Dock = DockStyle.Fill, Margin = new Padding(Theme.Px(8), Theme.Px(10), Theme.Px(8), 0), MaxLength = 30
@@ -483,7 +483,7 @@ namespace TimeTracker
 
         public static ComboBox Combo(bool editable, int widthPx)
         {
-            return new ComboBox
+            return new ThemedCombo
             {
                 DropDownStyle = editable ? ComboBoxStyle.DropDown : ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
                 BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = widthPx, MaxDropDownItems = 16,

@@ -166,6 +166,76 @@ namespace TimeTracker
     }
 
     /// <summary>A ListView-based table for the dialogs (days and titles), themed to match.</summary>
+    /// <summary>
+    /// A ComboBox in Theme colours. WinForms' flat combo paints its border in SystemColors.Window and its button in
+    /// SystemColors.Control whatever the theme (white boxes in dark mode), so this draws the items, the border and the
+    /// arrow itself. Use it for every combo box (UI3.Combo makes one).
+    /// </summary>
+    public sealed class ThemedCombo : ComboBox
+    {
+        const int WM_PAINT = 0x000F, WM_PRINT = 0x0317, WM_PRINTCLIENT = 0x0318;
+
+        public ThemedCombo()
+        {
+            FlatStyle = FlatStyle.Flat;
+            DrawMode = DrawMode.OwnerDrawFixed;
+            BackColor = Theme.Input;
+            ForeColor = Theme.Fg;
+            Font = Theme.Base;
+        }
+
+        protected override void OnFontChanged(EventArgs e)
+        {
+            base.OnFontChanged(e);
+            ItemHeight = Font.Height + 1;   // owner-drawn items don't follow the font by themselves
+        }
+
+        protected override void OnDrawItem(DrawItemEventArgs e)
+        {
+            bool box = (e.State & DrawItemState.ComboBoxEdit) != 0;   // the closed box, not a row of the open list
+            bool sel = !box && (e.State & DrawItemState.Selected) != 0;
+            using (var br = new SolidBrush(sel ? Theme.Blend(Theme.Accent, Theme.Input, 0.30) : Theme.Input)) e.Graphics.FillRectangle(br, e.Bounds);
+            if (e.Index < 0 || e.Index >= Items.Count) return;
+            var r = new Rectangle(e.Bounds.Left + Theme.Px(3), e.Bounds.Top, e.Bounds.Width - Theme.Px(3), e.Bounds.Height);
+            TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, r, Enabled ? Theme.Fg : Theme.Muted,
+                                  TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+                                  TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            try
+            {
+                if (m.Msg == WM_PAINT && IsHandleCreated)
+                    using (Graphics g = Graphics.FromHwnd(Handle)) PaintChrome(g);
+                else if ((m.Msg == WM_PRINT || m.Msg == WM_PRINTCLIENT) && m.WParam != IntPtr.Zero)   // DrawToBitmap: the pictures
+                    using (Graphics g = Graphics.FromHdc(m.WParam)) PaintChrome(g);
+            }
+            catch (Exception) { }   // painting must never take the window down
+        }
+
+        /// <summary>The border and the drop-down button over what the flat style drew.</summary>
+        void PaintChrome(Graphics g)
+        {
+            Rectangle r = ClientRectangle;
+            if (r.Width < 4 || r.Height < 4) return;
+            if (DropDownStyle != ComboBoxStyle.Simple)
+            {
+                int bw = SystemInformation.HorizontalScrollBarArrowWidth + 2;
+                var btn = new Rectangle(r.Right - bw - 1, r.Top + 1, bw, r.Height - 2);
+                using (var br = new SolidBrush(Theme.Input)) g.FillRectangle(br, btn);
+                float s = 3.5f * Theme.S, cx = btn.Left + btn.Width / 2f, cy = btn.Top + btn.Height / 2f;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var pen = new Pen(Enabled ? Theme.Muted : Theme.Border, Math.Max(1f, 1.4f * Theme.S)))
+                    g.DrawLines(pen, new[] { new PointF(cx - s, cy - s / 2), new PointF(cx, cy + s / 2), new PointF(cx + s, cy - s / 2) });
+                g.SmoothingMode = SmoothingMode.Default;
+            }
+            using (var pen = new Pen(Theme.Input)) g.DrawRectangle(pen, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3);   // the flat style's inner ring
+            using (var pen = new Pen(Focused || DroppedDown ? Theme.Accent : Theme.Border)) g.DrawRectangle(pen, r.X, r.Y, r.Width - 1, r.Height - 1);
+        }
+    }
+
     public sealed class SimpleList : ListView
     {
         /// <summary>An icon before the first column: (row key, text) -> picture, or null for none (the space is kept, so names line

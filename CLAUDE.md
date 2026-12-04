@@ -79,7 +79,8 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
   always go through `Program._form`, never keep a reference to the old form.
 - Check every UI change in light and dark at 90% and 200% (the `screenshots` skill). The user has a 4K monitor at ~160% and
   a 1440×2560 portrait monitor.
-- `ContextMenuStrip`s and submenu `DropDown`s need `Font = Theme.Base`. Windows hides `ShortcutKeyDisplayString` on items
+- `ContextMenuStrip`s and submenu `DropDown`s need `Font = Theme.Base`. Combo boxes are `ThemedCombo` (or `Ui3.Combo`): a plain
+  `ComboBox` draws a white border and button in dark mode, and a UI test fails for one. Windows hides `ShortcutKeyDisplayString` on items
   with submenus: put that text in `Text`. In button or menu text, `&&` shows `&`.
 - **`ChartControl.Axis` and `TimelineControl.Axis` must be the same `HourAxis`** (set in `RefreshAll`). Night hours (default
   0–8) are narrower: never place hours with `i/24` math, use `Left`/`Width`/`At`/`SlotAt`.
