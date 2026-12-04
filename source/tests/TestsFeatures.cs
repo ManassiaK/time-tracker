@@ -661,6 +661,17 @@ static partial class T
         Near(14 * 3600, bd.Last, "last activity");
         Eq(0, Service.BreaksOf("x", new List<Segment>()).Breaks.Count, "no segments, no breaks");
 
+        // a gap of 2 hours or more (out, asleep) is time away: it ends the stretch but is no break
+        segs.Add(new Segment { Exe = "a.exe", Start = 19 * 3600, End = 20 * 3600 });
+        bd = Service.BreaksOf("2026-12-02", segs);
+        Eq(3, bd.Breaks.Count, "the 5-hour gap is listed");
+        Check(bd.Breaks[2].Long && !bd.Breaks[1].Long, "and marked long; an hour is not");
+        Eq(2, bd.Count, "but not counted as a break");
+        Near(80 * 60, bd.Away, "nor as time away");
+        Near(3600, bd.Longest, "nor as the longest break");
+        Near(2 * 3600, bd.LongestStretch, "it still ends a stretch");
+        segs.RemoveAt(segs.Count - 1);
+
         // through the service: today and yesterday, newest first; "without a break" right after use, not when away
         var st = new UsageStore(NewDir());
         DateTime today = new DateTime(2026, 12, 2);
@@ -670,7 +681,7 @@ static partial class T
         BreakInfo info = svc.GetBreaks(30, today.AddHours(14).AddMinutes(1));
         Eq(2, info.Days.Count, "two days with use");
         Eq("2026-12-02", info.Days[0].Day, "today first");
-        Check(info.Today != null && info.Today.Breaks.Count == 2, "today's breaks");
+        Check(info.Today != null && info.Today.Count == 2, "today's breaks");
         Near(61 * 60, info.SinceBreak, "without a break since 13:00");
         Eq("2 breaks today, " + Fmt.Dur(info.Today.Away) + " away. Longest stretch " + Fmt.Dur(info.Today.LongestStretch) + "; without a break now for 1h 01m.", info.Facts(), "the facts line");
         Eq("Nothing tracked yet today.", new BreakInfo().Facts(), "facts with nothing today");

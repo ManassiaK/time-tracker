@@ -9,18 +9,23 @@ namespace TimeTracker
     {
         public double Start, End;
         public double Length { get { return End - Start; } }
+        /// <summary>Two hours or more: time away (out, asleep, PC off), not a break. It ends a stretch, and is listed,
+        /// but stays out of the break count and the time away.</summary>
+        public bool Long { get { return Length >= Service.LongBreak; } }
     }
 
     /// <summary>One day's breaks, read from its timeline (no data of its own: works on every day with a timeline).</summary>
     public sealed class BreakDay
     {
         public string Day;
-        public readonly List<Break> Breaks = new List<Break>();
         public double First, Last;       // first and last activity
         public double LongestStretch;    // the longest time between two breaks (short gaps inside count as use)
 
-        public double Away { get { double s = 0; foreach (Break b in Breaks) s += b.Length; return s; } }
-        public double Longest { get { double m = 0; foreach (Break b in Breaks) m = Math.Max(m, b.Length); return m; } }
+        public readonly List<Break> Breaks = new List<Break>();   // every gap, long ones too
+        /// <summary>The breaks that count: not the long gaps.</summary>
+        public int Count { get { int n = 0; foreach (Break b in Breaks) if (!b.Long) n++; return n; } }
+        public double Away { get { double s = 0; foreach (Break b in Breaks) if (!b.Long) s += b.Length; return s; } }
+        public double Longest { get { double m = 0; foreach (Break b in Breaks) if (!b.Long) m = Math.Max(m, b.Length); return m; } }
     }
 
     /// <summary>Insights > Breaks: today in detail and the days before it.</summary>
@@ -34,7 +39,7 @@ namespace TimeTracker
         public string Facts()
         {
             if (Today == null) return "Nothing tracked yet today.";
-            int n = Today.Breaks.Count;
+            int n = Today.Count;
             string s = n == 0 ? "No breaks yet today" : (n == 1 ? "1 break" : n + " breaks") + " today, " + Fmt.Dur(Today.Away) + " away";
             s += ". Longest stretch " + Fmt.Dur(Today.LongestStretch);
             if (SinceBreak >= 60) s += "; without a break now for " + Fmt.Dur(SinceBreak);
@@ -47,6 +52,8 @@ namespace TimeTracker
         /// <summary>The shortest gap that counts as a break. The pause-when-away time comes on top of a gap, since
         /// tracking stops only after it: with the default 5 minutes, a gap of 3 means about 8 minutes away.</summary>
         public const double BreakGap = 3 * 60;
+        /// <summary>A gap this long or longer is time away, not a break (<see cref="Break.Long"/>).</summary>
+        public const double LongBreak = 2 * 3600;
 
         /// <summary>The breaks of one day from its segments (in any order).</summary>
         public static BreakDay BreaksOf(string day, List<Segment> segments)

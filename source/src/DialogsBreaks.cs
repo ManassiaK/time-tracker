@@ -24,13 +24,13 @@ namespace TimeTracker
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             var note = DialogUi.Note("A break is 3 minutes or more with nothing tracked: away (after the pause-when-away time), " +
-                                     "locked, asleep or paused. A stretch is the time between two breaks. Read from the timeline.", Theme.Px(560));
+                                     "locked, asleep or paused. A gap of 2 hours or more is time away, not a break: it ends a stretch but isn't counted. Read from the timeline.", Theme.Px(560));
             g.Controls.Add(note, 0, 0);
             _facts = UI.MakeLabel("", Theme.BaseBold, Theme.Fg);
             _facts.MaximumSize = new Size(Theme.Px(560), 0);
             _facts.Margin = new Padding(0, Theme.Px(10), 0, 0);
             g.Controls.Add(_facts, 0, 1);
-            _today = new SimpleList(new[] { "Today's breaks", "Length" }, new[] { 90 }) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            _today = new SimpleList(new[] { "Today's breaks", "Length" }, new[] { 130 }) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _days = new SimpleList(new[] { "Day", "Breaks", "Longest stretch", "Away" }, new[] { 60, 110, 80 }) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(14), 0, 0) };
             g.Controls.Add(_today, 0, 2); g.Controls.Add(_days, 0, 3);
             var bt = DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false));
@@ -57,12 +57,12 @@ namespace TimeTracker
             _facts.Text = b.Facts();
             var rows = new List<string[]>();
             if (t != null) for (int i = t.Breaks.Count - 1; i >= 0; i--)
-                rows.Add(new[] { At(t.Breaks[i].Start) + " \u2013 " + At(t.Breaks[i].End), Fmt.Dur(t.Breaks[i].Length) });
+                rows.Add(new[] { At(t.Breaks[i].Start) + " \u2013 " + At(t.Breaks[i].End), Fmt.Dur(t.Breaks[i].Length) + (t.Breaks[i].Long ? " (away)" : "") });
             _today.SetRows(rows, null);
             rows = new List<string[]>();
             foreach (BreakDay d in b.Days)
-                rows.Add(new[] { Fmt.DayLabel(Fmt.ParseDay(d.Day), false), d.Breaks.Count.ToString(CultureInfo.CurrentCulture),
-                                 Fmt.Dur(d.LongestStretch), d.Breaks.Count > 0 ? Fmt.Dur(d.Away) : "" });
+                rows.Add(new[] { Fmt.DayLabel(Fmt.ParseDay(d.Day), false), d.Count.ToString(CultureInfo.CurrentCulture),
+                                 Fmt.Dur(d.LongestStretch), d.Count > 0 ? Fmt.Dur(d.Away) : "" });
             _days.SetRows(rows, null);
         }
     }

@@ -3,6 +3,14 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.4.2
+
+- Breaks: a gap of 2 hours or more (out, asleep, PC off) is now time away, not a break. It still ends a stretch
+  and is listed with "(away)", but no longer adds to the number of breaks or the time away.
+- Settings: grouped under four headings: Tracking, Display, Notifications, General.
+- App details: one Save button for the name, category and daily limit, instead of one each. Enter in any of the
+  three fields saves too.
+
 ## 2026.12.4
 
 - Colours: in the Apps view every app now has its category's colour (Work blue, Games orange...) in the chart,

@@ -12,6 +12,8 @@ namespace TimeTracker
         /// <summary>"Time Tracker 2026.12.3" at the bottom.</summary>
         public Label VersionLabel { get; private set; }
         int _idleSaved;
+        /// <summary>The headings, in order.</summary>
+        public static readonly string[] Groups = { "Tracking", "Display", "Notifications", "General" };
 
         public SettingsDialog(MainForm app) : base(app, "Settings")
         {
@@ -21,22 +23,25 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             int row = 0;
+            // built in any order below, shown under a heading per group
+            var items = new List<Tuple<string, string, string, Control>>();
+            Action<string, string, string, Control> add = (grp, title, desc, w) => items.Add(Tuple.Create(grp, title, desc, w));
 
             _idle = UI.MakeTextBox(Theme.Px(56));
             _idle.Text = s.IdleMinutes.ToString(Fmt.Inv);
             _idle.TextAlign = HorizontalAlignment.Right;
             _idle.KeyDown += delegate(object o, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveIdle(); } };
             _idle.Leave += delegate { SaveIdle(); };
-            AddSetting(g, ref row, "Pause when away (minutes)",
+            add("Tracking", "Pause when away (minutes)",
                 "Stop counting after this many minutes without keyboard, mouse or controller input. 0 = never.", _idle);
 
             _titles = new Toggle { Checked = s.TrackTitles, BackColor = Theme.Bg };
             _titles.CheckedChanged += delegate { Save(null, _titles.Checked, null); };
-            AddSetting(g, ref row, "Track window titles", "Also record tab / document titles. Applies from now on.", _titles);
+            add("Tracking", "Track window titles", "Also record tab / document titles. Applies from now on.", _titles);
 
             _auto = new Toggle { Checked = s.Autostart, BackColor = Theme.Bg };
             _auto.CheckedChanged += delegate { Save(null, null, _auto.Checked); };
-            AddSetting(g, ref row, "Start with Windows", "Launch quietly in the tray when you sign in.", _auto);
+            add("General", "Start with Windows", "Launch quietly in the tray when you sign in.", _auto);
 
             Settings s2 = app.Svc.Store.GetSettings();
             var size = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
@@ -49,13 +54,13 @@ namespace TimeTracker
             {
                 if (size.SelectedIndex < scales.Length) Save2(delegate { App.Svc.SetUiScale(scales[size.SelectedIndex]); });
             };
-            AddSetting(g, ref row, "Window size", "Make text and controls bigger or smaller (on top of Windows' display scaling). The window redraws at the new size.", size);
+            add("Display", "Window size", "Make text and controls bigger or smaller (on top of Windows' display scaling). The window redraws at the new size.", size);
 
             var dayStart = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
             for (int h = 0; h <= 6; h++) dayStart.Items.Add(Fmt.HourLabel(h, false));
             dayStart.SelectedIndex = Math.Max(0, Math.Min(6, s2.DayStartHour));
             dayStart.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(dayStart.SelectedIndex, null, null, null, null, null); }); };
-            AddSetting(g, ref row, "New day starts at", "Late nights count toward the day before, until this time. Applies from now on.", dayStart);
+            add("Tracking", "New day starts at", "Late nights count toward the day before, until this time. Applies from now on.", dayStart);
 
             // night hours: [Off | 12 AM..11 PM] to [12 AM..11 PM]
             Func<ComboBox> hourCombo = () => new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(86), Margin = new Padding(0) };
@@ -84,47 +89,56 @@ namespace TimeTracker
             };
             nFrom.SelectedIndexChanged += nightChanged;
             nTo.SelectedIndexChanged += nightChanged;
-            AddSetting(g, ref row, "Night hours on the chart", "Shown narrower on today's chart and timeline, so the rest of the day gets more room. Time you use in them still shows.", night);
+            add("Display", "Night hours on the chart", "Shown narrower on today's chart and timeline, so the rest of the day gets more room. Time you use in them still shows.", night);
 
             var media = new Toggle { Checked = s2.MediaActive, BackColor = Theme.Bg };
             media.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, media.Checked, null, null, null, null); }); };
-            AddSetting(g, ref row, "Media keeps me active", "Don't pause while the app in front is playing sound or is full-screen (videos, games).", media);
+            items.Insert(1, Tuple.Create<string, string, string, Control>("Tracking", "Media keeps me active", "Don't pause while the app in front is playing sound or is full-screen (videos, games).", media));   // right under "Pause when away"
 
             var sites = new Toggle { Checked = s2.TrackSites, BackColor = Theme.Bg };
             sites.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, sites.Checked, null, null, null); }); };
-            AddSetting(g, ref row, "Track websites", "Time per site (YouTube, Reddit…), read from browser tab titles.", sites);
+            add("Tracking", "Track websites", "Time per site (YouTube, Reddit…), read from browser tab titles.", sites);
 
             var docs = new Toggle { Checked = s2.TrackDocs, BackColor = Theme.Bg };
             docs.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, null, docs.Checked, null, null); }); };
-            AddSetting(g, ref row, "Track documents", "Which files you work on in Word, Excel, VS Code and similar.", docs);
+            add("Tracking", "Track documents", "Which files you work on in Word, Excel, VS Code and similar.", docs);
 
             var input = new Toggle { Checked = s2.InputStats, BackColor = Theme.Bg };
             input.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, null, null, input.Checked, null); }); };
-            AddSetting(g, ref row, "Keyboard & mouse stats", "Count keys, clicks, scrolls and mouse distance (never what you type). Some antivirus tools flag this kind of counting.", input);
+            add("Tracking", "Keyboard & mouse stats", "Count keys, clicks, scrolls and mouse distance (never what you type). Some antivirus tools flag this kind of counting.", input);
 
             var summary = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
             int[] hours = { -1, 18, 19, 20, 21, 22, 23 };
             foreach (int h in hours) summary.Items.Add(h < 0 ? "Off" : Fmt.HourLabel(h, false));
             summary.SelectedIndex = Math.Max(0, Array.IndexOf(hours, s2.SummaryHour));
             summary.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, null, null, null, hours[summary.SelectedIndex]); }); };
-            AddSetting(g, ref row, "End-of-day summary", "A notification with today's total, top apps and limits.", summary);
+            add("Notifications", "End-of-day summary", "A notification with today's total, top apps and limits.", summary);
 
             var brk = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(96) };
             int[] brkMins = Service.BreakReminderChoices;
             foreach (int m in brkMins) brk.Items.Add(m == 0 ? "Off" : Fmt.Dur(m * 60));
             brk.SelectedIndex = Math.Max(0, Array.IndexOf(brkMins, App.Svc.BreakReminder));
             brk.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.SetBreakReminder(brkMins[brk.SelectedIndex]); }); };
-            AddSetting(g, ref row, "Break reminder", "One quiet notification after this long at the PC without a break (3 minutes away counts as one).", brk);
+            add("Notifications", "Break reminder", "One quiet notification after this long at the PC without a break (3 minutes away counts as one).", brk);
 
             var party = new Toggle { Checked = App.Svc.Celebrate, BackColor = Theme.Bg };
             party.CheckedChanged += delegate { Save2(delegate { App.Svc.SetCelebrate(party.Checked); }); };
-            AddSetting(g, ref row, "Celebrations", "A burst of confetti in the window when you level up or earn a badge.", party);
+            add("Display", "Celebrations", "A burst of confetti in the window when you level up or earn a badge.", party);
 
             var rules = UI.MakeButton("Title rules…", delegate { App.OpenRules(); }, false);
-            AddSetting(g, ref row, "Title rules", "Count time by window title, e.g. YouTube in Chrome as Entertainment.", rules);
+            add("Tracking", "Title rules", "Count time by window title, e.g. YouTube in Chrome as Entertainment.", rules);
 
             var backups = UI.MakeButton("Backups…", delegate { App.OpenBackups(); }, false);
-            AddSetting(g, ref row, "Backups", "Your data is copied automatically once a day; the last " + UsageStore.KeepBackups + " days are kept.", backups);
+            add("General", "Backups", "Your data is copied automatically once a day; the last " + UsageStore.KeepBackups + " days are kept.", backups);
+
+            foreach (string grp in Groups)
+            {
+                var h = UI.MakeLabel(grp, Theme.Head, Theme.Fg);
+                h.Margin = new Padding(0, row == 0 ? 0 : Theme.Px(14), 0, Theme.Px(2));
+                g.Controls.Add(h, 0, row); g.SetColumnSpan(h, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+                foreach (Tuple<string, string, string, Control> it in items)
+                    if (it.Item1 == grp) AddSetting(g, ref row, it.Item2, it.Item3, it.Item4);
+            }
 
             var ignored = new List<AppTotal>();
             foreach (AppTotal a in s.IgnoredApps)
@@ -169,7 +183,7 @@ namespace TimeTracker
             Controls.Add(g);
             g.AutoScroll = true;
             Rectangle wa = Screen.FromControl(app).WorkingArea;
-            Place(620, Math.Min((int)(wa.Height / Theme.S) - 40, 950 + 34 * ignored.Count + (ignored.Count > 0 ? 50 : 0)));
+            Place(620, Math.Min((int)(wa.Height / Theme.S) - 40, 1110 + 34 * ignored.Count + (ignored.Count > 0 ? 50 : 0)));
         }
 
         static void AddSetting(TableLayoutPanel g, ref int row, string title, string desc, Control widget)

@@ -95,6 +95,7 @@ MORE FEATURES  - at the bottom of the window: Insights ▾ and Tools ▾ menus, 
   Insights > Breaks     Today's breaks (3 minutes or more with nothing tracked: away, locked, asleep or
                     paused), time away, the longest stretch without a break and how long since your
                     last one; then the last 30 days. Read from the timeline, so past days show too.
+                    A gap of 2 hours or more is time away, not a break: listed, but not counted.
   Insights > Other screens
                     With more than one screen: the apps that showed on the screens you weren't working
                     on, while you used the PC (Today, 7 days, 30 days, All time). Only app names are

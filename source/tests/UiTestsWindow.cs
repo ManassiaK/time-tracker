@@ -474,6 +474,14 @@ static partial class UiTests
                     AppRow codeRow = null;
                     foreach (ListViewItem it in form.ListControl.Items) if (((AppRow)it.Tag).Exe == "code.exe") codeRow = (AppRow)it.Tag;
                     Check(codeRow != null && Math.Abs(codeRow.Lifetime - 3600) < 1 && codeRow.MsNext == 10, "the main list knows each app's all-time total");
+                    // one Save for the name, category and limit
+                    string oldName = ad.NameBox.Text;
+                    ad.NameBox.Text = "Code X"; ad.LimitBox.Text = "2h"; ad.SaveAll();
+                    AppDetail saved1 = form.Svc.GetAppDetail("code.exe", null, null);
+                    Check(saved1.Name == "Code X" && saved1.LimitSeconds.HasValue && Math.Abs(saved1.LimitSeconds.Value - 7200) < 1, "Save stores the name and the limit together");
+                    ad.NameBox.Text = oldName; ad.LimitBox.Text = ""; ad.SaveAll();
+                    saved1 = form.Svc.GetAppDetail("code.exe", null, null);
+                    Check(saved1.Name == oldName && !saved1.LimitSeconds.HasValue && saved1.CategoryIsAuto == ad.CategoryWasAuto, "and puts them back; the untouched category stays");
                     ad.Close();
                 }
 

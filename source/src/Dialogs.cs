@@ -112,6 +112,9 @@ namespace TimeTracker
         Button _ignore;
         MilestoneBar _milestone;
         public MilestoneBar Milestone { get { return _milestone; } }   // for tests
+        public TextBox NameBox { get { return _name; } }
+        public TextBox LimitBox { get { return _limit; } }
+        public bool CategoryWasAuto { get { return _detail.CategoryIsAuto; } }
 
         public AppDialog(MainForm app, string exe) : base(app, "App details")
         {
@@ -125,12 +128,10 @@ namespace TimeTracker
             g.Controls.Add(UI.MakeLabel("Name", Theme.Base, Theme.Fg), 0, 0);
             _name = UI.MakeTextBox(100);
             _name.Dock = DockStyle.Fill;
-            _name.Margin = new Padding(Theme.Px(8), 0, Theme.Px(8), 0);
-            _name.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveName(); } };
+            _name.Margin = new Padding(Theme.Px(8), 0, 0, 0);
+            _name.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveAll(); } };
             g.Controls.Add(_name, 1, 0);
-            var save = UI.MakeButton("Save", delegate { SaveName(); }, false);
-            save.Margin = new Padding(0);
-            g.Controls.Add(save, 2, 0);
+            g.SetColumnSpan(_name, 2);
 
             _sub = UI.MakeLabel(exe, Theme.Small, Theme.Muted);
             _sub.Margin = new Padding(Theme.Px(8), Theme.Px(2), 0, 0);
@@ -149,13 +150,11 @@ namespace TimeTracker
             _cat = new ThemedCombo
             {
                 DropDownStyle = ComboBoxStyle.DropDown, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg,
-                Font = Theme.Base, Dock = DockStyle.Fill, Margin = new Padding(Theme.Px(8), Theme.Px(10), Theme.Px(8), 0), MaxLength = 30
+                Font = Theme.Base, Dock = DockStyle.Fill, Margin = new Padding(Theme.Px(8), Theme.Px(10), 0, 0), MaxLength = 30
             };
-            _cat.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveCategory(); } };
+            _cat.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveAll(); } };
             g.Controls.Add(_cat, 1, 2);
-            var saveCat = UI.MakeButton("Save", delegate { SaveCategory(); }, false);
-            saveCat.Margin = new Padding(0, Theme.Px(10), 0, 0);
-            g.Controls.Add(saveCat, 2, 2);
+            g.SetColumnSpan(_cat, 2);
 
             // daily limit row
             var ll = UI.MakeLabel("Daily limit", Theme.Base, Theme.Fg);
@@ -164,12 +163,13 @@ namespace TimeTracker
             var limBox = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(Theme.Px(8), Theme.Px(8), 0, 0) };
             _limit = UI.MakeTextBox(Theme.Px(84));
             _limit.Margin = new Padding(0, 0, Theme.Px(8), 0);
-            _limit.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveLimit(); } };
+            _limit.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveAll(); } };
             var limHint = UI.MakeLabel("e.g. 2h. Leave empty for no limit.", Theme.Small, Theme.Muted);
             limHint.Margin = new Padding(0, Theme.Px(4), 0, 0);
             limBox.Controls.Add(_limit); limBox.Controls.Add(limHint);
             g.Controls.Add(limBox, 1, 3);
-            var saveLim = UI.MakeButton("Set", delegate { SaveLimit(); }, false);
+            // one Save for the name, category and limit (Enter in any of them does the same)
+            var saveLim = UI.MakeButton("Save", delegate { SaveAll(); }, false);
             saveLim.Margin = new Padding(0, Theme.Px(8), 0, 0);
             g.Controls.Add(saveLim, 2, 3);
 
@@ -275,17 +275,24 @@ namespace TimeTracker
 
         const string AutoCat = "Automatic";
 
-        void SaveCategory()
+        /// <summary>Saves whichever of the name, category and limit differ from what is stored.</summary>
+        public void SaveAll()
         {
-            string c = _cat.Text.Trim();
-            try { App.Svc.SetCategory(_exe, c.StartsWith(AutoCat, StringComparison.OrdinalIgnoreCase) ? "" : c); Changed(); }
-            catch (Exception ex) { Fail(ex); }
-        }
-
-        void SaveLimit()
-        {
-            try { App.Svc.SetLimit(_exe, _limit.Text.Trim()); Changed(); }
-            catch (Exception ex) { Fail(ex); }
+            try
+            {
+                if (_name.Text.Trim() != _detail.Name) App.Svc.Rename(_exe, _name.Text);
+                string c = _cat.Text.Trim();
+                bool auto = c.Length == 0 || c.StartsWith(AutoCat, StringComparison.OrdinalIgnoreCase);
+                if (auto != _detail.CategoryIsAuto || (!auto && c != _detail.Category)) App.Svc.SetCategory(_exe, auto ? "" : c);
+                string lim = _limit.Text.Trim();
+                if (lim != (_detail.LimitSeconds.HasValue ? Fmt.Dur(_detail.LimitSeconds.Value) : "")) App.Svc.SetLimit(_exe, lim);
+                Changed();
+            }
+            catch (Exception ex)
+            {
+                Fail(ex);
+                App.RefreshAll(true, false);   // an earlier field may have been saved; what was typed stays for a retry
+            }
         }
 
         void PickDay()
@@ -300,12 +307,6 @@ namespace TimeTracker
         {
             LoadDetail();
             App.RefreshAll(true, false);
-        }
-
-        void SaveName()
-        {
-            try { App.Svc.Rename(_exe, _name.Text); Changed(); }
-            catch (Exception ex) { Fail(ex); }
         }
 
         void SetTime()
