@@ -58,6 +58,26 @@ namespace TimeTracker
 
     public sealed partial class Service
     {
+        /// <summary>Whether the first-run welcome is still owed. Call once at start-up, before the tracker records
+        /// anything: data that is already there means someone who used the app before the welcome existed.</summary>
+        public bool WelcomeDueAtStart()
+        {
+            int w = _store.GetSettings().Welcome;
+            if (w == 0)
+            {
+                w = _store.FirstDay() != null ? 2 : 1;
+                _store.EditSettings(s => s.Welcome = w);
+                _store.Save();
+            }
+            return w == 1;
+        }
+
+        public void SetWelcomeShown()
+        {
+            _store.EditSettings(s => s.Welcome = 2);
+            _store.Save();
+        }
+
         public const double UpdateCheckEvery = 24 * 3600;
         /// <summary>This build's version; the tests set it.</summary>
         public string CurrentVersion = Release.Version;

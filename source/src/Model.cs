@@ -116,6 +116,7 @@ namespace TimeTracker
         public string PauseUntil = "";          // when a timed pause ends ("yyyy-MM-ddTHH:mm:ss", Tracker.PauseFor); "" = none
         public int BreakReminder = 0;           // minutes without a break before one quiet notification (CoreNotices); 0 = off
         public bool UpdateCheck = true;         // look for a newer version once a day (CoreUpdate.cs); nothing about the user is sent
+        public int Welcome;                     // the first-run welcome: 0 not decided, 1 still to show, 2 shown (or not needed)
         public string UpdateNotified = "";      // the newest version already announced in the tray: one notice per version
 
         public Settings Clone() { return (Settings)MemberwiseClone(); }

@@ -99,6 +99,7 @@ namespace TimeTracker
             WinPlatform.RefreshAutostart();
             WinPlatform.MediaKeepsActive = () => store.GetSettings().MediaActive;
 
+            _welcomeDue = svc.WelcomeDueAtStart();   // before the tracker starts: it asks whether anything was tracked before
             _svc = svc;
             _form = NewForm();
             svc.SettingsChanged += OnSizeSettingChanged;
@@ -157,9 +158,25 @@ namespace TimeTracker
         }
 
         // ------------------------------------------------------------ window
+        static bool _welcomeDue;
+
+        /// <summary>The first-run welcome, once, when the window first shows (a start in the tray waits for that).</summary>
+        static void ShowWelcome(MainForm f)
+        {
+            if (!_welcomeDue || _quitting) return;
+            _welcomeDue = false;
+            try
+            {
+                _svc.SetWelcomeShown();
+                new WelcomeDialog(f).Show(f);
+            }
+            catch (Exception ex) { Log.Error("welcome failed", ex); }
+        }
+
         static MainForm NewForm()
         {
             var f = new MainForm(_svc, _tracker);
+            f.Shown += delegate { try { f.BeginInvoke(new Action(() => ShowWelcome(f))); } catch { } };
             f.StatusChanged = UpdateTray;
             f.HiddenToTray = OnHidden;
             f.QuitRequested = Quit;

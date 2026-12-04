@@ -707,6 +707,7 @@ static partial class UiTests
                 new KeyValuePair<string, Func<Form>>("app details", () => new AppDialog(form, "code.exe")),
                 new KeyValuePair<string, Func<Form>>("app details (unknown app)", () => new AppDialog(form, "never-seen.exe")),
                 new KeyValuePair<string, Func<Form>>("settings", () => new SettingsDialog(form)),
+                new KeyValuePair<string, Func<Form>>("welcome", () => new WelcomeDialog(form)),
                 new KeyValuePair<string, Func<Form>>("recap", () => new RecapDialog(form, recap)),
                 new KeyValuePair<string, Func<Form>>("quick glance", () => new GlanceForm(svc, tracker, form, null))
             };

@@ -107,6 +107,7 @@ namespace TimeTracker
             Int("break_reminder", 0, 600, s => s.BreakReminder, (s, v) => s.BreakReminder = v, v => v > 0),
             Bool("update_check", s => s.UpdateCheck, (s, v) => s.UpdateCheck = v),
             Text("update_notified", 40, s => s.UpdateNotified, (s, v) => s.UpdateNotified = v),
+            Int("welcome", 0, 2, s => s.Welcome, (s, v) => s.Welcome = v, v => v > 0),
         };
 
         // after SettingDefs, in this file: static fields are set in the order they are written

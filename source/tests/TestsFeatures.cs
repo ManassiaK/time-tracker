@@ -759,6 +759,30 @@ static partial class T
         Check(DrainNotices(svc, now.AddMinutes(6)).Contains("milestone"), "after 5 minutes: the milestone");
     }
 
+    static void TestWelcome()
+    {
+        // a PC with nothing tracked: the welcome is owed until it has been shown, also across restarts
+        string dir = NewDir();
+        var store = new UsageStore(dir);
+        var svc = Svc(store, new DateTime(2026, 12, 4));
+        Check(svc.WelcomeDueAtStart(), "welcome: owed on a fresh PC");
+        Check(Svc(new UsageStore(dir), new DateTime(2026, 12, 4)).WelcomeDueAtStart(),
+              "welcome: still owed after a restart without it showing");
+        svc.SetWelcomeShown();
+        var again = new UsageStore(dir);
+        Eq(2, again.GetSettings().Welcome, "welcome: shown is remembered");
+        Check(!Svc(again, new DateTime(2026, 12, 4)).WelcomeDueAtStart(), "welcome: never twice");
+
+        // someone who already has tracked time never sees it
+        string used = NewDir();
+        var old = new UsageStore(used);
+        old.AddUsage("2026-12-01", 9, "code.exe", "", 600);
+        old.Save();
+        var oldStore = new UsageStore(used);
+        Check(!Svc(oldStore, new DateTime(2026, 12, 4)).WelcomeDueAtStart(), "welcome: not for a PC with history");
+        Eq(2, new UsageStore(used).GetSettings().Welcome, "welcome: and that is settled for good");
+    }
+
     static void TestUpdates()
     {
         string sha = new string('a', 64);
