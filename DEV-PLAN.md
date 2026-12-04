@@ -339,10 +339,10 @@ stays a light extra.
    work, play or browse. It comes from the hourly usage you already have (no new data) and is cached by Epoch like Trends.
 9. **Break reminder (opt-in, off by default)** (done). One quiet notification after a stretch you choose (e.g. 90 minutes)
    without a break, using `BreakInfo.SinceBreak`. Built on 7.4 and 7.7.
-10. **Calls and meetings.** Windows records which app has the microphone or camera, and since when (the
+10. **Calls and meetings** (done: Insights > Calls & sound). Windows records which app has the microphone or camera, and since when (the
     `CapabilityAccessManager\ConsentStore` keys). A collector (7.6) credits `call␟exe`, which shows call time per app
     even when the call window is in the background. Stats key: compatible.
-11. **Listening time.** An app playing sound while it isn't in front (music, a video in the background) is credited as
+11. **Listening time** (done: the Sound column of Calls & sound). An app playing sound while it isn't in front (music, a video in the background) is credited as
     `aud␟exe`, through the same audio check `MediaDetect` already uses. Shown next to Other screens.
 12. **Projects.** Time per project across apps: the workspace name in code editors' titles, plus documents grouped by
     folder where the title shows it. It's best effort from titles, labelled so, and stored going forward as `prj␟name`.
@@ -351,12 +351,12 @@ stays a light extra.
     periods keep hours). It needs care with `HourAxis` (night hours).
 
 ### C. Control over your data (medium)
-14. **Remove a stretch of time** (someone else used the PC, or you forgot to pause): select a range on Today's timeline,
+14. **Remove a stretch of time** (done: drag across the timeline) (someone else used the PC, or you forgot to pause): select a range on Today's timeline,
     then "Remove this time".
     - Usage rows of those hours shrink by the segments inside the range; sites/docs (daily) shrink in proportion.
     - The day is written through `Touch`, so the game and caches follow.
     - Backups cover mistakes, plus item 15.
-15. **Undo** the last delete or edit for the rest of the session ("Undo" right after it), by keeping the removed rows in
+15. **Undo** (done: the list hint for a minute, Ctrl+Z all session) the last delete or edit for the rest of the session ("Undo" right after it), by keeping the removed rows in
     memory.
 16. **Goals, the opposite of limits.** For example "at least 3 h of Work on weekdays". Progress shows in the quick glance
     and the hero chip; no notification unless you turn one on. They go in a new `goals.tsv`, because older builds would
@@ -387,7 +387,7 @@ Cloud sync and update checks (the app never goes online), blocking or minimising
 | 2 (done) | 7.4, then A1 Pause for a while, A2 shortcuts, A3 live theme, A6 | The settings table pays off at once (A1 and A4 need settings) |
 | 3 (done) | 7.8, 7.6, 7.7 | Collectors and notices, each with its tests pinned first |
 | 4 (done) | B9 break reminder, B8 Rhythm, A5, A7 | Built on 7.6–7.8 |
-| 5 | B10 calls, B11 listening, C14 remove time, C15 undo | Collectors and data editing |
+| 5 (done) | B10 calls, B11 listening, C14 remove time, C15 undo | Collectors and data editing |
 | later | C16–C19, B12, B13, then D items if you want them | Each needs a choice from you |
 
 Each feature gets a release once it's tested (the `release` skill), so you can try it before the next one starts.

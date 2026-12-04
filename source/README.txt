@@ -47,6 +47,8 @@ VIEWS
     to close it. Double-clicking still opens the app's details.
   - Today's timeline: the strip under the chart shows which app was in front at each moment.
     Hover over it for exact times. (Recorded from this version on.)
+    Drag across it to pick a stretch (someone else used the PC, or you forgot to pause), then choose
+    "Remove": that time goes from the timeline, the apps and their sites. PC-on time and input stay.
   - Click to drill down: click an hour bar to list just that hour's apps, a day bar (7 / 30 days) to open
     that day, or a category in the top bar (Work, Games, ...) to see only its apps; the chart narrows too.
     Click again, press Esc in the list, or click "✕ Show all" above the list to go back.
@@ -63,7 +65,8 @@ VIEWS
     time), red when it is not, and grey for everything else (games included: playing isn't bad news).
   - Each category has its own colour everywhere: Work blue, Games orange, Browsing green, ...
   - Keyboard: 1 / 2 / 3 / 4 pick Today, 7 days, 30 days, All time; Left / Right go a day back or on
-    (in Today); C switches Apps / Categories; Ctrl+F opens Search; Ctrl+, opens Settings.
+    (in Today); C switches Apps / Categories; Ctrl+F opens Search; Ctrl+, opens Settings;
+    Ctrl+Z undoes the last edit.
 
 MORE FEATURES  - at the bottom of the window: Insights ▾ and Tools ▾ menus, Settings, Quit
   Tools > Focus     A Pomodoro-style focus session (15-90 min). Switching to an app in a category you
@@ -184,6 +187,9 @@ BACKUPS
 EDITING YOUR DATA
   Double-click an app: rename it, set or delete the time for any past day, see top window titles,
   stop tracking it, or delete all its data. Time formats: 1h 30m, 90m, 1:30, 45 (= minutes).
+  Undo: right after removing time, deleting an app's time or changing a total, the line above the
+  list says "Undo" for a minute; Ctrl+Z undoes the last of these until you quit. Time tracked in
+  between is kept.
   Export CSV and Delete-all are in Settings (Export is also in Tools).
 
 WHERE YOUR DATA LIVES

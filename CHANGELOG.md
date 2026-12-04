@@ -3,6 +3,17 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.3.10
+
+- Insights > Calls & sound (new): how long each app had the microphone or camera (calls and meetings, even
+  with the call window behind another one), and how long apps played sound while you used another one (music,
+  a video in the background). Counted from this version on, kept apart from every total.
+- Remove time (new): drag across Today's timeline to pick a stretch, then choose Remove. That time goes from the
+  timeline, the apps and their sites; PC-on time and input stay. Handy when someone else used the PC or you
+  forgot to pause.
+- Undo (new): right after removing time, deleting an app's time or changing a total, the line above the app list
+  offers Undo for a minute, and Ctrl+Z undoes the last of these until you quit. Time tracked in between is kept.
+
 ## 2026.12.3.9
 
 - Dark mode: drop-down boxes (Settings, Rhythm, Limits, Rules, Reports, Focus, app details) are dark now, with a
