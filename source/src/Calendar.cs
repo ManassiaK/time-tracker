@@ -193,6 +193,7 @@ namespace TimeTracker
             int lx = right - more.Width;
             TextRenderer.DrawText(g, "More", Theme.Small, new Point(lx, ly), Theme.Muted, Flags);
             int sw = Math.Min(c, more.Height);
+            lx -= Theme.Px(6) - Gap;   // the same room before "More" as after "Less"
             for (int l = 4; l >= 0; l--)
             {
                 lx -= sw + Gap;

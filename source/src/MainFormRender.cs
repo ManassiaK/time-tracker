@@ -227,7 +227,7 @@ namespace TimeTracker
         readonly Dictionary<string, int> _customCats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Colour slot of a category (Theme.Slots = the grey "other" colour).</summary>
-        int CategorySlot(string name)
+        public int CategorySlot(string name)
         {
             switch ((name ?? "").ToLowerInvariant())
             {

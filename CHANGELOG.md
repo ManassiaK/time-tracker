@@ -3,6 +3,15 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.4.9
+- Menus (Insights, Tools, right-click, the tray icon) now follow the theme: dark in dark mode instead of white.
+- Trends > Apps: each app has its category's colour, the same as in the main window (it used to be coloured by rank).
+- Text boxes and the category box: the text no longer sits right against the border.
+- Daily limits, Title rules, Reports, Search and the app details window: boxes, drop-downs and buttons in one row now
+  share a centre line.
+- Calendar: room between the colour key and "More". Weekly recap: a time like "4h 23m" is never split over two lines.
+- Settings no longer opens with the first box's text selected. Small wording fixes in Records and Search.
+
 ## 2026.12.4.8
 - Settings > General: "Uninstall Time Tracker" in the installed copy. It opens the same remove window as Windows' Apps
   list: it asks first, and your tracked time is kept unless you tick the box to delete it.

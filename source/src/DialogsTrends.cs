@@ -88,8 +88,17 @@ namespace TimeTracker
             bool apps = _group.Selected == 1;
             List<TrendSeries> rows = apps ? _data.Apps : _data.Categories;
             var colors = new List<Color>();
+            // an app takes its category's colour, as in the main window: a category's 2nd and 3rd app a shade fainter
+            var perCat = new Dictionary<int, int>();
             for (int i = 0; i < rows.Count; i++)
-                colors.Add(apps ? (i < Theme.Slots ? Theme.Series[i] : Theme.Other) : App.CategoryColor(rows[i].Name));
+            {
+                if (!apps) { colors.Add(App.CategoryColor(rows[i].Name)); continue; }
+                if (i >= Theme.Slots) { colors.Add(Theme.Other); continue; }
+                int cat = App.CategorySlot(rows[i].Category), seen;
+                perCat.TryGetValue(cat, out seen);
+                perCat[cat] = seen + 1;
+                colors.Add(Theme.SlotColor(cat + Theme.ShadeStep * Math.Min(2, seen)));
+            }
 
             // the chart: every category, or the top apps and the rest as one grey "other"
             var values = new List<double[]>();

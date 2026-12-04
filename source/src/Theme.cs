@@ -119,6 +119,7 @@ namespace TimeTracker
             Head = new Font(fam, Pt(11f), FontStyle.Bold);
             Hero = new Font("Segoe UI Semibold", Pt(28f));   // the big total at the top of the main window
             BaseBold = new Font(fam, Pt(9.75f), FontStyle.Bold);
+            ToolStripManager.Renderer = new ThemedMenuRenderer();   // every menu (footer, right-click, tray) in these colours
         }
 
         // ------------------------------------------------------------ small native helpers
@@ -126,6 +127,23 @@ namespace TimeTracker
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr hwnd, string app, string idList);
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
         [DllImport("shcore.dll")] static extern int SetProcessDpiAwareness(int value);
+
+        [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
+        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd, int cmd);
+
+        /// <summary>Room between a text box's border and its text (Windows puts the text right against it). For an
+        /// editable combo box this pads the text field inside it. Call once the handle exists.</summary>
+        public static void PadText(Control c)
+        {
+            try
+            {
+                if (!c.IsHandleCreated) return;
+                IntPtr h = c is ComboBox ? GetWindow(c.Handle, 5) : c.Handle;   // GW_CHILD: the combo's edit field
+                int m = Px(4);
+                if (h != IntPtr.Zero) SendMessage(h, 0xD3, (IntPtr)3, (IntPtr)(m | (m << 16)));   // EM_SETMARGINS, left and right
+            }
+            catch { }
+        }
 
         public static void MakeDpiAware()
         {

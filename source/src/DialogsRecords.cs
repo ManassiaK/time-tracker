@@ -34,7 +34,7 @@ namespace TimeTracker
             _list.SelectedIndexChanged += delegate { PickRow(); };
             g.Controls.Add(_list, 0, 1);
 
-            var add = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            var add = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0) });
             _target = new ThemedCombo
             {
                 DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg,
@@ -142,7 +142,7 @@ namespace TimeTracker
                 DayRecord d = r.TopDays[i];
                 DateTime dd = Fmt.ParseDay(d.Day);
                 DialogUi.Fact(g, ref row, "#" + (i + 1), Fmt.DayLabel(dd, dd.Year != App.Svc.Today.Year) + " · " + Fmt.Dur(d.Seconds)
-                    + (d.TopApp != null ? "  ·  mostly " + Fmt.Clip(d.TopApp, 20) : ""));
+                    + (d.TopApp != null ? " · mostly " + Fmt.Clip(d.TopApp, 20) : ""));
             }
 
             var sh = UI.MakeLabel("Streaks", Theme.Head, Theme.Fg);
@@ -216,7 +216,7 @@ namespace TimeTracker
             DialogUi.Fact(g, ref row, "Longest session", r.LongestSession == null ? "—"
                 : r.LongestSessionName + " · " + Fmt.Dur(r.LongestSession.Length));
             var cats = new List<string>();
-            foreach (AppTotal c in r.TopCategories) cats.Add(c.Name + " " + Fmt.Dur(c.Seconds));
+            foreach (AppTotal c in r.TopCategories) cats.Add((c.Name + " " + Fmt.Dur(c.Seconds)).Replace(' ', '\u00A0'));   // a line never breaks inside "Work 2h 05m"
             DialogUi.Fact(g, ref row, "Top categories", cats.Count == 0 ? "—" : string.Join("  ·  ", cats.ToArray()));
 
             var th = UI.MakeLabel("Top apps", Theme.Head, Theme.Fg);

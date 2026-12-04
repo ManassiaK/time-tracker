@@ -87,6 +87,45 @@ namespace TimeTracker
         }
     }
 
+    /// <summary>Menus in Theme colours (Windows draws them white, also in dark mode). Theme.Init installs it for every menu.</summary>
+    public sealed class ThemedMenuRenderer : ToolStripProfessionalRenderer
+    {
+        sealed class Table : ProfessionalColorTable
+        {
+            static Color Back { get { return Theme.Dark ? Theme.Blend(Theme.Fg, Theme.Bg, 0.08) : Color.White; } }
+            static Color Pick { get { return Theme.Dark ? Theme.Blend(Theme.Fg, Theme.Bg, 0.20) : Theme.Blend(Theme.Fg, Color.White, 0.08); } }
+            public override Color ToolStripDropDownBackground { get { return Back; } }
+            public override Color ImageMarginGradientBegin { get { return Back; } }
+            public override Color ImageMarginGradientMiddle { get { return Back; } }
+            public override Color ImageMarginGradientEnd { get { return Back; } }
+            public override Color MenuBorder { get { return Theme.Border; } }
+            public override Color MenuItemBorder { get { return Pick; } }
+            public override Color MenuItemSelected { get { return Pick; } }
+            public override Color MenuItemSelectedGradientBegin { get { return Pick; } }
+            public override Color MenuItemSelectedGradientEnd { get { return Pick; } }
+            public override Color MenuItemPressedGradientBegin { get { return Pick; } }
+            public override Color MenuItemPressedGradientMiddle { get { return Pick; } }
+            public override Color MenuItemPressedGradientEnd { get { return Pick; } }
+            public override Color SeparatorDark { get { return Theme.Border; } }
+            public override Color SeparatorLight { get { return Back; } }
+        }
+
+        public ThemedMenuRenderer() : base(new Table()) { RoundedEdges = false; }
+
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            // an item with its own colour keeps it; the rest follow the theme
+            e.TextColor = !e.Item.Enabled ? Theme.Muted : e.Item.ForeColor == SystemColors.ControlText ? Theme.Fg : e.Item.ForeColor;
+            base.OnRenderItemText(e);
+        }
+
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
+        {
+            e.ArrowColor = e.Item != null && !e.Item.Enabled ? Theme.Muted : Theme.Fg;
+            base.OnRenderArrow(e);
+        }
+    }
+
     /// <summary>Factory for consistently themed standard controls.</summary>
     public static class UI
     {
@@ -149,7 +188,7 @@ namespace TimeTracker
 
         public static TextBox MakeTextBox(int widthPx)
         {
-            return new TextBox
+            var t = new TextBox
             {
                 BorderStyle = BorderStyle.FixedSingle,
                 BackColor = Theme.Input,
@@ -157,6 +196,25 @@ namespace TimeTracker
                 Font = Theme.Base,
                 Width = widthPx
             };
+            t.HandleCreated += delegate { Theme.PadText(t); };
+            return t;
+        }
+
+        /// <summary>Keeps the controls of a one-line row (text boxes, drop-downs, buttons, labels) centred on each other:
+        /// they have different heights, and a flow panel lines them up by their tops.</summary>
+        public static FlowLayoutPanel CentreRow(FlowLayoutPanel row)
+        {
+            row.Layout += delegate
+            {
+                int max = 0;
+                foreach (Control c in row.Controls) max = Math.Max(max, c.Height);
+                foreach (Control c in row.Controls)
+                {
+                    int top = (max - c.Height) / 2;
+                    if (c.Margin.Top != top || c.Margin.Bottom != 0) c.Margin = new Padding(c.Margin.Left, top, c.Margin.Right, 0);
+                }
+            };
+            return row;
         }
 
         public static Panel MakeLine()
@@ -182,6 +240,12 @@ namespace TimeTracker
             BackColor = Theme.Input;
             ForeColor = Theme.Fg;
             Font = Theme.Base;
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            if (DropDownStyle == ComboBoxStyle.DropDown) Theme.PadText(this);   // the typed text lines up with the drawn items
         }
 
         protected override void OnFontChanged(EventArgs e)

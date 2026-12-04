@@ -242,6 +242,7 @@ namespace TimeTracker
             Controls.Add(g);
             g.AutoScroll = true;
             Rectangle wa = Screen.FromControl(app).WorkingArea;
+            Shown += delegate { ActiveControl = null; };   // not the first box with its text selected
             Place(620, Math.Min((int)(wa.Height / Theme.S) - 40, 1185 + (newer != null ? 75 : 0) + (installed ? 75 : 0) + 34 * ignored.Count + (ignored.Count > 0 ? 50 : 0)));
         }
 

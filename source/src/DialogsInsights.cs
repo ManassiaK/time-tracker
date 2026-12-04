@@ -365,7 +365,7 @@ namespace TimeTracker
         {
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            var bar = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+            var bar = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) });
             _query = UI.MakeTextBox(Theme.Px(360));
             _query.Margin = new Padding(0, Theme.Px(2), Theme.Px(8), 0);
             _query.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Run(); } };
@@ -385,7 +385,7 @@ namespace TimeTracker
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(g);
             bool titles = app.Svc.Store.GetSettings().TrackTitles;
-            _note.Text = "Searches websites, documents" + (titles ? " and window titles" : "") + ". Double-click a result to see that day." +
+            _note.Text = (titles ? "Searches websites, documents and window titles" : "Searches websites and documents") + ". Double-click a result to see that day." +
                          (titles ? "" : " Window titles are only saved while \"Track window titles\" is on in Settings.");
             Shown += delegate { _query.Focus(); };
             Place(760, 500);

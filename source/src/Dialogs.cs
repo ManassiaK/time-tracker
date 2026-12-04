@@ -158,9 +158,10 @@ namespace TimeTracker
 
             // daily limit row
             var ll = UI.MakeLabel("Daily limit", Theme.Base, Theme.Fg);
-            ll.Margin = new Padding(0, Theme.Px(10), 0, 0);
+            ll.Margin = new Padding(0, Theme.Px(8), 0, 0);
+            ll.Anchor = AnchorStyles.Left;   // label, box and Save share one centre line
             g.Controls.Add(ll, 0, 3);
-            var limBox = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(Theme.Px(8), Theme.Px(8), 0, 0) };
+            var limBox = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(Theme.Px(8), Theme.Px(8), 0, 0), Anchor = AnchorStyles.Left });
             _limit = UI.MakeTextBox(Theme.Px(84));
             _limit.Margin = new Padding(0, 0, Theme.Px(8), 0);
             _limit.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveAll(); } };
@@ -184,7 +185,7 @@ namespace TimeTracker
             g.SetColumnSpan(_days, 3);
 
             // edit row
-            var edit = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0), Dock = DockStyle.Fill };
+            var edit = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0), Dock = DockStyle.Fill });
             var l1 = UI.MakeLabel("Day", Theme.Base, Theme.Fg); l1.Margin = new Padding(0, Theme.Px(4), Theme.Px(6), 0);
             _day = UI.MakeTextBox(Theme.Px(100)); _day.Text = Fmt.Iso(app.Svc.Today); _day.Margin = new Padding(0, 0, Theme.Px(12), 0);
             var l2 = UI.MakeLabel("Time", Theme.Base, Theme.Fg); l2.Margin = new Padding(0, Theme.Px(4), Theme.Px(6), 0);
@@ -250,6 +251,7 @@ namespace TimeTracker
             _cat.Items.Add(auto);
             foreach (string c in App.Svc.AllCategories()) _cat.Items.Add(c);
             _cat.Text = _detail.CategoryIsAuto ? auto : _detail.Category;
+            _cat.Select(0, 0);   // setting the text selects it all
             _limit.Text = _detail.LimitSeconds.HasValue ? Fmt.Dur(_detail.LimitSeconds.Value) : "";
 
             var rows = new List<string[]>(); var keys = new List<string>();

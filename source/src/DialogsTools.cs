@@ -113,7 +113,7 @@ namespace TimeTracker
                                          "app totals stay the same.", Theme.Px(560)), 0, 0);
             _list = new SimpleList(new[] { "Title contains", "App", "Category" }, new[] { 140, 120 }) { EmptyText = "No rules yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             g.Controls.Add(_list, 0, 1);
-            var add = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            var add = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0) });
             _contains = UI.MakeTextBox(Theme.Px(150));
             _contains.Margin = new Padding(0, Theme.Px(1), Theme.Px(8), 0);
             _app = Ui3.Combo(false, Theme.Px(150));
@@ -176,7 +176,7 @@ namespace TimeTracker
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.Controls.Add(UI.MakeLabel("Printable report", Theme.Head, Theme.Fg), 0, 0);
-            var r1 = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(6), 0, 0) };
+            var r1 = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(6), 0, 0) });
             _period = Ui3.Combo(false, Theme.Px(170));
             foreach (string p in new[] { "This week", "Last week", "Last 7 days", "This month", "Last month", "Last 30 days" }) _period.Items.Add(p);
             _period.SelectedIndex = 1;
@@ -187,7 +187,7 @@ namespace TimeTracker
             var yh = UI.MakeLabel("Year in review", Theme.Head, Theme.Fg);
             yh.Margin = new Padding(0, Theme.Px(18), 0, 0);
             g.Controls.Add(yh, 0, 2);
-            var r2 = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(6), 0, 0) };
+            var r2 = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(6), 0, 0) });
             _year = Ui3.Combo(false, Theme.Px(170));
             string first = app.Svc.Store.FirstDay();
             int y0 = first != null ? Fmt.ParseDay(first).Year : app.Svc.Today.Year;
@@ -196,7 +196,7 @@ namespace TimeTracker
             r2.Controls.Add(_year);
             r2.Controls.Add(UI.MakeButton("Open", delegate { App.OpenYearInReview(int.Parse((string)_year.SelectedItem, CultureInfo.InvariantCulture)); }, false));
             g.Controls.Add(r2, 0, 3);
-            var note = DialogUi.Note("Reports open in your web browser. Use its Print button to save a PDF.", Theme.Px(380));
+            var note = DialogUi.Note("Reports open in your web browser. Use its Print button to save a PDF.", Theme.Px(400));
             note.Margin = new Padding(0, Theme.Px(16), 0, 0);
             g.Controls.Add(note, 0, 4);
             g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 5);
