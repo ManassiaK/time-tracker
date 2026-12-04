@@ -3,13 +3,6 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
-## 2026.12.3.11
-
-- Sounds (new): soft wooden sounds while the window is in front: a short rising chime on a level-up, a ding on a
-  new badge (higher for a better tier) and a light tap when a quest is done. Never during a call, and none with
-  tray notifications (Windows plays its own). Settings > Sounds turns them off; switching it on plays a sample.
-- Calls & sound: Time Tracker's own sounds are never counted as sound playing.
-
 ## 2026.12.3.10
 
 - Insights > Calls & sound (new): how long each app had the microphone or camera (calls and meetings, even
