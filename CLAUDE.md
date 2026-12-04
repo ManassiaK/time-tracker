@@ -32,6 +32,10 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 - Builds `core.dll` + `tests.exe` and `app.dll` + `uitests.exe` with `/warnaserror+`, runs both; exit 0 only if both print
   `ALL n CHECKS PASSED`. Checks that need a bigger screen print `SKIP:` (`Skip(what, why)`, never to hide a real failure).
   Delete `build\` afterwards. A CS0108 means a member named like a `Control` member (`Paint`, `Layout`): rename it.
+- GitHub runs `test.bat ci` on a Windows machine after every push (`.github/workflows/tests.yml`): everything must compile,
+  the core tests must pass and `build.bat` must work; the window tests are only reported there (1024x720 screen). After a
+  push, check it: `curl -s "https://api.github.com/repos/ManassiaK/time-tracker/actions/runs?head_sha=<sha>"` (status,
+  conclusion), and for the reasons `.../actions/runs/<id>/jobs`, then `.../check-runs/<job id>/annotations`.
 - Then **pictures** (`tools\look.cs`, ~5 s): every view `shots` knows, light/dark at 90%/200%, on a fixed day, compared pixel
   for pixel with `tools\out\look\base` (local, not in git: ~10 MB and tied to this screen's DPI). It prints
   `ALL n PICTURES MATCH`, or `SKIP:` when there's no reference yet or the DPI changed (that run becomes the reference).
