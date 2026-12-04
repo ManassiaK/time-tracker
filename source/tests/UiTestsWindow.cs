@@ -152,6 +152,37 @@ static partial class UiTests
                 form.SetGrouping(false);
             }, "expandable app rows");
 
+            // several apps at once: the selection survives a refresh, and the menu sets their category in one go
+            NoThrow(() =>
+            {
+                form.PickRange("today");
+                AppList l = form.ListControl;
+                Func<string, ListViewItem> item = exe => { foreach (ListViewItem it in l.Items) if (((AppRow)it.Tag).Exe == exe) return it; return null; };
+                ListViewItem code = item("code.exe"), chrome = item("chrome.exe");
+                Check(code != null && chrome != null, "code and chrome listed");
+                if (code == null || chrome == null) return;
+                l.SelectedItems.Clear(); code.Selected = true; chrome.Selected = true;
+                Eq(2, l.SelectedRows.Count, "two apps selected");
+                form.RefreshAll(true, false);
+                Eq(2, l.SelectedRows.Count, "still two after a refresh");
+                using (ContextMenuStrip m = form.BuildManyMenu(l.SelectedRows))
+                {
+                    Eq("2 apps selected", m.Items[0].Text, "menu header");
+                    var cat = (ToolStripMenuItem)m.Items[2];
+                    Eq("Set category", cat.Text, "set category item");
+                    ToolStripItem social = null;
+                    foreach (ToolStripItem ti in cat.DropDownItems) if (ti.Text == "Social") social = ti;
+                    Check(social != null, "Social is offered");
+                    if (social != null) social.PerformClick();
+                    Check(m.Items.Count == 4 && m.Items[3].Text == "Stop tracking them", "stop tracking item (none is ignored yet)");
+                }
+                var apps = svc.Store.GetApps();
+                Check(apps["code.exe"].Category == "Social" && apps["chrome.exe"].Category == "Social", "both moved to Social");
+                svc.SetCategory(new[] { "code.exe", "chrome.exe" }, "");
+                Check(svc.Store.GetApps()["code.exe"].Category == null, "back to automatic");
+                l.SelectedItems.Clear();
+            }, "several apps at once");
+
             // hero and change column on the real window
             NoThrow(() =>
             {

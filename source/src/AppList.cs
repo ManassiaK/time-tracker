@@ -95,7 +95,7 @@ namespace TimeTracker
             FullRowSelect = true;
             HideSelection = false;
             ShowItemToolTips = true;   // the milestone hover text
-            MultiSelect = false;
+            MultiSelect = true;   // Ctrl+click or Shift+click several apps, then right-click: MainForm.BuildManyMenu
             HeaderStyle = ColumnHeaderStyle.Nonclickable;
             OwnerDraw = true;
             BorderStyle = BorderStyle.None;
@@ -158,6 +158,17 @@ namespace TimeTracker
             get { return SelectedItems.Count > 0 ? (AppRow)SelectedItems[0].Tag : null; }
         }
 
+        /// <summary>Every selected row, in list order.</summary>
+        public List<AppRow> SelectedRows
+        {
+            get
+            {
+                var l = new List<AppRow>();
+                foreach (ListViewItem it in SelectedItems) l.Add((AppRow)it.Tag);
+                return l;
+            }
+        }
+
         static string Text0(AppRow r) { return r.Name + (r.Ignored ? "  (not tracked)" : ""); }
         static string Text1(AppRow r) { return r.MoreRow ? "" : Fmt.Dur(r.Seconds) + (r.Limit > 0 ? " / " + Fmt.Dur(r.Limit) : ""); }
         static string Text2(AppRow r) { return r.MoreRow ? "" : Math.Round(r.Share * 100).ToString(Fmt.Inv) + "%"; }
@@ -178,7 +189,9 @@ namespace TimeTracker
 
         public void SetRows(List<AppRow> rows)
         {
-            string selected = SelectedExe;
+            string selected = SelectedExe;   // the first one gets the focus back
+            var selectedAll = new HashSet<string>(StringComparer.Ordinal);
+            foreach (ListViewItem it in SelectedItems) selectedAll.Add(((AppRow)it.Tag).Exe);
             int top = 0;
             bool sameOrder = rows.Count == Items.Count;
             for (int i = 0; sameOrder && i < rows.Count; i++)
@@ -218,10 +231,15 @@ namespace TimeTracker
                         items[i] = it;
                     }
                     Items.AddRange(items);
-                    if (selected != null)
+                    if (selectedAll.Count > 0)
                     {
                         foreach (ListViewItem it in Items)
-                            if (((AppRow)it.Tag).Exe == selected) { it.Selected = true; it.Focused = true; break; }
+                        {
+                            string exe = ((AppRow)it.Tag).Exe;
+                            if (!selectedAll.Contains(exe)) continue;
+                            it.Selected = true;
+                            if (exe == selected) it.Focused = true;
+                        }
                     }
                 }
             }

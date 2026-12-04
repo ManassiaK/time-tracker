@@ -457,6 +457,7 @@ namespace TimeTracker
         void OnListMouseClick(object sender, MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
+            if ((ModifierKeys & (Keys.Control | Keys.Shift)) != 0) return;   // selecting several apps: no expand or collapse
             AppRow r = _list.RowAt(e.X, e.Y);
             if (r == null) return;
             if (r.Expandable) ToggleExpand(r.Exe);

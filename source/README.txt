@@ -40,6 +40,8 @@ VIEWS
     Entertainment, System or Other automatically (games are spotted by their install folder, e.g.
     steamapps). Change an app's category, or type your own, in its details window. In the Categories
     view, right-click a category to see which apps are in it and move any of them to another category.
+  - Several apps at once: Ctrl+click or Shift+click apps in the list, then right-click one of them to set
+    their category or stop tracking them in one go.
   - In the Apps view, browsers and editors show a small arrow and "N sites" / "N documents". Click the
     app to open the list of websites or documents under it (time and share of that app); click again
     to close it. Double-clicking still opens the app's details.

@@ -349,9 +349,12 @@ namespace TimeTracker
             _store.Save();
         }
 
-        public void SetIgnored(string exe, bool ignored)
+        public void SetIgnored(string exe, bool ignored) { SetIgnored(new[] { exe }, ignored); }
+
+        /// <summary>Stop or resume tracking several apps at once (one save).</summary>
+        public void SetIgnored(IEnumerable<string> exes, bool ignored)
         {
-            _store.SetIgnored(CleanExe(exe), ignored);
+            foreach (string exe in exes) _store.SetIgnored(CleanExe(exe), ignored);
             _store.Save();
             _tracker.Reload();
         }
@@ -397,14 +400,16 @@ namespace TimeTracker
         }
 
         /// <summary>Set an app's category. Empty means "automatic".</summary>
-        public void SetCategory(string exe, string category)
+        public void SetCategory(string exe, string category) { SetCategory(new[] { exe }, category); }
+
+        /// <summary>Put several apps in one category ("" = automatic) at once (one save).</summary>
+        public void SetCategory(IEnumerable<string> exes, string category)
         {
-            exe = CleanExe(exe);
             string c = Categories.Clean(category);
             if (c.Length > 0)
                 foreach (string d in AllCategories())
                     if (string.Equals(d, c, StringComparison.OrdinalIgnoreCase)) { c = d; break; }   // reuse existing spelling
-            _store.SetCategory(exe, c.Length == 0 ? null : c);
+            foreach (string exe in exes) _store.SetCategory(CleanExe(exe), c.Length == 0 ? null : c);
             _store.Save();
         }
 

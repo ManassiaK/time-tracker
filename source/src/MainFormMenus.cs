@@ -19,7 +19,9 @@ namespace TimeTracker
             if (e.Button != MouseButtons.Right) return;
             ListViewItem it = _list.GetItemAt(e.X, e.Y);
             if (it == null) return;
-            it.Selected = true;
+            if (!it.Selected) { _list.SelectedItems.Clear(); it.Selected = true; }   // right-clicking inside a selection keeps it
+            List<AppRow> apps = SelectedApps();
+            if (apps.Count > 1) { ShowManyMenu(apps, e.Location); return; }
             var row = (AppRow)it.Tag;
             if (row.IsDetail) return;   // a website / document row has no app menu
             if (Categories.IsKey(row.Exe)) { ShowCategoryMenu(row.Exe, e.Location); return; }
@@ -42,6 +44,63 @@ namespace TimeTracker
             }
             if (Categories.IsKey(exe)) ShowCategoryMenu(exe, _list.PointToClient(Cursor.Position));
             else OpenApp(exe);
+        }
+
+        /// <summary>The selected rows that are apps (no site, document or category rows).</summary>
+        List<AppRow> SelectedApps()
+        {
+            var apps = new List<AppRow>();
+            foreach (AppRow r in _list.SelectedRows) if (!r.IsDetail && !r.MoreRow && !Categories.IsKey(r.Exe)) apps.Add(r);
+            return apps;
+        }
+
+        ContextMenuStrip _manyMenu;
+
+        /// <summary>The right-click menu for several selected apps: set their category, or stop / resume tracking them.</summary>
+        public ContextMenuStrip BuildManyMenu(List<AppRow> apps)
+        {
+            var exes = new List<string>();
+            bool anyTracked = false, anyIgnored = false;
+            foreach (AppRow a in apps) { exes.Add(a.Exe); if (a.Ignored) anyIgnored = true; else anyTracked = true; }
+            var menu = new ContextMenuStrip { ShowImageMargin = false, Font = Theme.Base };
+            menu.Items.Add(new ToolStripMenuItem(apps.Count + " apps selected") { Enabled = false, Font = new Font(Theme.Base, FontStyle.Bold) });
+            menu.Items.Add(new ToolStripSeparator());
+            var cat = new ToolStripMenuItem("Set category");
+            var sub = (ToolStripDropDownMenu)cat.DropDown;
+            sub.ShowImageMargin = false;
+            sub.Font = Theme.Base;
+            foreach (string c in _svc.AllCategories())
+            {
+                string target = c;
+                var mi = new ToolStripMenuItem(c);
+                mi.Click += delegate { Guard(delegate { _svc.SetCategory(exes, target); RefreshAll(true, false); }); };
+                cat.DropDownItems.Add(mi);
+            }
+            cat.DropDownItems.Add(new ToolStripSeparator());
+            var auto = new ToolStripMenuItem("Automatic");
+            auto.Click += delegate { Guard(delegate { _svc.SetCategory(exes, ""); RefreshAll(true, false); }); };
+            cat.DropDownItems.Add(auto);
+            menu.Items.Add(cat);
+            if (anyTracked)
+            {
+                var stop = new ToolStripMenuItem("Stop tracking them");
+                stop.Click += delegate { Guard(delegate { _svc.SetIgnored(exes, true); RefreshAll(false, false); }); };
+                menu.Items.Add(stop);
+            }
+            if (anyIgnored)
+            {
+                var again = new ToolStripMenuItem("Track them again");
+                again.Click += delegate { Guard(delegate { _svc.SetIgnored(exes, false); RefreshAll(false, false); }); };
+                menu.Items.Add(again);
+            }
+            return menu;
+        }
+
+        void ShowManyMenu(List<AppRow> apps, Point at)
+        {
+            if (_manyMenu != null) _manyMenu.Dispose();
+            _manyMenu = BuildManyMenu(apps);
+            _manyMenu.Show(_list, at);
         }
 
         ContextMenuStrip _catMenu;
