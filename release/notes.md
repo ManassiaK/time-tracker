@@ -1,7 +1,5 @@
-First public release.
+- Settings > General: "Uninstall Time Tracker". It opens the same remove window as Windows' Apps list: it asks first, and your tracked time is kept unless you tick the box to delete it.
 
-- Setup window: one click installs Time Tracker for you, with a desktop shortcut, a Start menu entry and optional "Start with Windows". No administrator rights needed.
-- Updates: once a day Time Tracker looks here for a newer version and offers it in Settings > General. Nothing about you is sent.
-- Removing it: Windows Settings > Apps > Installed apps.
+Already installed? Open Settings > General and click "Update now" (it appears within a day), or download the setup file below and run it. Your tracked time and settings are kept.
 
 Windows may warn that the file is not code-signed: click "More info", then "Run anyway".

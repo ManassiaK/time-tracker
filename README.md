@@ -25,7 +25,8 @@ When there is one, Settings > General shows an **Update now** button. You can tu
 
 ## Removing it
 
-Windows Settings > Apps > Installed apps > Time Tracker > Uninstall.
+In Time Tracker: Settings > General > Uninstall Time Tracker.
+Or Windows Settings > Apps > Installed apps > Time Tracker > Uninstall.
 Your tracked time is kept unless you tick the box to delete it.
 
 ## More
