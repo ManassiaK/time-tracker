@@ -870,6 +870,22 @@ static partial class UiTests
         Installer.Uninstall(p, true);
         Check(!Directory.Exists(p.DataDir), "uninstall deletes the tracked time when asked");
 
+        // the installed exe deletes itself after the window closes: a hidden cmd waits until the file is free
+        p = TempSetup();
+        Directory.CreateDirectory(p.AppDir);
+        File.WriteAllText(p.Exe, "x");
+        using (new FileStream(p.Exe, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Installer.DeleteAfterExit(p);
+            System.Threading.Thread.Sleep(1500);
+            Check(File.Exists(p.Exe), "a file still in use is not deleted yet");
+        }
+        for (int i = 0; i < 40 && Directory.Exists(p.AppDir); i++) System.Threading.Thread.Sleep(250);
+        Check(!File.Exists(p.Exe) && !Directory.Exists(p.AppDir), "once it is free, the exe and its empty folder go");
+
+        using (var w = new SetupWizard(TempSetup(), true))
+            Eq("missing", w.Page, "removing when nothing is installed only says so");
+
         // the window: choices, install, ready, and the removal pages
         p = TempSetup();
         Directory.CreateDirectory(p.Desktop);

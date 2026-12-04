@@ -82,10 +82,7 @@ namespace TimeTracker
             {
                 Directory.CreateDirectory(p.AppDir);
                 CopyExe(p);
-                Directory.CreateDirectory(p.StartMenu);
-                Shortcut(p.StartLink, p.Exe, p.AppDir);
-                if (desktopShortcut) Shortcut(p.DesktopLink, p.Exe, p.AppDir);
-                else File.Delete(p.DesktopLink);
+                WinPlatform.Unblock(p.Exe);   // a downloaded setup file is marked "from the internet"; the installed copy shouldn't be
                 if (p.Real)
                 {
                     using (RegistryKey k = Registry.CurrentUser.CreateSubKey(UninstallKey))
@@ -105,18 +102,24 @@ namespace TimeTracker
                         else k.DeleteValue(RunValue, false);
                     }
                 }
+                // shortcuts last: if Windows refuses one, the install is complete enough to open and to remove
+                Directory.CreateDirectory(p.StartMenu);
+                Shortcut(p.StartLink, p.Exe, p.AppDir);
+                if (desktopShortcut) Shortcut(p.DesktopLink, p.Exe, p.AppDir);
+                else if (File.Exists(p.DesktopLink)) File.Delete(p.DesktopLink);
             }
             catch (UserException) { throw; }
             catch (Exception ex) { throw new UserException("Setup could not finish: " + ex.Message); }
         }
 
-        public static void Uninstall(SetupPaths p, bool deleteData)
+        /// <summary>True when the exe is the one running and so is still there: call <see cref="DeleteAfterExit"/> on the way out.</summary>
+        public static bool Uninstall(SetupPaths p, bool deleteData)
         {
             CloseRunning(p);
             try
             {
-                File.Delete(p.DesktopLink);
-                File.Delete(p.StartLink);
+                if (File.Exists(p.DesktopLink)) File.Delete(p.DesktopLink);
+                if (File.Exists(p.StartLink)) File.Delete(p.StartLink);
                 if (p.Real)
                 {
                     using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey, true))
@@ -127,23 +130,35 @@ namespace TimeTracker
                     Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
                 }
                 if (deleteData && Directory.Exists(p.DataDir)) Directory.Delete(p.DataDir, true);
-                if (SamePath(p.Source, p.Exe)) DeleteAfterExit(p);   // Windows won't delete a running exe
-                else
-                {
-                    File.Delete(p.Exe);
-                    try { Directory.Delete(p.AppDir); } catch { }    // only when empty: never anything that isn't ours
-                }
+                if (SamePath(p.Source, p.Exe)) return true;   // Windows won't delete a running exe
+                if (File.Exists(p.Exe)) File.Delete(p.Exe);
+                try { Directory.Delete(p.AppDir); } catch { }    // only when empty: never anything that isn't ours
+                return false;
             }
             catch (Exception ex) { throw new UserException("Could not remove everything: " + ex.Message); }
         }
 
-        static void DeleteAfterExit(SetupPaths p)
+        /// <summary>Deletes the exe once nothing holds it any more (it retries for about a minute), then its folder if
+        /// that is empty. A hidden cmd does it, because the program can't delete itself while it runs.</summary>
+        public static void DeleteAfterExit(SetupPaths p)
         {
-            string cmd = "ping -n 4 127.0.0.1 >nul & del /q \"" + p.Exe + "\" & rmdir \"" + p.AppDir + "\"";
-            Process.Start(new ProcessStartInfo("cmd.exe", "/c \"" + cmd + "\"")
+            string cmd = "for /l %i in (1,1,60) do @(del /q \"" + p.Exe + "\" >nul 2>&1 & if not exist \"" + p.Exe + "\" (rmdir \"" + p.AppDir +
+                         "\" >nul 2>&1 & exit) else (ping -n 2 127.0.0.1 >nul))";
+            try
             {
-                CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Path.GetTempPath()
-            });
+                Process.Start(new ProcessStartInfo("cmd.exe", "/c \"" + cmd + "\"")
+                {
+                    CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Path.GetTempPath()
+                }).Dispose();
+            }
+            catch { }
+        }
+
+        /// <summary>After an install: a Time Tracker that could not be asked to quit (an older version started from
+        /// another folder) is still running, so opening the new one would only bring that one forward.</summary>
+        public static bool OlderCopyRuns(SetupPaths p)
+        {
+            return p.Real && WinPlatform.AnotherInstanceRuns();
         }
 
         static void CopyExe(SetupPaths p)
@@ -207,18 +222,23 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>The setup window: one page of choices, then "ready"; or, from Windows' Apps list, remove and "removed".</summary>
+    /// <summary>The setup window, laid out like the app: the "Time Tracker" header with the category bar, choices as
+    /// Settings rows (title, grey note, switch on the right), buttons under a line. Install then "ready"; or, from
+    /// Windows' Apps list, remove then "removed".</summary>
     public sealed class SetupWizard : Form
     {
         readonly SetupPaths _p;
         readonly FlowLayoutPanel _body, _buttons;
         Label _error;
+        bool _deleteOnClose;
 
         public string Page { get; private set; }
         public Toggle Desktop, Autostart, Launch, DeleteData;
         public Button Primary;
         /// <summary>Starts the installed program at the end; the tests replace it.</summary>
         public Action<string> Start = delegate(string exe) { Process.Start(exe); };
+
+        const int Side = 24, WidthPx = 520;
 
         public SetupWizard(SetupPaths paths, bool uninstall)
         {
@@ -229,66 +249,121 @@ namespace TimeTracker
             BackColor = Theme.Bg;
             ForeColor = Theme.Fg;
             try { Icon = AppIcon.Make(32); } catch { }
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(Theme.Px(500), Theme.Px(350));
+            ClientSize = new Size(Theme.Px(WidthPx), Theme.Px(360));
 
+            // header: the app's title line, then its category bar
+            var header = new Panel { Dock = DockStyle.Top, Height = Theme.Px(76), BackColor = Theme.Bg };
+            Label name = UI.MakeLabel("Time Tracker", Theme.Title, Theme.Fg);
+            name.Location = new Point(Theme.Px(Side) - Theme.Px(3), Theme.Px(16));
+            Label what = UI.MakeLabel("\u25CF   " + (uninstall ? "Remove" : "Setup"), Theme.Base, Theme.Muted);
+            Label ver = UI.MakeLabel(Release.Version, Theme.Base, Theme.Muted);
+            header.Controls.Add(name);
+            header.Controls.Add(what);
+            header.Controls.Add(ver);
+            what.Location = new Point(name.Left + name.PreferredWidth + Theme.Px(18), name.Top + (name.PreferredHeight - what.PreferredHeight) / 2 + Theme.Px(1));
+            ver.Location = new Point(ClientSize.Width - Theme.Px(Side) - ver.PreferredWidth, what.Top);
+            header.Paint += PaintBar;
+
+            var footer = new Panel { Dock = DockStyle.Bottom, Height = Theme.Px(66), BackColor = Theme.Bg };
+            footer.Paint += delegate(object s, PaintEventArgs e)
+            {
+                using (var pen = new Pen(Theme.Grid)) e.Graphics.DrawLine(pen, Theme.Px(Side), 0, footer.Width - Theme.Px(Side), 0);
+            };
             _buttons = new FlowLayoutPanel
             {
-                Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, WrapContents = false,
-                Padding = new Padding(Theme.Px(22), Theme.Px(12), Theme.Px(22), Theme.Px(18)), BackColor = Theme.Bg
+                Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false,
+                Padding = new Padding(Theme.Px(Side), Theme.Px(15), 0, 0) /* right-to-left flow: this side padding lands on the right */, BackColor = Color.Transparent
             };
+            footer.Controls.Add(_buttons);
             _body = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
-                Padding = new Padding(Theme.Px(28), Theme.Px(24), Theme.Px(28), 0), BackColor = Theme.Bg
+                Padding = new Padding(Theme.Px(Side), Theme.Px(14), Theme.Px(Side), 0), BackColor = Theme.Bg
             };
             Controls.Add(_body);
-            Controls.Add(_buttons);
+            Controls.Add(footer);
+            Controls.Add(header);
             HandleCreated += delegate { Theme.DarkTitleBar(Handle); };
+            FormClosed += delegate { if (_deleteOnClose) Installer.DeleteAfterExit(_p); };
             if (uninstall) ShowRemove(); else ShowInstall();
         }
 
-        int TextWidth { get { return ClientSize.Width - Theme.Px(56); } }
+        /// <summary>The main window's category bar, as decoration: the fixed category colours in a rounded strip.</summary>
+        void PaintBar(object sender, PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            int[] slots = { 0, 1, 4, 2, 3, Theme.Slots };          // Work, Games, Social, Browsing, Entertainment, Other
+            double[] share = { 0.40, 0.25, 0.11, 0.10, 0.06, 0.08 };
+            int left = Theme.Px(Side), width = ((Control)sender).Width - 2 * left, h = Theme.Px(8), top = Theme.Px(60), gap = Math.Max(1, Theme.Px(2));
+            using (var clip = new System.Drawing.Drawing2D.GraphicsPath())
+            {
+                clip.AddArc(left, top, h, h, 90, 180);
+                clip.AddArc(left + width - h, top, h, h, 270, 180);
+                clip.CloseFigure();
+                g.SetClip(clip);
+                double x = left;
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    double w = width * share[i];
+                    using (var br = new SolidBrush(Theme.SlotColor(slots[i])))
+                        g.FillRectangle(br, (float)x, top, (float)(i == slots.Length - 1 ? w : w - gap), h);
+                    x += w;
+                }
+                g.ResetClip();
+            }
+        }
 
-        void Begin(string page, string title, string sub)
+        int TextWidth { get { return ClientSize.Width - Theme.Px(2 * Side); } }
+
+        void Begin(string page, string heading)
         {
             Page = page;
             _body.SuspendLayout();
-            _body.Controls.Clear();
-            _buttons.Controls.Clear();
+            while (_body.Controls.Count > 0) _body.Controls[0].Dispose();
+            while (_buttons.Controls.Count > 0) _buttons.Controls[0].Dispose();
             _error = null;
-            var head = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, Theme.Px(14)) };
-            var pic = new PictureBox { Size = new Size(Theme.Px(44), Theme.Px(44)), Margin = new Padding(0, 0, Theme.Px(14), 0), SizeMode = PictureBoxSizeMode.Zoom };
-            try { using (Icon ic = AppIcon.Make(Theme.Px(44))) pic.Image = ic.ToBitmap(); } catch { }
-            var names = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0) };
-            names.Controls.Add(UI.MakeLabel(title, Theme.Title, Theme.Fg));
-            names.Controls.Add(UI.MakeLabel(sub, Theme.Small, Theme.Muted));
-            head.Controls.Add(pic);
-            head.Controls.Add(names);
-            _body.Controls.Add(head);
+            Label h = UI.MakeLabel(heading, Theme.Big, Theme.Fg);
+            h.Margin = new Padding(0, 0, 0, Theme.Px(8));
+            _body.Controls.Add(h);
         }
 
-        void Text_(string text, Color color, Font font)
+        Label Note(string text, Color color)
         {
-            Label l = UI.MakeLabel(text, font, color);
+            Label l = UI.MakeLabel(text, Theme.Base, color);
             l.MaximumSize = new Size(TextWidth, 0);
-            l.Margin = new Padding(0, 0, 0, Theme.Px(12));
+            l.Margin = new Padding(0, 0, 0, Theme.Px(14));
             _body.Controls.Add(l);
+            return l;
         }
 
-        Toggle Choice(string text, bool on)
+        /// <summary>A row like the ones in Settings: title and grey note on the left, the switch on the right.</summary>
+        Toggle Choice(string title, string note, bool on)
         {
-            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, Theme.Px(8)) };
-            var t = new Toggle { Checked = on, BackColor = Theme.Bg, Margin = new Padding(0, 0, Theme.Px(10), 0) };
-            Label l = UI.MakeLabel(text, Theme.Base, Theme.Fg);
-            l.Margin = new Padding(0, Theme.Px(2), 0, 0);
-            l.Cursor = Cursors.Hand;
-            l.Click += delegate { t.Checked = !t.Checked; };
-            row.Controls.Add(t);
-            row.Controls.Add(l);
+            var row = new TableLayoutPanel
+            {
+                ColumnCount = 2, RowCount = 1, AutoSize = true, Margin = new Padding(0, 0, 0, Theme.Px(14)),
+                MinimumSize = new Size(TextWidth, 0), MaximumSize = new Size(TextWidth, 0), BackColor = Theme.Bg
+            };
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var t = new Toggle { Checked = on, BackColor = Theme.Bg, Anchor = AnchorStyles.Right, Margin = new Padding(Theme.Px(16), 0, 0, 0) };
+            var text = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0) };
+            Label a = UI.MakeLabel(title, Theme.Base, Theme.Fg);
+            Label b = UI.MakeLabel(note, Theme.Small, Theme.Muted);
+            b.MaximumSize = new Size(TextWidth - Theme.Px(80), 0);
+            b.Margin = new Padding(0, Theme.Px(3), 0, 0);
+            EventHandler flip = delegate { t.Checked = !t.Checked; };
+            a.Click += flip;
+            b.Click += flip;
+            text.Controls.Add(a);
+            text.Controls.Add(b);
+            row.Controls.Add(text, 0, 0);
+            row.Controls.Add(t, 1, 0);
             _body.Controls.Add(row);
             return t;
         }
@@ -299,37 +374,48 @@ namespace TimeTracker
             {
                 Button c = UI.MakeButton(other, delegate { Close(); }, false);
                 c.Margin = new Padding(Theme.Px(8), 0, 0, 0);
-                c.MinimumSize = new Size(Theme.Px(84), Theme.Px(30));
+                c.MinimumSize = new Size(Theme.Px(88), Theme.Px(34));
                 _buttons.Controls.Add(c);
             }
             Primary = UI.MakeButton(primary, delegate { go(); }, true);
             Primary.Margin = new Padding(0);
-            Primary.MinimumSize = new Size(Theme.Px(96), Theme.Px(30));
+            Primary.MinimumSize = new Size(Theme.Px(104), Theme.Px(34));
             _buttons.Controls.Add(Primary);
             AcceptButton = Primary;
             _body.ResumeLayout();
+            // as tall as the page needs
+            int need = 0;
+            foreach (Control c in _body.Controls) need = Math.Max(need, c.Bottom + c.Margin.Bottom);
+            ClientSize = new Size(ClientSize.Width, Theme.Px(76 + 66) + Math.Max(Theme.Px(150), need + Theme.Px(6)));
             Primary.Select();
         }
 
         void Fail(string message)
         {
-            if (_error == null)
-            {
-                _error = UI.MakeLabel("", Theme.Base, Theme.Bad);
-                _error.MaximumSize = new Size(TextWidth, 0);
-                _body.Controls.Add(_error);
-            }
+            if (_error == null) _error = Note("", Theme.Bad);
             _error.Text = message;
+            int need = _error.Bottom + Theme.Px(20);
+            if (need > _body.Height) ClientSize = new Size(ClientSize.Width, ClientSize.Height + need - _body.Height);
         }
 
         /// <summary>Runs a step with the wait cursor; a problem is shown on the page instead of ending the setup.</summary>
-        bool Try(Action work)
+        bool Try(string busy, Action work)
         {
+            Button b = Primary;
+            string text = b.Text;
             Cursor = Cursors.WaitCursor;
-            Primary.Enabled = false;
+            b.Text = busy;
+            b.Enabled = false;
+            Refresh();   // closing a running copy can take a few seconds: say so first
             try { work(); return true; }
-            catch (Exception ex) { Fail(ex is UserException ? ex.Message : "Something went wrong: " + ex.Message); return false; }
-            finally { Cursor = Cursors.Default; if (!Primary.IsDisposed) Primary.Enabled = true; }
+            catch (Exception ex)
+            {
+                Fail(ex is UserException ? ex.Message : "Something went wrong: " + ex.Message);
+                b.Text = text;
+                b.Enabled = true;
+                return false;
+            }
+            finally { Cursor = Cursors.Default; }
         }
 
         // ------------------------------------------------------------ install
@@ -337,37 +423,40 @@ namespace TimeTracker
         {
             string old = Installer.InstalledVersion(_p), now = Release.Version;
             bool update = old != null;
-            Begin("install", update ? "Update Time Tracker" : "Set up Time Tracker", "Version " + now);
+            Begin("install", update ? "Update on this PC" : "Install on this PC");
             if (!update)
-                Text_("Time Tracker shows how long you use each program. It runs quietly in the tray, next to the clock, " +
-                      "and everything it records stays on this PC.", Theme.Fg, Theme.Base);
+                Note("Time Tracker shows how long you use each program. It runs quietly in the tray, next to the clock, " +
+                     "and everything it records stays on this PC.", Theme.Fg);
             else if (old == now || old == "")
-                Text_("This version is already installed. Setting it up again keeps your tracked time and settings.", Theme.Fg, Theme.Base);
+                Note("This version is already installed. Installing it again keeps your tracked time and settings.", Theme.Fg);
             else
-                Text_("Version " + old + " is installed. Your tracked time and settings are kept.", Theme.Fg, Theme.Base);
+                Note("Version " + old + " is installed. Updating keeps your tracked time and settings.", Theme.Fg);
 
             bool auto = !update;
             if (_p.Real) { try { auto = auto || WinPlatform.AutostartEnabled(); } catch { } }
-            Desktop = Choice("Put a shortcut on the desktop", !update || File.Exists(_p.DesktopLink));
-            Autostart = Choice("Start with Windows", auto);
-            Text_("Installs for you only, without administrator rights, in\n" + _p.AppDir, Theme.Muted, Theme.Small);
+            Desktop = Choice("Desktop shortcut", "An icon on the desktop. Time Tracker is always in the Start menu too.", !update || File.Exists(_p.DesktopLink));
+            Autostart = Choice("Start with Windows", "Launch quietly in the tray when you sign in, so no time is missed.", auto);
+            Label where = Note("No administrator rights needed. Installs for you only, in " + _p.AppDir, Theme.Muted);
+            where.Font = Theme.Small;
             Buttons(update ? "Update" : "Install", DoInstall, "Cancel");
         }
 
         void DoInstall()
         {
-            bool desktop = Desktop.Checked;
-            if (Try(delegate { Installer.Install(_p, desktop, Autostart.Checked); })) ShowReady(desktop);
+            bool desktop = Desktop.Checked, auto = Autostart.Checked;
+            if (Try("Installing...", delegate { Installer.Install(_p, desktop, auto); })) ShowReady(desktop);
         }
 
         void ShowReady(bool desktop)
         {
-            Begin("ready", "Time Tracker is ready", "Version " + Release.Version);
-            Text_("You can open it from " + (desktop ? "the desktop or the Start menu." : "the Start menu.") +
-                  " While it runs, its icon sits in the tray next to the clock: click it for today's numbers, right-click it to pause or quit.",
-                  Theme.Fg, Theme.Base);
-            Text_("To remove it later, go to Windows Settings > Apps > Installed apps.", Theme.Muted, Theme.Small);
-            Launch = Choice("Open Time Tracker now", true);
+            bool older = Installer.OlderCopyRuns(_p);
+            Begin("ready", "Ready");
+            Note("Open Time Tracker from " + (desktop ? "the desktop or the Start menu." : "the Start menu.") +
+                 " While it runs, its icon sits in the tray next to the clock: click it for today's numbers, right-click it to pause or quit.",
+                 Theme.Fg);
+            if (older)
+                Note("An older Time Tracker is still running. Quit it from its tray icon (right-click > Quit), then open the new one.", Theme.Warn);
+            Launch = Choice("Open Time Tracker now", "To remove it later: Windows Settings > Apps > Installed apps.", !older);
             Buttons("Finish", delegate
             {
                 if (Launch.Checked) { try { Start(_p.Exe); } catch { } }
@@ -378,21 +467,27 @@ namespace TimeTracker
         // ------------------------------------------------------------ remove
         void ShowRemove()
         {
-            Begin("remove", "Remove Time Tracker", "Version " + (Installer.InstalledVersion(_p) ?? Release.Version));
-            Text_("This removes the program, its shortcuts and its start with Windows entry.", Theme.Fg, Theme.Base);
-            DeleteData = Choice("Also delete my tracked time and settings", false);
-            Text_("Left off, your tracked time stays on this PC and is picked up again if you install Time Tracker later. " +
-                  "Deleting it cannot be undone.", Theme.Muted, Theme.Small);
+            if (Installer.InstalledVersion(_p) == null)
+            {
+                Begin("missing", "Not installed");
+                Note("Time Tracker is not installed on this PC, so there is nothing to remove.", Theme.Fg);
+                Buttons("Close", Close, null);
+                return;
+            }
+            Begin("remove", "Remove from this PC");
+            Note("This removes the program, its shortcuts and its start with Windows entry.", Theme.Fg);
+            DeleteData = Choice("Also delete my tracked time and settings",
+                                "Left off, they stay on this PC and are picked up if you install Time Tracker again. Deleting cannot be undone.", false);
             Buttons("Remove", DoRemove, "Cancel");
         }
 
         void DoRemove()
         {
             bool data = DeleteData.Checked;
-            if (!Try(delegate { Installer.Uninstall(_p, data); })) return;
-            Begin("removed", "Time Tracker was removed", "Thanks for trying it");
-            Text_(data ? "The program and everything it recorded are gone from this PC."
-                       : "The program is gone. Your tracked time is still in\n" + _p.DataDir, Theme.Fg, Theme.Base);
+            if (!Try("Removing...", delegate { _deleteOnClose = Installer.Uninstall(_p, data); })) return;
+            Begin("removed", "Removed");
+            Note(data ? "The program and everything it recorded are gone from this PC."
+                      : "The program is gone. Your tracked time is still in " + _p.DataDir, Theme.Fg);
             Buttons("Close", Close, null);
         }
     }

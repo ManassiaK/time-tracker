@@ -423,6 +423,14 @@ namespace TimeTracker
             return false;
         }
 
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool DeleteFileW(string path);
+
+        /// <summary>Removes Windows' "this file came from the internet" mark from a file, if it has one.</summary>
+        public static void Unblock(string path)
+        {
+            try { DeleteFileW(path + ":Zone.Identifier"); } catch { }
+        }
+
         /// <summary>True while a Time Tracker (not this process, which must not hold the mutex) is running.</summary>
         public static bool AnotherInstanceRuns()
         {
