@@ -3,6 +3,17 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.4.10
+- Look: buttons, text boxes and drop-downs have rounded corners, like the switches and cards already had. On
+  Windows 11 the menus are rounded too.
+- Settings: four tabs (Tracking, Display, Notifications, General) instead of one long page to scroll.
+- New installs: a short welcome opens once, saying what is counted, where the tray icon is and that nothing leaves
+  the PC. Anyone who already has tracked time never sees it.
+- Insights menu: 10 items in three groups instead of 14. Rhythm, Breaks, Other screens and Calls & sound are under
+  "More"; "Year in review" and "Printable report" are both in "Reports...".
+- Main window: the how-to lines ("Double-click an app to edit it" and the one under the chart) show during your
+  first week only.
+
 ## 2026.12.4.9
 - Menus (Insights, Tools, right-click, the tray icon) now follow the theme: dark in dark mode instead of white.
 - Trends > Apps: each app has its category's colour, the same as in the main window (it used to be coloured by rank).

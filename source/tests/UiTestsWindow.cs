@@ -335,7 +335,11 @@ static partial class UiTests
                 var all = new List<string>();
                 foreach (ToolStripItem it in form.InsightsMenu.Items) all.Add(it.Text);
                 foreach (ToolStripItem it in form.ToolsMenu.Items) all.Add(it.Text);
-                foreach (string want in new[] { "Progress && badges", "Games", "Sites && docs", "Records && streaks", "Keyboard && mouse", "Year in review", "Daily limits", "Focus session", "Title rules", "Export CSV", "Backups", "Search titles", "Printable report" })
+                var more = new List<string>();
+                foreach (ToolStripItem it in form.InsightsMenu.Items)
+                    if (it.Text == "More") foreach (ToolStripItem sub in ((ToolStripMenuItem)it).DropDownItems) more.Add(sub.Text);
+                Eq("Rhythm, Breaks, Other screens, Calls && sound", string.Join(", ", more.ToArray()), "the More side menu holds the less used windows");
+                foreach (string want in new[] { "Progress && badges", "Games", "Sites && docs", "Records && streaks", "Keyboard && mouse", "More", "Reports", "Daily limits", "Focus session", "Title rules", "Export CSV", "Backups", "Search titles" })
                     Check(all.Exists(t => t.StartsWith(want, StringComparison.Ordinal)), "footer menus have " + want);
                 Check(form.InsightsMenu.Font.Equals(Theme.Base) && form.ToolsMenu.Font.Equals(Theme.Base), "footer menus use the theme font");
                 Eq(MainForm.QuitText, form.ToolsMenu.Items[form.ToolsMenu.Items.Count - 1].Text, "Quit is the last item of Tools");

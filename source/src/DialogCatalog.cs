@@ -11,7 +11,8 @@ namespace TimeTracker
         public string Text;                // the menu text (&& shows &)
         public Func<MainForm, Form> Make;  // makes the dialog; null for an item that runs an action instead
         public Action<MainForm> Run;       // that action
-        public bool Separator;             // a line above the item in its menu
+        public string Sub;                 // the side menu it sits in ("More"), or null for the menu itself
+        public bool Separator;             // a line above the item in its menu (for a side menu's first item: above the side menu)
         public bool Shot = true;           // shots/look takes a picture of it (off where a view of its own covers it)
     }
 
@@ -33,23 +34,23 @@ namespace TimeTracker
         }
         static CatalogEntry Sep(CatalogEntry e) { e.Separator = true; return e; }
         static CatalogEntry NoShot(CatalogEntry e) { e.Shot = false; return e; }
+        static CatalogEntry More(CatalogEntry e) { e.Sub = "More"; return e; }   // the less used windows share one side menu
 
         public static readonly CatalogEntry[] All =
         {
             NoShot(D("progress", "Insights", "Progress && badges", f => new ProgressDialog(f))),   // shots has its own progress views
-            D("games", "Insights", "Games", f => new GamesDialog(f)),
-            D("sites", "Insights", "Sites && docs", f => new SitesDialog(f)),
-            D("screens", "Insights", "Other screens", f => new ScreensDialog(f)),
-            D("calls", "Insights", "Calls && sound", f => new CallsDialog(f)),
             D("records", "Insights", "Records && streaks", f => new RecordsDialog(f)),
-            D("breaks", "Insights", "Breaks", f => new BreaksDialog(f)),
             D("calendar", "Insights", "Calendar", f => new CalendarDialog(f)),
             D("trends", "Insights", "Trends", f => new TrendsDialog(f)),
-            D("rhythm", "Insights", "Rhythm", f => new RhythmDialog(f)),
+            Sep(D("games", "Insights", "Games", f => new GamesDialog(f))),
+            D("sites", "Insights", "Sites && docs", f => new SitesDialog(f)),
             D("input", "Insights", "Keyboard && mouse", f => new InputDialog(f)),
             D("search", "Insights", "Search titles…", f => new SearchDialog(f)),
-            Sep(A("Insights", "Year in review", f => f.OpenYearInReview(f.Svc.Today.Year))),
-            D("reports", "Insights", "Printable report…", f => new ReportDialog(f)),
+            Sep(More(D("rhythm", "Insights", "Rhythm", f => new RhythmDialog(f)))),
+            More(D("breaks", "Insights", "Breaks", f => new BreaksDialog(f))),
+            More(D("screens", "Insights", "Other screens", f => new ScreensDialog(f))),
+            More(D("calls", "Insights", "Calls && sound", f => new CallsDialog(f))),
+            D("reports", "Insights", "Reports…", f => new ReportDialog(f)),   // the printable report and the year in review
 
             D("focus", "Tools", "Focus session…", f => new FocusDialog(f)),
             D("limits", "Tools", "Daily limits…", f => new LimitsDialog(f)),

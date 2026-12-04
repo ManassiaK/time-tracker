@@ -421,8 +421,26 @@ namespace TimeTracker
             {
                 ContextMenuStrip m = e.Menu == "Insights" ? _insights : e.Menu == "Tools" ? _tools : null;
                 if (m == null) continue;
-                if (e.Separator) m.Items.Add(new ToolStripSeparator());
                 CatalogEntry ce = e;
+                if (e.Sub != null)
+                {
+                    // a side menu, made when its first item comes by
+                    ToolStripMenuItem sub = null;
+                    foreach (ToolStripItem it in m.Items) if (it is ToolStripMenuItem && it.Text == e.Sub) sub = (ToolStripMenuItem)it;
+                    if (sub == null)
+                    {
+                        if (e.Separator) m.Items.Add(new ToolStripSeparator());
+                        sub = new ToolStripMenuItem(e.Sub) { Padding = new Padding(0, Theme.Px(2), 0, Theme.Px(2)) };
+                        sub.DropDown.Font = Theme.Base;
+                        ((ToolStripDropDownMenu)sub.DropDown).ShowImageMargin = false;
+                        m.Items.Add(sub);
+                    }
+                    var mi = new ToolStripMenuItem(e.Text) { Padding = new Padding(0, Theme.Px(2), 0, Theme.Px(2)) };
+                    mi.Click += delegate { Open(ce); };
+                    sub.DropDownItems.Add(mi);
+                    continue;
+                }
+                if (e.Separator) m.Items.Add(new ToolStripSeparator());
                 AddItem(m, e.Text, () => Open(ce));
             }
             Button insights = MenuButton("Insights", _insights), tools = MenuButton("Tools", _tools);
@@ -489,6 +507,7 @@ namespace TimeTracker
         {
             get
             {
+                if (!_svc.HintsWanted) return "";
                 if (_chartFolded) return "Hover over the timeline for details  ·  drag across it to remove time";
                 string kind = _view != null ? _view.Kind : "hour";
                 return kind == "day" ? "Hover over a bar for details  ·  click a day to open it"
@@ -609,8 +628,9 @@ namespace TimeTracker
 
         void ShowRangeMenu(ContextMenuStrip menu) { menu.Show(Cursor.Position); }
 
-        const string AppsHint = "Double-click an app to edit it";
-        const string CategoriesHint = "Right-click a category to see its apps and move them";
+        // the how-to lines show during the first week of use only (Service.HintsWanted)
+        string AppsHint { get { return _svc.HintsWanted ? "Double-click an app to edit it" : ""; } }
+        string CategoriesHint { get { return _svc.HintsWanted ? "Right-click a category to see its apps and move them" : ""; } }
 
         public void SetGrouping(bool byCategory)
         {

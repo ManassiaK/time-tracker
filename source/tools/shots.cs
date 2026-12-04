@@ -94,7 +94,14 @@ static class Shots
                 }
                 if (Want("menu"))
                 {
-                    f.InsightsMenu.Show(new Point(-30000, -30000)); Application.DoEvents(); saved += Save("menu-insights", f.InsightsMenu); f.InsightsMenu.Close();
+                    f.InsightsMenu.Show(new Point(-30000, -30000)); Application.DoEvents(); saved += Save("menu-insights", f.InsightsMenu);
+                    foreach (ToolStripItem it in f.InsightsMenu.Items)
+                    {
+                        var side = it as ToolStripMenuItem;
+                        if (side == null || !side.HasDropDownItems) continue;
+                        side.ShowDropDown(); Application.DoEvents(); saved += Save("menu-" + side.Text.ToLowerInvariant(), side.DropDown); side.HideDropDown();
+                    }
+                    f.InsightsMenu.Close();
                     f.ToolsMenu.Show(new Point(-30000, -30000)); Application.DoEvents(); saved += Save("menu-tools", f.ToolsMenu); f.ToolsMenu.Close();
                 }
                 if (Want("glance")) using (var gl = new GlanceForm(svc, tracker, f, null)) { gl.Location = new Point(-30000, -30000); gl.Show(); Application.DoEvents(); saved += Save("glance", gl); gl.Close(); }

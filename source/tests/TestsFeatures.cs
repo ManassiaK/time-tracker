@@ -773,6 +773,13 @@ static partial class T
         Eq(2, again.GetSettings().Welcome, "welcome: shown is remembered");
         Check(!Svc(again, new DateTime(2026, 12, 4)).WelcomeDueAtStart(), "welcome: never twice");
 
+        // the how-to lines: on for a new PC and through the first week of tracked time
+        Check(svc.HintsWanted, "hints: shown with nothing tracked");
+        var week = new UsageStore(NewDir());
+        week.AddUsage("2026-11-28", 9, "code.exe", "", 600);
+        Check(Svc(week, new DateTime(2026, 12, 4)).HintsWanted, "hints: still shown on day 7");
+        Check(!Svc(week, new DateTime(2026, 12, 5)).HintsWanted, "hints: gone after the first week");
+
         // someone who already has tracked time never sees it
         string used = NewDir();
         var old = new UsageStore(used);

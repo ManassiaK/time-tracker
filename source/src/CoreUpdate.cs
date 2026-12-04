@@ -72,6 +72,24 @@ namespace TimeTracker
             return w == 1;
         }
 
+        string _hintsDay; bool _hints;
+        /// <summary>The main window's how-to lines ("Double-click an app to edit it") show during the first 7 days
+        /// with tracked time, then go: by then they are only clutter.</summary>
+        public bool HintsWanted
+        {
+            get
+            {
+                string today = Fmt.Iso(Today);
+                if (_hintsDay != today)
+                {
+                    string first = _store.FirstDay();
+                    _hints = first == null || (Today - Fmt.ParseDay(first)).TotalDays < 7;
+                    _hintsDay = today;
+                }
+                return _hints;
+            }
+        }
+
         public void SetWelcomeShown()
         {
             _store.EditSettings(s => s.Welcome = 2);

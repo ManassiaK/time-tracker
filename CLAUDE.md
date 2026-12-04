@@ -118,7 +118,7 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
 - Drill down: `ClickBar` (hour/week bars set `_filterBucket`, day bars `ShowDay`), `ClickCategory` (`_filterCat`). `_data` is
   the whole period (hero); `_view` (chart, legend, list) may be one category. A new period drops `_filterBucket`; switching
   Apps/Categories drops both.
-- Footer: `Insights` and `Tools` menus plus Settings (Quit is the last Tools item, added in `MainForm.Build`). A new dialog is a row in `DialogCatalog` (menu, `Open(id)`, the
+- Footer: `Insights` and `Tools` menus plus Settings (Quit is the last Tools item, added in `MainForm.Build`). Insights is grouped, with the less used windows in a "More" side menu (`CatalogEntry.Sub`). A new dialog is a row in `DialogCatalog` (menu, `Open(id)`, the
   UI test and the `dlg-<id>` picture follow); a test fails for a `DialogBase` subclass missing from it.
 - The `window` and `view` settings (and `progress_size`) are written by the tracker's background flush, not at once.
 
@@ -163,4 +163,4 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
 - Every multi-choice switch is a `Segmented` pill, tick boxes are `ThemedCheckList`, on/off is `Toggle`: no plain WinForms
   buttons-as-tabs, `CheckBox` or `CheckedListBox`.
 - Decided by the user: no sound effects (tried in 2026.12.3.11, removed); Quit lives in Tools and the tray, not in the
-  footer; Settings rows go under a heading (`SettingsDialog.Groups`). Open ideas and dropped ones: `DEV-PLAN.md`.
+  footer; Settings rows go on a tab (`SettingsDialog.Groups`, one tab each). Open ideas and dropped ones: `DEV-PLAN.md`.
