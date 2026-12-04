@@ -44,6 +44,7 @@ namespace TimeTracker
             D("breaks", "Insights", "Breaks", f => new BreaksDialog(f)),
             D("calendar", "Insights", "Calendar", f => new CalendarDialog(f)),
             D("trends", "Insights", "Trends", f => new TrendsDialog(f)),
+            D("rhythm", "Insights", "Rhythm", f => new RhythmDialog(f)),
             D("input", "Insights", "Keyboard && mouse", f => new InputDialog(f)),
             D("search", "Insights", "Search titles…", f => new SearchDialog(f)),
             Sep(A("Insights", "Year in review", f => f.OpenYearInReview(f.Svc.Today.Year))),

@@ -668,6 +668,20 @@ static partial class UiTests
 
             NoThrow(() =>
             {
+                using (var rd = new RhythmDialog(form))
+                {
+                    rd.Location = new Point(-30000, -30000); rd.Show(form); Application.DoEvents();
+                    Check(rd.Data != null && rd.Data.Weeks == 12 && rd.FactsText.Length > 0, "rhythm: 12 weeks to start, with a facts line");
+                    rd.PickWeeks(2); Application.DoEvents();
+                    Eq(52, rd.Data.Weeks, "rhythm: 52 weeks");
+                    Check(rd.PickCategory("") && !rd.PickCategory("No such category"), "rhythm: category choices");
+                    Check(rd.View.TextOf(0, 0).StartsWith("Monday " + Fmt.HourLabel(rd.Data.FirstHour, false)), "rhythm: hover text " + rd.View.TextOf(0, 0));
+                    rd.Close();
+                }
+            }, "rhythm dialog");
+
+            NoThrow(() =>
+            {
                 using (var td = new TrendsDialog(form))
                 {
                     td.Location = new Point(-30000, -30000); td.Show(form); Application.DoEvents();

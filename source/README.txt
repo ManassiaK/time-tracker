@@ -84,6 +84,9 @@ MORE FEATURES  - at the bottom of the window: Insights ▾ and Tools ▾ menus, 
                     lines on what changed most ("Excel: 49m a day lately, down 30% from 1h 10m"), and
                     per app or category the last 3 months against the 3 before and the last 30 days
                     against a year ago. Green is good news (more Work, less Social/Entertainment).
+  Insights > Rhythm     When in the week you usually use the PC: a weekday x hour grid of the average time,
+                    over the last 4, 12 or 52 weeks, for everything or one category, with your busiest and
+                    quietest days. Hover a cell for its average. Read from the hourly usage, so past weeks show.
   Insights > Breaks     Today's breaks (3 minutes or more with nothing tracked: away, locked, asleep or
                     paused), time away, the longest stretch without a break and how long since your
                     last one; then the last 30 days. Read from the timeline, so past days show too.
@@ -98,6 +101,8 @@ MORE FEATURES  - at the bottom of the window: Insights ▾ and Tools ▾ menus, 
                     view, category limits and the timeline; app totals stay the same.
   Day length        In the Today view: first and last activity, and how long the PC was on.
   End-of-day summary     A notification at a time you choose (default 10 PM, can be turned off).
+  Break reminder    Off by default. In Settings, pick 45 minutes to 2 hours: after that long at the PC without a
+                    break (3 minutes away counts as one), one quiet notification. Clicking it opens Breaks.
   Milestones        A notification when an app passes 10, 20, 50, 100, 200, 500... hours. The app list shows
                     each app's progress to the next one (e.g. "42h / 50h") right of its name, with a
                     ring coloured by its hours: bronze 10h, silver 20h, gold 50h, platinum 100h, diamond 200h; hover

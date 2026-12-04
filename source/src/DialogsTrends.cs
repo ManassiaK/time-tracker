@@ -494,4 +494,183 @@ namespace TimeTracker
             g.ResetClip();
         }
     }
+
+    // ===================================================================== Insights > Rhythm
+    /// <summary>A weekday × hour grid: each cell's shade is its average time, against the busiest cell.</summary>
+    public sealed class RhythmGrid : Control
+    {
+        public Rhythm Data;
+        public string Category = "";
+        public Color Tint = Theme.Accent;
+        public event Action<string> HoverChanged;   // "Tuesday 10–11 AM: 42m on average", or "" off the grid
+        int _hoverD = -1, _hoverC = -1;
+
+        public RhythmGrid()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        int LabelW { get { return TextRenderer.MeasureText("Wed", Theme.Small).Width + Theme.Px(8); } }
+        int HeadH { get { return TextRenderer.MeasureText("12a", Theme.Small).Height + Theme.Px(4); } }
+
+        RectangleF Cell(int d, int c)
+        {
+            float cw = (Width - LabelW) / 24f, ch = (Height - HeadH) / 7f;
+            return new RectangleF(LabelW + c * cw, HeadH + d * ch, cw, ch);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(BackColor);
+            if (Data == null) return;
+            double[,] cells = Data.Of(Category);
+            double max = 0;
+            foreach (double v in cells) max = Math.Max(max, v);
+            float gap = Math.Max(1f, Theme.Px(2));
+            for (int d = 0; d < 7; d++)
+            {
+                RectangleF row = Cell(d, 0);
+                TextRenderer.DrawText(g, Rhythm.DayNames[d].Substring(0, 3), Theme.Small, new Rectangle(0, (int)row.Top, LabelW - Theme.Px(6), (int)row.Height),
+                                      Theme.Muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                for (int c = 0; c < 24; c++)
+                {
+                    RectangleF r = Cell(d, c);
+                    double t = max > 0 ? Math.Sqrt(cells[d, c] / max) : 0;
+                    Color col = cells[d, c] < 1 ? Theme.Hover : Theme.Blend(Tint, Theme.Hover, 0.15 + 0.85 * t);
+                    using (var br = new SolidBrush(col)) g.FillRectangle(br, r.X, r.Y, r.Width - gap, r.Height - gap);
+                    if (d == _hoverD && c == _hoverC)
+                        using (var pen = new Pen(Theme.Fg)) g.DrawRectangle(pen, r.X, r.Y, r.Width - gap - 1, r.Height - gap - 1);
+                }
+            }
+            for (int c = 0; c < 24; c += 3)
+            {
+                RectangleF r = Cell(0, c);
+                TextRenderer.DrawText(g, Fmt.HourLabel(Data.HourOf(c), true), Theme.Small, new Point((int)r.X, 0), Theme.Muted, TextFormatFlags.NoPadding);
+            }
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int d = -1, c = -1;
+            if (Data != null && e.X >= LabelW && e.Y >= HeadH && Width > LabelW && Height > HeadH)
+            {
+                c = Math.Min(23, (int)((e.X - LabelW) / ((Width - LabelW) / 24f)));
+                d = Math.Min(6, (int)((e.Y - HeadH) / ((Height - HeadH) / 7f)));
+            }
+            if (d == _hoverD && c == _hoverC) return;
+            _hoverD = d; _hoverC = c;
+            Invalidate();
+            var h = HoverChanged;
+            if (h != null) h(d < 0 ? "" : TextOf(d, c));
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            _hoverD = _hoverC = -1;
+            Invalidate();
+            var h = HoverChanged;
+            if (h != null) h("");
+        }
+
+        /// <summary>"Tuesday 10–11 AM: 42m on average".</summary>
+        public string TextOf(int d, int c)
+        {
+            int hour = Data.HourOf(c);
+            double v = Data.Of(Category)[d, c];
+            return Rhythm.DayNames[d] + " " + Fmt.HourLabel(hour, false) + "–" + Fmt.HourLabel((hour + 1) % 24, false) + ": " +
+                   (v < 30 ? "almost nothing" : Fmt.Dur(v) + " on average");
+        }
+    }
+
+    public sealed class RhythmDialog : DialogBase
+    {
+        readonly Segmented _weeks;
+        readonly ComboBox _cat;
+        readonly Label _facts, _hover;
+        readonly RhythmGrid _grid;
+        readonly List<string> _cats = new List<string>();   // "" first, then the categories in the combo's order
+
+        public Rhythm Data { get { return _grid.Data; } }
+        public RhythmGrid View { get { return _grid; } }
+        public string FactsText { get { return _facts.Text; } }
+
+        public RhythmDialog(MainForm app) : base(app, "Rhythm")
+        {
+            var g = Grid(1);
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            g.Controls.Add(DialogUi.Note("When in the week you usually use the PC: the average time in each hour of each weekday, over " +
+                                         "the last weeks (today isn't counted until it's over). The stronger the colour, the more time.", Theme.Px(560)), 0, 0);
+            var bar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var labels = new List<string>();
+            foreach (int w in Rhythm.WeekChoices) labels.Add(w + " weeks");
+            _weeks = new Segmented(labels.ToArray()) { Margin = new Padding(0) };
+            _weeks.Selected = 1;
+            _weeks.Picked += delegate { Reload(); };
+            _cat = Ui3.Combo(false, Theme.Px(150));
+            _cat.Margin = new Padding(0); _cat.Anchor = AnchorStyles.Right;   // no Top or Bottom: centred beside the switch
+            _cat.SelectedIndexChanged += delegate { ShowCategory(); };
+            bar.Controls.Add(_weeks, 0, 0);
+            bar.Controls.Add(_cat, 2, 0);
+            g.Controls.Add(bar, 0, 1);
+            _facts = UI.MakeLabel("", Theme.BaseBold, Theme.Fg);
+            _facts.MaximumSize = new Size(Theme.Px(560), 0);
+            _facts.Margin = new Padding(0, Theme.Px(12), 0, 0);
+            g.Controls.Add(_facts, 0, 2);
+            _grid = new RhythmGrid { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0), BackColor = Theme.Bg };
+            g.Controls.Add(_grid, 0, 3);
+            _hover = UI.MakeLabel(" ", Theme.Small, Theme.Muted);
+            _hover.Margin = new Padding(0, Theme.Px(4), 0, 0);
+            _grid.HoverChanged += t => _hover.Text = t.Length == 0 ? " " : t;
+            g.Controls.Add(_hover, 0, 4);
+            g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 5);
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Controls.Add(g);
+            Reload();
+            Place(600, 470);
+        }
+
+        /// <summary>Show 4, 12 or 52 weeks (an index of Rhythm.WeekChoices).</summary>
+        public void PickWeeks(int i) { _weeks.Selected = Math.Max(0, Math.Min(i, Rhythm.WeekChoices.Length - 1)); Reload(); }
+
+        /// <summary>Show "" (everything) or one category; false when it isn't in the list.</summary>
+        public bool PickCategory(string cat)
+        {
+            int i = _cats.FindIndex(c => string.Equals(c, cat ?? "", StringComparison.OrdinalIgnoreCase));
+            if (i < 0) return false;
+            _cat.SelectedIndex = i;
+            return true;
+        }
+
+        void Reload()
+        {
+            string was = _cats.Count > 0 && _cat.SelectedIndex > 0 ? _cats[_cat.SelectedIndex] : "";
+            _grid.Data = App.Svc.GetRhythm(Rhythm.WeekChoices[Math.Max(0, _weeks.Selected)]);
+            _cats.Clear(); _cats.Add("");
+            _cats.AddRange(_grid.Data.Categories);
+            _cat.BeginUpdate();
+            _cat.Items.Clear();
+            foreach (string c in _cats) _cat.Items.Add(c.Length == 0 ? "Everything" : c);
+            _cat.EndUpdate();
+            int keep = _cats.FindIndex(c => string.Equals(c, was, StringComparison.OrdinalIgnoreCase));
+            _cat.SelectedIndex = Math.Max(0, keep);   // raises ShowCategory
+            ShowCategory();
+        }
+
+        void ShowCategory()
+        {
+            string cat = _cat.SelectedIndex > 0 ? _cats[_cat.SelectedIndex] : "";
+            _grid.Category = cat;
+            _grid.Tint = cat.Length == 0 ? Theme.Accent : App.CategoryColor(cat);
+            _facts.Text = _grid.Data.Facts(cat);
+            _grid.Invalidate();
+        }
+    }
 }

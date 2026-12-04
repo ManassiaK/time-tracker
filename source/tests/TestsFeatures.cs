@@ -774,6 +774,36 @@ static partial class T
         Eq(0, new UsageStore(dir).GetSettings().BreakReminder, "turned off again");
     }
 
+    static void TestRhythm()
+    {
+        // weekday x hour averages over whole past days, from the first day recorded; today isn't counted
+        var st = new UsageStore(NewDir());
+        DateTime today = new DateTime(2026, 12, 3);   // a Thursday; the day starts at 4 AM, so column 0 is 4 AM
+        st.SetCategory("game.exe", "Games");
+        st.AddUsage("2026-11-24", 10, "code.exe", "", 1800);   // Tuesday
+        st.AddUsage("2026-12-01", 10, "code.exe", "", 3600);   // Tuesday
+        st.AddUsage("2026-11-28", 21, "game.exe", "", 7200);   // Saturday
+        st.AddUsage("2026-12-03", 10, "code.exe", "", 900);    // today
+        Service svc = Svc(st, today);
+        Rhythm r = svc.GetRhythm(4);
+        Eq(4, r.FirstHour, "column 0 is the day-start hour");
+        Eq("2026-12-02", r.End, "up to yesterday");
+        Eq(2, r.DaysCounted[1], "two Tuesdays since the first day recorded");
+        Near(2700, r.Of("")[1, 6], "Tuesday 10 AM: 5400 s over two Tuesdays");
+        Near(7200, r.Of("Games")[5, 17], "Saturday 9 PM, games only");
+        Near(0, r.Of("Games")[1, 6], "Tuesday has no games");
+        Near(0, r.Of("")[3, 6], "today (a Thursday) isn't counted");
+        Eq("Games,Work", string.Join(",", r.Categories.ToArray()), "categories, most first");
+        Check(r.Facts("").StartsWith("Busiest on Saturdays (2h 00m on average), most of all Saturday 9 PM"), "facts: " + r.Facts(""));
+        Check(r.Facts("Social").StartsWith("Nothing recorded for Social"), "facts for a category with nothing");
+        int hits = svc.RhythmCacheHits;
+        svc.GetRhythm(4);
+        Eq(hits + 1, svc.RhythmCacheHits, "counted once, then cached");
+        st.AddUsage("2026-11-24", 10, "code.exe", "", 1800);   // a past day changes
+        Near(3600, svc.GetRhythm(4).Of("")[1, 6], "a change to a past day counts again");
+        Eq(0, Svc(new UsageStore(NewDir()), today).GetRhythm(12).Categories.Count, "no data: an empty grid");
+    }
+
     static void TestTrends()
     {
         // from Oct 15 2025: Code 2h a day, then 1h a day for the last 91 days; Chrome 30 min a day, plus 20 min a day of
