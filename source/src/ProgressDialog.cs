@@ -309,6 +309,7 @@ namespace TimeTracker
         {
             _timer.Stop();
             _timer.Dispose();
+            _xpTip.Dispose();
             base.OnFormClosed(e);
         }
     }

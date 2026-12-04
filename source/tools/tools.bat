@@ -44,7 +44,7 @@ rem look.cs renders with shots.cs, so they build together
 goto :go
 
 :core
-"%CSC%" /nologo /target:library /out:%BIN%\core.dll src\Model.cs src\Store.cs src\Tracker.cs src\Service.cs src\Extract.cs src\Core*.cs || goto :fail
+"%CSC%" /nologo /target:library /out:%BIN%\core.dll src\Model.cs src\Store*.cs src\Tracker.cs src\Service.cs src\Extract.cs src\Core*.cs || goto :fail
 "%CSC%" /nologo /out:%BIN%\%TOOL%.exe /r:%BIN%\core.dll /r:System.Core.dll tools\%TOOL%.cs || goto :fail
 
 :go
