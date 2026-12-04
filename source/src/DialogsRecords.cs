@@ -29,6 +29,7 @@ namespace TimeTracker
                                          "Limits also show next to the time in the main window.", Theme.Px(460)), 0, 0);
 
             _list = new SimpleList("Limit for", "Today") { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            _list.IconFor = (k, t) => Categories.IsKey(k) ? null : app.IconFor(k, t);   // a category limit has no app icon
             _list.Columns[1].Width = Theme.Px(230);
             _list.SelectedIndexChanged += delegate { PickRow(); };
             g.Controls.Add(_list, 0, 1);

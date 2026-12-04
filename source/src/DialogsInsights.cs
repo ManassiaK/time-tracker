@@ -22,6 +22,7 @@ namespace TimeTracker
                                      "sessions are counted from this version on. Not seeing a game? Set its category to Games in its details window.", Theme.Px(680));
             g.Controls.Add(note, 0, 0); g.SetColumnSpan(note, 2);
             _games = new SimpleList(new[] { "Game", "Played", "Sessions" }, new[] { 80, 70 }) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), Theme.Px(12), 0) };
+            _games.IconFor = app.IconFor;
             _games.SelectedIndexChanged += delegate { Pick(); };
             g.Controls.Add(_games, 0, 1);
             var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Margin = new Padding(0, Theme.Px(10), 0, 0) };

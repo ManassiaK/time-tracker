@@ -78,6 +78,7 @@ namespace TimeTracker
                    "used the PC. Kept apart from every total, which only counts the window in front. Counted from this version on.",
                    true, new[] { "App", "Time" }, new[] { 90 }, "Nothing yet for this period: it needs a second screen.")
         {
+            List.IconFor = app.IconFor;
             Pick(0);
             Place(600, 500);
         }

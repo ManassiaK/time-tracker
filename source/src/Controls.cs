@@ -168,6 +168,10 @@ namespace TimeTracker
     /// <summary>A ListView-based table for the dialogs (days and titles), themed to match.</summary>
     public sealed class SimpleList : ListView
     {
+        /// <summary>An icon before the first column: (row key, text) -> picture, or null for none (the space is kept, so names line
+        /// up). The app list's cache: MainForm.IconFor.</summary>
+        public Func<string, string, Bitmap> IconFor;
+
         /// <summary>Columns after the first get fixed widths (px at 96 DPI); the first fills the rest. The last is right-aligned.</summary>
         public SimpleList(string col1, string col2) : this(new[] { col1, col2 }, new[] { 100 }) { }
 
@@ -233,6 +237,18 @@ namespace TimeTracker
                         | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding
                         | (e.ColumnIndex == Columns.Count - 1 && e.ColumnIndex > 0 ? TextFormatFlags.Right : TextFormatFlags.Left);
             var tr = new Rectangle(b.Left + Theme.Px(8), b.Top, b.Width - Theme.Px(16), b.Height);
+            if (e.ColumnIndex == 0 && IconFor != null)
+            {
+                int icon = Theme.Px(18);
+                string key = e.Item.Tag as string;
+                Bitmap bmp = key != null ? IconFor(key, e.SubItem.Text) : null;
+                if (bmp != null)
+                {
+                    e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    e.Graphics.DrawImage(bmp, new Rectangle(tr.Left, b.Top + (b.Height - icon) / 2, icon, icon));
+                }
+                tr = new Rectangle(tr.Left + icon + Theme.Px(8), tr.Top, tr.Width - icon - Theme.Px(8), tr.Height);
+            }
             TextRenderer.DrawText(e.Graphics, e.SubItem.Text, Theme.Base, tr, Theme.Fg, flags);
         }
 
