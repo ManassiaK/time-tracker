@@ -18,21 +18,15 @@ Run from `C:\Users\manas\OneDrive\Desktop\TimeTracker\source` in PowerShell (`Se
 4. **Test**: `.\test.bat`. It must end in `All tests passed.` Delete `build\` afterwards.
 5. **Build**: `.\build.bat` writes `source\dist\TimeTracker.exe` and the identical `TimeTrackerSetup.exe` (the setup file
    for friends). Copy `dist\TimeTrackerSetup.exe` over the top-level one yourself (it is never running); never run it.
-   **For friends to get it** (publishing is public: only with the user's yes for that release). The downloads
-   repo is https://github.com/ManassiaK/time-tracker (no source there). Git on this PC can push to it; a workflow in it
-   turns a pushed tag into the release. From Git Bash, after the build:
-   ```bash
-   R=<scratchpad>/tt-rel; rm -rf "$R"; git clone -q https://github.com/ManassiaK/time-tracker.git "$R"; cd "$R"
-   cp <project>/source/dist/TimeTrackerSetup.exe <project>/source/dist/version.txt release/
-   # write release/notes.md: the changelog entry in plain words
-   git add -A && git -c user.name=ManassiaK -c user.email=ManassiaK@users.noreply.github.com commit -m "Time Tracker <v>"
-   git tag v<v> && git push origin main && git push origin v<v>
-   ```
-   Use that noreply address (never the user's real email: the repo is public). Both files must come from the same build.
-   Then check `curl -sL https://github.com/ManassiaK/time-tracker/releases/latest/download/version.txt` shows `<v>`
-   (it takes about half a minute). Installed copies offer the update within a day.
 6. **Commit**: `git add -A` the version, changelog and docs, with the message `Release <v>` and a line on what's in it.
-7. **Tell the user** to quit Time Tracker from the tray icon (right-click > Quit), then run this, then start it again:
+7. **Push**: `git push origin main`.
+8. **Publish for friends** (public: only with the user's yes for that release). Copy `source\dist\TimeTrackerSetup.exe` and
+   `source\dist\version.txt` (same build: version.txt holds that exe's hash) into `release\`, write `release\notes.md` (the
+   changelog entry in plain words), commit ("Publish <v>"), then `git tag v<v>`, `git push origin main`, `git push origin v<v>`.
+   The workflow checks the hash and the tag and creates the release. After about half a minute
+   `curl -sL https://github.com/ManassiaK/time-tracker/releases/latest/download/version.txt` must show `<v>`.
+   Installed copies offer the update within a day.
+9. **Tell the user** to quit Time Tracker from the tray icon (right-click > Quit), then run this, then start it again:
 
    ```powershell
    Copy-Item "C:\Users\manas\OneDrive\Desktop\TimeTracker\source\dist\TimeTracker.exe" "C:\Users\manas\OneDrive\Desktop\TimeTracker\TimeTracker.exe" -Force

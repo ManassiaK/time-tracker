@@ -5,6 +5,8 @@ dist/
 # The shipped exe at the top level is copied from source\dist after a build
 /TimeTracker.exe
 *.exe
+# ...except the published setup file: pushing a v<version> tag releases release\TimeTrackerSetup.exe and version.txt
+!/release/TimeTrackerSetup.exe
 *.dll
 *.pdb
 

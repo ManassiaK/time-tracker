@@ -30,7 +30,6 @@ and what was decided, so nothing gets proposed twice.
 - **Publish releases** (from 2026.12.4.7): friends' copies update from github.com/ManassiaK/time-tracker. Claude can publish a release
   there when you say so (the `release` skill has the steps); 2026.12.4.7 is the first one published.
   After a normal-screen `test.bat`, the Settings picture needs `look accept dlg-settings` (two new rows).
-- **Off-machine copy**: the repo lives in OneDrive, so it is synced. A private GitHub copy is optional (needs your sign-in).
 
 ## Decided (don't propose again)
 

@@ -14,9 +14,13 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   `WinPlatform.cs` and `WinInput.cs`. Name a new core file `Core*.cs` and the build scripts pick it up.
 - Big classes are `partial` across files (`Service`, `GameRun`, `Game`, `MainForm`, the test class `T`). Keep static
   initializers that read each other in one file: the order across files isn't defined.
-- Git: local repo at the top level, branch `main`, no remote. **Commit on your own when a change is finished and `test.bat`
-  passes** (the user asked for this). Docs-only changes need no test run. One commit per change, saying what and why. Never
-  commit half-done work or failing tests; never add a remote or push unless asked. `.gitattributes` has `* -text`: files mix
+- Git: repo at the top level, branch `main`, remote `origin` = https://github.com/ManassiaK/time-tracker (**public**: source,
+  history and the downloads friends' copies update from). **Commit on your own when a change is finished and `test.bat`
+  passes, then `git push origin main`** (the user asked for both). Docs-only changes need no test run. One commit per
+  change, saying what and why. Never commit half-done work or failing tests. Everything pushed is public: no real names
+  beyond the git identity, no email addresses (commits use `ManassiaK@users.noreply.github.com`, set in this repo's config),
+  no personal data or paths from `%APPDATA%`. Never force-push. Pushing a `v<version>` tag publishes a release: only with
+  the user's yes for that release (the `release` skill). `.gitattributes` has `* -text`: files mix
   LF, CRLF and BOMs, so keep each file's line endings and BOM when writing it.
 - Versions are dates (`2026.12.3`, a second release that day `.2`) in `AssemblyInfo.cs`; a build for the user gets a bump and
   a `CHANGELOG.md` entry (the `release` skill). The shipped exe is `TimeTracker.exe` at the top level.
@@ -35,7 +39,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   change is intended run `.\tools\tools.bat look accept` (or `look accept main,dlg-app`) before committing.
 - `.\build.bat` writes `source\dist\TimeTracker.exe` and an identical `TimeTrackerSetup.exe` (the file to send to friends)
   plus `dist\version.txt` (no tests). A release for friends = those two files uploaded to a new release on
-  github.com/ManassiaK/time-tracker (public, downloads only: the source is not there; publish only with the user's yes for that release, steps in the `release` skill). Then tell the user to quit the app from the tray and copy it
+  the repo (`release\`, published by `.github/workflows/release.yml` when a `v<version>` tag is pushed; publish only with the user's yes for that release, steps in the `release` skill). Then tell the user to quit the app from the tray and copy it
   over the top-level exe. `build-roslyn.bat` is the backup build (the .NET SDK's compiler, still C# 5); `test.bat` checks it
   compiles whenever an SDK is installed. Call batch files by path (`%~dp0x.bat`): this machine sets `NoDefaultCurrentDirectoryInExePath`.
 - From a tool shell call them from **PowerShell** (`cmd //c` from Git Bash fails). In Git Bash csc's `/flags` become paths.
