@@ -17,7 +17,7 @@ namespace TimeTracker
     }
 
     /// <summary>
-    /// Every dialog that opens once (opening it again brings it to the front) and every item of the footer menus, in menu
+    /// Every dialog that opens once (as a page of the main window; opening it again brings it to the top) and every item of the footer menus, in menu
     /// order. A new dialog is one row here (plus a README line): the menus, <c>MainForm.Open(id)</c>, the UI tests and the
     /// shots/look pictures all read this list. Not in it: dialogs that need an argument (AppDialog, RecapDialog) and
     /// Settings (it has its own button). A UI test fails for a DialogBase subclass that is in neither.

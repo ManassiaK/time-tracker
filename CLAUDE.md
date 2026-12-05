@@ -120,10 +120,16 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
   the whole period (hero); `_view` (chart, legend, list) may be one category. A new period drops `_filterBucket`; switching
   Apps/Categories drops both.
 - Footer: `Insights` and `Tools` menus plus Settings (Quit is the last Tools item, added in `MainForm.Build`). Insights is grouped, with the less used windows in a "More" side menu (`CatalogEntry.Sub`). A new dialog is a row in `DialogCatalog` (menu, `Open(id)`, the
-  UI test and the `dlg-<id>` picture follow); a test fails for a `DialogBase` subclass missing from it.
+  UI test and the `dlg-<id>` picture, taken as a page, follow); a test fails for a `DialogBase` subclass missing from it.
 - The `window` and `view` settings are written by the tracker's background flush, not at once.
-- Progress is a page inside the main window (`MainForm.ShowProgress`: it takes the body rows' cells in `_root`), not a
-  dialog: see `docs/GAME.md`. `DrawToBitmap` (pictures, tests) draws overlapping siblings wrongly, so never lay a page over `_root`.
+- **One window** (the user asked: nothing to close twice). Progress and every dialog open as a *page* of the main window
+  (`MainFormMenus.cs`, "pages"): the header and footer stay, the body rows are hidden and `_pageHost` takes their cells in
+  `_root`. Dialogs are still `DialogBase` forms, written as before; `OpenSingle`/`OpenApp`/`OpenSettings` hand them to
+  `ShowDialogPage`, which wraps them in a `DialogPage` (`Dialogs.cs`: Back + title, the form borderless inside, its 18 px
+  margin and Close button dropped, scrolling when the window is smaller than the dialog's minimum size). Never call
+  `Show()` on a dialog in app code. Pages stack: `Open(id)` replaces what is up, `Open(id, true)` and the other `Open*`
+  go on top, Back/Esc pops one. Only the welcome, the tray pop-up, confetti and the setup are windows of their own.
+  `DrawToBitmap` (pictures, tests) draws overlapping siblings wrongly, so never lay a page over `_root`.
 
 ## Data (`%APPDATA%\TimeTracker\`, UTF-8 TSV)
 - `usage-YYYY-MM.tsv` (day, hour, exe, title, seconds, [rule category]); `sessions-YYYY-MM.tsv` (seconds from the *logical*

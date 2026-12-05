@@ -100,9 +100,9 @@ gives the steps for a new badge, and `release` for shipping a build.
   window forward. `SetNews` adds a card naming what was earned (up to 3 titles + "+N more"), up for `NewsSeconds`.
 - `Program.Chores()`: `NewGameEvents` → `Notify("game")` + `_form.Celebrate()`; the "game" balloon opens Progress.
 - Progress is a page of the main window, not a window of its own (the user asked: one window to close, not two).
-  `MainForm.ShowProgress`/`HideProgress`/`ToggleProgress` (`MainFormMenus.cs`): the header and footer stay, the rows
-  between them are hidden and `ProgressPage` takes their cells in `_root`; the level pill toggles it, Back and Esc leave,
-  and while it is up the main view's keys do nothing. It folds the reward track (row height 0) when the badges would
+  `MainForm.ShowProgress`/`HideProgress`/`ToggleProgress` (`MainFormMenus.cs`, "pages"; CLAUDE.md, UI rules): the header
+  and footer stay, the rows between them are hidden and the page takes their place; the level pill toggles it, Back and
+  Esc leave, and while it is up the main view's keys do nothing. Customize opens as a page over it. It folds the reward track (row height 0) when the badges would
   get under ~120 px, and in a window too short even for that it scrolls as a whole (`FitPage`). The `progress_size`
   setting is from when it was a window: still read and written back, no longer used.
 

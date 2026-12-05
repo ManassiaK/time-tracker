@@ -34,6 +34,9 @@ THE WINDOW
   Keys: 1 2 3 4 pick the period, Left / Right change the day, C switches Apps / Categories,
   Ctrl+F searches, Ctrl+, opens Settings, Ctrl+Z undoes the last edit.
 
+  Everything opens inside this one window: Progress, the Insights and Tools pages, Settings and
+  an app's details take the place of the chart and list. Back (top left) or Esc returns.
+
 
 MORE, IN THE MENUS AT THE BOTTOM
   Insights      Games, websites and documents, keyboard and mouse counts, search, a calendar of the

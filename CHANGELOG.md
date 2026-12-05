@@ -3,6 +3,13 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.5.5
+- One window: everything that used to pop up as a separate window now opens inside the main window, like Progress
+  does. That is every Insights and Tools page (Records, Calendar, Trends, Games, Sites, Keyboard & mouse, Search,
+  Rhythm, Breaks, Other screens, Calls & sound, Reports, Focus, Daily limits, Title rules, Backups), Settings, an
+  app's details, the weekly recap and Customize. Back (top left) or Esc returns; Customize returns to Progress.
+- Only the first-run welcome, the tray pop-up and Windows' own file and question boxes are still separate.
+
 ## 2026.12.5.4
 - Progress: it now opens inside the main window instead of as a second window. Click the level in the header (or
   Insights > Progress & badges) to see it, and Back, Esc or the level again to return to your tracked time. One

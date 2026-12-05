@@ -746,8 +746,36 @@ static partial class UiTests
                             f.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
                         f.Close();
                     }
+                    // in the app every dialog but the welcome and the tray pop-up is a page of the main window
+                    Form p = mk.Value();
+                    if (p is WelcomeDialog || p is GlanceForm) { p.Dispose(); return; }
+                    form.ShowDialogPage(p); Application.DoEvents();
+                    Check(form.TopDialog == p && !p.TopLevel && p.Visible, mk.Key + " opens as a page of the main window");
+                    Check(p.Width > 0 && p.Width <= form.ClientSize.Width, mk.Key + " is no wider than the window as a page");
+                    using (Bitmap b = new Bitmap(form.Width, form.Height)) form.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+                    Check(form.Shortcut(Keys.Escape) && !form.PageShowing && p.IsDisposed, mk.Key + ": Esc closes the page");
+                    Eq(null, form.RootLayoutProblem(), mk.Key + ": the main view is back after the page");
                 }, "dialog builds and paints: " + mk.Key);
             }
+            NoThrow(() =>
+            {
+                form.Open("trends"); Application.DoEvents();
+                Check(form.TopDialog is TrendsDialog, "Insights > Trends opens as a page");
+                form.Open("records"); Application.DoEvents();
+                Check(form.TopDialog is RecordsDialog, "another menu item takes the page's place");
+                form.Shortcut(Keys.Escape); Application.DoEvents();
+                Check(!form.PageShowing, "and one Back returns to the tracked time");
+                form.ShowProgress(); form.OpenRewards(); Application.DoEvents();
+                Check(form.TopDialog is RewardsDialog, "Customize opens over Progress");
+                form.Shortcut(Keys.Escape); Application.DoEvents();
+                Check(form.ProgressShowing, "Back from Customize returns to Progress");
+                form.OpenSettings(); form.OpenSettings(); Application.DoEvents();
+                Check(form.TopDialog is SettingsDialog, "Settings opens once, over Progress");
+                DialogPage.Of(form.TopDialog).BackButton.PerformClick(); Application.DoEvents();
+                Check(form.ProgressShowing, "its Back button returns to Progress");
+                form.HideProgress();
+                Eq(null, form.RootLayoutProblem(), "every row is back after the pages");
+            }, "pages stack and replace");
             foreach (Type t in typeof(DialogBase).Assembly.GetTypes())
                 if (t.IsSubclassOf(typeof(DialogBase)) && !t.IsAbstract)
                     Check(made.Contains(t), t.Name + " is in DialogCatalog (or in the extra makers above)");

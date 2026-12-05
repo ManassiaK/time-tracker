@@ -159,16 +159,18 @@ static class Shots
                     using (Form dlg = kv.Value())
                     {
                         if (fixedText && dlg is SettingsDialog) ((SettingsDialog)dlg).VersionLabel.Text = "Time Tracker 2000.1.1";
-                        dlg.ShowInTaskbar = false; dlg.Location = new Point(-30000, -30000); dlg.Show(f); Application.DoEvents();
-                        saved += Save(kv.Key, dlg); dlg.Close();
+                        // dialogs are pages of the main window; only the first-run welcome is a window of its own
+                        if (dlg is WelcomeDialog) { dlg.ShowInTaskbar = false; dlg.Location = new Point(-30000, -30000); dlg.Show(f); Application.DoEvents(); saved += Save(kv.Key, dlg); }
+                        else { f.ShowDialogPage(dlg); Application.DoEvents(); saved += Save(kv.Key, f); }
+                        dlg.Close(); Application.DoEvents();
                     }
                 }
                 if (Want("dlg-trends-apps"))
                     using (var td = new TrendsDialog(f))
                     {
-                        td.ShowInTaskbar = false; td.Location = new Point(-30000, -30000); td.Show(f);
+                        f.ShowDialogPage(td);
                         td.Pick(true, 2); Application.DoEvents();
-                        saved += Save("dlg-trends-apps", td); td.Close();
+                        saved += Save("dlg-trends-apps", f); td.Close(); Application.DoEvents();
                     }
                 f.AllowClose = true;
             }

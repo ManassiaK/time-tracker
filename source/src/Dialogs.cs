@@ -7,6 +7,129 @@ using System.Windows.Forms;
 namespace TimeTracker
 {
     /// <summary>Shared look and behaviour for the small windows opened from the main one.</summary>
+    /// <summary>A dialog shown as a page of the main window (MainForm.PushPage): a Back button and the dialog's title on
+    /// top, the dialog itself (borderless, no longer a window of its own) filling the rest. In a window smaller than
+    /// the size the dialog was laid out for, the dialog keeps that size and the page scrolls.</summary>
+    public sealed class DialogPage : Panel
+    {
+        public readonly Form Dialog;
+        readonly Panel _body;
+        Size _min;
+        public Button BackButton { get; private set; }
+
+        /// <summary>The page a dialog is shown in; null for one that is a window of its own.</summary>
+        public static DialogPage Of(Form f) { return f.Parent != null ? f.Parent.Parent as DialogPage : null; }
+
+        public DialogPage(MainForm app, Form f)
+        {
+            Dialog = f;
+            Font = Theme.Base;
+            BackColor = Theme.Bg;
+            ForeColor = Theme.Fg;
+            // the smallest the dialog allowed itself as a window; never wider than the main window can be made narrow
+            Size chrome = f.Size - f.ClientSize;
+            _min = f.MinimumSize.IsEmpty ? f.ClientSize : f.MinimumSize - chrome;
+            Trim(f);
+            _min.Width = Math.Min(_min.Width, Theme.Px(660));
+            f.MinimumSize = Size.Empty;
+            f.TopLevel = false;
+            f.FormBorderStyle = FormBorderStyle.None;
+            f.Location = Point.Empty;
+
+            _body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Bg };
+            _body.HandleCreated += delegate { Theme.DarkControl(_body); };
+            _body.Controls.Add(f);
+            Controls.Add(_body);
+
+            var top = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, Theme.Px(12), 0, 0), BackColor = Theme.Bg };
+            top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            BackButton = UI.MakeButton("‹  Back", delegate { app.ClosePage(this); }, false);
+            BackButton.Anchor = AnchorStyles.Left;
+            BackButton.Margin = new Padding(0);
+            Label title = UI.MakeLabel(f.Text, Theme.Head, Theme.Fg);
+            title.Anchor = AnchorStyles.Left;
+            title.AutoEllipsis = true;
+            title.Margin = new Padding(Theme.Px(14), 0, 0, 0);
+            f.TextChanged += delegate { title.Text = f.Text; };
+            top.Controls.Add(BackButton, 0, 0);
+            top.Controls.Add(title, 1, 0);
+            Controls.Add(top);
+
+            _body.Resize += delegate { Fit(); };
+            f.FormClosed += delegate
+            {
+                _body.Controls.Remove(f);   // the dialog disposes itself; the page goes without it
+                app.PopPage(this);
+            };
+        }
+
+        /// <summary>What a window needs and a page doesn't: the margin around the content (the main window has its
+        /// own, and the content should line up with the header and footer) and the Close button (Back does that).</summary>
+        void Trim(Form f)
+        {
+            int pad = Theme.Px(18);
+            foreach (Control c in f.Controls)
+            {
+                if (c.Dock != DockStyle.Fill || c.Padding != new Padding(pad)) continue;
+                c.Padding = new Padding(0, Theme.Px(10), 0, 0);
+                _min = new Size(_min.Width - 2 * pad, _min.Height - 2 * pad + Theme.Px(10));
+            }
+            // a dialog whose content scrolls by itself (Settings, Records) fits any height
+            foreach (Control c in f.Controls)
+            {
+                ScrollableControl sc = c as ScrollableControl;
+                if (sc == null || !sc.AutoScroll) continue;
+                _min.Height = Math.Min(_min.Height, Theme.Px(240));
+                if (sc.IsHandleCreated) Theme.DarkControl(sc); else sc.HandleCreated += delegate { Theme.DarkControl(sc); };
+            }
+            Button close = FindClose(f);
+            if (close == null) return;
+            close.Visible = false;
+            Control row = close.Parent;
+            bool alone = row != null && row != f;
+            if (alone) foreach (Control c in row.Controls) if (c != close) alone = false;
+            if (alone) { _min.Height -= row.Height > 0 ? row.Height + row.Margin.Vertical : Theme.Px(48); row.Visible = false; }
+        }
+
+        static Button FindClose(Control c)
+        {
+            foreach (Control k in c.Controls)
+            {
+                Button b = k as Button;
+                if (b != null && b.Text == "Close") return b;
+                b = FindClose(k);
+                if (b != null) return b;
+            }
+            return null;
+        }
+
+        /// <summary>Show the dialog in the page (first time) and give it the keyboard.</summary>
+        public void Start()
+        {
+            Fit();
+            if (!Dialog.Visible) Dialog.Show();
+            Dialog.Select();
+        }
+
+        bool _fitting;
+        void Fit()
+        {
+            if (_fitting || Dialog.IsDisposed || _body.Width <= 0 || _body.Height <= 0) return;
+            _fitting = true;
+            try
+            {
+                // worked out here, not read back: a scrollbar only comes or goes on the next layout
+                int bar = SystemInformation.VerticalScrollBarWidth, hbar = SystemInformation.HorizontalScrollBarHeight;
+                bool down = _body.Height < _min.Height, across = _body.Width - (down ? bar : 0) < _min.Width;
+                if (across && !down) down = _body.Height - hbar < _min.Height;
+                var want = new Size(Math.Max(_min.Width, _body.Width - (down ? bar : 0)), Math.Max(_min.Height, _body.Height - (across ? hbar : 0)));
+                if (Dialog.Size != want) Dialog.Size = want;
+            }
+            finally { _fitting = false; }
+        }
+    }
+
     public abstract class DialogBase : Form
     {
         protected readonly MainForm App;

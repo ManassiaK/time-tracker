@@ -115,9 +115,9 @@ namespace TimeTracker
         /// control gives up its cell in _root and every row below shifts up one (size its row to 0 instead).</summary>
         public string RootLayoutProblem()
         {
-            // the Progress page, once opened, is one more control: hidden, it takes no room (ShowProgress)
-            int count = _root.Controls.Count - (_progress != null ? 1 : 0);
-            if (_progress != null && _progress.Visible) return "the Progress page is up";
+            // the page host, once a page has been opened, is one more control: hidden, it takes no room (PushPage)
+            int count = _root.Controls.Count - (_pageHost != null ? 1 : 0);
+            if (PageShowing) return "a page is up";
             if (count != _root.RowStyles.Count) return count + " controls in " + _root.RowStyles.Count + " rows";
             for (int i = 0; i < count; i++)
             {

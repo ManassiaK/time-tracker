@@ -207,24 +207,32 @@ namespace TimeTracker
         public void OpenApp(string exe)
         {
             Form d;
-            if (_dialogs.TryGetValue(exe, out d) && !d.IsDisposed) { d.Activate(); return; }
+            if (_dialogs.TryGetValue(exe, out d) && !d.IsDisposed) { ShowDialogPage(d); return; }
             var dlg = new AppDialog(this, exe);
             RegisterDialog(exe, dlg);
-            dlg.Show(this);
+            ShowDialogPage(dlg);
         }
 
-        /// <summary>Open a dialog of <see cref="DialogCatalog"/> by id (or bring it to the front).</summary>
-        public void Open(string id)
+        /// <summary>Open a dialog of <see cref="DialogCatalog"/> by id, as a page of this window. From a menu, a shortcut
+        /// or a notification it replaces the pages that are up; <paramref name="over"/> puts it on top of them instead
+        /// (Customize from Progress), so Back returns there.</summary>
+        public void Open(string id, bool over = false)
         {
             CatalogEntry e = DialogCatalog.Find(id);
             if (e == null) throw new ArgumentException("no dialog " + id);
-            Open(e);
+            Open(e, over);
         }
 
-        void Open(CatalogEntry e)
+        void Open(CatalogEntry e, bool over = false)
         {
-            if (e.Make != null) OpenSingle("__" + e.Id + "__", () => e.Make(this));
-            else e.Run(this);
+            if (e.Make == null) { e.Run(this); return; }
+            string key = "__" + e.Id + "__";
+            if (!over)
+            {
+                Form d;
+                ClosePages(_dialogs.TryGetValue(key, out d) && !d.IsDisposed ? DialogPage.Of(d) : null);
+            }
+            OpenSingle(key, () => e.Make(this));
         }
 
         // shortcuts for the dialogs opened from other places (tray, settings, the app list, Progress)
@@ -258,55 +266,105 @@ namespace TimeTracker
         public void OpenLimits() { Open("limits"); }
         public void OpenProgress() { ShowProgress(); }
 
-        // ------------------------------------------------------------ the Progress page
+        // ------------------------------------------------------------ pages
+        // Progress and every dialog open as a page of this window: there is no second window to close. A page takes the
+        // place of everything between the header and the footer. Those rows are hidden while a page is up (they keep
+        // their numbered cells, so the footer stays put) and the page host takes their cells: two controls laid over
+        // each other come out wrong in DrawToBitmap, which the pictures and tests use. Pages stack (Customize over
+        // Progress, an app's details over Search): only the top one is visible, and Back or Esc returns to the one below.
+        Panel _pageHost;
+        readonly List<Control> _pages = new List<Control>();
         ProgressPage _progress;
 
         /// <summary>The Progress page, once it has been opened (null before).</summary>
         public ProgressPage ProgressView { get { return _progress; } }
-        public bool ProgressShowing { get { return _progress != null && _progress.Visible; } }
+        public bool ProgressShowing { get { return _progress != null && TopPage == _progress; } }
+        /// <summary>True while a page covers the tracked time.</summary>
+        public bool PageShowing { get { return _pages.Count > 0; } }
+        public Control TopPage { get { return _pages.Count > 0 ? _pages[_pages.Count - 1] : null; } }
+        /// <summary>The dialog shown as the top page; null for none or for Progress.</summary>
+        public Form TopDialog { get { DialogPage p = TopPage as DialogPage; return p != null ? p.Dialog : null; } }
 
-        /// <summary>Show Progress (level, quests, badges) as a page of this window: it takes the place of everything between
-        /// the header and the footer, so there is no second window to close. Those rows are hidden while it is up (they
-        /// keep their numbered cells, so the footer stays put) and the page takes their cells: two controls laid over
-        /// each other come out wrong in DrawToBitmap, which the pictures and tests use.</summary>
-        public void ShowProgress()
+        void PushPage(Control page)
         {
-            if (_progress == null)
+            if (_pageHost == null)
             {
-                _progress = new ProgressPage(this) { Visible = false, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, Theme.Px(4)) };
-                _root.Controls.Add(_progress, 0, 1);
-                _root.SetRowSpan(_progress, _root.RowCount - 2);   // every row but the header and the footer
+                _pageHost = new Panel { Visible = false, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, Theme.Px(4)), BackColor = Theme.Bg };
+                _root.Controls.Add(_pageHost, 0, 1);
+                _root.SetRowSpan(_pageHost, _root.RowCount - 2);   // every row but the header and the footer
             }
             _root.SuspendLayout();
             ShowBody(false);
-            _progress.Fill();
-            _progress.Visible = true;
+            foreach (Control p in _pages) if (p != page) p.Visible = false;
+            _pages.Remove(page);
+            _pages.Add(page);
+            if (page.Parent != _pageHost) { page.Dock = DockStyle.Fill; _pageHost.Controls.Add(page); }
+            page.Visible = true;
+            _pageHost.Visible = true;
             _root.ResumeLayout(true);
+        }
+
+        /// <summary>Take a page away (wherever it is in the stack) and show what was under it.</summary>
+        public void PopPage(Control page)
+        {
+            if (!_pages.Remove(page)) return;
+            _root.SuspendLayout();
+            page.Visible = false;
+            if (page != _progress) { _pageHost.Controls.Remove(page); page.Dispose(); }
+            Control top = TopPage;
+            if (top != null) top.Visible = true;
+            else { _pageHost.Visible = false; ShowBody(true); }
+            _root.ResumeLayout(true);
+            if (top == null) _list.Select();
+            else if (top == _progress) { _progress.Fill(); _progress.BackButton.Select(); }
+            else top.Select();
+        }
+
+        /// <summary>Back one page (the Back button, Esc).</summary>
+        public void ClosePage(Control page)
+        {
+            DialogPage d = page as DialogPage;
+            if (d != null) { try { d.Dialog.Close(); } catch { } }   // its FormClosed pops the page
+            else PopPage(page);
+        }
+
+        /// <summary>Back to the tracked time, or down to one page that should stay.</summary>
+        public void ClosePages(Control keep = null)
+        {
+            foreach (Control p in new List<Control>(_pages)) if (p != keep) ClosePage(p);
+        }
+
+        /// <summary>Show a dialog as a page; one that is already open comes to the top.</summary>
+        public void ShowDialogPage(Form f)
+        {
+            DialogPage page = DialogPage.Of(f);
+            if (page == null) page = new DialogPage(this, f);
+            PushPage(page);
+            page.Start();
+        }
+
+        public void ShowProgress()
+        {
+            if (_progress == null) _progress = new ProgressPage(this) { Visible = false };
+            ClosePages(_progress);
+            _progress.Fill();
+            PushPage(_progress);
             _progress.BackButton.Select();
         }
 
-        /// <summary>Back to the tracked time.</summary>
-        public void HideProgress()
-        {
-            if (!ProgressShowing) return;
-            _root.SuspendLayout();
-            _progress.Visible = false;
-            ShowBody(true);
-            _root.ResumeLayout(true);
-            _list.Select();
-        }
+        public void HideProgress() { if (_progress != null) PopPage(_progress); }
 
         public void ToggleProgress() { if (ProgressShowing) HideProgress(); else ShowProgress(); }
 
         /// <summary>Redraw the Progress page after something it shows changed (a look picked in Customize).</summary>
-        public void RefreshProgress() { if (ProgressShowing) _progress.Fill(); }
+        public void RefreshProgress() { if (_progress != null && _pages.Contains(_progress)) _progress.Fill(); }
 
         /// <summary>Show or hide the rows between the header and the footer.</summary>
         void ShowBody(bool show)
         {
-            foreach (Control c in _root.Controls) if (c != _hdr && c != _foot && c != _progress) c.Visible = show;
+            foreach (Control c in _root.Controls) if (c != _hdr && c != _foot && c != _pageHost) c.Visible = show;
         }
-        public void OpenRewards() { Open("rewards"); }
+        public void OpenRewards() { Open("rewards", true); }
         /// <summary>Redraw the game strip after a look changed (the colour), without a full refresh.</summary>
         public void RefreshGame() { try { RenderGame(); } catch (Exception ex) { Log.Error("game refresh failed", ex); } }
         public void OpenRecap(Recap r) { OpenSingle("__recap__", () => new RecapDialog(this, r)); }
@@ -315,10 +373,10 @@ namespace TimeTracker
         void OpenSingle(string key, Func<Form> make)
         {
             Form d;
-            if (_dialogs.TryGetValue(key, out d) && !d.IsDisposed) { d.Activate(); return; }
+            if (_dialogs.TryGetValue(key, out d) && !d.IsDisposed) { ShowDialogPage(d); return; }
             Form f = make();
             RegisterDialog(key, f);
-            f.Show(this);
+            ShowDialogPage(f);
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -332,9 +390,9 @@ namespace TimeTracker
         {
             if (k == (Keys.Control | Keys.F)) { Open("search"); return true; }
             if (k == (Keys.Control | Keys.Oemcomma)) { OpenSettings(); return true; }
-            if (ProgressShowing)   // the keys below act on the view under the page
+            if (PageShowing)   // the keys below act on the view under the page
             {
-                if (k == Keys.Escape) { HideProgress(); return true; }
+                if (k == Keys.Escape) { ClosePage(TopPage); return true; }
                 return false;
             }
             Control f = FocusedControl();
@@ -364,10 +422,10 @@ namespace TimeTracker
         public void OpenSettings()
         {
             Form d;
-            if (_dialogs.TryGetValue("__settings__", out d) && !d.IsDisposed) { d.Activate(); return; }
+            if (_dialogs.TryGetValue("__settings__", out d) && !d.IsDisposed) { ShowDialogPage(d); return; }
             var dlg = new SettingsDialog(this);
             RegisterDialog("__settings__", dlg);
-            dlg.Show(this);
+            ShowDialogPage(dlg);
         }
 
         void RegisterDialog(string key, Form f)
