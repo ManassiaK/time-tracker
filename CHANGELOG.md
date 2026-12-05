@@ -3,6 +3,11 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.5.6
+- Updates: when a newer version is out, an "Update available" button now shows at the bottom of the main window,
+  next to Settings, until you update. Click it to open Settings, where "Update now" installs it. Before, there was
+  one notification and after that you had to look in Settings.
+
 ## 2026.12.5.5
 - One window: everything that used to pop up as a separate window now opens inside the main window, like Progress
   does. That is every Insights and Tools page (Records, Calendar, Trends, Games, Sites, Keyboard & mouse, Search,
