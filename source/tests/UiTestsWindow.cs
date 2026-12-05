@@ -842,6 +842,11 @@ static partial class UiTests
 
     static void TestSetup()
     {
+        // a fake dwmapi.dll or xinput1_4.dll next to a downloaded setup file must never be loaded
+        object[] dll = typeof(Installer).Assembly.GetCustomAttributes(typeof(System.Runtime.InteropServices.DefaultDllImportSearchPathsAttribute), false);
+        Check(dll.Length == 1 && ((System.Runtime.InteropServices.DefaultDllImportSearchPathsAttribute)dll[0]).Paths == System.Runtime.InteropServices.DllImportSearchPath.System32,
+              "Windows libraries load from System32 only");
+
         Eq(null, Installer.Mode(@"C:\x\TimeTracker.exe", new string[0]), "the program itself starts as usual");
         Eq(null, Installer.Mode(@"C:\x\TimeTracker.exe", new[] { "--minimized" }), "start with Windows starts as usual");
         Eq("install", Installer.Mode(@"C:\x\TimeTrackerSetup.exe", new string[0]), "a file named Setup shows the setup");

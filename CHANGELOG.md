@@ -3,6 +3,10 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.5.2
+- Safer: Time Tracker and its setup file now load Windows' own libraries only from the Windows folder. Before, a
+  look-alike file placed in the same folder as a downloaded setup file could have been loaded instead.
+
 ## 2026.12.5
 - Lighter on the disk: your time is now saved once a minute instead of every 10 seconds, and only about every
   10 minutes while nobody is at the PC. Going to sleep, shutting down and quitting still save at once, so only a
