@@ -127,6 +127,21 @@ static class Shots
                     using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, f.ClientSize.Width, f.ClientSize.Height), 3)) { cf.Show(); for (int k = 0; k < 30; k++) cf.Step(); Application.DoEvents(); saved += Save("confetti", cf); cf.Close(); }
                 if (Want("main-7days")) { f.PickRange("7"); Application.DoEvents(); saved += Save("main-7days", f); f.PickRange("today"); Application.DoEvents(); }
                 if (Want("main-alltime")) { f.PickRange("all"); Application.DoEvents(); saved += Save("main-alltime", f); f.PickRange("today"); Application.DoEvents(); }
+                if (Want("main-update"))
+                {
+                    // a made-up newer version, signed with a throwaway key: the footer shows "Update available"
+                    string shipped = Updates.PublicKey;
+                    using (var key = new System.Security.Cryptography.RSACryptoServiceProvider(2048))
+                    try
+                    {
+                        key.PersistKeyInCsp = false;
+                        Updates.PublicKey = key.ToXmlString(false);
+                        string m = Updates.Manifest("2999.1.1", new string('a', 64));
+                        svc.TakeManifest(m, Convert.ToBase64String(key.SignHash(Updates.SignedHash(Updates.Parse(m)), System.Security.Cryptography.CryptoConfig.MapNameToOID("SHA256"))));
+                        f.RefreshAll(false, true); Application.DoEvents(); saved += Save("main-update", f);
+                    }
+                    finally { Updates.PublicKey = shipped; svc.TakeManifest("", null); f.RefreshAll(false, true); Application.DoEvents(); }
+                }
                 if (Want("main-categories"))
                 {
                     f.SetGrouping(true); Application.DoEvents(); saved += Save("main-categories", f);

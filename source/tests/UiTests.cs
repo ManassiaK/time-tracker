@@ -92,6 +92,7 @@ static partial class UiTests
         Run(TestControls);
         Run(TestMainFormAndDialogs);
         Run(TestReadOnlyWindow);
+        Run(TestUpdateButton);
         Run(TestRemoveTimeWindow);
         Run(TestSetup);
         Theme.Init(true);

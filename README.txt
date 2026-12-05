@@ -73,7 +73,8 @@ WHAT IT RECORDS, AND YOUR PRIVACY
 
 
 UPDATES
-  When a newer version is out, you get one notification and Settings > General shows "Update now".
+  When a newer version is out, you get one notification, and "Update available" shows at the bottom of the
+  window until you update. Click it: Settings > General has "Update now".
   It downloads the new setup, checks that it is the genuine file and opens it. Click Update there.
   An update is only offered when it carries Time Tracker's own signature, made with a key that is not online.
   Your tracked time and settings are kept. CHANGELOG.md lists what changed in each version.

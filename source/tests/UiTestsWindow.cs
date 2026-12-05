@@ -31,6 +31,45 @@ static partial class UiTests
         }
     }
 
+    // a newer version found by the daily check: the footer says so, and a click leads to "Update now" in Settings
+    static void TestUpdateButton()
+    {
+        var store = new UsageStore(NewDir());
+        var tracker = new Tracker(store, () => new Sample("code.exe", null, "x", 0), null, 1.0);
+        var svc = new Service(store, tracker, () => new DateTime(2026, 12, 3));
+        string shipped = Updates.PublicKey;
+        using (var key = new System.Security.Cryptography.RSACryptoServiceProvider(2048))
+        using (var form = new MainForm(svc, tracker))
+        try
+        {
+            key.PersistKeyInCsp = false;
+            Updates.PublicKey = key.ToXmlString(false);
+            form.ShowInTaskbar = false; form.Location = new Point(-30000, -30000); form.Show(); Application.DoEvents();
+            form.RefreshAll(false, true); Application.DoEvents();
+            Check(!form.UpdateShown && !form.UpdateButton.Visible, "no update: no button in the footer");
+            string m = Updates.Manifest("2999.1.1", new string('a', 64));
+            string sig = Convert.ToBase64String(key.SignHash(Updates.SignedHash(Updates.Parse(m)), System.Security.Cryptography.CryptoConfig.MapNameToOID("SHA256")));
+            Check(svc.TakeManifest(m, sig) != null, "the test's update is taken");
+            form.RefreshAll(false, true); Application.DoEvents();
+            Check(form.UpdateShown && form.UpdateButton.Visible, "a newer version shows \"Update available\" in the footer");
+            Button ub = form.UpdateButton;
+            using (Bitmap b = new Bitmap(ub.Width, ub.Height))
+            {
+                ub.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+                Check(HasColour(b, Theme.Accent), "and it is drawn in the accent colour");
+            }
+            Eq(null, form.RootLayoutProblem(), "the rows are as before with the button showing");
+            form.UpdateButton.PerformClick(); Application.DoEvents();
+            var sd = form.TopDialog as SettingsDialog;
+            Check(sd != null && sd.UpdateButton != null, "a click opens Settings, where \"Update now\" is");
+            Check(form.UpdateButton.Visible, "it stays while a page is up");
+            svc.SetUpdateCheck(false);
+            form.RefreshAll(false, true); Application.DoEvents();
+            Check(!form.UpdateShown && !form.UpdateButton.Visible, "with the check turned off it goes away");
+        }
+        finally { Updates.PublicKey = shipped; }
+    }
+
     static void Near(double want, double got, string what) { Check(Math.Abs(want - got) < 0.01, what + ": " + got + " (want " + want + ")"); }
 
     static double Secs(UsageStore st, string a, string b)

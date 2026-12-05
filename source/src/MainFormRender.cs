@@ -208,6 +208,8 @@ namespace TimeTracker
             bool readOnly = _svc.Store.ReadOnly;   // data from a newer build: nothing is saved
             if (readOnly) text = "Read-only · nothing is saved";
             _status.Text = text;
+            bool update = _svc.AvailableUpdate != null;
+            if (update != _updateShown) { _updateShown = update; _updateBtn.Visible = update; }
             _dot.ForeColor = readOnly ? Theme.Bad : st.State == "active" ? Theme.Good : (st.State == "idle" || st.State == "paused") ? Theme.Warn : Theme.Muted;
         }
 

@@ -136,6 +136,10 @@ namespace TimeTracker
         ToolStripMenuItem _menuIgnore;
         Timer _timer;
         Control _hdr, _foot;       // the header and footer rows: the Progress page sits between them
+        Button _updateBtn;         // footer: "Update available", shown while a newer version waits
+        bool _updateShown;
+        public Button UpdateButton { get { return _updateBtn; } }   // for tests
+        public bool UpdateShown { get { return _updateShown; } }
 
         public bool AllowClose;
         /// <summary>Called after every status read (the tray uses it for its tooltip).</summary>
@@ -458,7 +462,11 @@ namespace TimeTracker
             AddItem(_tools, QuitText, delegate { var q = QuitRequested; if (q != null) q(); });
             var settings = UI.MakeButton("Settings", delegate { OpenSettings(); }, false);
             settings.Margin = new Padding(0);
-            buttons.Controls.Add(settings);
+            // only there while the daily check has a newer version waiting (RenderStatus): Settings has "Update now"
+            _updateBtn = UI.MakeButton("Update available", delegate { OpenSettings(); }, true);
+            _updateBtn.Margin = new Padding(0, 0, Theme.Px(8), 0);
+            _updateBtn.Visible = false;
+            buttons.Controls.Add(settings); buttons.Controls.Add(_updateBtn);   // right to left: it sits left of Settings
             foot.Controls.Add(menus, 0, 0);
             foot.Controls.Add(buttons, 1, 0);
             root.Controls.Add(foot); row(SizeType.AutoSize, 0);
