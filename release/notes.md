@@ -1,4 +1,5 @@
-- Progress now opens inside the main window instead of as a second window. Click the level in the header (or Insights > Progress & badges) to see it, and Back, Esc or the level again to return to your tracked time. One window to close instead of two.
+- When a newer version is out, an "Update available" button now shows at the bottom of the main window, next to Settings, until you update. Click it to open Settings, where "Update now" installs it.
+- One window: everything that used to pop up as a separate window (the Insights and Tools pages, Settings, an app's details, the weekly recap and Customize) now opens inside the main window, like Progress does. Back (top left) or Esc returns.
 
 Already installed? Open Settings > General and click "Update now" (it appears within a day), or download the setup file below and run it. Your tracked time and settings are kept.
 
