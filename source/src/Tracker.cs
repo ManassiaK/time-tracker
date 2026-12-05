@@ -61,7 +61,8 @@ namespace TimeTracker
     public sealed class Tracker
     {
         public const double MaxGap = 5.0;        // a longer gap between ticks (sleep, stall) is not counted
-        public const double FlushEvery = 10.0;   // seconds between disk writes
+        public const double FlushEvery = 60.0;   // seconds between disk writes (each rewrites the month's files)
+        public const double AwayFlushEvery = 600.0;   // ... while nobody is at the PC: only PC-on time is adding up
         public const int MaxTitles = 200;        // distinct titles kept per app per day; the rest fold together
         public const string OtherTitles = "(other titles)";
         public const string PrivateTitle = "(private window)";   // stored instead of the page titles of a private browser window
@@ -287,7 +288,8 @@ namespace TimeTracker
             _nextKeys = _prevKeys;
             _prevKeys = keys;
             _state = state;
-            _current = state == "active" ? new[] { sample.Exe, sample.Title } : null;
+            if (state != "idle" && state != "none") _presentSinceFlush = true;
+            _current =state == "active" ? new[] { sample.Exe, sample.Title } : null;
         }
 
         /// <summary>Titles that change every second (FPS counters, clocks) must not flood the files.</summary>
@@ -359,6 +361,15 @@ namespace TimeTracker
         }
 
         int _saving;
+        volatile bool _presentSinceFlush;   // someone was at the PC (active, paused or in an ignored app) since the last write
+
+        /// <summary>Is it time to write to disk, <paramref name="sinceFlush"/> seconds after the last write? Every
+        /// FlushEvery while you're here; with nobody at the PC since then, only every AwayFlushEvery, so an idle PC
+        /// isn't rewriting files all night. Sleep, shutdown and quitting save by themselves.</summary>
+        public bool FlushDue(double sinceFlush)
+        {
+            return sinceFlush >= (_presentSinceFlush ? FlushEvery : AwayFlushEvery);
+        }
 
         /// <summary>Commit now, then write to disk on a worker thread, so a slow disk (antivirus, a drive waking up)
         /// never stalls ticking. A stall over MaxGap would otherwise be dropped as if the PC had slept.
@@ -367,6 +378,7 @@ namespace TimeTracker
         {
             Commit();
             _lastFlush = _clock.Elapsed.TotalSeconds;
+            _presentSinceFlush = false;
             if (Interlocked.CompareExchange(ref _saving, 1, 0) != 0) return;
             ThreadPool.QueueUserWorkItem(_ =>
             {
@@ -391,7 +403,7 @@ namespace TimeTracker
                     if (ex.GetType().Name + ex.Message != _lastTickError) Log.Error("tick failed", ex);
                     _lastTickError = ex.GetType().Name + ex.Message;
                 }
-                if (_clock.Elapsed.TotalSeconds - _lastFlush >= FlushEvery)
+                if (FlushDue(_clock.Elapsed.TotalSeconds - _lastFlush))
                 {
                     try { FlushInBackground(); } catch (Exception ex) { Log.Error("flush failed", ex); }
                 }

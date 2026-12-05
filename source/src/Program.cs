@@ -96,7 +96,7 @@ namespace TimeTracker
             svc.ReplayInBackground = true;   // a category or rule change re-scores the game without freezing the window
             svc.GetAutostart = WinPlatform.AutostartEnabled;
             svc.SetAutostart = WinPlatform.SetAutostart;
-            WinPlatform.RefreshAutostart();
+            if (preview == null) WinPlatform.RefreshAutostart();   // a run on a copy of the data never touches the real startup entry
             WinPlatform.MediaKeepsActive = () => store.GetSettings().MediaActive;
 
             _welcomeDue = svc.WelcomeDueAtStart();   // before the tracker starts: it asks whether anything was tracked before

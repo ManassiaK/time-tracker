@@ -3,6 +3,12 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.5
+- Lighter on the disk: your time is now saved once a minute instead of every 10 seconds, and only about every
+  10 minutes while nobody is at the PC. Going to sleep, shutting down and quitting still save at once, so only a
+  crash or a power cut can lose anything, and then at most the last minute.
+- Fixed: trying the app on a copy of your data no longer changes which copy starts with Windows.
+
 ## 2026.12.4.12
 - Badges: 12 new ones, 864 in all. They count things Time Tracker already recorded but no badge used:
   time with an app on another screen (Dual Wielder), in calls (On Air), with sound playing behind your work

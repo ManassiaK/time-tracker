@@ -318,6 +318,29 @@ static partial class T
         Near(20, got, "every second reaches the disk, including those committed during the stall");
     }
 
+    static void TestFlushPacing()
+    {
+        var tr = MakeTracker(new UsageStore(NewDir()));
+        DateTime when = new DateTime(2026, 11, 3, 10, 0, 0);
+        var here = new Sample("code.exe", null, "a.cs", 0);
+        var away = new Sample("code.exe", null, "a.cs", 100000);
+        tr.Tick(0, when, here);
+        Check(!tr.FlushDue(Tracker.FlushEvery - 1), "no write before the minute is up");
+        Check(tr.FlushDue(Tracker.FlushEvery), "at the PC: a write every minute");
+        tr.FlushInBackground();
+        for (int i = 0; i < 200 && tr.Saving; i++) System.Threading.Thread.Sleep(10);
+        tr.Tick(1, when.AddSeconds(1), away);
+        Check(!tr.FlushDue(Tracker.FlushEvery * 2), "away since the last write: the files are left alone");
+        Check(tr.FlushDue(Tracker.AwayFlushEvery), "... but PC-on time is still written now and then");
+        tr.Tick(2, when.AddSeconds(2), here);
+        Check(tr.FlushDue(Tracker.FlushEvery), "back at the PC: every minute again");
+        tr.FlushInBackground();
+        for (int i = 0; i < 200 && tr.Saving; i++) System.Threading.Thread.Sleep(10);
+        tr.Paused = true;
+        tr.Tick(3, when.AddSeconds(3), away);
+        Check(tr.FlushDue(Tracker.FlushEvery), "paused counts as here (a pause or a setting is saved within the minute)");
+    }
+
     static void TestPauseForAWhile()
     {
         DateTime now = new DateTime(2026, 12, 3, 15, 25, 0);

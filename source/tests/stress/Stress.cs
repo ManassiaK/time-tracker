@@ -157,7 +157,7 @@ static class Stress
         svc.ReplayInBackground = false;
         today = realToday;
 
-        Console.WriteLine(" tracker flush with a full current month (every 10 s while tracking):");
+        Console.WriteLine(" tracker flush with a full current month (every 60 s while tracking):");
         var rnd = new Random(1);
         double now = 0;
         DateTime when = DateTime.Now;
@@ -399,7 +399,7 @@ static class Stress
     // ------------------------------------------------------------------ phase 5: a simulated week of ticks
     static void LongRun()
     {
-        Console.WriteLine("== Long run: one simulated week of 1 s ticks, commit every 2 s, flush every 10 s");
+        Console.WriteLine("== Long run: one simulated week of 1 s ticks, commit every 2 s, flush every 10 s (the app: every 60 s)");
         string dir = NewDir("long");
         var st = new UsageStore(dir);
         st.SetTrackTitles(true);
