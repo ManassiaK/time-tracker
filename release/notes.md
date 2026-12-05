@@ -1,5 +1,5 @@
-- Lighter on the disk: your time is now saved once a minute instead of every 10 seconds, and only about every 10 minutes while nobody is at the PC. Going to sleep, shutting down and quitting still save at once, so only a crash or a power cut can lose anything, and then at most the last minute.
-- Fixed: trying the app on a copy of your data no longer changes which copy starts with Windows.
+- Safer updates: every release is now signed with a key that is kept off the internet, and Time Tracker only offers an update that carries that signature. Someone who broke into the downloads page could no longer push a fake update to your PC.
+- Safer: Time Tracker and its setup file now load Windows' own libraries only from the Windows folder. Before, a look-alike file placed in the same folder as a downloaded setup file could have been loaded instead.
 
 Already installed? Open Settings > General and click "Update now" (it appears within a day), or download the setup file below and run it. Your tracked time and settings are kept.
 
