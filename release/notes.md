@@ -1,5 +1,4 @@
-- Safer updates: every release is now signed with a key that is kept off the internet, and Time Tracker only offers an update that carries that signature. Someone who broke into the downloads page could no longer push a fake update to your PC.
-- Safer: Time Tracker and its setup file now load Windows' own libraries only from the Windows folder. Before, a look-alike file placed in the same folder as a downloaded setup file could have been loaded instead.
+- Progress now opens inside the main window instead of as a second window. Click the level in the header (or Insights > Progress & badges) to see it, and Back, Esc or the level again to return to your tracked time. One window to close instead of two.
 
 Already installed? Open Settings > General and click "Update now" (it appears within a day), or download the setup file below and run it. Your tracked time and settings are kept.
 
