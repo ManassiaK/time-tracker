@@ -18,7 +18,7 @@ gives the steps for a new badge, and `release` for shipping a build.
 | `GameUi.cs` | `GamePaint`: flame, medals, bars, `Glyphs`, `TierColor`, the game colour (`ColorKey`, `Xp`...) |
 | `GameStrip.cs` | Header `GameStrip` (flame, level, quests; `FlameZone`/`LevelZone`/`QuestZone` + `TipAt`) and `QuestList` |
 | `BadgeGrid.cs` | `BadgeGrid` (scrolls itself: all cards at 200% pass the 64K px a window can be) |
-| `ProgressDialog.cs`, `Confetti.cs` | `PlayerCardPanel`, `ProgressDialog`, `MilestoneBar`; `ConfettiForm` |
+| `ProgressDialog.cs`, `Confetti.cs` | `PlayerCardPanel`, `ProgressPage`, `MilestoneBar`; `ConfettiForm` |
 | `docs/BADGE-IDEAS.md` | Badge ideas dropped or changed on the way in (check before proposing one), and new ideas |
 
 ## The replay
@@ -99,8 +99,12 @@ gives the steps for a new badge, and `release` for shipping a build.
   front (`InFront`: active, or one of its dialogs is), checked on `OnActivated` (400 ms later) and in `Poll`; it never brings the
   window forward. `SetNews` adds a card naming what was earned (up to 3 titles + "+N more"), up for `NewsSeconds`.
 - `Program.Chores()`: `NewGameEvents` → `Notify("game")` + `_form.Celebrate()`; the "game" balloon opens Progress.
-- Progress remembers its size (`progress_size`, 96-DPI px, via `DialogBase.RestoreSize`/`SizeText`) and folds the reward
-  track (row height 0) when the badges would get under ~150 px.
+- Progress is a page of the main window, not a window of its own (the user asked: one window to close, not two).
+  `MainForm.ShowProgress`/`HideProgress`/`ToggleProgress` (`MainFormMenus.cs`): the header and footer stay, the rows
+  between them are hidden and `ProgressPage` takes their cells in `_root`; the level pill toggles it, Back and Esc leave,
+  and while it is up the main view's keys do nothing. It folds the reward track (row height 0) when the badges would
+  get under ~120 px, and in a window too short even for that it scrolls as a whole (`FitPage`). The `progress_size`
+  setting is from when it was a window: still read and written back, no longer used.
 
 ## Level rewards
 - The user wants them a light extra that never gets in the way: no new main-window controls or menu items, no new

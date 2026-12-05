@@ -256,7 +256,56 @@ namespace TimeTracker
         }
 
         public void OpenLimits() { Open("limits"); }
-        public void OpenProgress() { Open("progress"); }
+        public void OpenProgress() { ShowProgress(); }
+
+        // ------------------------------------------------------------ the Progress page
+        ProgressPage _progress;
+
+        /// <summary>The Progress page, once it has been opened (null before).</summary>
+        public ProgressPage ProgressView { get { return _progress; } }
+        public bool ProgressShowing { get { return _progress != null && _progress.Visible; } }
+
+        /// <summary>Show Progress (level, quests, badges) as a page of this window: it takes the place of everything between
+        /// the header and the footer, so there is no second window to close. Those rows are hidden while it is up (they
+        /// keep their numbered cells, so the footer stays put) and the page takes their cells: two controls laid over
+        /// each other come out wrong in DrawToBitmap, which the pictures and tests use.</summary>
+        public void ShowProgress()
+        {
+            if (_progress == null)
+            {
+                _progress = new ProgressPage(this) { Visible = false, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, Theme.Px(4)) };
+                _root.Controls.Add(_progress, 0, 1);
+                _root.SetRowSpan(_progress, _root.RowCount - 2);   // every row but the header and the footer
+            }
+            _root.SuspendLayout();
+            ShowBody(false);
+            _progress.Fill();
+            _progress.Visible = true;
+            _root.ResumeLayout(true);
+            _progress.BackButton.Select();
+        }
+
+        /// <summary>Back to the tracked time.</summary>
+        public void HideProgress()
+        {
+            if (!ProgressShowing) return;
+            _root.SuspendLayout();
+            _progress.Visible = false;
+            ShowBody(true);
+            _root.ResumeLayout(true);
+            _list.Select();
+        }
+
+        public void ToggleProgress() { if (ProgressShowing) HideProgress(); else ShowProgress(); }
+
+        /// <summary>Redraw the Progress page after something it shows changed (a look picked in Customize).</summary>
+        public void RefreshProgress() { if (ProgressShowing) _progress.Fill(); }
+
+        /// <summary>Show or hide the rows between the header and the footer.</summary>
+        void ShowBody(bool show)
+        {
+            foreach (Control c in _root.Controls) if (c != _hdr && c != _foot && c != _progress) c.Visible = show;
+        }
         public void OpenRewards() { Open("rewards"); }
         /// <summary>Redraw the game strip after a look changed (the colour), without a full refresh.</summary>
         public void RefreshGame() { try { RenderGame(); } catch (Exception ex) { Log.Error("game refresh failed", ex); } }
@@ -283,6 +332,11 @@ namespace TimeTracker
         {
             if (k == (Keys.Control | Keys.F)) { Open("search"); return true; }
             if (k == (Keys.Control | Keys.Oemcomma)) { OpenSettings(); return true; }
+            if (ProgressShowing)   // the keys below act on the view under the page
+            {
+                if (k == Keys.Escape) { HideProgress(); return true; }
+                return false;
+            }
             Control f = FocusedControl();
             if (f is TextBoxBase || f is ComboBox || f is UpDownBase) return false;
             if (k == (Keys.Control | Keys.Z)) return Undo();

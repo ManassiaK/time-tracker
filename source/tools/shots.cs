@@ -106,13 +106,13 @@ static class Shots
                 }
                 if (Want("glance")) using (var gl = new GlanceForm(svc, tracker, f, null)) { gl.Location = new Point(-30000, -30000); gl.Show(); Application.DoEvents(); saved += Save("glance", gl); gl.Close(); }
                 if (Want("card") || Want("progress"))
-                    using (var pd = new ProgressDialog(f))
-                    {
-                        pd.Location = new Point(-30000, -30000); pd.Show(f); Application.DoEvents(); pd.Fill(); Application.DoEvents();
-                        saved += Save("progress", pd);
-                        if (Want("card")) { saved++; using (Bitmap cb = pd.CardPanel.Render()) Write("card", cb); }
-                        pd.Close();
-                    }
+                {
+                    // Progress is a page of the main window
+                    f.ShowProgress(); Application.DoEvents(); f.ProgressView.Fill(); Application.DoEvents();
+                    saved += Save("progress", f);
+                    if (Want("card")) { saved++; using (Bitmap cb = f.ProgressView.CardPanel.Render()) Write("card", cb); }
+                    f.HideProgress(); Application.DoEvents();
+                }
                 if (Want("grid"))
                     using (var gf = new Form { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, ShowInTaskbar = false,
                                                Location = new Point(-30000, -30000), Size = new Size(Theme.Px(640), Theme.Px(900)) })

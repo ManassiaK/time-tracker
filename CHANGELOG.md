@@ -3,6 +3,11 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.5.4
+- Progress: it now opens inside the main window instead of as a second window. Click the level in the header (or
+  Insights > Progress & badges) to see it, and Back, Esc or the level again to return to your tracked time. One
+  window to close instead of two.
+
 ## 2026.12.5.3
 - Safer updates: every release is now signed with a key that is kept off the internet, and Time Tracker only offers
   an update that carries that signature. Someone who broke into the downloads page could no longer push a fake

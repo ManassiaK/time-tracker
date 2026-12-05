@@ -115,8 +115,11 @@ namespace TimeTracker
         /// control gives up its cell in _root and every row below shifts up one (size its row to 0 instead).</summary>
         public string RootLayoutProblem()
         {
-            if (_root.Controls.Count != _root.RowStyles.Count) return _root.Controls.Count + " controls in " + _root.RowStyles.Count + " rows";
-            for (int i = 0; i < _root.Controls.Count; i++)
+            // the Progress page, once opened, is one more control: hidden, it takes no room (ShowProgress)
+            int count = _root.Controls.Count - (_progress != null ? 1 : 0);
+            if (_progress != null && _progress.Visible) return "the Progress page is up";
+            if (count != _root.RowStyles.Count) return count + " controls in " + _root.RowStyles.Count + " rows";
+            for (int i = 0; i < count; i++)
             {
                 Control c = _root.Controls[i];
                 string name = c.GetType().Name + (c.Text.Length > 0 && c.Text.Length < 30 ? " '" + c.Text + "'" : "");
@@ -132,6 +135,7 @@ namespace TimeTracker
         public ContextMenuStrip ToolsMenu { get { return _tools; } }
         ToolStripMenuItem _menuIgnore;
         Timer _timer;
+        Control _hdr, _foot;       // the header and footer rows: the Progress page sits between them
 
         public bool AllowClose;
         /// <summary>Called after every status read (the tray uses it for its tooltip).</summary>
@@ -298,7 +302,7 @@ namespace TimeTracker
             _titleLabel = title;
             hl.Controls.Add(title); hl.Controls.Add(_dot); hl.Controls.Add(_status);
             _game = new GameStrip { Margin = new Padding(Theme.Px(12), Theme.Px(2), Theme.Px(18), 0), Anchor = AnchorStyles.Right };
-            _game.Clicked += OpenProgress;
+            _game.Clicked += ToggleProgress;   // the level pill opens the Progress page, and closes it again
             var pauseBox = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
             _pause = new Toggle { Margin = new Padding(0, 0, Theme.Px(8), 0), BackColor = Theme.Bg };
             _pause.CheckedChanged += delegate { _tracker.Paused = _pause.Checked; RefreshAll(false, false); };
@@ -311,6 +315,7 @@ namespace TimeTracker
             _pauseBox = pauseBox;
             hdr.Controls.Add(hl, 0, 0); hdr.Controls.Add(_game, 1, 0); hdr.Controls.Add(pauseBox, 2, 0);
             root.Controls.Add(hdr); row(SizeType.AutoSize, 0);
+            _hdr = hdr;
 
             // range row
             var rng = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, Theme.Px(12), 0, 0) };
@@ -457,9 +462,13 @@ namespace TimeTracker
             foot.Controls.Add(menus, 0, 0);
             foot.Controls.Add(buttons, 1, 0);
             root.Controls.Add(foot); row(SizeType.AutoSize, 0);
+            _foot = foot;
 
             Controls.Add(root);
             root.RowCount = root.RowStyles.Count;
+            // every control gets its row by number, so the rows under the header can be hidden while the Progress page
+            // is up (ShowProgress) without the footer moving into their place
+            for (int i = 0; i < root.Controls.Count; i++) root.SetCellPosition(root.Controls[i], new TableLayoutPanelCellPosition(0, i));
 
             // right-click menu for the list
             _menu = new ContextMenuStrip { Font = Theme.Base };
@@ -815,6 +824,7 @@ namespace TimeTracker
             {
                 e.Cancel = true;
                 SavePlacement();
+                HideProgress();   // opened again from the tray, the window shows the tracked time
                 Hide();
                 var h = HiddenToTray;
                 if (h != null) h();

@@ -393,42 +393,48 @@ static partial class UiTests
                 gs.Pop(true, false);
                 Check(gs.Animating, "today counting pops the flame");
 
-                // the default size of a dialog not yet shown (Windows squeezes a shown window that is wider than the screen)
-                Size defaultSize, asSet;
-                using (var pd = new ProgressDialog(form)) defaultSize = pd.ClientSize;
-                using (var pd = new ProgressDialog(form))
+                // Progress is a page of this window, not a second window to close
                 {
-                    pd.Location = new Point(-30000, -30000); pd.Show(form); Application.DoEvents();
-                    pd.ClientSize = new Size(defaultSize.Width + Theme.Px(150), defaultSize.Height);
-                    Application.DoEvents();
-                    asSet = pd.ClientSize;   // what it really got: less on a narrow monitor
-                    pd.Close();
-                }
-                Size saved;
-                Check(DialogBase.ParseSize(form.Svc.ProgressSize, out saved), "closing Progress saves its size");
-                Check(Math.Abs(asSet.Width / Theme.S - saved.Width) <= 2, "the saved width is in 96-DPI px");
-                using (var pd = new ProgressDialog(form))
-                {
-                    // the saved width, within the monitor and never under the default
-                    int chrome = pd.Width - pd.ClientSize.Width;
-                    int minClient = pd.MinimumSize.Width - chrome;   // the default, but WinForms caps it at the screen
-                    int want = Math.Max(minClient, Math.Min(Theme.Px(saved.Width), Screen.FromControl(form).WorkingArea.Width - chrome));
-                    Check(Math.Abs(want - pd.ClientSize.Width) <= 3, "Progress reopens at the saved width (want " + want + ", got " + pd.ClientSize.Width + ")");
-                    Check(Math.Abs(Math.Max(defaultSize.Height, Theme.Px(saved.Height)) - pd.ClientSize.Height) <= 3, "and the saved height");
+                    int windows = Application.OpenForms.Count;
+                    Check(!form.ProgressShowing, "Progress is closed to begin with");
+                    form.ShowProgress(); Application.DoEvents();
+                    ProgressPage pp = form.ProgressView;
+                    Check(form.ProgressShowing && Application.OpenForms.Count == windows, "Progress opens inside the main window");
+                    Rectangle pr = form.RectangleToClient(pp.RectangleToScreen(pp.ClientRectangle)), gr = form.RectangleToClient(gs.RectangleToScreen(gs.ClientRectangle));
+                    Check(pr.Top >= gr.Bottom && pr.Bottom <= form.ClientSize.Height && pr.Width > form.ClientSize.Width * 3 / 4 && pr.Height > form.ClientSize.Height / 2,
+                          "it fills the window under the header (" + pr + ")");
+                    Size was = form.Size;
+                    int cw = form.ClientSize.Width;
+                    form.Size = new Size(was.Width + Theme.Px(60), was.Height); Application.DoEvents();
+                    Rectangle pr2 = form.RectangleToClient(pp.RectangleToScreen(pp.ClientRectangle));
+                    Check(pr2.Width - pr.Width == form.ClientSize.Width - cw, "and follows the window's size");
+                    form.Size = was; Application.DoEvents();
+                    string mode = form.Mode;
+                    Check(!form.Shortcut(Keys.D2) && !form.Shortcut(Keys.C) && form.Mode == mode, "the main view's keys don't act under the page");
+                    Check(form.Shortcut(Keys.Escape) && !form.ProgressShowing, "Esc goes back to the tracked time");
+                    Check(!form.Shortcut(Keys.Escape), "Esc does nothing more once it is closed");
+                    Eq(null, form.RootLayoutProblem(), "closing Progress brings every row of the main view back");
+                    form.ToggleProgress(); Check(form.ProgressShowing, "the level pill opens it");
+                    form.ToggleProgress(); Check(!form.ProgressShowing, "and closes it again");
+                    form.Open("progress"); Check(form.ProgressShowing, "Insights > Progress & badges opens the same page");
+                    pp.BackButton.PerformClick(); Check(!form.ProgressShowing, "Back closes it");
+                    using (Bitmap whole = new Bitmap(form.Width, form.Height))
+                    {
+                        form.ShowProgress(); Application.DoEvents();
+                        form.DrawToBitmap(whole, new Rectangle(0, 0, whole.Width, whole.Height));
+                        Check(HasColour(whole, Theme.Fg), "the page draws");
+                        form.HideProgress();
+                    }
                 }
                 using (var sd = new SettingsDialog(form))
                 {
                     Check(System.Text.RegularExpressions.Regex.IsMatch(Release.Version, @"^20\d\d\.\d{1,2}\.\d{1,2}(\.\d+)?$"), "the version is a date (" + Release.Version + ")");
                     Eq("Time Tracker " + Release.Version, sd.VersionLabel.Text, "Settings shows the version");
                 }
-                form.Svc.SetProgressSize("1,1");
-                using (var pd = new ProgressDialog(form))
-                    Eq(defaultSize, pd.ClientSize, "a nonsense saved size falls back to the default");
-                form.Svc.SetProgressSize(null);
 
-                using (var pd = new ProgressDialog(form))
+                using (var up = new ProgressUp(form))
                 {
-                    pd.Location = new Point(-30000, -30000); pd.Show(form); Application.DoEvents();
+                    ProgressPage pd = up.Page;
                     Eq(3, pd.QuestControl.Quests.Count, "Progress lists today's three quests");
                     Check(pd.XpDetails.Contains("a minute") && pd.XpDetails.Contains("Badges"), "the XP note keeps its numbers in the hover text");
                     BadgeGrid bg = pd.BadgeControl;
@@ -469,7 +475,6 @@ static partial class UiTests
                     Check(pd.CardPanel.Card != null && pd.CardPanel.Card.TopApp == "Eldenring", "the player card knows the all-time top app");
                     using (Bitmap c = pd.CardPanel.Render())
                         Check(c.Width > Theme.Px(400) && HasColour(c, Theme.Accent), "the player card renders as an image with its XP ring");
-                    pd.Close();
                 }
 
                 using (var ad = new AppDialog(form, "code.exe"))
@@ -544,9 +549,9 @@ static partial class UiTests
                 svc.SetCelebrate(true);
 
                 // level rewards: the track in Progress, the game colour, card frames, confetti styles, Customize
-                using (var pd = new ProgressDialog(form))
+                using (var up = new ProgressUp(form))
                 {
-                    pd.Location = new Point(-30000, -30000); pd.Show(form); Application.DoEvents();
+                    ProgressPage pd = up.Page;
                     RewardTrack rt = pd.RewardControl;
                     Eq(RewardTrack.Shown, rt.Levels.Count, "the reward track shows 4 reward levels");
                     // on a short screen at a big size the track folds away so the badges keep some room
@@ -568,7 +573,6 @@ static partial class UiTests
                     using (Bitmap c = pd.CardPanel.Render())
                         Check(HasColour(c, GamePaint.TierColor(3)), "a gold frame on the player card");
                     pd.CardPanel.Frame = "plain";
-                    pd.Close();
                 }
                 Check(gs.TipAt(new Point(gs.LevelZone.Left + 2, 5)).Contains("\nNext reward: "), "the level's hover text names the next reward");
                 foreach (Reward r in Game.RewardsOf("color")) Check(GamePaint.HasColor(r.Key), "a palette entry for " + r.Key);
@@ -838,6 +842,15 @@ static partial class UiTests
             Source = Application.ExecutablePath, AppDir = Path.Combine(d, "app"), Desktop = Path.Combine(d, "desktop"),
             StartMenu = Path.Combine(d, "start"), DataDir = Path.Combine(d, "data"), Real = false
         };
+    }
+
+    /// <summary>The main window with its Progress page up, for as long as the using block lasts.</summary>
+    sealed class ProgressUp : IDisposable
+    {
+        public readonly ProgressPage Page;
+        readonly MainForm _form;
+        public ProgressUp(MainForm form) { _form = form; form.ShowProgress(); Application.DoEvents(); Page = form.ProgressView; }
+        public void Dispose() { _form.HideProgress(); Application.DoEvents(); }
     }
 
     static void TestSetup()

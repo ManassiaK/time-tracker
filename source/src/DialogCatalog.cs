@@ -38,7 +38,7 @@ namespace TimeTracker
 
         public static readonly CatalogEntry[] All =
         {
-            NoShot(D("progress", "Insights", "Progress && badges", f => new ProgressDialog(f))),   // shots has its own progress views
+            new CatalogEntry { Id = "progress", Menu = "Insights", Text = "Progress && badges", Run = f => f.ShowProgress(), Shot = false },   // a page of the main window, not a dialog
             D("records", "Insights", "Records && streaks", f => new RecordsDialog(f)),
             D("calendar", "Insights", "Calendar", f => new CalendarDialog(f)),
             D("trends", "Insights", "Trends", f => new TrendsDialog(f)),

@@ -121,7 +121,9 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
   Apps/Categories drops both.
 - Footer: `Insights` and `Tools` menus plus Settings (Quit is the last Tools item, added in `MainForm.Build`). Insights is grouped, with the less used windows in a "More" side menu (`CatalogEntry.Sub`). A new dialog is a row in `DialogCatalog` (menu, `Open(id)`, the
   UI test and the `dlg-<id>` picture follow); a test fails for a `DialogBase` subclass missing from it.
-- The `window` and `view` settings (and `progress_size`) are written by the tracker's background flush, not at once.
+- The `window` and `view` settings are written by the tracker's background flush, not at once.
+- Progress is a page inside the main window (`MainForm.ShowProgress`: it takes the body rows' cells in `_root`), not a
+  dialog: see `docs/GAME.md`. `DrawToBitmap` (pictures, tests) draws overlapping siblings wrongly, so never lay a page over `_root`.
 
 ## Data (`%APPDATA%\TimeTracker\`, UTF-8 TSV)
 - `usage-YYYY-MM.tsv` (day, hour, exe, title, seconds, [rule category]); `sessions-YYYY-MM.tsv` (seconds from the *logical*

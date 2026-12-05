@@ -20,8 +20,6 @@ static class Video
     static MainForm _f;
     static Service _svc;
     static Bitmap _base;              // the main window as it looks now (client area)
-    static Bitmap _dialog;            // a dialog on top, or null
-    static string _dialogTitle;
     static ConfettiForm _confetti;
     static PointF _cursor;
     static double _clickAt = -1;      // when the last click happened (seconds into the video)
@@ -96,27 +94,24 @@ static class Video
         MoveTo(Row("chrome.exe"), 0.7); Click(() => _f.ToggleExpand("chrome.exe")); // a browser's websites
         Hold(1.8);
         MoveTo(Level(), 0.8);
-        ProgressDialog pd = null;
         Click(() =>
         {
             _f.ToggleExpand("chrome.exe");
-            pd = new ProgressDialog(_f) { ShowInTaskbar = false, Location = new Point(-30000, -30000) };
-            pd.Show(_f); pd.ClientSize = new Size(Theme.Px(640), Theme.Px(760)); Application.DoEvents(); pd.Fill(); Application.DoEvents();
-            _dialog = GrabClient(pd); _dialogTitle = "Progress";
+            _f.ShowProgress(); Application.DoEvents();   // Progress is a page of the main window
+            Grab();
         });
         MoveTo(new PointF(_base.Width * 0.5f, _base.Height * 0.72f), 0.9);
-        BadgeGrid grid = pd.BadgeControl;
+        BadgeGrid grid = _f.ProgressView.BadgeControl;
         int target = Math.Min(grid.MaxScroll, Theme.Px(520));
         double t0 = _t, dur = 1.6;
         while (_t - t0 < dur)                                                         // scroll through the badges
         {
             grid.ScrollOffset = (int)(target * Ease((_t - t0) / dur)); Application.DoEvents();
-            if (_dialog != null) _dialog.Dispose();
-            _dialog = GrabClient(pd);
+            Grab();
             Frame();
         }
         Hold(0.7);
-        _dialog.Dispose(); _dialog = null; pd.Close(); pd.Dispose();
+        _f.HideProgress(); Application.DoEvents();
         Grab();
         _confetti = new ConfettiForm(new Rectangle(-30000, -30000, _base.Width, _base.Height), 11, "classic", GamePaint.Xp);
         // announce what this data really is: the level the header shows, and the locked badge closest to unlocking,
@@ -235,12 +230,6 @@ static class Video
                         ia.SetColorKey(_confetti.TransparencyKey, _confetti.TransparencyKey);
                         g.DrawImage(cb, new Rectangle(client, cb.Size), 0, 0, cb.Width, cb.Height, GraphicsUnit.Pixel, ia);
                     }
-                if (_dialog != null)
-                {
-                    using (var dim = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillRectangle(dim, client.X, client.Y, _base.Width, _base.Height);
-                    var d = new Rectangle(win.Left + (win.Width - _dialog.Width) / 2, win.Top + Theme.Px(70), _dialog.Width, _dialog.Height + _titleH);
-                    Window(g, d, _dialog, _dialogTitle, false);
-                }
                 Pointer(g, new PointF(client.X + _cursor.X, client.Y + _cursor.Y));
             }
             Emit(bmp);

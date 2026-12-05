@@ -167,9 +167,12 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>Insights → Progress & badges: the player card, today's quests, every achievement.</summary>
-    public sealed class ProgressDialog : DialogBase
+    /// <summary>Progress, as a page of the main window (the level pill in the header, or Insights → Progress &amp; badges):
+    /// the player card, the reward track, today's quests and every badge. It covers the window between the header and
+    /// the footer (MainForm.ShowProgress); Back, Esc or the level pill again returns to the tracked time.</summary>
+    public sealed class ProgressPage : Panel
     {
+        readonly MainForm App;
         readonly ToolTip _xpTip = new ToolTip { InitialDelay = 300, AutoPopDelay = 20000 };
         /// <summary>How XP is earned, in full: the hover text of the note at the bottom.</summary>
         public string XpDetails { get; private set; }
@@ -179,21 +182,43 @@ namespace TimeTracker
         readonly Label _questHead, _badgeHead, _rewardHead;
         readonly RewardTrack _track;
         readonly RowStyle _trackRow;
-        readonly Button _customize;
+        readonly Button _customize, _back;
         readonly Timer _timer = new Timer { Interval = 5000 };
+        readonly TableLayoutPanel _grid;
+        int _badgeRow;
 
         public PlayerCardPanel CardPanel { get { return _card; } }
         public QuestList QuestControl { get { return _quests; } }
         public BadgeGrid BadgeControl { get { return _badges; } }
         public RewardTrack RewardControl { get { return _track; } }
         public Label RewardHead { get { return _rewardHead; } }
+        public Button BackButton { get { return _back; } }
 
-        public ProgressDialog(MainForm app) : base(app, "Progress")
+        public ProgressPage(MainForm app)
         {
-            var g = Grid(1);
+            App = app;
+            Font = Theme.Base;
+            BackColor = Theme.Bg;
+            ForeColor = Theme.Fg;
+            var g = new TableLayoutPanel { Location = Point.Empty, ColumnCount = 1, Padding = new Padding(0, Theme.Px(12), 0, 0), BackColor = Theme.Bg };
+            _grid = g;
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             int row = 0;
             Action<Control, SizeType, float> add = (c, t, v) => { g.Controls.Add(c, 0, row++); g.RowStyles.Add(new RowStyle(t, v)); };
+
+            // the way back on the left, the page's one action on the right
+            var top = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Margin = new Padding(0, 0, 0, Theme.Px(12)), BackColor = Theme.Bg };
+            top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _back = UI.MakeButton("‹  Back", delegate { App.HideProgress(); }, false);
+            _back.Anchor = AnchorStyles.Left;
+            _back.Margin = new Padding(0);
+            var save = UI.MakeButton("Save card as image…", delegate { SaveCard(); }, false);
+            save.Anchor = AnchorStyles.Right;
+            save.Margin = new Padding(0);
+            top.Controls.Add(_back, 0, 0);
+            top.Controls.Add(save, 1, 0);
+            add(top, SizeType.AutoSize, 0);
 
             _card = new PlayerCardPanel { Dock = DockStyle.Fill, Margin = new Padding(0) };
             add(_card, SizeType.Absolute, PlayerCardPanel.PreferredHeight());
@@ -226,7 +251,7 @@ namespace TimeTracker
             add(_badgeHead, SizeType.AutoSize, 0);
             // the grid scrolls itself: at big sizes all the cards together are taller than a window can be (64K px)
             _badges = new BadgeGrid { Dock = DockStyle.Fill, Margin = new Padding(0) };
-            _badges.Resize += delegate { FitTrack(); };
+            _badgeRow = row;
             add(_badges, SizeType.Percent, 100);
 
             // one plain line; the numbers are in its hover text
@@ -238,35 +263,43 @@ namespace TimeTracker
             _xpTip.SetToolTip(note, XpDetails);
             note.Margin = new Padding(0, Theme.Px(10), 0, 0);
             add(note, SizeType.AutoSize, 0);
-
-            var save = UI.MakeButton("Save card as image…", delegate { SaveCard(); }, false);
-            add(DialogUi.Buttons(save, UI.MakeButton("Close", delegate { Close(); }, false)), SizeType.AutoSize, 0);
             Controls.Add(g);
+            AutoScroll = true;
+            HandleCreated += delegate { Theme.DarkControl(this); };
+            Resize += delegate { FitPage(); };
 
+            // fresh numbers while the page is up, nothing while it isn't
             _timer.Tick += delegate { Fill(); };
-            Activated += delegate { Fill(); };
-            Fill();
-            Rectangle wa = Screen.FromControl(app).WorkingArea;
-            // tall enough that the badges keep a good share under the card, rewards and quests
-            Place(640, Math.Max(420, Math.Min(900, (int)(wa.Height / Theme.S) - 60)));
-            RestoreSize(app.Svc.ProgressSize);
-            FormClosing += delegate
-            {
-                string s = SizeText();
-                if (s != null) try { App.Svc.SetProgressSize(s); } catch (Exception ex) { Log.Error("saving progress size failed", ex); }
-            };
-            _timer.Start();
+            VisibleChanged += delegate { _timer.Enabled = Visible; };
         }
 
         /// <summary>The reward track folds away (its row goes to 0; the heading stays) when the badges would get
-        /// too little room, as on a short screen at a big window size.</summary>
+        /// too little room, as in a short window at a big window size (FitPage).</summary>
         public bool TrackShown { get { return _trackRow.Height > 0; } }
 
-        void FitTrack()
+        bool _fitting;
+        /// <summary>The page fills its place in the window. In a window too short for the card, the quests and a few
+        /// badges (a small window at a big window size) it keeps that height and scrolls as a whole instead.</summary>
+        void FitPage()
         {
-            int th = RewardTrack.PreferredHeight(), room = Theme.Px(150);
-            if (TrackShown && _badges.Height < room) _trackRow.Height = 0;
-            else if (!TrackShown && _badges.Height >= room + th) _trackRow.Height = th;
+            if (_fitting || Width <= 0 || Height <= 0) return;
+            _fitting = true;
+            try
+            {
+                // measure the rows at the width they will have, not the one from before a resize
+                if (_grid.Width > Width || _grid.Width < Width - SystemInformation.VerticalScrollBarWidth) _grid.Width = Width;
+                _grid.PerformLayout();
+                int[] h = _grid.GetRowHeights();
+                int th = RewardTrack.PreferredHeight();
+                int need = _grid.Padding.Vertical + Theme.Px(120);   // room for the badges
+                for (int i = 0; i < h.Length; i++) if (i != _badgeRow) need += h[i];
+                if (TrackShown) need -= th;
+                _trackRow.Height = Height >= need + th ? th : 0;
+                // the width is worked out here, not read back: the scrollbar only comes or goes on the next layout
+                var want = new Size(Width - (Height < need ? SystemInformation.VerticalScrollBarWidth : 0), Math.Max(Height, need));
+                if (_grid.Size != want) _grid.Size = want;
+            }
+            finally { _fitting = false; }
         }
 
         public void Fill()
@@ -286,31 +319,28 @@ namespace TimeTracker
                     + (s.BonusQuest != null && s.BonusQuest.Done ? " · bonus done" : "");
                 _badges.SetBadges(s.Badges);
                 _badgeHead.Text = "Badges · " + s.BadgesEarned + " of " + s.Badges.Count;
-                FitTrack();
+                FitPage();
             }
             catch (Exception ex) { Log.Error("progress refresh failed", ex); }
         }
 
         void SaveCard()
         {
-            try
+            App.Guard(delegate
             {
                 using (var dlg = new SaveFileDialog { Filter = "PNG image (*.png)|*.png", FileName = "TimeTracker-card.png", Title = "Save your player card" })
                 {
-                    if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                    if (dlg.ShowDialog(App) != DialogResult.OK) return;
                     using (Bitmap b = _card.Render()) b.Save(dlg.FileName, ImageFormat.Png);
                     App.Svc.NoteCardSaved();
                 }
-            }
-            catch (Exception ex) { Fail(ex); }
+            });
         }
 
-        protected override void OnFormClosed(FormClosedEventArgs e)
+        protected override void Dispose(bool disposing)
         {
-            _timer.Stop();
-            _timer.Dispose();
-            _xpTip.Dispose();
-            base.OnFormClosed(e);
+            if (disposing) { _timer.Dispose(); _xpTip.Dispose(); }
+            base.Dispose(disposing);
         }
     }
 

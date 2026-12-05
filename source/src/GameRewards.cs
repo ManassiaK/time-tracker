@@ -438,7 +438,7 @@ namespace TimeTracker
     }
 
     /// <summary>Progress → Customize…: pick the colour, confetti, card frame and title your level has unlocked, and see
-    /// the perks. Only opened from the Progress window; it changes how the game bits look, nothing else.</summary>
+    /// the perks. Only opened from the Progress page; it changes how the game bits look, nothing else.</summary>
     public sealed class RewardsDialog : DialogBase
     {
         readonly List<RewardPicker> _pickers = new List<RewardPicker>();
@@ -536,11 +536,7 @@ namespace TimeTracker
             {
                 App.Svc.SetLook(kind, key);
                 App.RefreshGame();
-                foreach (Form f in Application.OpenForms)
-                {
-                    var pd = f as ProgressDialog;
-                    if (pd != null) pd.Fill();
-                }
+                App.RefreshProgress();
                 Fill();
                 if (kind == "confetti" && App.Svc.Celebrate && Visible)
                 {
