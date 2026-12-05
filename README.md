@@ -22,6 +22,7 @@ Works on Windows 10 and 11.
 
 Once a day Time Tracker checks this page for a newer version. It sends nothing about you or your PC.
 When there is one, Settings > General shows an **Update now** button. You can turn the check off there.
+An update is only offered when it carries Time Tracker's signature, made with a key that is kept off this site.
 
 ## Removing it
 

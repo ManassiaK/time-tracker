@@ -790,6 +790,11 @@ static partial class T
         Eq(2, new UsageStore(used).GetSettings().Welcome, "welcome: and that is settled for good");
     }
 
+    static string SignedBy(System.Security.Cryptography.RSACryptoServiceProvider key, string manifest)
+    {
+        return Convert.ToBase64String(key.SignHash(Updates.SignedHash(Updates.Parse(manifest)), System.Security.Cryptography.CryptoConfig.MapNameToOID("SHA256")));
+    }
+
     static void TestUpdates()
     {
         string sha = new string('a', 64);
@@ -813,23 +818,66 @@ static partial class T
         Check(svc.UpdateCheckDue(now), "the first look is due at once");
         Check(!svc.UpdateCheckDue(now.AddHours(23)), "not again within a day");
         Check(svc.UpdateCheckDue(now.AddHours(24)), "again a day later");
-        Check(svc.TakeManifest(Updates.Manifest("2026.12.4.6", sha)) == null && svc.AvailableUpdate == null, "the same version is no update");
-        Check(svc.TakeManifest(Updates.Manifest("2026.12.3", sha)) == null, "an older version is no update");
-        Check(svc.TakeManifest("garbage") == null && svc.AvailableUpdate == null, "garbage is no update");
+        // the shipped key, before the tests swap in their own (the real private half is never used here)
+        string shipped = Updates.PublicKey;
+        using (var real = new System.Security.Cryptography.RSACryptoServiceProvider())
+        {
+            real.PersistKeyInCsp = false;
+            real.FromXmlString(shipped);
+            Check(real.PublicOnly && real.KeySize >= 3072, "the built-in release key is a public key of 3072 bits or more");
+        }
+        using (var key = new System.Security.Cryptography.RSACryptoServiceProvider(2048))
+        using (var other = new System.Security.Cryptography.RSACryptoServiceProvider(2048))
+        try
+        {
+        key.PersistKeyInCsp = false; other.PersistKeyInCsp = false;
+        Updates.PublicKey = key.ToXmlString(false);
+        string m5 = Updates.Manifest("2026.12.5", sha), s5 = SignedBy(key, m5);
+        Check(Updates.Verify(Updates.Parse(m5), s5) && Updates.Verify(Updates.Parse(m5.Replace("\n", "\r\n")), s5 + "\r\n"), "a signed version.txt checks out, whatever its line endings");
+        Check(!Updates.Verify(Updates.Parse(m5), null) && !Updates.Verify(Updates.Parse(m5), "") && !Updates.Verify(Updates.Parse(m5), "not base64!")
+              && !Updates.Verify(null, s5), "no signature, or junk, is refused");
+        Check(!Updates.Verify(Updates.Parse(m5), SignedBy(other, m5)), "a signature made with another key is refused");
+        Check(!Updates.Verify(Updates.Parse(Updates.Manifest("2026.12.5", new string('b', 64))), s5), "a signature does not fit another setup file");
+        Check(!Updates.Verify(Updates.Parse(Updates.Manifest("2026.12.6", sha)), s5), "... or another version");
+        Updates.PublicKey = "";
+        Check(!Updates.Verify(Updates.Parse(m5), s5), "without a key nothing is accepted");
+        Updates.PublicKey = key.ToXmlString(false);
+
+        string m46 = Updates.Manifest("2026.12.4.6", sha), m3 = Updates.Manifest("2026.12.3", sha);
+        Check(svc.TakeManifest(m46, SignedBy(key, m46)) == null && svc.AvailableUpdate == null, "the same version is no update");
+        Check(svc.TakeManifest(m3, SignedBy(key, m3)) == null, "an older version is no update");
+        Check(svc.TakeManifest("garbage", s5) == null && svc.AvailableUpdate == null, "garbage is no update");
+        Check(svc.TakeManifest(m5, null) == null && svc.TakeManifest(m5, SignedBy(other, m5)) == null && svc.AvailableUpdate == null,
+              "a newer version that is unsigned, or signed by someone else, is never offered");
         Check(!DrainNotices(svc, now).Contains("update"), "no notice without an update");
-        UpdateInfo u = svc.TakeManifest(Updates.Manifest("2026.12.5", sha));
+        UpdateInfo u = svc.TakeManifest(m5, s5);
         Check(u != null && svc.AvailableUpdate != null && svc.AvailableUpdate.Version == "2026.12.5", "a newer version is an update");
         Check(DrainNotices(svc, now).Contains("update"), "a new version is announced");
         Check(!DrainNotices(svc, now.AddDays(1)).Contains("update"), "only once");
         Eq("2026.12.5", new UsageStore(dir).GetSettings().UpdateNotified, "the announced version is remembered across restarts");
-        svc.TakeManifest(Updates.Manifest("2026.12.6", sha));
+        string m6 = Updates.Manifest("2026.12.6", sha);
+        svc.TakeManifest(m6, SignedBy(key, m6));
         Check(DrainNotices(svc, now.AddDays(2)).Contains("update"), "the next version is announced again");
+        }
+        finally { Updates.PublicKey = shipped; }
 
         svc.SetUpdateCheck(false);
         Check(!svc.UpdateCheckDue(now.AddDays(9)) && svc.AvailableUpdate == null, "off: no look and nothing offered");
         Check(!new UsageStore(dir).GetSettings().UpdateCheck, "off survives a restart");
         svc.SetUpdateCheck(true);
         Check(svc.UpdateCheckDue(now.AddDays(9)), "turning it on looks straight away");
+    }
+
+    /// <summary>What is in release\ is what a v-tag publishes: it must carry the release key's signature, or every
+    /// installed copy would refuse it.</summary>
+    static void TestReleaseFiles()
+    {
+        string top = Path.GetFullPath(Path.Combine(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."), ".."));
+        string txt = Path.Combine(Path.Combine(top, "release"), "version.txt"), sig = Path.Combine(Path.Combine(top, "release"), "version.sig");
+        if (!File.Exists(txt)) { Console.WriteLine("(release folder not found next to the tests: skipped)"); return; }
+        UpdateInfo u = Updates.Parse(File.ReadAllText(txt));
+        Check(u != null, "release: version.txt is a version file");
+        Check(File.Exists(sig) && Updates.Verify(u, File.ReadAllText(sig)), "release: version.sig is the release key's signature of version.txt");
     }
 
     static void TestBreakReminder()

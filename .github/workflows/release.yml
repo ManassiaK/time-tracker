@@ -1,4 +1,5 @@
-# Pushing a tag like v2026.12.4.7 publishes release/TimeTrackerSetup.exe and release/version.txt as that release.
+# Pushing a tag like v2026.12.4.7 publishes release/TimeTrackerSetup.exe, release/version.txt and release/version.sig
+# (the release key's signature of version.txt, made on the developer's PC: installed copies refuse an update without it).
 name: Release
 on:
   push:
@@ -14,9 +15,10 @@ jobs:
         run: |
           test "$(sed -n 2p release/version.txt)" = "$(sha256sum release/TimeTrackerSetup.exe | cut -d' ' -f1)"
           test "v$(sed -n 1p release/version.txt)" = "$GITHUB_REF_NAME"
+          test -s release/version.sig
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release/TimeTrackerSetup.exe release/version.txt \
+          gh release create "$GITHUB_REF_NAME" release/TimeTrackerSetup.exe release/version.txt release/version.sig \
             --title "Time Tracker ${GITHUB_REF_NAME#v}" --notes-file release/notes.md --latest

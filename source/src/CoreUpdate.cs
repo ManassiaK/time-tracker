@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace TimeTracker
 {
@@ -10,12 +12,50 @@ namespace TimeTracker
     }
 
     /// <summary>Where updates come from and how a release describes itself. Each release on the public downloads page
-    /// carries TimeTrackerSetup.exe and version.txt (the version on line 1, the setup file's SHA-256 on line 2); both
-    /// are written by build.bat. The check reads version.txt only: nothing about the user or the PC is sent.</summary>
+    /// carries TimeTrackerSetup.exe and version.txt (the version on line 1, the setup file's SHA-256 on line 2), both
+    /// written by build.bat, and version.sig, the release key's signature of version.txt (tools.bat sign). The check
+    /// reads those two small text files only: nothing about the user or the PC is sent.</summary>
     public static class Updates
     {
         public const string Latest = "https://github.com/ManassiaK/time-tracker/releases/latest/download/";
         public const string ManifestUrl = Latest + "version.txt", SetupUrl = Latest + "TimeTrackerSetup.exe";
+        public const string SignatureUrl = Latest + "version.sig";
+
+        /// <summary>The public half of the release key. Its private half never leaves the developer's PC (it is not in
+        /// the repository or on GitHub), and it signs version.txt as version.sig. An update is only offered when that
+        /// signature fits, so someone who could publish a release without the key still can't get it installed.
+        /// Changing this key cuts every installed copy off from updates. The tests swap in a key of their own.</summary>
+        public static string PublicKey =
+            "<RSAKeyValue><Modulus>1A13EUaKm+Vh9CoB+CRWapdlaLZgh5EHDtN+TtI8pCRkPFz3Tzcno/+ZNcHKYR58MQ//3yebrOplFt61n8Rv88cv" +
+            "ErYrlovgCG/dnENj0c+HkLNv/YYPEK99suWeXtf7eiiTYwcjwIM6n/HDs6ZPvM/UFJ/awonqeIR9EFav2KVYxbShj7IQO7KwXSLc5vHWAvl1DI" +
+            "dXXL+fNl2NU4SrOpblq/ICKQuOYNOMWHRxsjH0LeOCNUtgmNQZCiwX1uIR3SrYgMTKF5JzRClC3pv0eHynuJB3xNAUl78lZ4/CJMNuVG8fnbPs" +
+            "XeetaY//j7dZfqPkEErRkpV9wPzj9/ufnw0ZrFZQ2La/hV0JVaBbaRVohrxgyu2MLMQrI88JSKP9wkYo4Un4vPtBk09nMcnhUkKRwXLVQtE4v+" +
+            "dJJMp/cqgTxRhyUpECdQMBEHG0QE9/X0/d5ipGFtldgWFXPkBf89SBWZE0p61wIqw/5JhwS9g1sMH1C+4Y4fuoDv8yyYYh</Modulus><Expon" +
+            "ent>AQAB</Exponent></RSAKeyValue>";
+
+        /// <summary>True when <paramref name="signature"/> (the text of version.sig) is the release key's signature of
+        /// this version and fingerprint. Anything odd (no signature, not base64, a weak or unreadable key) is false.</summary>
+        public static bool Verify(UpdateInfo u, string signature)
+        {
+            if (u == null || string.IsNullOrEmpty(signature) || signature.Length > 1000) return false;
+            try
+            {
+                byte[] sig = Convert.FromBase64String(signature.Trim());
+                using (var rsa = new RSACryptoServiceProvider())
+                {
+                    rsa.PersistKeyInCsp = false;
+                    rsa.FromXmlString(PublicKey);
+                    return rsa.KeySize >= 2048 && rsa.VerifyHash(SignedHash(u), CryptoConfig.MapNameToOID("SHA256"), sig);
+                }
+            }
+            catch { return false; }
+        }
+
+        /// <summary>What the release key signs: the SHA-256 of version.txt as <see cref="Manifest"/> writes it.</summary>
+        public static byte[] SignedHash(UpdateInfo u)
+        {
+            using (SHA256 sha = SHA256.Create()) return sha.ComputeHash(Encoding.UTF8.GetBytes(Manifest(u.Version, u.Sha256)));
+        }
 
         /// <summary>Reads version.txt; null when it isn't one (an error page, a cut-off download).</summary>
         public static UpdateInfo Parse(string text)
@@ -125,11 +165,17 @@ namespace TimeTracker
             }
         }
 
-        /// <summary>Takes what the check downloaded. Returns the update when it is a newer version, else null.</summary>
-        public UpdateInfo TakeManifest(string text)
+        /// <summary>Takes what the check downloaded (version.txt and version.sig). Returns the update when it is a newer
+        /// version signed with the release key, else null.</summary>
+        public UpdateInfo TakeManifest(string text, string signature)
         {
             UpdateInfo u = Updates.Parse(text);
             if (u != null && Updates.Compare(u.Version, CurrentVersion) <= 0) u = null;
+            if (u != null && !Updates.Verify(u, signature))
+            {
+                Log.Info("update " + u.Version + " ignored: it is not signed with Time Tracker's release key");
+                u = null;
+            }
             lock (_updateGate) _update = u;
             return u;
         }

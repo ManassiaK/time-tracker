@@ -25,9 +25,14 @@ namespace TimeTracker
         }
 
         /// <summary>The text of version.txt. Throws when offline or the page is missing.</summary>
-        public static string FetchManifest()
+        public static string FetchManifest() { return FetchText(Updates.ManifestUrl); }
+
+        /// <summary>The text of version.sig, the release key's signature of version.txt. Throws like FetchManifest.</summary>
+        public static string FetchSignature() { return FetchText(Updates.SignatureUrl); }
+
+        static string FetchText(string url)
         {
-            using (var resp = (HttpWebResponse)Request(Updates.ManifestUrl).GetResponse())
+            using (var resp = (HttpWebResponse)Request(url).GetResponse())
             using (var rd = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
             {
                 var buf = new char[1000];

@@ -384,7 +384,7 @@ namespace TimeTracker
             if (_checkUpdates && _svc.UpdateCheckDue(now))
                 System.Threading.ThreadPool.QueueUserWorkItem(delegate
                 {
-                    try { UpdateInfo u = _svc.TakeManifest(Updater.FetchManifest()); if (u != null) Log.Info("update available: " + u.Version); }
+                    try { UpdateInfo u = _svc.TakeManifest(Updater.FetchManifest(), Updater.FetchSignature()); if (u != null) Log.Info("update available: " + u.Version); }
                     catch (Exception ex) { Log.Info("update check skipped: " + ex.Message); }   // offline is normal
                 });
 

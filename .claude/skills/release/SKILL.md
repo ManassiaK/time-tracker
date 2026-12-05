@@ -18,11 +18,13 @@ Run from `C:\Users\manas\OneDrive\Desktop\TimeTracker\source` in PowerShell (`Se
 4. **Test**: `.\test.bat`. It must end in `All tests passed.` Delete `build\` afterwards. (On a narrow screen three header
    checks fail and the pictures are skipped: see CLAUDE.md, Tests. Say so in the commit and to the user.)
 5. **Build**: `.\build.bat` writes `source\dist\TimeTracker.exe` and the identical `TimeTrackerSetup.exe` (the setup file
-   for friends). Copy `dist\TimeTrackerSetup.exe` over the top-level one yourself (it is never running); never run it.
+   for friends). Then `.\tools\tools.bat sign` writes `dist\version.sig`, the release key's signature of `dist\version.txt`
+   (it fails if this PC has no key or the wrong one: never work around that, never make a new key, tell the user). Copy `dist\TimeTrackerSetup.exe` over the top-level one yourself (it is never running); never run it.
 6. **Commit**: `git add -A` the version, changelog and docs, with the message `Release <v>` and a line on what's in it.
 7. **Push**: `git push origin main`, then check GitHub's test run for that commit passed (CLAUDE.md has the curl lines).
-8. **Publish for friends** (public: only with the user's yes for that release). Copy `source\dist\TimeTrackerSetup.exe` and
-   `source\dist\version.txt` (same build: version.txt holds that exe's hash) into `release\`, write `release\notes.md` (the
+8. **Publish for friends** (public: only with the user's yes for that release). Copy `source\dist\TimeTrackerSetup.exe`,
+   `source\dist\version.txt` and `source\dist\version.sig` (same build: version.txt holds that exe's hash, version.sig signs
+   version.txt; `TestReleaseFiles` fails for an unsigned `release\`) into `release\`, write `release\notes.md` (the
    changelog entry in plain words), commit ("Publish <v>"), then `git tag v<v>`, `git push origin main`, `git push origin v<v>`.
    The workflow checks the hash and the tag and creates the release. After about half a minute
    `curl -sL https://github.com/ManassiaK/time-tracker/releases/latest/download/version.txt` must show `<v>`.

@@ -10,6 +10,8 @@ rem                                              e.g. tools.bat sim 5 2 ctrl,alt
 rem   tools.bat glyphs [used ^| E700-E7FF ^| E715,E736]  a sheet of badge icons (default: every icon the badges use)
 rem   tools.bat counts                           badge, family, secret, one-off, input and setup counts, per section
 rem   tools.bat video [ffmpeg.exe] [dark^|light]  a ~20 s demo video on made-up data (MP4 with ffmpeg, else PNG frames)
+rem   tools.bat sign [key ^| backup file ^| restore file]  sign dist\version.txt as dist\version.sig with the release key (after
+rem                                              build.bat); key: make or show the key; backup/restore: its private half
 rem Output goes to tools\out\<tool>\ (ignored by git). Fake data in temp folders only: never your real data.
 setlocal
 cd /d "%~dp0.."
@@ -30,6 +32,7 @@ if /i "%TOOL%"=="video"  goto :app
 if /i "%TOOL%"=="look"   goto :look
 if /i "%TOOL%"=="sim"    goto :core
 if /i "%TOOL%"=="counts" goto :core
+if /i "%TOOL%"=="sign"   goto :core
 goto :usage
 
 :app
@@ -53,7 +56,7 @@ if not exist tools\out\%TOOL% mkdir tools\out\%TOOL%
 exit /b 0
 
 :usage
-echo Usage: tools.bat shots^|look^|sim^|glyphs^|counts^|video [args]   (see the top of tools\tools.bat)
+echo Usage: tools.bat shots^|look^|sim^|glyphs^|counts^|video^|sign [args]   (see the top of tools\tools.bat)
 exit /b 1
 
 :fail

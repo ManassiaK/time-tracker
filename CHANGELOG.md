@@ -3,6 +3,11 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.5.3
+- Safer updates: every release is now signed with a key that is kept off the internet, and Time Tracker only offers
+  an update that carries that signature. Someone who broke into the downloads page could no longer push a fake
+  update to your PC.
+
 ## 2026.12.5.2
 - Safer: Time Tracker and its setup file now load Windows' own libraries only from the Windows folder. Before, a
   look-alike file placed in the same folder as a downloaded setup file could have been loaded instead.

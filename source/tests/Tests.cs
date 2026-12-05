@@ -101,6 +101,7 @@ static partial class T
         Run(TestYearReviewTiming);
         Run(TestNotices);
         Run(TestUpdates);
+        Run(TestReleaseFiles);
         Run(TestWelcome);
         Run(TestBreakReminder);
         Run(TestRhythm);
