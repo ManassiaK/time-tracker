@@ -68,6 +68,7 @@ static partial class T
     {
         Run(TestParseDuration);
         Run(TestFmt);
+        Run(TestAppNames);
         Run(TestTracker);
         Run(TestTitles);
         Run(TestPad);

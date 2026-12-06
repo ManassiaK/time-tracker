@@ -41,9 +41,102 @@ namespace TimeTracker
             get
             {
                 if (!string.IsNullOrEmpty(CustomName)) return CustomName;
-                if (!string.IsNullOrEmpty(Name)) return Name;
-                return Fmt.TitleCase(Fmt.Stem(Exe));
+                if (!string.IsNullOrEmpty(Name)) return AppNames.Better(Name, Path);   // "Game" stored by an older build
+                return AppNames.Better(Fmt.TitleCase(Fmt.Stem(Exe)), Path);
             }
+        }
+    }
+
+    /// <summary>
+    /// Names for apps whose exe says nothing: many games ship as "game.exe", "launcher.exe" or "Win64-Shipping.exe",
+    /// with no version info or a generic one. Then the folder they are installed in names them
+    /// (steamapps\common\Castlevania Anniversary Collection\game.exe -> "Castlevania Anniversary Collection").
+    /// </summary>
+    public static class AppNames
+    {
+        // Compared with spaces, dots, dashes and underscores taken out, lower case.
+        static readonly HashSet<string> GenericNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "game", "games", "launcher", "gamelauncher", "app", "application", "client", "gameclient", "main", "start",
+            "play", "run", "program", "player", "runtime", "engine", "nw", "electron", "unity", "unityplayer", "godot",
+            "ue4game", "ue5game", "unreal", "bootstrappackagedgame", "win64shipping", "win32shipping", "shipping",
+            "x64", "x86", "win64", "win32", "release", "bin", "exe", "default", "project", "mygame", "rpgrt", "rpgmv", "nwjs"
+        };
+
+        // Folders that only hold the exe somewhere inside a game's own folder, or hold many games.
+        static readonly HashSet<string> GenericFolders = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "bin", "bin32", "bin64", "binaries", "win64", "win32", "x64", "x86", "amd64", "windows", "windowsnoeditor",
+            "release", "debug", "shipping", "game", "games", "app", "apps", "application", "client", "launcher", "data",
+            "build", "builds", "retail", "pc", "exe", "common", "steamapps", "steam", "steamlibrary", "programfiles",
+            "programfilesx86", "programs", "epicgames", "goggames", "gog", "galaxy", "xboxgames", "content",
+            "windowsapps", "users", "appdata", "local", "roaming", "desktop", "downloads", "nwjs", "electron", "current"
+        };
+
+        static string Key(string s)
+        {
+            if (s == null) return "";
+            var sb = new System.Text.StringBuilder(s.Length);
+            foreach (char c in s.ToLowerInvariant())
+                if (c != ' ' && c != '.' && c != '-' && c != '_' && c != '(' && c != ')') sb.Append(c);
+            return sb.ToString();
+        }
+
+        /// <summary>True for a name that doesn't say which app it is ("Game", "Launcher", "UE4Game-Win64-Shipping").</summary>
+        public static bool IsGeneric(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return true;
+            string k = Key(name);
+            if (k.Length == 0 || GenericNames.Contains(k)) return true;
+            if (k.EndsWith("win64shipping") || k.EndsWith("win32shipping"))   // Unreal: "<Project>-Win64-Shipping"
+                return IsGeneric(name.Substring(0, name.LastIndexOf("Win", StringComparison.OrdinalIgnoreCase)));
+            if (k.EndsWith("x64") || k.EndsWith("x86")) return k.Length == 3 || GenericNames.Contains(k.Substring(0, k.Length - 3));
+            if (k.EndsWith("64") || k.EndsWith("32")) return GenericNames.Contains(k.Substring(0, k.Length - 2));
+            return false;
+        }
+
+        /// <summary>The folder that names the app the exe belongs to, or null: the folder under steamapps\common
+        /// (or another store's library), else the nearest folder above the exe that isn't a generic one.</summary>
+        public static string FromFolder(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            string[] parts = path.Replace('/', '\\').Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) return null;
+            // a store library: the folder right under it is the game's own
+            for (int i = 0; i + 1 < parts.Length - 1; i++)
+            {
+                string p = Key(parts[i]);
+                bool library = (p == "common" && i > 0 && Key(parts[i - 1]) == "steamapps")
+                    || p == "epicgames" || p == "goggames" || p == "xboxgames" || p == "amazongames" || p == "ubisoftgamelauncher";
+                if (library && !GenericFolders.Contains(Key(parts[i + 1]))) return Clean(parts[i + 1]);
+            }
+            // otherwise the nearest meaningful folder above the exe (never the drive)
+            for (int i = parts.Length - 2; i >= 1; i--)
+            {
+                string k = Key(parts[i]);
+                if (k.Length == 0 || GenericFolders.Contains(k) || GenericNames.Contains(k)) continue;
+                if (k.StartsWith("v") && k.Length > 1 && char.IsDigit(k[1])) continue;      // "v1.2"
+                if (char.IsDigit(k[0]) && k.Trim("0123456789".ToCharArray()).Length == 0) continue;
+                return Clean(parts[i]);
+            }
+            return null;
+        }
+
+        static string Clean(string folder)
+        {
+            string s = folder.Replace('_', ' ').Trim();
+            // "castlevania-anniversary-collection" -> "Castlevania Anniversary Collection"; keep "Hollow Knight" as it is
+            if (s.IndexOf(' ') < 0 && s.IndexOf('-') > 0) s = s.Replace('-', ' ');
+            if (s == s.ToLowerInvariant()) s = Fmt.TitleCase(s);
+            return s;
+        }
+
+        /// <summary>The name to show: the given one, unless it is generic and the exe's folder names the app.</summary>
+        public static string Better(string name, string path)
+        {
+            if (!IsGeneric(name)) return name;
+            string folder = FromFolder(path);
+            return string.IsNullOrEmpty(folder) ? name : folder;
         }
     }
 

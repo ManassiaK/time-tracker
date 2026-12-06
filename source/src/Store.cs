@@ -401,7 +401,9 @@ namespace TimeTracker
             {
                 var a = EnsureApp(exe);
                 if (path != null && path != a.Path) { a.Path = path; _dirtyApps = true; _epoch++; }
-                if (string.IsNullOrEmpty(a.Name) && !string.IsNullOrEmpty(name)) { a.Name = name; _dirtyApps = true; }
+                // a generic name stored by an older build ("Game") gives way to a better one found now
+                bool better = !string.IsNullOrEmpty(name) && name != a.Name && AppNames.IsGeneric(a.Name) && !AppNames.IsGeneric(name);
+                if ((string.IsNullOrEmpty(a.Name) && !string.IsNullOrEmpty(name)) || better) { a.Name = name; _dirtyApps = true; }
             }
         }
 

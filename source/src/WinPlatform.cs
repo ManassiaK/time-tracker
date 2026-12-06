@@ -327,17 +327,18 @@ namespace TimeTracker
         }
 
         // ------------------------------------------------------------ friendly names and icons
-        /// <summary>Friendly app name from the exe's version resource, e.g. "Google Chrome".</summary>
+        /// <summary>Friendly app name from the exe's version resource, e.g. "Google Chrome"; for a generic one
+        /// ("game.exe" with no version info) the folder it is installed in (<see cref="AppNames"/>).</summary>
         public static string Describe(string path)
         {
             try
             {
                 FileVersionInfo v = FileVersionInfo.GetVersionInfo(path);
-                if (!string.IsNullOrWhiteSpace(v.FileDescription)) return v.FileDescription.Trim();
-                if (!string.IsNullOrWhiteSpace(v.ProductName)) return v.ProductName.Trim();
+                if (!AppNames.IsGeneric(v.FileDescription)) return v.FileDescription.Trim();
+                if (!AppNames.IsGeneric(v.ProductName)) return v.ProductName.Trim();
             }
             catch (Exception ex) { Log.Error("describe failed for " + path, ex); }
-            return Fmt.TitleCase(Fmt.Stem(path));
+            return AppNames.Better(Fmt.TitleCase(Fmt.Stem(path)), path);
         }
 
         /// <summary>The exe's icon at 32x32, or null when it can't be read. Caller owns the bitmap.</summary>

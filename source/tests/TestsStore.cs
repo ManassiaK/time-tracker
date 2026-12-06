@@ -6,6 +6,49 @@ using TimeTracker;
 static partial class T
 {
     // ------------------------------------------------------------------
+    static void TestAppNames()
+    {
+        // generic exe names
+        Check(AppNames.IsGeneric("Game"), "Game is generic");
+        Check(AppNames.IsGeneric("game"), "game is generic");
+        Check(AppNames.IsGeneric("Launcher"), "Launcher is generic");
+        Check(AppNames.IsGeneric("UE4Game-Win64-Shipping"), "Unreal's default exe is generic");
+        Check(AppNames.IsGeneric("Game64"), "Game64 is generic");
+        Check(AppNames.IsGeneric(""), "no name is generic");
+        Check(AppNames.IsGeneric(null), "null is generic");
+        Check(!AppNames.IsGeneric("Google Chrome"), "Chrome is not generic");
+        Check(!AppNames.IsGeneric("Hades-Win64-Shipping"), "an Unreal exe with a project name is not generic");
+        Check(!AppNames.IsGeneric("Doom64"), "Doom64 is not generic");
+        Check(!AppNames.IsGeneric("Python"), "Python is not generic");
+
+        // the folder names the game
+        Eq("Castlevania Anniversary Collection",
+            AppNames.Better("Game", @"D:\SteamLibrary\steamapps\common\Castlevania Anniversary Collection\game.exe"), "Steam library folder");
+        Eq("Castlevania Anniversary Collection",
+            AppNames.Better("Game", @"C:\Program Files (x86)\Steam\steamapps\common\Castlevania Anniversary Collection\bin\x64\game.exe"), "Steam, exe deeper inside");
+        Eq("Some Quest", AppNames.Better("UE4Game-Win64-Shipping", @"C:\Program Files\Epic Games\Some Quest\Binaries\Win64\UE4Game-Win64-Shipping.exe"), "Epic library");
+        Eq("Little Adventure", AppNames.Better("Game", @"E:\Games\Little Adventure\v1.2\Game.exe"), "nearest meaningful folder");
+        Eq("Pixel Farm", AppNames.Better("Game", @"C:\Users\x\Downloads\pixel-farm\game.exe"), "folder in lower case with dashes");
+        Eq("Game", AppNames.Better("Game", @"C:\game.exe"), "nothing better at a drive root");
+        Eq("Game", AppNames.Better("Game", @"D:\Games\game.exe"), "a folder of many games names nothing");
+        Eq("Game", AppNames.Better("Game", null), "no path, the name stays");
+        Eq("Google Chrome", AppNames.Better("Google Chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe"), "good names stay");
+        Eq("Castlevania Anniversary Collection",
+            new AppInfo { Exe = "game.exe", Path = @"D:\steamapps\common\Castlevania Anniversary Collection\game.exe" }.DisplayName, "unnamed app shows its folder");
+
+        // a "Game" stored by an older build gives way; a real name never does; a custom name always wins
+        var st = new UsageStore(NewDir());
+        st.UpsertApp("game.exe", @"D:\steamapps\common\Castlevania Anniversary Collection\game.exe", "Game");
+        Eq("Castlevania Anniversary Collection", st.GetApps()["game.exe"].DisplayName, "stored generic name shows the folder");
+        st.UpsertApp("game.exe", null, "Castlevania Anniversary Collection");
+        Eq("Castlevania Anniversary Collection", st.GetApps()["game.exe"].Name, "generic stored name replaced");
+        st.UpsertApp("game.exe", null, "Other Thing");
+        Eq("Castlevania Anniversary Collection", st.GetApps()["game.exe"].Name, "a real name is kept");
+        st.SetCustomName("game.exe", "CV");
+        Eq("CV", st.GetApps()["game.exe"].DisplayName, "custom name wins");
+    }
+
+    // ------------------------------------------------------------------
     static void TestStore()
     {
         string dir = NewDir();
