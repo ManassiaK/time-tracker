@@ -3,6 +3,12 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.5.7
+- App names: games whose program file is just "game.exe", "launcher.exe" or similar (Castlevania Anniversary
+  Collection on Steam, many Unreal games) no longer show up as "Game". They are now named after the folder they
+  are installed in, e.g. the game's folder in your Steam, Epic, GOG or Xbox library. A "Game" you already have
+  shows the new name right away; names you set yourself are kept.
+
 ## 2026.12.5.6
 - Updates: when a newer version is out, an "Update available" button now shows at the bottom of the main window,
   next to Settings, until you update. Click it to open Settings, where "Update now" installs it. Before, there was
