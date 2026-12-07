@@ -117,7 +117,38 @@ static partial class T
     {
         Eq("Browsing", Categories.Guess("chrome.exe", null), "guess browser");
         Eq("Games", Categories.Guess("eldenring.exe", @"D:\SteamLibrary\steamapps\common\ELDEN RING\Game\eldenring.exe"), "guess game by folder");
-        Eq("Other", Categories.Guess("mystery.exe", @"C:\Tools\mystery.exe"), "unknown = Other");
+        Eq("Other", Categories.Guess("mystery.exe", @"C:\Tools\mystery.exe"), "nothing known at all = Other, the last resort");
+        Eq("Other", Categories.Guess("mystery.exe", null), "no path, no name = Other");
+        // known program files, also with a 64 / 32 ending and in any case
+        Eq("Work", Categories.Guess("PyCharm64.exe", null), "guess: a 64 ending is dropped");
+        Eq("Work", Categories.Guess("obs64.exe", null), "guess: obs64");
+        Eq("Work", Categories.Guess("Code - Insiders.exe", null), "guess: a name with spaces");
+        Eq("Social", Categories.Guess("DiscordPTB.exe", null), "guess: Discord's test build");
+        Eq("Entertainment", Categories.Guess("foobar2000.exe", null), "guess: a music player");
+        Eq("Games", Categories.Guess("cs2.exe", null), "guess: a game by its file");
+        Eq("System", Categories.Guess("7zFM.exe", null), "guess: a tool");
+        // the folder: game libraries, then Windows itself
+        Eq("Games", Categories.Guess("hades.exe", @"E:\Epic Games\Hades\x64\Hades.exe"), "guess: Epic library");
+        Eq("System", Categories.Guess("mspmsnsv.exe", @"C:\Windows\System32\mspmsnsv.exe"), "guess: in the Windows folder");
+        Eq("Work", Categories.Guess("notepad.exe", @"C:\Windows\System32\notepad.exe"), "guess: a known app wins over the Windows folder");
+        Eq("Games", Categories.Guess("x.exe", @"D:\Games\Windows\x.exe"), "guess: a game folder wins over a folder called Windows");
+        // words in the publisher's name, the file and the folders
+        Eq("Entertainment", Categories.Guess("zplayer.exe", @"C:\Program Files\ZPlayer\zplayer.exe", "Z Media Player"), "guess: a player by its name");
+        Eq("Entertainment", Categories.Guess("mediaplayer.exe", null), "guess: a word ending in the file name");
+        Eq("System", Categories.Guess("vs_installer.exe", @"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vs_installer.exe", "Visual Studio Installer"),
+           "guess: an installer is System whatever it installs");
+        Eq("System", Categories.Guess("whatever.exe", @"C:\Program Files\NVIDIA Corporation\Thing\whatever.exe"), "guess: a hardware maker's folder");
+        Eq("Work", Categories.Guess("vidcut.exe", null, "Simple Video Editor"), "guess: an editor of videos is Work");
+        Eq("Work", Categories.Guess("thing64.exe", @"C:\Users\me\AppData\Local\JetBrains\Toolbox\thing64.exe"), "guess: a publisher's folder");
+        Eq("Games", Categories.Guess("launcher.exe", @"C:\Program Files\Some Studio\launcher.exe"), "guess: a launcher is a game's");
+        Eq("Games", Categories.Guess("Abc-Win64-Shipping.exe", @"D:\Stuff\Abc\Binaries\Win64\Abc-Win64-Shipping.exe"), "guess: an Unreal game outside a library");
+        Eq("Social", Categories.Guess("app.exe", @"C:\Users\me\AppData\Local\Programs\superchat\app.exe", "Super Chat"), "guess: chat");
+        Eq("Browsing", Categories.Guess("thing.exe", null, "Thing Browser"), "guess: a browser by its name");
+        Eq("Other", Categories.Guess("abc.exe", @"C:\Users\me\Documents\Downloads\abc.exe", "Abc"), "guess: ordinary folders say nothing");
+        var named = new AppInfo { Exe = "zz.exe", Path = @"C:\Apps\zz.exe", Name = "ZZ Music" };
+        Eq("Entertainment", named.CategoryName, "guess: an app's stored name is used");
+        named.Category = "Work";
+        Eq("Work", named.CategoryName, "guess: the user's own choice wins");
 
         string dir = NewDir();
         var st = new UsageStore(dir);

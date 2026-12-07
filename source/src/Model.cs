@@ -32,7 +32,19 @@ namespace TimeTracker
         public string Category;                 // null = automatic (see Categories.Guess)
         public bool Ignored;
 
-        public string CategoryName { get { return string.IsNullOrEmpty(Category) ? Categories.Guess(Exe, Path) : Category; } }
+        public string CategoryName
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(Category)) return Category;
+                // asked for every app on every refresh: the answer is kept until the path or the name changes
+                string[] m = _guess;
+                if (m == null || !ReferenceEquals(m[0], Path) || !ReferenceEquals(m[1], Name))
+                    _guess = m = new[] { Path, Name, Categories.Guess(Exe, Path, Name) };
+                return m[2];
+            }
+        }
+        string[] _guess;   // { path, name, category }, replaced as a whole (read from several threads)
 
         public AppInfo Clone() { return (AppInfo)MemberwiseClone(); }
 
@@ -349,42 +361,9 @@ namespace TimeTracker
             return 0;
         }
 
-        static readonly Dictionary<string, string> Known = Build();
-
-        static Dictionary<string, string> Build()
-        {
-            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            Action<string, string> add = (cat, list) => { foreach (string e in list.Split(' ')) d[e + ".exe"] = cat; };
-            add("Browsing", "chrome msedge firefox brave opera opera_gx vivaldi iexplore arc zen librewolf waterfox");
-            add("Social", "discord slack teams ms-teams telegram whatsapp signal zoom skype messenger element");
-            add("Work", "code devenv winword excel powerpnt outlook onenote notepad notepad++ idea64 pycharm64 rider64 webstorm64 " +
-                        "clion64 goland64 sublime_text acrobat acrord32 obsidian notion windowsterminal cmd powershell pwsh wt " +
-                        "figma blender photoshop illustrator afterfx premiere resolve gimp-2.10 inkscape unity unrealeditor");
-            add("Entertainment", "spotify vlc mpc-hc64 mpc-be64 wmplayer itunes applemusic potplayermini64 mpv plex netflix twitch");
-            add("Games", "steam steamwebhelper epicgameslauncher galaxyclient battle.net riotclientservices ea origin " +
-                         "ubisoftconnect upc xboxapp gamebar minecraft javaw");
-            add("System", "explorer taskmgr systemsettings control mmc regedit searchhost searchapp startmenuexperiencehost " +
-                          "shellexperiencehost applicationframehost");
-            return d;
-        }
-
-        static readonly string[] GameFolders =
-        {
-            "\\steamapps\\common\\", "\\epic games\\", "\\gog galaxy\\games\\", "\\gog games\\", "\\xboxgames\\",
-            "\\riot games\\", "\\ea games\\", "\\ubisoft game launcher\\games\\", "\\battle.net\\", "\\games\\"
-        };
-
-        public static string Guess(string exe, string path)
-        {
-            string c;
-            if (exe != null && Known.TryGetValue(exe, out c)) return c;
-            if (!string.IsNullOrEmpty(path))
-            {
-                string p = path.ToLowerInvariant();
-                foreach (string f in GameFolders) if (p.Contains(f)) return "Games";
-            }
-            return "Other";
-        }
+        /// <summary>The category an app gets when the user hasn't picked one: from its program file, its folder and the
+        /// name its publisher gave it (the rules are in <see cref="CategoryGuess"/>). "Other" only when nothing is known.</summary>
+        public static string Guess(string exe, string path, string name = null) { return CategoryGuess.Guess(exe, path, name); }
 
         public static bool IsKey(string key) { return key != null && key.StartsWith(Prefix, StringComparison.Ordinal); }
         public static string KeyOf(string category) { return Prefix + category; }

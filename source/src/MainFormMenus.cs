@@ -149,7 +149,8 @@ namespace TimeTracker
                     }
                     mi.DropDownItems.Add(new ToolStripSeparator());
                     AppInfo info;
-                    string guess = Categories.Guess(app.Exe, _meta.TryGetValue(app.Exe, out info) ? info.Path : null);
+                    bool has = _meta.TryGetValue(app.Exe, out info);
+                    string guess = Categories.Guess(app.Exe, has ? info.Path : null, has ? info.Name : null);
                     var auto = new ToolStripMenuItem("Automatic (" + guess + ")");
                     auto.Click += delegate { Guard(delegate { _svc.SetCategory(app.Exe, ""); RefreshAll(true, false); }); };
                     mi.DropDownItems.Add(auto);

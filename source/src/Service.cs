@@ -292,7 +292,7 @@ namespace TimeTracker
                 CustomName = shown.CustomName,
                 Category = shown.CategoryName,
                 CategoryIsAuto = string.IsNullOrEmpty(shown.Category),
-                AutoCategory = Categories.Guess(exe, shown.Path),
+                AutoCategory = Categories.Guess(exe, shown.Path, shown.Name),
                 LimitSeconds = _store.GetLimits().TryGetValue(exe, out lim) ? (double?)lim : null,
                 Ignored = shown.Ignored,
                 Days = _store.AppDays(exe, s, e),
