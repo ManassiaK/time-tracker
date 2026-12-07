@@ -826,6 +826,84 @@ static partial class T
         return Convert.ToBase64String(key.SignHash(Updates.SignedHash(Updates.Parse(manifest)), System.Security.Cryptography.CryptoConfig.MapNameToOID("SHA256")));
     }
 
+    static void TestWhatsNew()
+    {
+        // the table: newest first, real versions (only the first row may still wait for one), short enough for a notification
+        string prev = null;
+        for (int i = 0; i < WhatsNew.All.Length; i++)
+        {
+            WhatsNewEntry e = WhatsNew.All[i];
+            Check(e.Summary.Length > 20 && e.Summary.Length <= WhatsNew.MaxSummary, "what's new: " + e.Version + " has a short summary (" + e.Summary.Length + ")");
+            if (e.Version.Length == 0) { Check(i == 0, "what's new: only the first row may wait for its version"); continue; }
+            Check(Updates.Compare(e.Version, "0.0") > 0, "what's new: " + e.Version + " is a version");
+            if (prev != null) Check(Updates.Compare(prev, e.Version) > 0, "what's new: " + prev + " comes before " + e.Version);
+            prev = e.Version;
+        }
+        Eq(2, WhatsNew.Since("2026.12.5.5", "2026.12.5.7").Count, "what's new: the two versions after the one seen");
+        Eq("2026.12.5.7", WhatsNew.Since("2026.12.5.5", "2026.12.5.7")[0].Version, "what's new: newest first");
+        Eq(1, WhatsNew.Since("", "2026.12.5.6").Count, "what's new: nothing seen = this version only");
+        Eq(0, WhatsNew.Since("2026.12.5.7", "2026.12.5.7").Count, "what's new: nothing after the same version");
+        Eq(0, WhatsNew.Since("2026.12.5.6", "").Count, "what's new: a build without a version says nothing");
+        foreach (WhatsNewEntry e in WhatsNew.UpTo("2026.12.5.6"))
+            Check(e.Version.Length > 0 && Updates.Compare(e.Version, "2026.12.5.6") <= 0, "what's new: the page lists nothing newer than this build");
+
+        // the newest version in CHANGELOG.md has its row (the release step that is easy to forget)
+        string log = Path.GetFullPath(Path.Combine(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."), Path.Combine("..", "CHANGELOG.md")));
+        if (File.Exists(log))
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(log), @"^## (\S+)", System.Text.RegularExpressions.RegexOptions.Multiline);
+            Check(m.Success && Array.Exists(WhatsNew.All, e => e.Version == m.Groups[1].Value),
+                  "what's new: CHANGELOG.md's newest version (" + m.Groups[1].Value + ") has a row in WhatsNew.All");
+        }
+
+        DateTime now = new DateTime(2026, 12, 7, 12, 0, 0);
+        // a new install: nothing to say, and the version is remembered
+        string dir = NewDir();
+        var st = new UsageStore(dir);
+        Service svc = Svc(st, now.Date);
+        svc.CurrentVersion = "2026.12.5.6";
+        Check(!DrainNotices(svc, now).Contains("whatsnew"), "what's new: quiet on a new install");
+        Eq("2026.12.5.6", new UsageStore(dir).GetSettings().SeenVersion, "what's new: the version is remembered");
+
+        // the next version: one notice with its summary, once, also after a restart
+        svc = Svc(new UsageStore(dir), now.Date);
+        svc.CurrentVersion = "2026.12.5.7";
+        Notice n = null;
+        for (int i = 0; i < 10 && (n == null || n.Kind != "whatsnew"); i++) n = svc.NextNotice(now);
+        Check(n != null && n.Kind == "whatsnew" && n.Title.EndsWith("2026.12.5.7") && n.Text.StartsWith("Games whose file"),
+              "what's new: one notice after the update: " + (n == null ? "none" : n.Title + " | " + n.Text));
+        Check(!DrainNotices(svc, now).Contains("whatsnew"), "what's new: once");
+        svc = Svc(new UsageStore(dir), now.Date);
+        svc.CurrentVersion = "2026.12.5.7";
+        Check(!DrainNotices(svc, now).Contains("whatsnew"), "what's new: not again after a restart");
+        Eq("2026.12.5.7", svc.WhatsNewList()[0].Version, "what's new: the page starts with this version");
+
+        // going back to an older version says nothing
+        svc = Svc(new UsageStore(dir), now.Date);
+        svc.CurrentVersion = "2026.12.5.5";
+        Check(!DrainNotices(svc, now).Contains("whatsnew"), "what's new: quiet after going back a version");
+
+        // several versions at once: the newest summary, and how many more
+        svc = Svc(new UsageStore(dir), now.Date);
+        svc.CurrentVersion = "2026.12.5.7";
+        n = null;
+        for (int i = 0; i < 10 && (n == null || n.Kind != "whatsnew"); i++) n = svc.NextNotice(now);
+        Check(n != null && n.Kind == "whatsnew" && n.Text.Contains("(and 1 more"), "what's new: two versions in one notice: " + (n == null ? "none" : n.Text));
+
+        // someone who used a build from before this existed: tracked time from earlier days means an update
+        var old = new UsageStore(NewDir());
+        old.AddUsage("2026-12-01", 9, "code.exe", "", 600);
+        svc = Svc(old, now.Date);
+        svc.CurrentVersion = "2026.12.5.7";
+        Check(DrainNotices(svc, now).Contains("whatsnew"), "what's new: told on the first build that has it");
+
+        // a build without a version (the tests' core.dll) never says or stores anything
+        var plain = new UsageStore(NewDir());
+        plain.AddUsage("2026-12-01", 9, "code.exe", "", 600);
+        Check(!DrainNotices(Svc(plain, now.Date), now).Contains("whatsnew"), "what's new: nothing without a version");
+        Eq("", plain.GetSettings().SeenVersion, "what's new: and nothing stored");
+    }
+
     static void TestUpdates()
     {
         string sha = new string('a', 64);

@@ -58,6 +58,7 @@ namespace TimeTracker
             Sep(A("Tools", "Export CSV…", f => f.ExportCsv(f))),
             D("backups", "Tools", "Backups…", f => new BackupsDialog(f)),
             A("Tools", "Open data folder", f => f.OpenDataFolder()),
+            Sep(D("whatsnew", "Tools", "What's new", f => new WhatsNewDialog(f))),
 
             D("rewards", null, "Rewards", f => new RewardsDialog(f)),   // from Progress
         };

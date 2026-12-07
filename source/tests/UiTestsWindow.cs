@@ -829,6 +829,13 @@ static partial class UiTests
                     Check(bd.FactsText.StartsWith("1 break today, 30m away"), "breaks: the facts line: " + bd.FactsText);
                     bd.Close();
                 }
+                using (var wn = new WhatsNewDialog(form))
+                {
+                    wn.Location = new Point(-30000, -30000); wn.Show(form); Application.DoEvents();
+                    Check(wn.Data.Count > 0 && wn.Data.Count <= WhatsNewDialog.Shown, "what's new: lists the newest versions: " + wn.Data.Count);
+                    Check(wn.Data[0].Version.Length > 0, "what's new: only released versions");
+                    wn.Close();
+                }
                 using (var sd = new ScreensDialog(form))
                 {
                     sd.Location = new Point(-30000, -30000); sd.Show(form); Application.DoEvents();

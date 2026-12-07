@@ -393,4 +393,49 @@ namespace TimeTracker
         }
     }
 
+    // ===================================================================== Tools > What's new
+    /// <summary>What each update brought, a sentence or two per version, newest first (the text is WhatsNew in core).
+    /// A click on the "was updated" notification opens it.</summary>
+    public sealed class WhatsNewDialog : DialogBase
+    {
+        public const int Shown = 6;   // the newest versions; older ones are in CHANGELOG.md
+        public List<WhatsNewEntry> Data { get; private set; }
+
+        public WhatsNewDialog(MainForm app) : base(app, "What's new")
+        {
+            Data = app.Svc.WhatsNewList();
+            if (Data.Count > Shown) Data = Data.GetRange(0, Shown);
+            var g = Grid(1);
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            int row = 0;
+            g.Controls.Add(DialogUi.Note("The short version of each update, newest first. Every detail is in CHANGELOG.md on the website.",
+                                         Theme.Px(500)), 0, row++);
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            if (Data.Count == 0)
+            {
+                Label none = UI.MakeLabel("Nothing to tell yet.", Theme.Base, Theme.Muted);
+                none.Margin = new Padding(0, Theme.Px(10), 0, 0);
+                g.Controls.Add(none, 0, row++);
+                g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            }
+            foreach (WhatsNewEntry e in Data)
+            {
+                bool current = e.Version == app.Svc.CurrentVersion;
+                Label head = UI.MakeLabel(e.Version + (current ? "  (this version)" : ""), Theme.BaseBold, Theme.Fg);
+                head.Margin = new Padding(0, Theme.Px(14), 0, Theme.Px(2));
+                g.Controls.Add(head, 0, row++);
+                g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                Label text = UI.MakeLabel(e.Summary, Theme.Base, Theme.Fg);
+                text.MaximumSize = new Size(Theme.Px(500), 0);
+                g.Controls.Add(text, 0, row++);
+                g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            }
+            g.Controls.Add(new Label { AutoSize = false, Height = 0, Margin = new Padding(0) }, 0, row++);   // takes the spare height
+            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, row);
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Controls.Add(g);
+            Place(540, 560);
+        }
+    }
 }

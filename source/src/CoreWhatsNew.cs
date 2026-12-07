@@ -1,0 +1,96 @@
+using System;
+using System.Collections.Generic;
+
+namespace TimeTracker
+{
+    /// <summary>One release in a sentence or two: what the person using it will notice.</summary>
+    public sealed class WhatsNewEntry
+    {
+        public string Version, Summary;
+    }
+
+    /// <summary>
+    /// The short version of each release, newest first. CHANGELOG.md has every detail; this is what the app itself says
+    /// after an update (one tray notification, and Tools > What's new). Each summary fits a notification: at most
+    /// <see cref="MaxSummary"/> characters, plain words, the one or two things worth knowing.
+    /// A row with the version "" is written ahead for the next release: the <c>release</c> skill gives it its version
+    /// (a test fails while the newest version in CHANGELOG.md has no row here).
+    /// </summary>
+    public static class WhatsNew
+    {
+        public const int MaxSummary = 200;
+
+        static WhatsNewEntry E(string version, string summary) { return new WhatsNewEntry { Version = version, Summary = summary }; }
+
+        public static readonly WhatsNewEntry[] All =
+        {
+            E("", "Apps sort themselves into categories far better, so very little is left in Other. " +
+                  "And after an update, Time Tracker tells you in a sentence what changed (Tools > What's new)."),
+            E("2026.12.5.7", "Games whose file is just \"game.exe\" or \"launcher.exe\" are now named after the folder they are installed in."),
+            E("2026.12.5.6", "When a newer version is out, \"Update available\" stays at the bottom of the window until you update."),
+            E("2026.12.5.5", "One window: Progress, every Insights and Tools page, Settings and an app's details open inside " +
+                             "the main window. Back or Esc returns."),
+            E("2026.12.5.3", "Safer updates: an update is only offered when it carries Time Tracker's own signature."),
+            E("2026.12.5", "Lighter on the disk: your time is saved once a minute instead of every 10 seconds."),
+            E("2026.12.4.12", "12 new badges, for other screens, calls, background sound and more."),
+            E("2026.12.4.11", "A day with the PC off no longer breaks your streak or uses a freeze."),
+            E("2026.12.4.10", "Rounded buttons and boxes, Settings in four tabs, a shorter Insights menu and a welcome for new installs."),
+        };
+
+        /// <summary>The releases after <paramref name="seen"/> up to <paramref name="current"/>, newest first (rows
+        /// without a version yet are left out). A <paramref name="seen"/> that is empty or not a version gives only
+        /// the current version's row.</summary>
+        public static List<WhatsNewEntry> Since(string seen, string current)
+        {
+            var r = new List<WhatsNewEntry>();
+            if (string.IsNullOrEmpty(current)) return r;
+            bool known = !string.IsNullOrEmpty(seen) && Updates.Compare(seen, "0.0") > 0;
+            foreach (WhatsNewEntry e in All)
+            {
+                if (e.Version.Length == 0 || Updates.Compare(e.Version, current) > 0) continue;
+                if (known ? Updates.Compare(e.Version, seen) > 0 : e.Version == current) r.Add(e);
+            }
+            return r;
+        }
+
+        /// <summary>Every released row up to this version, newest first (all of them for a build without a version).</summary>
+        public static List<WhatsNewEntry> UpTo(string current)
+        {
+            var r = new List<WhatsNewEntry>();
+            foreach (WhatsNewEntry e in All)
+                if (e.Version.Length > 0 && (string.IsNullOrEmpty(current) || Updates.Compare(e.Version, current) <= 0)) r.Add(e);
+            return r;
+        }
+    }
+
+    public sealed partial class Service
+    {
+        /// <summary>The releases the What's new page lists: this version and the ones before it, newest first.</summary>
+        public List<WhatsNewEntry> WhatsNewList() { return WhatsNew.UpTo(CurrentVersion); }
+
+        /// <summary>Once after an update: what the new version brought, in a sentence. The version last seen is kept in
+        /// settings.ini (<c>seen_version</c>). A new install says nothing (the welcome covers it), and so does going
+        /// back to an older version.</summary>
+        Notice WhatsNewNotice(DateTime now)
+        {
+            string v = CurrentVersion, seen = _store.GetSettings().SeenVersion ?? "";
+            if (string.IsNullOrEmpty(v) || seen == v || _store.ReadOnly) return null;
+            _store.EditSettings(s => s.SeenVersion = v);
+            _store.Save();
+            if (seen.Length == 0)
+            {
+                // the first build that keeps this: an update only if there was tracked time before today
+                string first = _store.FirstDay();
+                if (first == null || string.CompareOrdinal(first, Fmt.Iso(Today)) >= 0) return null;
+            }
+            else if (Updates.Compare(v, seen) <= 0) return null;
+            List<WhatsNewEntry> news = WhatsNew.Since(seen, v);
+            if (news.Count == 0) return null;
+            return new Notice
+            {
+                Kind = "whatsnew", Title = "Time Tracker was updated to " + v,
+                Text = news[0].Summary + (news.Count > 1 ? " (and " + (news.Count - 1) + " more: click to read)" : "")
+            };
+        }
+    }
+}

@@ -14,6 +14,10 @@ Run from `C:\Users\manas\OneDrive\Desktop\TimeTracker\source` in PowerShell (`Se
 2. **Changelog.** A new `## <v>` section at the top of `CHANGELOG.md` (below the intro), newest first. Plain words for the
    user, not code names: what they will notice, one bullet per change, grouped by area ("Progress: ...", "App list: ...").
    Take it from `git log` since the last release commit. Leave out pure refactors and test-only changes.
+   Then the short version in `WhatsNew.All` (`src\CoreWhatsNew.cs`): one row `E("<v>", "...")` at the top, at most 200
+   characters, the one or two things a friend will notice. It is the tray notification after the update and the first
+   entry of Tools > What's new. A first row with the version `""` was written ahead by the changes themselves: give it
+   `<v>` and tighten it. `TestWhatsNew` fails while the newest changelog version has no row.
 3. **Docs.** If a feature changed, check `README.txt` says so, and copy it over `source\README.txt` (they must be identical).
 4. **Test**: `.\test.bat`. It must end in `All tests passed.` Delete `build\` afterwards. (On a narrow screen three header
    checks fail and the pictures are skipped: see CLAUDE.md, Tests. Say so in the commit and to the user.)

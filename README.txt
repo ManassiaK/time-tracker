@@ -29,7 +29,8 @@ THE WINDOW
   Periods       Today, 7 days, 30 days, All time. Apps or Categories.
 
   Categories are Work, Games, Browsing, Entertainment, Social, System and Other. Apps are sorted
-  automatically; change one in its details, or type your own category.
+  automatically, from the program's name and where it is installed; "Other" is only for the few
+  nothing is known about. Change one in its details, or type your own category.
 
   Keys: 1 2 3 4 pick the period, Left / Right change the day, C switches Apps / Categories,
   Ctrl+F searches, Ctrl+, opens Settings, Ctrl+Z undoes the last edit.
@@ -43,7 +44,7 @@ MORE, IN THE MENUS AT THE BOTTOM
                 year, trends by month, your weekly rhythm, breaks, other screens, calls and sound,
                 records, and printable reports (including a year in review).
   Tools         Focus sessions, daily limits, title rules (for example "YouTube in Chrome counts as
-                Entertainment"), export to CSV, the data folder, and Quit.
+                Entertainment"), export to CSV, the data folder, what's new, and Quit.
   Settings      What is tracked, window size, night hours, notifications, start with Windows,
                 backups, updates. The version number is at the bottom.
 
@@ -77,7 +78,8 @@ UPDATES
   window until you update. Click it: Settings > General has "Update now".
   It downloads the new setup, checks that it is the genuine file and opens it. Click Update there.
   An update is only offered when it carries Time Tracker's own signature, made with a key that is not online.
-  Your tracked time and settings are kept. CHANGELOG.md lists what changed in each version.
+  Your tracked time and settings are kept. After an update, one notification says in a sentence what
+  changed; Tools > What's new keeps the last few. CHANGELOG.md lists every detail of each version.
 
 
 YOUR DATA AND BACKUPS
