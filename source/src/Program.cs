@@ -276,7 +276,8 @@ namespace TimeTracker
             {
                 if (_balloonKind == "year" && _pendingYear > 0) { _form.OpenYearInReview(_pendingYear); return; }
                 _form.ShowWindow();
-                if (_balloonKind == "recap" && _pendingRecap != null) _form.OpenRecap(_pendingRecap);
+                if (_balloonKind == "recap" && _pendingRecap != null) _form.OpenReport("week", Fmt.ParseDay(_pendingRecap.Start));
+                else if (_balloonKind == "summary") _form.OpenReport("day", _form.Svc.Today);
                 else if (_balloonKind == "limit") _form.OpenLimits();
                 else if (_balloonKind == "focus") _form.OpenFocus();
                 else if (_balloonKind == "game") _form.OpenProgress();

@@ -172,9 +172,9 @@ namespace TimeTracker
             note.Margin = new Padding(0, Theme.Px(10), 0, 0);
             g.Controls.Add(note, 0, row); g.SetColumnSpan(note, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
 
-            var recap = UI.MakeButton("Last week's recap…", delegate
+            var recap = UI.MakeButton("Last week's report…", delegate
             {
-                try { App.OpenRecap(App.Svc.GetRecap(App.Svc.Today.AddDays(-7))); }
+                try { App.OpenReport("week", App.Svc.Today.AddDays(-7), true); }
                 catch (Exception ex) { Fail(ex); }
             }, false);
             var b = DialogUi.Buttons(recap, UI.MakeButton("Close", delegate { Close(); }, false));
@@ -198,50 +198,6 @@ namespace TimeTracker
         {
             DayLinks.Add(new KeyValuePair<Label, DateTime>(l, day));
             DialogUi.Link(l, delegate { App.ShowDay(day); });
-        }
-    }
-
-    // ===================================================================== weekly recap
-    public sealed class RecapDialog : DialogBase
-    {
-        public RecapDialog(MainForm app, Recap r) : base(app, "Weekly recap")
-        {
-            var g = Grid(2);
-            g.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            int row = 0;
-            DateTime a = Fmt.ParseDay(r.WeekStart), b = Fmt.ParseDay(r.WeekEnd);
-            var head = UI.MakeLabel("Your week · " + Fmt.ShortDay(a) + " – " + Fmt.ShortDay(b), Theme.Head, Theme.Fg);
-            g.Controls.Add(head, 0, row); g.SetColumnSpan(head, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
-            var big = UI.MakeLabel(Fmt.Dur(r.Total), Theme.Big, Theme.Fg);
-            big.Margin = new Padding(0, Theme.Px(8), 0, 0);
-            g.Controls.Add(big, 0, row); g.SetColumnSpan(big, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
-            var delta = UI.MakeLabel(Fmt.Delta(r.Total, r.PrevTotal, "vs the week before"), Theme.Small, Theme.Muted);
-            delta.Margin = new Padding(Theme.Px(1), 0, 0, Theme.Px(8));
-            g.Controls.Add(delta, 0, row); g.SetColumnSpan(delta, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
-
-            DialogUi.Fact(g, ref row, "Daily average", Fmt.Dur(r.DailyAvg));
-            DialogUi.Fact(g, ref row, "Busiest day", r.BusiestDay == null ? "—"
-                : Fmt.DayLabel(Fmt.ParseDay(r.BusiestDay.Day), false) + " · " + Fmt.Dur(r.BusiestDay.Seconds));
-            DialogUi.Fact(g, ref row, "Longest session", r.LongestSession == null ? "—"
-                : r.LongestSessionName + " · " + Fmt.Dur(r.LongestSession.Length));
-            var cats = new List<string>();
-            foreach (AppTotal c in r.TopCategories) cats.Add((c.Name + " " + Fmt.Dur(c.Seconds)).Replace(' ', '\u00A0'));   // a line never breaks inside "Work 2h 05m"
-            DialogUi.Fact(g, ref row, "Top categories", cats.Count == 0 ? "—" : string.Join("  ·  ", cats.ToArray()));
-
-            var th = UI.MakeLabel("Top apps", Theme.Head, Theme.Fg);
-            th.Margin = new Padding(0, Theme.Px(12), 0, Theme.Px(4));
-            g.Controls.Add(th, 0, row); g.SetColumnSpan(th, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
-            var list = new SimpleList("App", "Time") { Dock = DockStyle.Fill, Margin = new Padding(0) };
-            var rows = new List<string[]>();
-            foreach (AppTotal t in r.TopApps) rows.Add(new[] { t.Name, Fmt.Dur(t.Seconds) });
-            list.SetRows(rows, null);
-            g.Controls.Add(list, 0, row); g.SetColumnSpan(list, 2); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); row++;
-
-            var bt = DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false));
-            g.Controls.Add(bt, 0, row); g.SetColumnSpan(bt, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
-            Controls.Add(g);
-            Place(470, 520);
         }
     }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Windows.Forms;
 
 namespace TimeTracker
@@ -11,46 +12,60 @@ namespace TimeTracker
         public string Text;                // the menu text (&& shows &)
         public Func<MainForm, Form> Make;  // makes the dialog; null for an item that runs an action instead
         public Action<MainForm> Run;       // that action
-        public string Sub;                 // the side menu it sits in ("More"), or null for the menu itself
-        public bool Separator;             // a line above the item in its menu (for a side menu's first item: above the side menu)
+        public Type Type;                  // the dialog's class (a page finds its row, and so its group, from it)
+        public string Group;               // the group of pages it shares one menu item and a pill switch with, or null
+        public string Tab;                 // its label in that switch (a pill: & shows &)
+        public bool Separator;             // a line above the item in its menu
         public bool Shot = true;           // shots/look takes a picture of it (off where a view of its own covers it)
+    }
+
+    /// <summary>A few related pages under one menu item; each page shows a pill switch to the others (DialogPage).</summary>
+    public sealed class CatalogGroup
+    {
+        public string Id;
+        public string Text;        // the menu text: the name and what is in it
+        public bool Separator;     // a line above it in its menu
     }
 
     /// <summary>
     /// Every dialog that opens once (as a page of the main window; opening it again brings it to the top) and every item of the footer menus, in menu
     /// order. A new dialog is one row here (plus a README line): the menus, <c>MainForm.Open(id)</c>, the UI tests and the
-    /// shots/look pictures all read this list. Not in it: dialogs that need an argument (AppDialog, RecapDialog) and
+    /// shots/look pictures all read this list. Not in it: dialogs that need an argument (AppDialog) and
     /// Settings (it has its own button). A UI test fails for a DialogBase subclass that is in neither.
     /// </summary>
     public static class DialogCatalog
     {
-        static CatalogEntry D(string id, string menu, string text, Func<MainForm, Form> make)
+        static CatalogEntry D<T>(string id, string menu, string text, Func<MainForm, T> make) where T : Form
         {
-            return new CatalogEntry { Id = id, Menu = menu, Text = text, Make = make };
-        }
-        static CatalogEntry A(string menu, string text, Action<MainForm> run)
-        {
-            return new CatalogEntry { Menu = menu, Text = text, Run = run, Shot = false };
+            return new CatalogEntry { Id = id, Menu = menu, Text = text, Make = f => make(f), Type = typeof(T) };
         }
         static CatalogEntry Sep(CatalogEntry e) { e.Separator = true; return e; }
         static CatalogEntry NoShot(CatalogEntry e) { e.Shot = false; return e; }
-        static CatalogEntry More(CatalogEntry e) { e.Sub = "More"; return e; }   // the less used windows share one side menu
+        static CatalogEntry In(string group, string tab, CatalogEntry e) { e.Group = group; e.Tab = tab; return e; }
+
+        /// <summary>The Insights groups, in menu order: one item each, opening the page last used in it.</summary>
+        public static readonly CatalogGroup[] Groups =
+        {
+            new CatalogGroup { Id = "time", Text = "Over time: calendar, trends, rhythm", Separator = true },
+            new CatalogGroup { Id = "where", Text = "Where it goes: sites, games, screens, calls" },
+            new CatalogGroup { Id = "habits", Text = "Habits: records, breaks, keyboard" },
+        };
 
         public static readonly CatalogEntry[] All =
         {
             new CatalogEntry { Id = "progress", Menu = "Insights", Text = "Progress && badges", Run = f => f.ShowProgress(), Shot = false },   // a page of the main window, not a dialog
-            D("records", "Insights", "Records && streaks", f => new RecordsDialog(f)),
-            D("calendar", "Insights", "Calendar", f => new CalendarDialog(f)),
-            D("trends", "Insights", "Trends", f => new TrendsDialog(f)),
-            Sep(D("games", "Insights", "Games", f => new GamesDialog(f))),
-            D("sites", "Insights", "Sites && docs", f => new SitesDialog(f)),
-            D("input", "Insights", "Keyboard && mouse", f => new InputDialog(f)),
-            D("search", "Insights", "Search titles…", f => new SearchDialog(f)),
-            Sep(More(D("rhythm", "Insights", "Rhythm", f => new RhythmDialog(f)))),
-            More(D("breaks", "Insights", "Breaks", f => new BreaksDialog(f))),
-            More(D("screens", "Insights", "Other screens", f => new ScreensDialog(f))),
-            More(D("calls", "Insights", "Calls && sound", f => new CallsDialog(f))),
-            D("reports", "Insights", "Reports…", f => new ReportDialog(f)),   // the printable report and the year in review
+            In("time", "Calendar", D("calendar", "Insights", "Calendar", f => new CalendarDialog(f))),
+            In("time", "Trends", D("trends", "Insights", "Trends", f => new TrendsDialog(f))),
+            In("time", "Rhythm", D("rhythm", "Insights", "Rhythm", f => new RhythmDialog(f))),
+            In("where", "Sites & docs", D("sites", "Insights", "Sites && docs", f => new SitesDialog(f))),
+            In("where", "Games", D("games", "Insights", "Games", f => new GamesDialog(f))),
+            In("where", "Other screens", D("screens", "Insights", "Other screens", f => new ScreensDialog(f))),
+            In("where", "Calls & sound", D("calls", "Insights", "Calls && sound", f => new CallsDialog(f))),
+            In("habits", "Records", D("records", "Insights", "Records && streaks", f => new RecordsDialog(f))),
+            In("habits", "Breaks", D("breaks", "Insights", "Breaks", f => new BreaksDialog(f))),
+            In("habits", "Keyboard & mouse", D("input", "Insights", "Keyboard && mouse", f => new InputDialog(f))),
+            Sep(D("search", "Insights", "Search titles…", f => new SearchDialog(f))),
+            D("reports", "Insights", "Reports…", f => new ReportDialog(f)),   // a day, week, month or year; print; the year in review
 
             D("focus", "Tools", "Focus session…", f => new FocusDialog(f)),
             D("limits", "Tools", "Daily limits…", f => new LimitsDialog(f)),
@@ -66,6 +81,41 @@ namespace TimeTracker
         {
             foreach (CatalogEntry e in All) if (e.Id == id) return e;
             return null;
+        }
+
+        /// <summary>The row of a dialog class, or null (AppDialog, Settings...).</summary>
+        public static CatalogEntry ForType(Type t)
+        {
+            foreach (CatalogEntry e in All) if (e.Type == t) return e;
+            return null;
+        }
+
+        public static CatalogGroup FindGroup(string id)
+        {
+            foreach (CatalogGroup g in Groups) if (g.Id == id) return g;
+            return null;
+        }
+
+        /// <summary>The pages of a group, in switch order.</summary>
+        public static List<CatalogEntry> Members(string group)
+        {
+            var l = new List<CatalogEntry>();
+            foreach (CatalogEntry e in All) if (e.Group == group) l.Add(e);
+            return l;
+        }
+
+        // the page last shown in each group, for this session: its menu item goes back there
+        static readonly Dictionary<string, string> _last = new Dictionary<string, string>();
+
+        /// <summary>Remember that a page of a group was shown.</summary>
+        public static void Shown(CatalogEntry e) { if (e != null && e.Group != null) _last[e.Group] = e.Id; }
+
+        /// <summary>The page a group's menu item opens: the last one shown, or its first.</summary>
+        public static CatalogEntry LastOf(string group)
+        {
+            string id;
+            CatalogEntry e = _last.TryGetValue(group, out id) ? Find(id) : null;
+            return e ?? Members(group)[0];
         }
     }
 }

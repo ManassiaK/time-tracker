@@ -490,7 +490,10 @@ namespace TimeTracker
 
         // ================================================================ the year calendar (Insights > Calendar)
         /// <summary>Every day of a year with its total, Work and games time, plus the years there is data for.</summary>
-        public CalendarYear GetCalendar(int year)
+        public CalendarYear GetCalendar(int year) { return GetCalendar(year, null); }
+
+        /// <summary>The same for one app (an exe; null: every app). For one app every day counts as its total.</summary>
+        public CalendarYear GetCalendar(int year, string exe)
         {
             _tracker.Commit();
             var cy = new CalendarYear { Year = year, Today = Today };
@@ -501,8 +504,9 @@ namespace TimeTracker
             var meta = _store.GetApps();
             foreach (UsageRow r in _store.Rows(year.ToString("0000", Fmt.Inv) + "-01-01", year.ToString("0000", Fmt.Inv) + "-12-31"))
             {
+                if (exe != null && !string.Equals(r.Exe, exe, StringComparison.OrdinalIgnoreCase)) continue;
                 AppInfo a;
-                if (meta.TryGetValue(r.Exe, out a) && a.Ignored) continue;
+                if (exe == null && meta.TryGetValue(r.Exe, out a) && a.Ignored) continue;   // one app: its own history, tracked or not
                 CalendarDay cd;
                 if (!cy.Days.TryGetValue(r.Day, out cd)) { cd = new CalendarDay { Day = r.Day }; cy.Days[r.Day] = cd; }
                 string cat = RowCategory(meta, r);

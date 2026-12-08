@@ -263,7 +263,7 @@ static partial class T
         Check(svc3.DueRecap(monEarly) == null, "not before Monday 8 AM");
         Check(svc3.DueRecap(new DateTime(2026, 11, 29, 20, 0, 0)) == null, "not on Sunday");
         Check(svc3.DueRecap(monMorning) != null, "due Monday 8 AM");
-        Eq("2026-11-23", r.WeekStart, "recap week starts Monday");
+        Eq("2026-11-23", r.Start, "recap week starts Monday");
         Near(10800, r.Total, "recap total");
         Near(1800, r.PrevTotal, "previous week");
         Eq("code.exe", r.TopApps[0].Exe, "top app");

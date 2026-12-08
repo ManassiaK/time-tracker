@@ -167,61 +167,169 @@ namespace TimeTracker
     }
 
     // ===================================================================== reports
+    /// <summary>
+    /// Insights > Reports: a day, week, month or year at a glance (Service.GetRecap), with ‹ › to move along, and the
+    /// printable report and the year in review from here. The end-of-day notice opens it on today, the Monday recap on
+    /// last week: one place for every summary.
+    /// </summary>
     public sealed class ReportDialog : DialogBase
     {
-        readonly ComboBox _period, _year;
+        static readonly string[] KindLabels = { "Day", "Week", "Month", "Year" };
+        readonly Segmented _kind;
+        readonly Button _prev, _next, _review;
+        readonly Label _title, _total, _delta;
+        readonly TableLayoutPanel _facts;
+        readonly SimpleList _apps;
+        DateTime _day;
 
-        public ReportDialog(MainForm app) : base(app, "Reports")
+        /// <summary>What is shown (for tests).</summary>
+        public Recap Data { get; private set; }
+        public string TitleText { get { return _title.Text; } }
+        public string DeltaText { get { return _delta.Text; } }
+        public bool CanGoBack { get { return _prev.Enabled; } }
+        public bool CanGoForward { get { return _next.Enabled; } }
+        public SimpleList AppsList { get { return _apps; } }
+        /// <summary>The fact rows shown, "label: value".</summary>
+        public List<string> FactsText
+        {
+            get
+            {
+                var l = new List<string>();
+                for (int i = 0; i + 1 < _facts.Controls.Count; i += 2) l.Add(_facts.Controls[i].Text + ": " + _facts.Controls[i + 1].Text);
+                return l;
+            }
+        }
+        /// <summary>The busiest day's link (null when the period has none).</summary>
+        public Label BusiestLink { get; private set; }
+
+        public ReportDialog(MainForm app) : this(app, "week", app.Svc.Today) { }
+
+        public ReportDialog(MainForm app, string kind, DateTime day) : base(app, "Reports")
         {
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            g.Controls.Add(UI.MakeLabel("Printable report", Theme.Head, Theme.Fg), 0, 0);
-            var r1 = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(6), 0, 0) });
-            _period = Ui3.Combo(false, Theme.Px(170));
-            foreach (string p in new[] { "This week", "Last week", "Last 7 days", "This month", "Last month", "Last 30 days" }) _period.Items.Add(p);
-            _period.SelectedIndex = 1;
-            r1.Controls.Add(_period);
-            r1.Controls.Add(UI.MakeButton("Open report", delegate { OpenPeriod(); }, true));
-            g.Controls.Add(r1, 0, 1);
+            int row = 0;
 
-            var yh = UI.MakeLabel("Year in review", Theme.Head, Theme.Fg);
-            yh.Margin = new Padding(0, Theme.Px(18), 0, 0);
-            g.Controls.Add(yh, 0, 2);
-            var r2 = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(6), 0, 0) });
-            _year = Ui3.Combo(false, Theme.Px(170));
-            string first = app.Svc.Store.FirstDay();
-            int y0 = first != null ? Fmt.ParseDay(first).Year : app.Svc.Today.Year;
-            for (int y = app.Svc.Today.Year; y >= y0; y--) _year.Items.Add(y.ToString(CultureInfo.InvariantCulture));
-            _year.SelectedIndex = 0;
-            r2.Controls.Add(_year);
-            r2.Controls.Add(UI.MakeButton("Open", delegate { App.OpenYearInReview(int.Parse((string)_year.SelectedItem, CultureInfo.InvariantCulture)); }, false));
-            g.Controls.Add(r2, 0, 3);
-            var note = DialogUi.Note("Reports open in your web browser. Use its Print button to save a PDF.", Theme.Px(400));
-            note.Margin = new Padding(0, Theme.Px(16), 0, 0);
-            g.Controls.Add(note, 0, 4);
-            g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 5);
-            for (int i = 0; i < 5; i++) g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            var head = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0) };
+            head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _kind = new Segmented(KindLabels) { Margin = new Padding(0), Anchor = AnchorStyles.Left };
+            _kind.Picked += i => ShowPeriod(Service.RecapKinds[i], _day);
+            head.Controls.Add(_kind, 0, 0);
+            var nav = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
+            _prev = UI.MakeButton("‹", delegate { Step(-1); }, false);
+            _next = UI.MakeButton("›", delegate { Step(1); }, false);
+            _prev.Margin = new Padding(0, 0, Theme.Px(6), 0); _next.Margin = new Padding(0);
+            nav.Controls.Add(_prev); nav.Controls.Add(_next);
+            head.Controls.Add(nav, 1, 0);
+            g.Controls.Add(head, 0, row++);
+
+            _title = UI.MakeLabel("", Theme.Head, Theme.Fg);
+            _title.Margin = new Padding(0, Theme.Px(14), 0, 0);
+            g.Controls.Add(_title, 0, row++);
+            _total = UI.MakeLabel("", Theme.Big, Theme.Fg);
+            _total.Margin = new Padding(0, Theme.Px(4), 0, 0);
+            g.Controls.Add(_total, 0, row++);
+            _delta = UI.MakeLabel("", Theme.Small, Theme.Muted);
+            _delta.Margin = new Padding(Theme.Px(1), 0, 0, Theme.Px(6));
+            g.Controls.Add(_delta, 0, row++);
+
+            _facts = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0) };
+            _facts.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _facts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            g.Controls.Add(_facts, 0, row++);
+
+            g.Controls.Add(Ui3.Head("Top apps"), 0, row++);
+            _apps = new SimpleList("App", "Time") { Dock = DockStyle.Fill, Margin = new Padding(0), EmptyText = "Nothing tracked in this period." };
+            _apps.IconFor = app.IconFor;
+            _apps.ItemActivate += delegate
+            {
+                if (_apps.SelectedItems.Count == 0) return;
+                string exe = _apps.SelectedItems[0].Tag as string;
+                if (!string.IsNullOrEmpty(exe)) App.OpenApp(exe);   // on top: Back returns here
+            };
+            g.Controls.Add(_apps, 0, row++);
+
+            var left = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+            left.Controls.Add(UI.MakeButton("Print or save…", delegate { Print(); }, false));
+            _review = UI.MakeButton("Year in review…", delegate { App.OpenYearInReview(Fmt.ParseDay(Data.Start).Year); }, false);
+            left.Controls.Add(_review);
+            g.Controls.Add(DialogUi.Buttons(left, UI.MakeButton("Close", delegate { Close(); }, false)), 0, row++);
+            var note = DialogUi.Note("Print or save opens the report in your web browser; use its Print button to save a PDF. Double-click an app for its details.", Theme.Px(520));
+            note.Margin = new Padding(0, Theme.Px(8), 0, 0);
+            g.Controls.Add(note, 0, row++);
+            for (int i = 0; i < row; i++) g.RowStyles.Add(i == 6 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
             Controls.Add(g);
-            Place(430, 330);
+            Place(560, 600);
+            ShowPeriod(kind, day);
         }
 
-        void OpenPeriod()
+        /// <summary>Show the day, week, month or year that has <paramref name="day"/> in it (never after today).</summary>
+        public void ShowPeriod(string kind, DateTime day)
         {
-            DateTime t = App.Svc.Today;
-            DateTime mon = t.AddDays(-(((int)t.DayOfWeek + 6) % 7));
-            DateTime s, e;
-            switch (_period.SelectedIndex)
+            int k = Array.IndexOf(Service.RecapKinds, kind);
+            if (k < 0) throw new ArgumentException("no period kind " + kind);
+            DateTime today = App.Svc.Today;
+            _day = day.Date > today ? today : day.Date;
+            _kind.Selected = k;
+            try { Fill(App.Svc.GetRecap(kind, _day)); }
+            catch (Exception ex) { Log.Error("report failed", ex); }
+        }
+
+        void Step(int delta) { ShowPeriod(Data.Kind, Service.RecapStep(Data.Kind, _day, delta)); }
+
+        void Fill(Recap r)
+        {
+            Data = r;
+            DateTime today = App.Svc.Today;
+            string first = App.Svc.Store.FirstDay();
+            _prev.Enabled = first != null && string.CompareOrdinal(r.Start, first) > 0;
+            _next.Enabled = string.CompareOrdinal(r.End, Fmt.Iso(today)) < 0;
+            _title.Text = Service.RecapTitle(r) + (r.Running ? (r.Kind == "day" ? " (today)" : " (so far)") : "");
+            _total.Text = Fmt.Dur(r.Total);
+            _delta.Text = r.PrevLabel.Length == 0 ? "" : Fmt.Delta(r.Total, r.PrevTotal, r.PrevLabel);
+            _review.Visible = r.Kind == "year";
+
+            _facts.SuspendLayout();
+            var old = new List<Control>();
+            foreach (Control c in _facts.Controls) old.Add(c);
+            _facts.Controls.Clear();
+            foreach (Control c in old) c.Dispose();
+            _facts.RowStyles.Clear();
+            int row = 0;
+            BusiestLink = null;
+            if (r.Kind != "day")
             {
-                case 0: s = mon; e = t; break;
-                case 1: s = mon.AddDays(-7); e = mon.AddDays(-1); break;
-                case 2: s = t.AddDays(-6); e = t; break;
-                case 3: s = new DateTime(t.Year, t.Month, 1); e = t; break;
-                case 4: e = new DateTime(t.Year, t.Month, 1).AddDays(-1); s = new DateTime(e.Year, e.Month, 1); break;
-                default: s = t.AddDays(-29); e = t; break;
+                DialogUi.Fact(_facts, ref row, "Daily average", Fmt.Dur(r.DailyAvg));
+                Label busy = DialogUi.Fact(_facts, ref row, "Busiest day", r.BusiestDay == null ? "—"
+                    : Fmt.DayLabel(Fmt.ParseDay(r.BusiestDay.Day), r.Kind == "year" ? false : Fmt.ParseDay(r.BusiestDay.Day).Year != today.Year) + " · " + Fmt.Dur(r.BusiestDay.Seconds));
+                if (r.BusiestDay != null)
+                {
+                    DateTime bd = Fmt.ParseDay(r.BusiestDay.Day);
+                    DialogUi.Link(busy, delegate { App.ShowDay(bd); });
+                    BusiestLink = busy;
+                }
             }
-            string title = (string)_period.SelectedItem;
-            App.Guard(delegate { App.OpenHtml("report-" + Fmt.Iso(s) + "-to-" + Fmt.Iso(e) + ".html", Report.Period(App.Svc, Fmt.Iso(s), Fmt.Iso(e), "Time report · " + title)); });
+            DialogUi.Fact(_facts, ref row, "Longest session", r.LongestSession == null ? "—"
+                : r.LongestSessionName + " · " + Fmt.Dur(r.LongestSession.Length) + (r.Kind == "day" ? "" : " on " + Fmt.ShortDay(Fmt.ParseDay(r.LongestSessionDay))));
+            var cats = new List<string>();
+            foreach (AppTotal c in r.TopCategories) cats.Add((c.Name + " " + Fmt.Dur(c.Seconds)).Replace(' ', ' '));   // a line never breaks inside "Work 2h 05m"
+            DialogUi.Fact(_facts, ref row, "Top categories", cats.Count == 0 ? "—" : string.Join("  ·  ", cats.ToArray()));
+            _facts.ResumeLayout(true);
+
+            var rows = new List<string[]>();
+            var keys = new List<string>();
+            foreach (AppTotal t in r.TopApps) { rows.Add(new[] { t.Name, Fmt.Dur(t.Seconds) }); keys.Add(t.Exe); }
+            _apps.SetRows(rows, keys);
+        }
+
+        void Print()
+        {
+            Recap r = Data;
+            if (r == null || r.DaysCounted == 0) return;
+            DateTime today = App.Svc.Today, e = Fmt.ParseDay(r.End);
+            string end = Fmt.Iso(e < today ? e : today);
+            App.Guard(delegate { App.OpenHtml("report-" + r.Start + "-to-" + end + ".html", Report.Period(App.Svc, r.Start, end, "Time report · " + Service.RecapTitle(r))); });
         }
     }
 

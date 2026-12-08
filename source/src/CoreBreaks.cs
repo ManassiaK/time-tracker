@@ -80,6 +80,29 @@ namespace TimeTracker
             return bd;
         }
 
+        /// <summary>The gap in a day's timeline at a moment (seconds since midnight, like a segment): from the end of the
+        /// use before it to the start of the use after it. Null on a stretch of use, before the first or after the last.</summary>
+        public static Break GapAt(List<Segment> segments, double at)
+        {
+            double before = double.MinValue, after = double.MaxValue;
+            foreach (Segment g in segments)
+            {
+                if (g.Start <= at && at < g.End) return null;   // in use then
+                if (g.End <= at) before = Math.Max(before, g.End);
+                if (g.Start > at) after = Math.Min(after, g.Start);
+            }
+            if (before == double.MinValue || after == double.MaxValue || after - before < 1) return null;
+            return new Break { Start = before, End = after };
+        }
+
+        /// <summary>What a gap is, as the timeline says under the mouse: "Break \u00b7 12m", "Away \u00b7 2h 10m" (two hours or
+        /// more), or "Not tracked \u00b7 1m" (shorter than a break).</summary>
+        public static string GapText(Break b)
+        {
+            string what = b.Long ? "Away" : b.Length >= BreakGap ? "Break" : "Not tracked";
+            return what + " \u00b7 " + Fmt.Dur(b.Length);
+        }
+
         /// <summary>Breaks for the last <paramref name="days"/> days (today included). <paramref name="now"/> gives
         /// <see cref="BreakInfo.SinceBreak"/>.</summary>
         public BreakInfo GetBreaks(int days, DateTime now)

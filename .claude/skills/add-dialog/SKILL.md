@@ -27,7 +27,10 @@ the UI test that builds and paints it, and the `dlg-<id>` picture. Nothing else 
    - Menu `"Insights"`, `"Tools"`, or `null` (opened from another dialog, like `rewards`).
    - `&&` shows `&`, and `…` means it asks something first.
    - Wrap it in `Sep(...)` for a line above it, or `NoShot(...)` when `tools\shots.cs` draws it its own way.
-   - An action that isn't a window is `A("Tools", "Text", f => f.Method())`.
+   - An action that isn't a window is a row with `Run = f => f.Method()` and no `Make` (like `progress`).
+   - An Insights page that belongs with others goes in their group: `In("where", "My thing", D(...))` (the pill
+     label, a single `&` for &). The group's one menu item and the switch on each of its pages follow; a new group is
+     a row in `DialogCatalog.Groups`. Keep a group to four pages or fewer (the switch must fit at 200%).
 4. **The UI test** in `tests\UiTestsWindow.cs`: the catalog test already builds and paints it. Add checks on its content
    beside the breaks / other screens block (`using (var d = new MyDialog(form)) { ... }`). It needs data in the test
    store, which the setup at the top of `TestMainFormAndDialogs` makes.

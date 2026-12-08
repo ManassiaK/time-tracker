@@ -16,6 +16,8 @@ namespace TimeTracker
         readonly Panel _body;
         Size _min;
         public Button BackButton { get; private set; }
+        /// <summary>The switch to the other pages of its group (DialogCatalog.Groups), in place of the title; null for none.</summary>
+        public Segmented Tabs { get; private set; }
 
         /// <summary>The page a dialog is shown in; null for one that is a window of its own.</summary>
         public static DialogPage Of(Form f) { return f.Parent != null ? f.Parent.Parent as DialogPage : null; }
@@ -53,7 +55,26 @@ namespace TimeTracker
             title.Margin = new Padding(Theme.Px(14), 0, 0, 0);
             f.TextChanged += delegate { title.Text = f.Text; };
             top.Controls.Add(BackButton, 0, 0);
-            top.Controls.Add(title, 1, 0);
+            // a page of a group (Calendar, Trends, Rhythm...) has a pill switch to the others where the title would be
+            CatalogEntry entry = DialogCatalog.ForType(f.GetType());
+            if (entry != null && entry.Group != null)
+            {
+                DialogCatalog.Shown(entry);
+                List<CatalogEntry> members = DialogCatalog.Members(entry.Group);
+                var labels = new string[members.Count];
+                for (int i = 0; i < labels.Length; i++) labels[i] = members[i].Tab;
+                Tabs = new Segmented(labels) { Anchor = AnchorStyles.Left, Margin = new Padding(Theme.Px(14), 0, 0, 0) };
+                Tabs.Selected = members.IndexOf(entry);
+                Tabs.Picked += i =>
+                {
+                    if (members[i] == entry) return;
+                    string id = members[i].Id;
+                    app.BeginInvoke((Action)delegate { app.SwitchPage(this, id); });   // not while the switch is handling its click
+                };
+                top.Controls.Add(Tabs, 1, 0);
+                title.Dispose();
+            }
+            else top.Controls.Add(title, 1, 0);
             Controls.Add(top);
 
             _body.Resize += delegate { Fit(); };
@@ -230,14 +251,36 @@ namespace TimeTracker
         AppDetail _detail;
         TextBox _name, _day, _dur, _limit;
         ComboBox _cat;
-        Label _sub, _titlesHead, _hint;
+        Label _sub, _hint;
         SimpleList _days, _titles;
+        // the hub: Overview (this app's calendar, rhythm, records, sites and documents) | Time per day | Window titles
+        static readonly string[] TabNames = { "Overview", "Time per day", "Window titles" };
+        readonly Segmented _tabs;
+        readonly Control[] _panels = new Control[3];
+        AppOverview _overview;
+        readonly Label[] _factValue = new Label[4], _factText = new Label[4];
+        CalendarStrip _cal;
+        RowStyle _calRow;
+        Label _calHead, _rhythmText;
+        RhythmGrid _rhythm;
+        SimpleList _sites, _docs;
+        Label _sitesHead, _docsHead;
         Button _ignore;
         MilestoneBar _milestone;
         public MilestoneBar Milestone { get { return _milestone; } }   // for tests
         public TextBox NameBox { get { return _name; } }
         public TextBox LimitBox { get { return _limit; } }
         public bool CategoryWasAuto { get { return _detail.CategoryIsAuto; } }
+        public int Tab { get { return _tabs.Selected; } }
+        public AppOverview Overview { get { return _overview; } }
+        public CalendarStrip Calendar { get { return _cal; } }
+        public RhythmGrid RhythmView { get { return _rhythm; } }
+        public SimpleList SitesList { get { return _sites; } }
+        public SimpleList DaysList { get { return _days; } }
+        /// <summary>The Overview's four facts, "value text" each (for tests).</summary>
+        public string FactsText { get { var l = new List<string>(); for (int i = 0; i < 4; i++) l.Add(_factValue[i].Text + " " + _factText[i].Text); return string.Join(" | ", l.ToArray()); } }
+        /// <summary>The best day: a link to it in the main window.</summary>
+        public Label BestDayLink { get { return _factValue[2]; } }
 
         public AppDialog(MainForm app, string exe) : base(app, "App details")
         {
@@ -297,42 +340,19 @@ namespace TimeTracker
             saveLim.Margin = new Padding(0, Theme.Px(8), 0, 0);
             g.Controls.Add(saveLim, 2, 3);
 
-            var head = UI.MakeLabel("Time per day", Theme.Head, Theme.Fg);
-            head.Margin = new Padding(0, Theme.Px(16), 0, Theme.Px(4));
-            g.Controls.Add(head, 0, 4);
-            g.SetColumnSpan(head, 3);
-
-            _days = new SimpleList("Day", "Time") { Dock = DockStyle.Fill, Margin = new Padding(0) };
-            _days.SelectedIndexChanged += delegate { PickDay(); };
-            g.Controls.Add(_days, 0, 5);
-            g.SetColumnSpan(_days, 3);
-
-            // edit row
-            var edit = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0), Dock = DockStyle.Fill });
-            var l1 = UI.MakeLabel("Day", Theme.Base, Theme.Fg); l1.Margin = new Padding(0, Theme.Px(4), Theme.Px(6), 0);
-            _day = UI.MakeTextBox(Theme.Px(100)); _day.Text = Fmt.Iso(app.Svc.Today); _day.Margin = new Padding(0, 0, Theme.Px(12), 0);
-            var l2 = UI.MakeLabel("Time", Theme.Base, Theme.Fg); l2.Margin = new Padding(0, Theme.Px(4), Theme.Px(6), 0);
-            _dur = UI.MakeTextBox(Theme.Px(84)); _dur.Margin = new Padding(0, 0, Theme.Px(8), 0);
-            _dur.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SetTime(); } };
-            var set = UI.MakeButton("Set", delegate { SetTime(); }, false);
-            var delDay = UI.MakeButton("Delete day", delegate { DeleteDay(); }, false);
-            edit.Controls.Add(l1); edit.Controls.Add(_day); edit.Controls.Add(l2); edit.Controls.Add(_dur);
-            edit.Controls.Add(set); edit.Controls.Add(delDay);
-            g.Controls.Add(edit, 0, 6);
-            g.SetColumnSpan(edit, 3);
-
-            _hint = UI.MakeLabel("Day as YYYY-MM-DD. Time like 1h 30m, 90m or 1:30. Pick a day above to fill these in.", Theme.Small, Theme.Muted);
-            _hint.Margin = new Padding(0, Theme.Px(4), 0, 0);
-            g.Controls.Add(_hint, 0, 7);
-            g.SetColumnSpan(_hint, 3);
-
-            _titlesHead = UI.MakeLabel("Top window titles", Theme.Head, Theme.Fg);
-            _titlesHead.Margin = new Padding(0, Theme.Px(16), 0, Theme.Px(4));
-            g.Controls.Add(_titlesHead, 0, 8);
-            g.SetColumnSpan(_titlesHead, 3);
-            _titles = new SimpleList("Title", "Time") { Dock = DockStyle.Fill, Margin = new Padding(0), Height = Theme.Px(112) };
-            g.Controls.Add(_titles, 0, 9);
-            g.SetColumnSpan(_titles, 3);
+            // the switch between the three views; each is a panel in one cell, so only one shows
+            _tabs = new Segmented(TabNames) { Anchor = AnchorStyles.Left, Margin = new Padding(0, Theme.Px(16), 0, Theme.Px(10)) };
+            _tabs.Picked += i => ShowTab(i);
+            g.Controls.Add(_tabs, 0, 4);
+            g.SetColumnSpan(_tabs, 3);
+            var host = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            _panels[0] = BuildOverview(app);
+            _panels[1] = BuildDays(app);
+            _titles = new SimpleList("Title", "Time") { Dock = DockStyle.Fill, Margin = new Padding(0), EmptyText = "No window titles recorded for this app." };
+            _panels[2] = _titles;
+            foreach (Control c in _panels) host.Controls.Add(c);
+            g.Controls.Add(host, 0, 5);
+            g.SetColumnSpan(host, 3);
 
             // bottom row
             var bottom = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, Theme.Px(16), 0, 0) };
@@ -345,16 +365,171 @@ namespace TimeTracker
             var close = UI.MakeButton("Close", delegate { Close(); }, false);
             close.Margin = new Padding(0);
             bottom.Controls.Add(bl, 0, 0); bottom.Controls.Add(close, 1, 0);
-            g.Controls.Add(bottom, 0, 10);
+            g.Controls.Add(bottom, 0, 6);
             g.SetColumnSpan(bottom, 3);
 
-            for (int i = 0; i < 11; i++)
+            for (int i = 0; i < 7; i++)
                 g.RowStyles.Add(i == 5 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
             Controls.Add(g);
 
             LoadDetail();
-            Place(520, _detail.Titles.Count > 0 ? 720 : 600);
-            Shown += delegate { _dur.Focus(); };
+            Place(560, 760);
+            ShowTab(0);
+        }
+
+        /// <summary>Show Overview (0), Time per day (1) or Window titles (2).</summary>
+        public void ShowTab(int i)
+        {
+            if (i < 0 || i >= _panels.Length) return;
+            _tabs.Selected = i;
+            for (int k = 0; k < _panels.Length; k++) _panels[k].Visible = k == i;
+            if (i == 1 && IsHandleCreated && Visible) _dur.Focus();
+        }
+
+        Control BuildDays(MainForm app)
+        {
+            var p = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Margin = new Padding(0) };
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _days = new SimpleList("Day", "Time") { Dock = DockStyle.Fill, Margin = new Padding(0), EmptyText = "No time recorded for this app." };
+            _days.SelectedIndexChanged += delegate { PickDay(); };
+            p.Controls.Add(_days, 0, 0);
+
+            // edit row
+            var edit = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0), Dock = DockStyle.Fill });
+            var l1 = UI.MakeLabel("Day", Theme.Base, Theme.Fg); l1.Margin = new Padding(0, Theme.Px(4), Theme.Px(6), 0);
+            _day = UI.MakeTextBox(Theme.Px(100)); _day.Text = Fmt.Iso(app.Svc.Today); _day.Margin = new Padding(0, 0, Theme.Px(12), 0);
+            var l2 = UI.MakeLabel("Time", Theme.Base, Theme.Fg); l2.Margin = new Padding(0, Theme.Px(4), Theme.Px(6), 0);
+            _dur = UI.MakeTextBox(Theme.Px(84)); _dur.Margin = new Padding(0, 0, Theme.Px(8), 0);
+            _dur.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SetTime(); } };
+            var set = UI.MakeButton("Set", delegate { SetTime(); }, false);
+            var delDay = UI.MakeButton("Delete day", delegate { DeleteDay(); }, false);
+            edit.Controls.Add(l1); edit.Controls.Add(_day); edit.Controls.Add(l2); edit.Controls.Add(_dur);
+            edit.Controls.Add(set); edit.Controls.Add(delDay);
+            p.Controls.Add(edit, 0, 1);
+
+            _hint = UI.MakeLabel("Day as YYYY-MM-DD. Time like 1h 30m, 90m or 1:30. Pick a day above to fill these in.", Theme.Small, Theme.Muted);
+            _hint.Margin = new Padding(0, Theme.Px(4), 0, 0);
+            p.Controls.Add(_hint, 0, 2);
+            p.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            p.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            p.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            return p;
+        }
+
+        Control BuildOverview(MainForm app)
+        {
+            // a scrolling panel with the content docked to its top: as wide as the panel, as tall as it needs
+            var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Margin = new Padding(0) };
+            var p = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, Margin = new Padding(0), Padding = new Padding(0, 0, Theme.Px(4), 0) };
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            int row = 0;
+
+            // as wide as each fact needs (a day under a number is wider than "days used"), the rest of the row empty
+            var facts = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 5, Margin = new Padding(0) };
+            for (int i = 0; i < 4; i++)
+            {
+                facts.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+                var f = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0, 0, Theme.Px(28), 0) };
+                _factValue[i] = UI.MakeLabel("", Theme.Mid, Theme.Fg);
+                _factText[i] = UI.MakeLabel("", Theme.Small, Theme.Muted);
+                f.Controls.Add(_factValue[i]); f.Controls.Add(_factText[i]);
+                facts.Controls.Add(f, i, 0);
+            }
+            facts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            DialogUi.Link(_factValue[2], delegate { if (_overview != null && _overview.BestDay != null) App.ShowDay(Fmt.ParseDay(_overview.BestDay.Day)); });
+            p.Controls.Add(facts, 0, row); p.SetColumnSpan(facts, 2); row++;
+
+            _calHead = Ui3.Head("");
+            _calHead.Margin = new Padding(0, Theme.Px(16), 0, Theme.Px(6));
+            p.Controls.Add(_calHead, 0, row); p.SetColumnSpan(_calHead, 2); row++;
+            _cal = new CalendarStrip { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            _cal.DayClicked += d => App.ShowDay(d);
+            // the strip's row follows its width (smaller squares, shorter strip)
+            _cal.SizeChanged += delegate
+            {
+                int h = CalendarStrip.HeightFor(Math.Max(1, _cal.Width));
+                if (_calRow != null && Math.Abs(_calRow.Height - h) > 0.5f) _calRow.Height = h;
+            };
+            p.Controls.Add(_cal, 0, row); p.SetColumnSpan(_cal, 2); row++;
+
+            var rh = Ui3.Head("When you use it");
+            rh.Margin = new Padding(0, Theme.Px(16), 0, 0);
+            p.Controls.Add(rh, 0, row); p.SetColumnSpan(rh, 2); row++;
+            _rhythm = new RhythmGrid { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(6), 0, 0), BackColor = Theme.Bg, Height = Theme.Px(170) };
+            p.Controls.Add(_rhythm, 0, row); p.SetColumnSpan(_rhythm, 2); row++;
+            _rhythmText = DialogUi.Note("", Theme.Px(520));
+            _rhythmText.Margin = new Padding(0, Theme.Px(4), 0, 0);
+            _rhythm.HoverChanged += t => _rhythmText.Text = t.Length == 0 ? RhythmFacts() : t;
+            p.Controls.Add(_rhythmText, 0, row); p.SetColumnSpan(_rhythmText, 2); row++;
+
+            _sitesHead = Ui3.Head("Top websites");
+            _sitesHead.Margin = new Padding(0, Theme.Px(16), Theme.Px(8), Theme.Px(4));
+            _docsHead = Ui3.Head("Top documents");
+            _docsHead.Margin = new Padding(0, Theme.Px(16), 0, Theme.Px(4));
+            p.Controls.Add(_sitesHead, 0, row); p.Controls.Add(_docsHead, 1, row); row++;
+            _sites = new SimpleList("Website", "Time") { Dock = DockStyle.Fill, Margin = new Padding(0, 0, Theme.Px(8), 0), Height = Theme.Px(150) };
+            _docs = new SimpleList("Document", "Time") { Dock = DockStyle.Fill, Margin = new Padding(0), Height = Theme.Px(150) };
+            p.Controls.Add(_sites, 0, row); p.Controls.Add(_docs, 1, row); row++;
+
+            for (int i = 0; i < row; i++)
+            {
+                RowStyle rs = new RowStyle(SizeType.AutoSize);
+                if (i == 2) { rs = new RowStyle(SizeType.Absolute, Theme.Px(110)); _calRow = rs; }
+                if (i == 4) rs = new RowStyle(SizeType.Absolute, Theme.Px(176));
+                if (i == row - 1) rs = new RowStyle(SizeType.Absolute, Theme.Px(150));
+                p.RowStyles.Add(rs);
+            }
+            scroll.Controls.Add(p);
+            return scroll;
+        }
+
+        string RhythmFacts()
+        {
+            if (_overview == null || _overview.Rhythm == null) return "";
+            string f = _overview.Rhythm.Facts("");
+            return "The last " + AppOverview.RhythmWeeks + " weeks, on average." + (string.IsNullOrEmpty(f) ? "" : " " + f);
+        }
+
+        void LoadOverview()
+        {
+            try { _overview = App.Svc.GetAppOverview(_exe, App.Svc.Today.Year); }
+            catch (Exception ex) { Log.Error("app overview failed", ex); return; }
+            AppOverview o = _overview;
+            DateTime today = App.Svc.Today;
+            _factValue[0].Text = Fmt.Dur(o.Total); _factText[0].Text = o.FirstDay == null ? "in total" : "since " + Fmt.ShortDay(Fmt.ParseDay(o.FirstDay)) + (Fmt.ParseDay(o.FirstDay).Year != today.Year ? " " + Fmt.ParseDay(o.FirstDay).Year : "");
+            _factValue[1].Text = o.DaysUsed.ToString(CultureInfo.CurrentCulture); _factText[1].Text = o.DaysUsed == 1 ? "day used" : "days used";
+            if (o.BestDay != null)
+            {
+                DateTime bd = Fmt.ParseDay(o.BestDay.Day);
+                _factValue[2].Text = Fmt.Dur(o.BestDay.Seconds);
+                _factText[2].Text = "best day, " + Fmt.ShortDay(bd) + (bd.Year != today.Year ? " " + bd.Year : "");
+            }
+            else { _factValue[2].Text = "\u2014"; _factText[2].Text = "best day"; }
+            _factValue[2].Cursor = o.BestDay != null ? Cursors.Hand : Cursors.Default;
+            if (o.LongestSession != null)
+            {
+                _factValue[3].Text = Fmt.Dur(o.LongestSession.Length);
+                _factText[3].Text = "longest session, " + Fmt.ShortDay(Fmt.ParseDay(o.LongestSessionDay));
+            }
+            else { _factValue[3].Text = "\u2014"; _factText[3].Text = "longest session"; }
+
+            _calHead.Text = today.Year.ToString(CultureInfo.InvariantCulture);
+            _cal.SetData(o.Year, 0);
+            _rhythm.Data = o.Rhythm;
+            _rhythm.Invalidate();
+            _rhythmText.Text = RhythmFacts();
+
+            FillNames(_sites, o.Sites, "No websites recorded for this app.");
+            FillNames(_docs, o.Docs, "No documents recorded for this app.");
+        }
+
+        static void FillNames(SimpleList list, List<NameTime> items, string empty)
+        {
+            list.EmptyText = empty;
+            var rows = new List<string[]>();
+            for (int i = 0; i < items.Count && i < 30; i++) rows.Add(new[] { Fmt.Clip(items[i].Name, 60), Fmt.Dur(items[i].Seconds) });
+            list.SetRows(rows, null);
         }
 
         void LoadDetail()
@@ -386,15 +561,11 @@ namespace TimeTracker
             }
             _days.SetRows(rows, keys);
 
-            bool has = _detail.Titles.Count > 0;
-            _titlesHead.Visible = has; _titles.Visible = has;
-            if (has)
-            {
-                var tr = new List<string[]>();
-                for (int i = 0; i < _detail.Titles.Count && i < 20; i++)
-                    tr.Add(new[] { Fmt.Clip(_detail.Titles[i].Title, 90), Fmt.Dur(_detail.Titles[i].Seconds) });
-                _titles.SetRows(tr, null);
-            }
+            var tr = new List<string[]>();
+            for (int i = 0; i < _detail.Titles.Count && i < 50; i++)
+                tr.Add(new[] { Fmt.Clip(_detail.Titles[i].Title, 90), Fmt.Dur(_detail.Titles[i].Seconds) });
+            _titles.SetRows(tr, null);
+            LoadOverview();
             _ignore.Text = _detail.Ignored ? "Track again" : "Stop tracking";
         }
 

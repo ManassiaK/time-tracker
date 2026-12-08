@@ -22,11 +22,14 @@ THE WINDOW
                 Click the busiest hour (or day) to see just that, and the most used app for its details.
   Chart         Time per hour. Click a bar to see just that hour; click a category in the top bar to
                 see just its apps. Esc goes back.
-  Timeline      The strip under the chart: which app was in front, and when. Drag across a stretch to
-                remove it (someone else used the PC, or you forgot to pause).
+  Timeline      The strip under the chart: which app was in front, and when. Hover over a gap to see
+                whether it was a break or time away. Drag across a stretch to remove it (someone else
+                used the PC, or you forgot to pause).
   App list      Each app with its time, share and change. Click a browser or an editor to see its
-                websites or documents. Double-click any app to rename it, change its category, edit
-                its time, set a daily limit or stop tracking it.
+                websites or documents. Double-click any app for its details: an overview (its year,
+                when in the week you use it, its best day, websites and documents), its time per day
+                to edit, and its window titles. There you rename it, change its category, set a daily
+                limit or stop tracking it.
   Periods       Today, 7 days, 30 days, All time. Apps or Categories.
 
   Categories are Work, Games, Browsing, Entertainment, Social, System and Other. Apps are sorted
@@ -46,9 +49,11 @@ THE WINDOW
 
 
 MORE, IN THE MENUS AT THE BOTTOM
-  Insights      Games, websites and documents, keyboard and mouse counts, search, a calendar of the
-                year, trends by month, your weekly rhythm, breaks, other screens, calls and sound,
-                records, and printable reports (including a year in review).
+  Insights      Three groups of pages, each with a switch at the top to move between them:
+                Over time (a calendar of the year, trends by month, your weekly rhythm), Where it
+                goes (websites and documents, games, other screens, calls and sound) and Habits
+                (records, breaks, keyboard and mouse). Then search, and Reports: a day, week, month
+                or year at a glance, with the arrows to step back, printable, and a year in review.
   Tools         Focus sessions, daily limits, title rules (for example "YouTube in Chrome counts as
                 Entertainment"), what's new, and Quit.
   Settings      What is tracked, window size, night hours, notifications, start with Windows,
@@ -60,7 +65,8 @@ MORE, IN THE MENUS AT THE BOTTOM
 
 NOTIFICATIONS
   You get one when you reach a daily limit, an end-of-day summary (10 PM, can be turned off), a
-  recap of last week on Mondays, and one when an app passes 10, 20, 50, 100... hours.
+  recap of last week on Mondays, and one when an app passes 10, 20, 50, 100... hours. Click the
+  summary or the recap to open Reports on that day or week.
   A break reminder is available in Settings; it is off by default.
 
 

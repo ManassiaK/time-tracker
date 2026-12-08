@@ -14,6 +14,13 @@ namespace TimeTracker
         public Func<Segment, Color> ColorFor;
         int _hover = -1;
         public event Action<Segment> HoverChanged;   // null when nothing is under the mouse
+        /// <summary>The gap between two stretches under the mouse (a break, time away), or null when it leaves one.</summary>
+        public event Action<Break> GapHoverChanged;
+        Break _gap;
+        /// <summary>The gap under the mouse, if any (for tests).</summary>
+        public Break HoverGap { get { return _gap; } }
+        /// <summary>The stretch under the mouse, if any.</summary>
+        public Segment HoverSegment { get { return _hover >= 0 && _hover < _segs.Count ? _segs[_hover] : null; } }
 
         public TimelineControl()
         {
@@ -26,6 +33,7 @@ namespace TimeTracker
         {
             _segs = segs ?? new List<Segment>();
             _hover = -1;
+            _gap = null;
             Invalidate();
         }
 
@@ -42,8 +50,13 @@ namespace TimeTracker
             return Left0 + (float)f * Width0;
         }
 
+        /// <summary>Where a timeline second is drawn (tests hover there).</summary>
+        public float XOf(double sec) { return X(sec); }
+
         /// <summary>The timeline second under x (X turned around), rounded to the minute.</summary>
-        public double SecondsAt(float x)
+        public double SecondsAt(float x) { return Origin + Math.Round((ExactAt(x) - Origin) / 60) * 60; }
+
+        double ExactAt(float x)
         {
             double f = Math.Max(0, Math.Min(1, (x - Left0) / Width0)), after;
             if (f >= 1) after = 86400;
@@ -53,7 +66,7 @@ namespace TimeTracker
                 int slot = Math.Max(0, Axis.SlotAt(f));
                 after = (slot + (f - Axis.Left(slot)) / Axis.Width(slot)) * 3600;
             }
-            return Origin + Math.Round(after / 60) * 60;
+            return Origin + after;
         }
 
         // ---- choosing a stretch: drag across the strip; RangeSelected gets it (a minute or more) on release.
@@ -112,6 +125,11 @@ namespace TimeTracker
                 if (i == _hover) c = Theme.Blend(c, Theme.Fg, 0.75);
                 using (var br = new SolidBrush(c)) g.FillRectangle(br, x0, top, x1 - x0, h);
             }
+            if (_gap != null && _hover < 0 && _dragFrom < 0)   // the gap under the mouse: a faint band, so it reads as one stretch
+            {
+                float a = X(_gap.Start), b = Math.Max(X(_gap.End), a + 1);
+                using (var br = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Hover, Theme.Dark ? 0.16 : 0.12))) g.FillRectangle(br, a, top, b - a, h);
+            }
             if (_selB > _selA && _selA >= 0)
             {
                 float a = X(_selA), b = Math.Max(X(_selB), a + 1);
@@ -125,6 +143,13 @@ namespace TimeTracker
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            HoverAt(e.X);
+        }
+
+        /// <summary>What the mouse at x points at: a stretch (HoverChanged) or the gap between two (GapHoverChanged).</summary>
+        public void HoverAt(int x)
+        {
+            var e = new MouseEventArgs(MouseButtons.None, 0, x, 0, 0);
             if (_dragFrom >= 0)
             {
                 double at = SecondsAt(e.X);
@@ -137,21 +162,37 @@ namespace TimeTracker
             double tol = 3 * Theme.S;   // easier to hit thin slivers
             for (int i = 0; i < _segs.Count; i++)
                 if (e.X >= X(_segs[i].Start) - tol && e.X <= X(_segs[i].End) + tol) { found = i; if (e.X >= X(_segs[i].Start) && e.X <= X(_segs[i].End)) break; }
-            if (found == _hover) return;
+            Break gap = found < 0 && _dragFrom < 0 && e.X >= Left0 && e.X <= Left0 + Width0 ? Service.GapAt(_segs, ExactAt(e.X)) : null;
+            bool gapMoved = (gap == null) != (_gap == null) || (gap != null && (gap.Start != _gap.Start || gap.End != _gap.End));
+            if (found == _hover && !gapMoved) return;
+            bool segMoved = found != _hover;
             _hover = found;
+            _gap = gap;
             Invalidate();
-            Action<Segment> h = HoverChanged;
-            if (h != null) h(found >= 0 ? _segs[found] : null);
+            if (segMoved)
+            {
+                Action<Segment> h = HoverChanged;
+                if (h != null) h(found >= 0 ? _segs[found] : null);
+            }
+            if (gapMoved)
+            {
+                Action<Break> gh = GapHoverChanged;
+                if (gh != null) gh(gap);
+            }
         }
 
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
-            if (_hover < 0) return;
+            if (_hover < 0 && _gap == null) return;
+            bool hadGap = _gap != null, hadSeg = _hover >= 0;
             _hover = -1;
+            _gap = null;
             Invalidate();
             Action<Segment> h = HoverChanged;
-            if (h != null) h(null);
+            if (h != null && hadSeg) h(null);
+            Action<Break> gh = GapHoverChanged;
+            if (gh != null && hadGap) gh(null);
         }
     }
 

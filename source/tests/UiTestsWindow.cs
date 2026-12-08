@@ -374,17 +374,45 @@ static partial class UiTests
                 var all = new List<string>();
                 foreach (ToolStripItem it in form.InsightsMenu.Items) all.Add(it.Text);
                 foreach (ToolStripItem it in form.ToolsMenu.Items) all.Add(it.Text);
-                var more = new List<string>();
+                var insights = new List<string>();
+                foreach (ToolStripItem it in form.InsightsMenu.Items) if (!(it is ToolStripSeparator)) insights.Add(it.Text);
+                Eq("Progress && badges | Over time: calendar, trends, rhythm | Where it goes: sites, games, screens, calls | Habits: records, breaks, keyboard | Search titles… | Reports…",
+                   string.Join(" | ", insights.ToArray()), "Insights: three groups of pages, no side menu");
                 foreach (ToolStripItem it in form.InsightsMenu.Items)
-                    if (it.Text == "More") foreach (ToolStripItem sub in ((ToolStripMenuItem)it).DropDownItems) more.Add(sub.Text);
-                Eq("Rhythm, Breaks, Other screens, Calls && sound", string.Join(", ", more.ToArray()), "the More side menu holds the less used windows");
-                foreach (string want in new[] { "Progress && badges", "Games", "Sites && docs", "Records && streaks", "Keyboard && mouse", "More", "Reports", "Daily limits", "Focus session", "Title rules", "What's new", "Search titles" })
+                    Check(!(it is ToolStripMenuItem) || ((ToolStripMenuItem)it).DropDownItems.Count == 0, "no side menus in Insights: " + it.Text);
+                foreach (string want in new[] { "Progress && badges", "Over time", "Where it goes", "Habits", "Reports", "Daily limits", "Focus session", "Title rules", "What's new", "Search titles" })
                     Check(all.Exists(t => t.StartsWith(want, StringComparison.Ordinal)), "footer menus have " + want);
                 foreach (string gone in new[] { "Export CSV", "Backups", "Open data folder" })
                     Check(!all.Exists(t => t.StartsWith(gone, StringComparison.Ordinal)), "one home for each action: " + gone + " is in Settings > Data, not in Tools");
                 Check(form.InsightsMenu.Font.Equals(Theme.Base) && form.ToolsMenu.Font.Equals(Theme.Base), "footer menus use the theme font");
                 Eq(MainForm.QuitText, form.ToolsMenu.Items[form.ToolsMenu.Items.Count - 1].Text, "Quit is the last item of Tools");
             }, "footer menus");
+
+            // a group's pages switch between themselves with the pill switch on top; the menu item goes back to the last one
+            NoThrow(() =>
+            {
+                form.Open("calendar"); form.ClosePages(); Application.DoEvents();   // the last page used in the group (an earlier run may have left another)
+                ToolStripItem time = null;
+                foreach (ToolStripItem it in form.InsightsMenu.Items) if (it.Text.StartsWith("Over time", StringComparison.Ordinal)) time = it;
+                time.PerformClick(); Application.DoEvents();
+                DialogPage page = form.TopPage as DialogPage;
+                Check(page != null && page.Dialog is CalendarDialog, "Over time opens the page last used there (Calendar)");
+                Check(page.Tabs != null && page.Tabs.Selected == 0, "with the group's switch on top, on Calendar");
+                page.Tabs.Pick(2); Application.DoEvents();
+                DialogPage now = form.TopPage as DialogPage;
+                Check(now != null && now.Dialog is RhythmDialog && now.Tabs.Selected == 2, "Rhythm from the switch takes the Calendar's place");
+                Check(page.IsDisposed, "the Calendar page is gone, not under it");
+                Check(form.Shortcut(Keys.Escape) && !form.PageShowing, "so Back goes straight to the tracked time");
+                time.PerformClick(); Application.DoEvents();
+                Check(form.TopDialog is RhythmDialog, "the menu item opens the page last used in the group");
+                form.Open("games"); Application.DoEvents();
+                DialogPage gp = form.TopPage as DialogPage;
+                Check(gp.Tabs != null && gp.Tabs.Selected == 1 && gp.Tabs.Count == 4, "Games is the second of four in Where it goes");
+                form.Open("search"); Application.DoEvents();
+                Check(((DialogPage)form.TopPage).Tabs == null, "a page of no group keeps its title");
+                form.ClosePages(); Application.DoEvents();
+                Eq(null, form.RootLayoutProblem(), "the main view is back after the group pages");
+            }, "grouped Insights pages");
 
             // the tray's quick glance
             NoThrow(() =>
@@ -535,6 +563,22 @@ static partial class UiTests
                     ad.NameBox.Text = oldName; ad.LimitBox.Text = ""; ad.SaveAll();
                     saved1 = form.Svc.GetAppDetail("code.exe", null, null);
                     Check(saved1.Name == oldName && !saved1.LimitSeconds.HasValue && saved1.CategoryIsAuto == ad.CategoryWasAuto, "and puts them back; the untouched category stays");
+                    // the hub: Overview first, with this app's calendar, rhythm and records
+                    Check(ad.Tab == 0 && ad.Calendar.Visible && !ad.DaysList.Visible, "app details open on the Overview");
+                    Check(ad.Overview != null && Math.Abs(ad.Overview.Total - 3600) < 1 && ad.Overview.DaysUsed == 1, "the overview counts Code's hour on one day");
+                    Check(ad.FactsText.StartsWith(Fmt.Dur(3600) + " since "), "facts: " + ad.FactsText);
+                    Check(ad.BestDayLink.Cursor == Cursors.Hand && ad.Overview.BestDay.Day == d, "the best day is a link to today");
+                    Check(ad.RhythmView.Data != null && ad.RhythmView.Data.Weeks == AppOverview.RhythmWeeks, "and the app's weekly rhythm");
+                    Eq(0, ad.SitesList.Items.Count, "Code has no websites");
+                    ad.ShowTab(1); Application.DoEvents();
+                    Check(ad.DaysList.Visible && !ad.Calendar.Visible && ad.DaysList.Items.Count == 1, "Time per day lists its day");
+                    ad.ShowTab(0); Application.DoEvents();
+                    ad.Close();
+                }
+                using (var ad = new AppDialog(form, "chrome.exe"))
+                {
+                    ad.Location = new Point(-30000, -30000); ad.Show(form); Application.DoEvents();
+                    Eq(10, ad.SitesList.Items.Count, "Chrome's overview lists its websites");
                     ad.Close();
                 }
 
@@ -750,7 +794,6 @@ static partial class UiTests
                 }
             }, "calendar and backups");
 
-            Recap recap = svc.GetRecap(today.AddDays(-7));
             // every dialog of DialogCatalog, plus the ones that need an argument or have their own button
             var makers = new List<KeyValuePair<string, Func<Form>>>
             {
@@ -758,7 +801,8 @@ static partial class UiTests
                 new KeyValuePair<string, Func<Form>>("app details (unknown app)", () => new AppDialog(form, "never-seen.exe")),
                 new KeyValuePair<string, Func<Form>>("settings", () => new SettingsDialog(form)),
                 new KeyValuePair<string, Func<Form>>("welcome", () => new WelcomeDialog(form)),
-                new KeyValuePair<string, Func<Form>>("recap", () => new RecapDialog(form, recap)),
+                new KeyValuePair<string, Func<Form>>("reports (a day)", () => new ReportDialog(form, "day", today)),
+                new KeyValuePair<string, Func<Form>>("reports (a year)", () => new ReportDialog(form, "year", today)),
                 new KeyValuePair<string, Func<Form>>("quick glance", () => new GlanceForm(svc, tracker, form, null))
             };
             foreach (CatalogEntry ce in DialogCatalog.All)
@@ -976,6 +1020,60 @@ static partial class UiTests
                     td.Close();
                 }
             }, "trends dialog");
+
+            // one Reports page for every summary: a day, week, month or year, stepped with the arrows
+            NoThrow(() =>
+            {
+                form.OpenReport("day", today); Application.DoEvents();
+                var rp = form.TopDialog as ReportDialog;
+                Check(rp != null && rp.Data.Kind == "day" && rp.Data.Start == d, "the day summary opens Reports on today");
+                Near(4800, rp.Data.Total, "today's total");
+                Check(rp.TitleText.EndsWith("(today)"), "today is marked: " + rp.TitleText);
+                Check(!rp.CanGoForward && rp.CanGoBack, "nothing after today, yesterday before it");
+                Eq(2, rp.AppsList.Items.Count, "today's two apps");
+                Eq("code.exe", rp.AppsList.Items[0].Tag as string, "rows carry the app, for its details");
+                Check(rp.BusiestLink == null && !rp.FactsText.Exists(f => f.StartsWith("Busiest day")), "a day has no busiest day");
+                rp.AppsList.Items[0].Selected = true; rp.AppsList.Items[0].Focused = true;
+                form.OpenApp("code.exe"); Application.DoEvents();
+                Check(form.TopDialog is AppDialog, "an app opens on top of the report");
+                form.Shortcut(Keys.Escape); Application.DoEvents();
+                Check(form.TopDialog == rp, "and Back returns to it");
+                rp.ShowPeriod("day", today.AddDays(-1)); Application.DoEvents();
+                Check(rp.Data.Start == y && rp.CanGoForward && rp.DeltaText.Length > 0, "yesterday: forward again, and a change");
+                Near(5400, rp.Data.Total, "yesterday's game");
+                rp.ShowPeriod("year", today); Application.DoEvents();
+                Check(rp.Data.Kind == "year" && rp.Data.Start == today.Year + "-01-01", "the year");
+                Check(rp.FactsText.Exists(f => f.StartsWith("Daily average")) && rp.BusiestLink != null, "a year has a daily average and a busiest day");
+                rp.ShowPeriod("week", today.AddYears(5)); Application.DoEvents();
+                Check(rp.Data.Start.CompareTo(d) <= 0 && rp.Data.End.CompareTo(d) >= 0, "never past today");
+                form.ShowDay(Fmt.ParseDay(rp.Data.BusiestDay.Day)); Application.DoEvents();
+                Check(!form.PageShowing && form.Mode == "day", "the busiest day opens in the main window");
+                Eq(null, form.RootLayoutProblem(), "the main view is back after Reports");
+                form.PickRange("today"); Application.DoEvents();
+                form.Open("records"); Application.DoEvents();
+                form.OpenReport("week", today.AddDays(-7), true); Application.DoEvents();
+                rp = form.TopDialog as ReportDialog;
+                Check(rp != null && rp.Data.Kind == "week" && rp.Data.End.CompareTo(d) < 0, "Records opens last week's report on top");
+                form.Shortcut(Keys.Escape); Application.DoEvents();
+                Check(form.TopDialog is RecordsDialog, "Back returns to Records");
+                form.ClosePages(); Application.DoEvents();
+            }, "reports");
+
+            // the gaps in the timeline say what they were
+            NoThrow(() =>
+            {
+                form.PickRange("today"); Application.DoEvents();
+                TimelineControl tl = form.TimelineStrip;
+                tl.HoverAt((int)tl.XOf(11.25 * 3600)); Application.DoEvents();
+                Check(tl.HoverGap != null && Math.Abs(tl.HoverGap.Length - 1800) < 1, "the 30 minutes between Code and Chrome are a gap");
+                Check(form.InfoText.Contains("Break") && form.InfoText.EndsWith(Fmt.Dur(1800)), "and the info line calls it a break: " + form.InfoText);
+                tl.HoverAt((int)tl.XOf(10.5 * 3600)); Application.DoEvents();
+                Check(tl.HoverGap == null && tl.HoverSegment != null && tl.HoverSegment.Exe == "code.exe", "over Code: the stretch, not a gap");
+                Check(!form.InfoText.Contains("Break"), "and the info line names the app: " + form.InfoText);
+                tl.HoverAt((int)tl.XOf(8 * 3600)); Application.DoEvents();
+                Check(tl.HoverGap == null && tl.HoverSegment == null, "before the first stretch: no gap");
+                Check(!form.InfoText.Contains("Break") && !form.InfoText.Contains(" PM"), "and the info line is back to its hint: " + form.InfoText);
+            }, "timeline gaps");
         }
         finally
         {

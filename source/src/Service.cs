@@ -572,22 +572,124 @@ namespace TimeTracker
         }
 
         // ---------------------------------------------------------------- weekly recap
-        public Recap GetRecap(DateTime weekStart)
+        /// <summary>The week (Monday to Sunday) of a day, as the Monday recap shows it.</summary>
+        public Recap GetRecap(DateTime weekStart) { return GetRecap("week", weekStart); }
+
+        /// <summary>The kinds of period Insights > Reports offers, in order.</summary>
+        public static readonly string[] RecapKinds = { "day", "week", "month", "year" };
+
+        /// <summary>The day, week (Monday to Sunday), month or year that has <paramref name="day"/> in it.</summary>
+        public static void RecapRange(string kind, DateTime day, out DateTime start, out DateTime end)
         {
-            DateTime mon = MondayOf(weekStart), sun = mon.AddDays(6);
-            Summary s = GetSummary(Fmt.Iso(mon), Fmt.Iso(sun));
-            Summary cats = GetSummary(Fmt.Iso(mon), Fmt.Iso(sun), true);
-            var r = new Recap { WeekStart = Fmt.Iso(mon), WeekEnd = Fmt.Iso(sun), Total = s.Total, DailyAvg = s.Total / 7 };
-            foreach (UsageRow row in _store.Rows(Fmt.Iso(mon.AddDays(-7)), Fmt.Iso(mon.AddDays(-1)))) r.PrevTotal += row.Seconds;
-            for (int i = 0; i < s.Apps.Count && i < 5; i++) r.TopApps.Add(s.Apps[i]);
+            day = day.Date;
+            switch (kind)
+            {
+                case "day": start = end = day; break;
+                case "week": start = MondayOf(day); end = start.AddDays(6); break;
+                case "month": start = new DateTime(day.Year, day.Month, 1); end = start.AddMonths(1).AddDays(-1); break;
+                case "year": start = new DateTime(day.Year, 1, 1); end = new DateTime(day.Year, 12, 31); break;
+                default: throw new ArgumentException("no period kind " + kind);
+            }
+        }
+
+        /// <summary>A day in the period <paramref name="delta"/> periods of this kind away (‹ and › in Reports).</summary>
+        public static DateTime RecapStep(string kind, DateTime day, int delta)
+        {
+            DateTime s, e;
+            RecapRange(kind, day, out s, out e);
+            switch (kind)
+            {
+                case "day": return s.AddDays(delta);
+                case "week": return s.AddDays(7 * delta);
+                case "month": return s.AddMonths(delta);
+                default: return s.AddYears(delta);
+            }
+        }
+
+        /// <summary>
+        /// A day, week, month or year at a glance (Insights > Reports; the Monday recap is last week). A period still
+        /// running counts up to today and is compared with the same days of the one before (today: with yesterday at
+        /// this time), so a half-finished week isn't set against a whole one.
+        /// </summary>
+        public Recap GetRecap(string kind, DateTime day)
+        {
+            DateTime s, e, today = Today;
+            RecapRange(kind, day, out s, out e);
+            DateTime last = e < today ? e : today;
+            var r = new Recap { Kind = kind, Start = Fmt.Iso(s), End = Fmt.Iso(e), Running = s <= today && today <= e };
+            if (last < s) { r.PrevLabel = ""; return r; }   // all in the future: nothing yet
+            r.DaysCounted = (last - s).Days + 1;
+            string a = Fmt.Iso(s), b = Fmt.Iso(last);
+            Summary sum = GetSummary(a, b);
+            Summary cats = GetSummary(a, b, true);
+            r.Total = sum.Total;
+            r.DailyAvg = sum.Total / r.DaysCounted;
+
+            string[] before = { "the day before", "the week before", "the month before", "the year before" };
+            string[] sameDays = { "", "the same days last week", "the same days last month", "the same days last year" };
+            int k = Array.IndexOf(RecapKinds, kind);
+            if (kind == "day" && r.Running)
+            {
+                Comparison c = GetComparison(a, b, _today());
+                r.PrevTotal = c != null ? c.Previous : 0;
+                r.PrevLabel = "vs yesterday at this time";
+            }
+            else
+            {
+                DateTime ps, pe;
+                RecapRange(kind, RecapStep(kind, s, -1), out ps, out pe);
+                bool part = last < e;
+                DateTime plast = part ? ps.AddDays(r.DaysCounted - 1) : pe;
+                if (plast > pe) plast = pe;
+                r.PrevTotal = GetSummary(Fmt.Iso(ps), Fmt.Iso(plast)).Total;
+                r.PrevLabel = "vs " + (part ? sameDays[k] : before[k]);
+            }
+
+            for (int i = 0; i < sum.Apps.Count && i < 5; i++) r.TopApps.Add(sum.Apps[i]);
             for (int i = 0; i < cats.Apps.Count && i < 3; i++) r.TopCategories.Add(cats.Apps[i]);
-            foreach (Bucket b in s.Buckets)
-                if (b.Total > 0 && (r.BusiestDay == null || b.Total > r.BusiestDay.Seconds)) r.BusiestDay = new DayTotal { Day = b.Key, Seconds = b.Total };
+            if (kind != "day")
+            {
+                if (sum.Kind == "day")
+                {
+                    foreach (Bucket bk in sum.Buckets)
+                        if (bk.Total > 0 && (r.BusiestDay == null || bk.Total > r.BusiestDay.Seconds)) r.BusiestDay = new DayTotal { Day = bk.Key, Seconds = bk.Total };
+                }
+                else
+                {
+                    // a year's chart has weeks: add the days up here, the way the summary counts them (no ignored apps)
+                    var meta = _store.GetApps();
+                    var perDay = new Dictionary<string, double>(StringComparer.Ordinal);
+                    foreach (UsageRow row in _store.Rows(a, b))
+                    {
+                        AppInfo info;
+                        if (meta.TryGetValue(row.Exe, out info) && info.Ignored) continue;
+                        double t; perDay.TryGetValue(row.Day, out t); perDay[row.Day] = t + row.Seconds;
+                    }
+                    foreach (var kv in perDay)
+                        if (kv.Value > 0 && (r.BusiestDay == null || kv.Value > r.BusiestDay.Seconds
+                            || (kv.Value == r.BusiestDay.Seconds && string.CompareOrdinal(kv.Key, r.BusiestDay.Day) < 0)))
+                            r.BusiestDay = new DayTotal { Day = kv.Key, Seconds = kv.Value };
+                }
+            }
             string ld;
-            r.LongestSession = _store.LongestSegment(Fmt.Iso(mon), Fmt.Iso(sun), out ld);
+            r.LongestSession = _store.LongestSegment(a, b, out ld);
             r.LongestSessionDay = ld;
             if (r.LongestSession != null) r.LongestSessionName = KeyName(_store.GetApps(), r.LongestSession.Exe);
             return r;
+        }
+
+        /// <summary>The period's name: "Monday, December 7", "Dec 7 – 13", "December 2026", "2026".</summary>
+        public static string RecapTitle(Recap r)
+        {
+            var cul = System.Globalization.CultureInfo.CurrentCulture;
+            DateTime s = Fmt.ParseDay(r.Start), e = Fmt.ParseDay(r.End);
+            switch (r.Kind)
+            {
+                case "day": return s.ToString("dddd, MMMM d, yyyy", cul);
+                case "week": return Fmt.ShortDay(s) + " \u2013 " + Fmt.ShortDay(e) + (e.Year != s.Year ? ", " + e.Year.ToString(cul) : ", " + s.Year.ToString(cul));
+                case "month": return s.ToString("MMMM yyyy", cul);
+                default: return s.Year.ToString(cul);
+            }
         }
 
         public const int RecapHour = 8;   // the recap appears from Monday 8 AM

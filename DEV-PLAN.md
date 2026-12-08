@@ -22,11 +22,8 @@ and what was decided, so nothing gets proposed twice.
 | Settings rows as data | small | The rows are already one `add(group, title, text, control)` call each; a table would only pay off with many more settings |
 | GitHub builds the release | small | The release workflow would run `build.bat` on the tagged source instead of taking the exe from `release\`: the built file stays out of history and the download provably matches the code |
 | Code-signing certificate | costs money | The only thing that removes the "Windows protected your PC" warning (roughly $100 to $400 a year). The user's call |
-| Fewer Insights pages | medium | From the 2026-12-08 brainstorm: about four pages with a pill switch each (Time: Calendar / Trends / Rhythm; Where: Sites / Games / Other screens / Calls; Habits: Breaks / Keyboard / Records; Reports), so the "More" side menu goes |
-| App details as a hub | medium | The same components filtered to one app (its calendar strip, rhythm, sites or documents, records, limit); the same for a category from the Categories view |
+| A category as a hub | medium | App details became a hub (Overview: calendar, rhythm, records, sites and documents for one app); the same page for a category, from the Categories view |
 | Limits in the app list | medium | "20m / 1h" where the milestone ring sits, amber near and red past the limit; right-click to set one |
-| One summary engine | medium | The end-of-day notice, the Monday recap, Reports and the year in review as one Reports page with Day / Week / Month / Year |
-| Breaks on the timeline | small | Hovering a gap says "Break · 12m" |
 | Focus as a state | small | The header status shows "Focus · 18:32 left" while a session runs; start one from the tray pop-up |
 | Ctrl+K "go to anything" | large | One box finds an app, site, page, setting or window title; replaces Search titles |
 | One page layout | small | Note, period switch, content, actions in one place on every page; Calendar's metric lists the real categories |

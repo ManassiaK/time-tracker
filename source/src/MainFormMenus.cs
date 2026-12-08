@@ -339,6 +339,14 @@ namespace TimeTracker
             else PopPage(page);
         }
 
+        /// <summary>Put another page of the same group in the place of <paramref name="page"/> (its pill switch).</summary>
+        public void SwitchPage(DialogPage page, string id)
+        {
+            if (!_pages.Contains(page)) return;
+            Open(id, true);
+            if (TopPage != page) ClosePage(page);
+        }
+
         /// <summary>Back to the tracked time, or down to one page that should stay.</summary>
         public void ClosePages(Control keep = null)
         {
@@ -378,7 +386,13 @@ namespace TimeTracker
         public void OpenRewards() { Open("rewards", true); }
         /// <summary>Redraw the game strip after a look changed (the colour), without a full refresh.</summary>
         public void RefreshGame() { try { RenderGame(); } catch (Exception ex) { Log.Error("game refresh failed", ex); } }
-        public void OpenRecap(Recap r) { OpenSingle("__recap__", () => new RecapDialog(this, r)); }
+        /// <summary>Open Reports on the day, week, month or year that has <paramref name="day"/> in it (the notices, Records).</summary>
+        public void OpenReport(string kind, DateTime day, bool over = false)
+        {
+            Open("reports", over);
+            var r = TopDialog as ReportDialog;
+            if (r != null) r.ShowPeriod(kind, day);
+        }
         public void OpenBackups() { Open("backups"); }
 
         void OpenSingle(string key, Func<Form> make)

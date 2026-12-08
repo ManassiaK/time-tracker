@@ -90,7 +90,10 @@ namespace TimeTracker
             }
         }
 
-        Rhythm CountRhythm(int weeks, string start, string end, DateTime today)
+        Rhythm CountRhythm(int weeks, string start, string end, DateTime today) { return CountRhythm(weeks, start, end, today, null); }
+
+        /// <summary>The rhythm of one app (an exe; null: everything). Not cached: it is asked for once per app details page.</summary>
+        internal Rhythm CountRhythm(int weeks, string start, string end, DateTime today, string exe)
         {
             var r = new Rhythm { Weeks = weeks, FirstHour = DayStartHour, Start = start, End = end };
             var meta = _store.GetApps();
@@ -100,6 +103,7 @@ namespace TimeTracker
             var weekdayOf = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (UsageRow u in rows)
             {
+                if (exe != null && !string.Equals(u.Exe, exe, StringComparison.OrdinalIgnoreCase)) continue;
                 if (first == null || string.CompareOrdinal(u.Day, first) < 0) first = u.Day;
                 int wd;
                 if (!weekdayOf.TryGetValue(u.Day, out wd))

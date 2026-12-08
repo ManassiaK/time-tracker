@@ -383,6 +383,7 @@ namespace TimeTracker
             root.Controls.Add(_chart); row(SizeType.Absolute, Theme.Px(ChartMax));
             _timeline = new TimelineControl { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(2), 0, 0), ColorFor = SegmentColor };
             _timeline.HoverChanged += OnTimelineHover;
+            _timeline.GapHoverChanged += OnTimelineGap;
             _timeline.Dragging += (a, b) => _info.Text = RangeText(a, b);
             _timeline.RangeSelected += (a, b) => ShowRangeMenu(RangeMenu(a, b));
             _timelineRow = root.RowStyles.Count;
@@ -432,22 +433,16 @@ namespace TimeTracker
                 ContextMenuStrip m = e.Menu == "Insights" ? _insights : e.Menu == "Tools" ? _tools : null;
                 if (m == null) continue;
                 CatalogEntry ce = e;
-                if (e.Sub != null)
+                if (e.Group != null)
                 {
-                    // a side menu, made when its first item comes by
-                    ToolStripMenuItem sub = null;
-                    foreach (ToolStripItem it in m.Items) if (it is ToolStripMenuItem && it.Text == e.Sub) sub = (ToolStripMenuItem)it;
-                    if (sub == null)
-                    {
-                        if (e.Separator) m.Items.Add(new ToolStripSeparator());
-                        sub = new ToolStripMenuItem(e.Sub) { Padding = new Padding(0, Theme.Px(2), 0, Theme.Px(2)) };
-                        sub.DropDown.Font = Theme.Base;
-                        ((ToolStripDropDownMenu)sub.DropDown).ShowImageMargin = false;
-                        m.Items.Add(sub);
-                    }
-                    var mi = new ToolStripMenuItem(e.Text) { Padding = new Padding(0, Theme.Px(2), 0, Theme.Px(2)) };
-                    mi.Click += delegate { Open(ce); };
-                    sub.DropDownItems.Add(mi);
+                    // a group of pages is one item, made when its first page comes by; the pages switch between themselves
+                    CatalogGroup grp = DialogCatalog.FindGroup(e.Group);
+                    bool made = false;
+                    foreach (ToolStripItem it in m.Items) if (it.Tag as string == grp.Id) made = true;
+                    if (made) continue;
+                    if (grp.Separator) m.Items.Add(new ToolStripSeparator());
+                    string gid = grp.Id;
+                    AddItem(m, grp.Text, () => Open(DialogCatalog.LastOf(gid))).Tag = gid;
                     continue;
                 }
                 if (e.Separator) m.Items.Add(new ToolStripSeparator());
@@ -492,11 +487,12 @@ namespace TimeTracker
 
         static ContextMenuStrip MakeMenu() { return new ContextMenuStrip { Font = Theme.Base, ShowImageMargin = false }; }
 
-        static void AddItem(ContextMenuStrip menu, string text, Action a)
+        static ToolStripMenuItem AddItem(ContextMenuStrip menu, string text, Action a)
         {
             var mi = new ToolStripMenuItem(text) { Padding = new Padding(0, Theme.Px(2), 0, Theme.Px(2)) };
             mi.Click += delegate { a(); };
             menu.Items.Add(mi);
+            return mi;
         }
 
         /// <summary>A footer button that opens its menu just above itself.</summary>
@@ -677,7 +673,7 @@ namespace TimeTracker
         void OnTimelineHover(Segment seg)
         {
             if (_timeline.IsDragging || _timeline.HasSelection) return;   // the info line shows the stretch being chosen
-            if (seg == null) { _info.Text = HoverHint; return; }
+            if (seg == null) { OnTimelineGap(_timeline.HoverGap); return; }
             DateTime d = _day.Date;   // timeline seconds count from midnight
             string who = NameOf(seg.Exe);
             if (_byCategory || seg.Cat != null) who += " (" + Categories.NameOf(SegmentKey(seg)) + ")";
@@ -685,6 +681,19 @@ namespace TimeTracker
                        + d.AddSeconds(seg.End).ToString("h:mm tt", System.Globalization.CultureInfo.CurrentCulture)
                        + "  ·  " + who + "  ·  " + Fmt.Dur(seg.Length);
         }
+
+        /// <summary>The gap under the mouse on the timeline: "1:05 PM – 1:17 PM  ·  Break · 12m".</summary>
+        void OnTimelineGap(Break b)
+        {
+            if (_timeline.IsDragging || _timeline.HasSelection || _timeline.HoverSegment != null) return;
+            if (b == null) { _info.Text = HoverHint; return; }
+            DateTime d = _day.Date;
+            _info.Text = d.AddSeconds(b.Start).ToString("h:mm tt", System.Globalization.CultureInfo.CurrentCulture) + " \u2013 "
+                       + d.AddSeconds(b.End).ToString("h:mm tt", System.Globalization.CultureInfo.CurrentCulture)
+                       + "  \u00b7  " + Service.GapText(b);
+        }
+        /// <summary>The info line under the list (for tests).</summary>
+        public string InfoText { get { return _info.Text; } }
 
         string SegmentKey(Segment seg)
         {

@@ -152,7 +152,6 @@ static class Shots
                     }
                     f.SetGrouping(false); Application.DoEvents();
                 }
-                Recap recap = svc.GetRecap(today.AddDays(-7));
                 var dialogs = new List<KeyValuePair<string, Func<Form>>>
                 {
                     new KeyValuePair<string, Func<Form>>("dlg-app", () => new AppDialog(f, "code.exe")),
@@ -162,7 +161,7 @@ static class Shots
                     new KeyValuePair<string, Func<Form>>("dlg-settings-general", () => { var sd = new SettingsDialog(f); sd.ShowTab(3); return sd; }),
                     new KeyValuePair<string, Func<Form>>("dlg-settings-data", () => { var sd = new SettingsDialog(f); sd.ShowTab(4); return sd; }),
                     new KeyValuePair<string, Func<Form>>("dlg-welcome", () => new WelcomeDialog(f)),
-                    new KeyValuePair<string, Func<Form>>("dlg-recap", () => new RecapDialog(f, recap)),
+                    new KeyValuePair<string, Func<Form>>("dlg-reports-day", () => new ReportDialog(f, "day", today)),
                 };
                 foreach (CatalogEntry ce in DialogCatalog.All)   // every catalog dialog is "dlg-<id>"
                 {

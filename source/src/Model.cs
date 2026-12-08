@@ -319,10 +319,15 @@ namespace TimeTracker
         public bool Over { get { return UsedSeconds >= LimitSeconds; } }
     }
 
+    /// <summary>A day, week, month or year at a glance: Insights > Reports, and the Monday recap (a week).</summary>
     public sealed class Recap
     {
-        public string WeekStart, WeekEnd;       // Monday .. Sunday
+        public string Kind = "week";            // day | week | month | year (Service.RecapKinds)
+        public string Start, End;               // the whole period (a week is Monday .. Sunday); End can be after today
+        public int DaysCounted;                 // days from Start to End or today, whichever comes first
+        public bool Running;                    // the period has today in it
         public double Total, PrevTotal, DailyAvg;
+        public string PrevLabel;                // "vs the week before", "vs the same days last month"...
         public List<AppTotal> TopApps = new List<AppTotal>();
         public List<AppTotal> TopCategories = new List<AppTotal>();
         public DayTotal BusiestDay;
