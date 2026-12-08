@@ -398,13 +398,13 @@ namespace TimeTracker
     /// A click on the "was updated" notification opens it.</summary>
     public sealed class WhatsNewDialog : DialogBase
     {
-        public const int Shown = 6;   // the newest versions; older ones are in CHANGELOG.md
+        public const int Newest = 6;   // the newest versions; older ones are in CHANGELOG.md
         public List<WhatsNewEntry> Data { get; private set; }
 
         public WhatsNewDialog(MainForm app) : base(app, "What's new")
         {
             Data = app.Svc.WhatsNewList();
-            if (Data.Count > Shown) Data = Data.GetRange(0, Shown);
+            if (Data.Count > Newest) Data = Data.GetRange(0, Newest);
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             int row = 0;

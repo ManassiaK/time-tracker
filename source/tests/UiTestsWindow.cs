@@ -832,7 +832,7 @@ static partial class UiTests
                 using (var wn = new WhatsNewDialog(form))
                 {
                     wn.Location = new Point(-30000, -30000); wn.Show(form); Application.DoEvents();
-                    Check(wn.Data.Count > 0 && wn.Data.Count <= WhatsNewDialog.Shown, "what's new: lists the newest versions: " + wn.Data.Count);
+                    Check(wn.Data.Count > 0 && wn.Data.Count <= WhatsNewDialog.Newest, "what's new: lists the newest versions: " + wn.Data.Count);
                     Check(wn.Data[0].Version.Length > 0, "what's new: only released versions");
                     wn.Close();
                 }
