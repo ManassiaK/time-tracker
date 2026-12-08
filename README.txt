@@ -19,6 +19,7 @@ GETTING STARTED
 
 THE WINDOW
   Top           Today's total, how it compares with the day before, and a bar split by category.
+                Click the busiest hour (or day) to see just that, and the most used app for its details.
   Chart         Time per hour. Click a bar to see just that hour; click a category in the top bar to
                 see just its apps. Esc goes back.
   Timeline      The strip under the chart: which app was in front, and when. Drag across a stretch to
@@ -33,10 +34,15 @@ THE WINDOW
   nothing is known about. Change one in its details, or type your own category.
 
   Keys: 1 2 3 4 pick the period, Left / Right change the day, C switches Apps / Categories,
-  Ctrl+F searches, Ctrl+, opens Settings, Ctrl+Z undoes the last edit.
+  Ctrl+F searches, Ctrl+, opens Settings, Ctrl+Z undoes the last change.
+
+  Undo: after you remove time, change an app's time, move apps to another category or stop tracking
+  one, the line above the app list offers "Undo" for a minute (Ctrl+Z works all session).
 
   Everything opens inside this one window: Progress, the Insights and Tools pages, Settings and
   an app's details take the place of the chart and list. Back (top left) or Esc returns.
+  Pages open on the period the window shows; pick another there and the window follows. A day
+  you click on a page (in Records, the Calendar or a search) opens in the window.
 
 
 MORE, IN THE MENUS AT THE BOTTOM
@@ -44,9 +50,10 @@ MORE, IN THE MENUS AT THE BOTTOM
                 year, trends by month, your weekly rhythm, breaks, other screens, calls and sound,
                 records, and printable reports (including a year in review).
   Tools         Focus sessions, daily limits, title rules (for example "YouTube in Chrome counts as
-                Entertainment"), export to CSV, the data folder, what's new, and Quit.
+                Entertainment"), what's new, and Quit.
   Settings      What is tracked, window size, night hours, notifications, start with Windows,
-                backups, updates. The version number is at the bottom.
+                updates, and on the Data tab: backups, export to CSV, the data folder and deleting
+                everything. The version number is at the bottom.
 
   Most windows explain themselves in a line at the top; hover over things for details.
 
@@ -83,8 +90,8 @@ UPDATES
 
 
 YOUR DATA AND BACKUPS
-  Your data is plain text files in %APPDATA%\TimeTracker (Tools > Open data folder).
-  A backup is made once a day and the last 14 days are kept. Settings > Backups can restore one,
+  Your data is plain text files in %APPDATA%\TimeTracker (Settings > Data > Open folder).
+  A backup is made once a day and the last 14 days are kept. Settings > Data > Backups restores one,
   and can also keep a second copy in a folder you pick, such as OneDrive or a USB drive.
   Moving to a new PC: install Time Tracker there, close it, and copy the files of one backup folder
   into %APPDATA%\TimeTracker.

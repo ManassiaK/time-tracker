@@ -355,6 +355,7 @@ namespace TimeTracker
             _hero = new HeroPanel { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(12), 0, Theme.Px(2)) };
             _hero.HoverChanged += OnHeroHover;
             _hero.PartClicked += i => ClickCategory(i);
+            _hero.FactHover += tip => { if (!_timeline.IsDragging && !_timeline.HasSelection) _info.Text = tip ?? HoverHint; };
             root.Controls.Add(_hero); row(SizeType.Absolute, HeroPanel.PreferredHeightNow() + Theme.Px(14));
 
             root.Controls.Add(Line()); row(SizeType.Absolute, Theme.Px(21));
@@ -748,7 +749,8 @@ namespace TimeTracker
 
         bool DayMode { get { return _mode == "today" || _mode == "day"; } }
 
-        /// <summary>Show one day (e.g. from a search result).</summary>
+        /// <summary>Show one day (from a day bar, a search result, the calendar, records). The pages that are up close, so
+        /// the day is what you see; from a page's own click they close once that click is over.</summary>
         public void ShowDay(DateTime day)
         {
             DateTime today = _svc.Today;
@@ -759,6 +761,26 @@ namespace TimeTracker
             _mode = _followToday ? "today" : "day";
             PaintRange();
             ShowWindow();
+            if (PageShowing)
+            {
+                if (IsHandleCreated) BeginInvoke((Action)delegate { ClosePages(); });
+                else ClosePages();
+            }
+        }
+
+        /// <summary>Show only this hour or week of the chart (a click on the busiest one in the hero); again: everything.</summary>
+        public void ToggleBucket(string key)
+        {
+            _filterBucket = _filterBucket == key ? null : key;
+            RefreshAll(false, false);
+        }
+
+        /// <summary>Show only this category's apps (a category key), as a click on it in the hero's bar does.</summary>
+        public void ShowCategory(string catKey)
+        {
+            List<SplitPart> parts = _hero.Parts;
+            for (int i = 0; i < parts.Count; i++)
+                if (string.Equals(Categories.KeyOf(parts[i].Name), catKey, StringComparison.OrdinalIgnoreCase)) { ClickCategory(i); return; }
         }
 
         public void PickRange(string key)

@@ -11,9 +11,12 @@ namespace TimeTracker
     public sealed partial class Service
     {
         UndoRecord _undo;
+        // or, for a change to how apps are counted (a category, stop / resume tracking): what puts it back, and its text
+        Action _undoPut;
+        string _undoPutText;
 
         /// <summary>What the Undo button says ("Undo: removed 10:05 AM - 10:40 AM"), or null when there's nothing to undo.</summary>
-        public string UndoText { get { return _undo == null ? null : _undo.Text; } }
+        public string UndoText { get { return _undoPut != null ? _undoPutText : _undo == null ? null : _undo.Text; } }
 
         /// <summary>Goes up with each edit that can be undone (the window shows the offer for a while after it changes).</summary>
         public int UndoSerial { get; private set; }
@@ -21,8 +24,11 @@ namespace TimeTracker
         /// <summary>Put back what the last edit took away. Time tracked since then is kept.</summary>
         public void Undo()
         {
+            Action put = _undoPut;
             UndoRecord rec = _undo;
+            _undoPut = null; _undoPutText = null;
             _undo = null;
+            if (put != null) { put(); return; }
             if (rec == null) return;
             _tracker.Commit();
             _store.Undo(rec);
@@ -34,7 +40,23 @@ namespace TimeTracker
             rec.Text = text;
             if (rec.IsEmpty) return;   // an edit that changed nothing keeps the last undo
             _undo = rec;
+            _undoPut = null; _undoPutText = null;
             UndoSerial++;
+        }
+
+        /// <summary>Offer to undo a change to how apps are counted: <paramref name="put"/> restores what was there.</summary>
+        void KeepPut(string text, Action put)
+        {
+            _undoPut = put;
+            _undoPutText = text;
+            _undo = null;
+            UndoSerial++;
+        }
+
+        /// <summary>"Chrome" for one app, "3 apps" for several.</summary>
+        string AppsText(List<string> exes)
+        {
+            return exes.Count == 1 ? NameOf(exes[0]) : exes.Count + " apps";
         }
 
         void NotReadOnly()

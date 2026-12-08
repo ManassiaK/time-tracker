@@ -79,14 +79,13 @@ namespace TimeTracker
                    true, new[] { "App", "Time" }, new[] { 90 }, "Nothing yet for this period: it needs a second screen.")
         {
             List.IconFor = app.IconFor;
-            Pick(0);
+            Refill();
             Place(600, 500);
         }
 
-        protected override void Fill(Period period)
+        protected override void Fill(string start, string end)
         {
-            DateTime today = App.Svc.Today;
-            Data = App.Svc.GetOtherScreens(period.Start(today), period.End(today));
+            Data = App.Svc.GetOtherScreens(start, end);
             var rows = new List<string[]>();
             var keys = new List<string>();
             foreach (NameTime n in Data)
@@ -111,14 +110,13 @@ namespace TimeTracker
                    true, new[] { "App", "Calls", "Sound" }, new[] { 80, 80 }, "Nothing yet for this period.")
         {
             List.IconFor = app.IconFor;
-            Pick(1);
+            Refill();
             Place(600, 500);
         }
 
-        protected override void Fill(Period period)
+        protected override void Fill(string start, string end)
         {
-            DateTime today = App.Svc.Today;
-            Data = App.Svc.GetCallsAndSound(period.Start(today), period.End(today));
+            Data = App.Svc.GetCallsAndSound(start, end);
             var rows = new List<string[]>();
             var keys = new List<string>();
             foreach (AppCallsSound a in Data)

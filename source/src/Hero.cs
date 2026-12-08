@@ -26,6 +26,12 @@ namespace TimeTracker
         public int ChipTone;           // +1 good (green), -1 bad (red), 0 neutral (grey)
         public List<KeyValuePair<string, string>> Facts = new List<KeyValuePair<string, string>>();
         public List<SplitPart> Parts = new List<SplitPart>();
+        /// <summary>What a click on each fact does, in the order of <see cref="Facts"/> (null or missing: not clickable).</summary>
+        public List<Action> FactClicks = new List<Action>();
+        /// <summary>The line shown for each clickable fact under the mouse, in the order of <see cref="Facts"/>.</summary>
+        public List<string> FactTips = new List<string>();
+        /// <summary>The mouse moved onto a clickable fact (its tip) or off it (null).</summary>
+        public event Action<string> FactHover;
 
         /// <summary>Index into Parts under the mouse, or -1.</summary>
         public event Action<int> HoverChanged;
@@ -33,8 +39,9 @@ namespace TimeTracker
         public event Action<int> PartClicked;
         /// <summary>The part the app list is narrowed to (others drawn faded), or -1.</summary>
         public int Selected = -1;
-        int _hover = -1;
+        int _hover = -1, _hoverFact = -1;
         readonly List<RectangleF> _partRects = new List<RectangleF>();
+        readonly List<Rectangle> _factRects = new List<Rectangle>();
 
         const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
@@ -61,8 +68,11 @@ namespace TimeTracker
         public void Changed()
         {
             _hover = -1;
+            if (FactClick(_hoverFact) == null) SetFactHover(-1);   // the facts are redone every refresh: the one under the mouse stays lit
             Invalidate();
         }
+
+        Action FactClick(int i) { return i >= 0 && i < FactClicks.Count ? FactClicks[i] : null; }
 
         public static Color ToneColor(int tone) { return tone > 0 ? Theme.Good : tone < 0 ? Theme.Bad : Theme.Muted; }
 
@@ -83,6 +93,7 @@ namespace TimeTracker
 
             // right: facts as two aligned columns
             int factsW = 0, keyW = 0, valW = 0, rowH = cap.Height + Theme.Px(3);
+            _factRects.Clear();
             foreach (var f in Facts)
             {
                 keyW = Math.Max(keyW, TextRenderer.MeasureText(g, f.Key, Theme.Base, Size.Empty, Flags).Width);
@@ -92,10 +103,13 @@ namespace TimeTracker
             {
                 factsW = keyW + Theme.Px(16) + valW;
                 int fx = W - factsW, fy = Theme.Px(2);
-                foreach (var f in Facts)
+                for (int i = 0; i < Facts.Count; i++)
                 {
+                    var f = Facts[i];
+                    // a clickable value turns the accent colour under the mouse, like a link
                     TextRenderer.DrawText(g, f.Key, Theme.Base, new Point(fx, fy), Theme.Muted, Flags);
-                    TextRenderer.DrawText(g, f.Value, Theme.BaseBold, new Point(fx + keyW + Theme.Px(16), fy), Theme.Fg, Flags);
+                    TextRenderer.DrawText(g, f.Value, Theme.BaseBold, new Point(fx + keyW + Theme.Px(16), fy), i == _hoverFact ? Theme.Accent : Theme.Fg, Flags);
+                    _factRects.Add(new Rectangle(fx, fy, factsW, rowH));
                     fy += rowH;
                 }
             }
@@ -188,18 +202,51 @@ namespace TimeTracker
         {
             if (i == _hover) return;
             _hover = i;
-            Cursor = i >= 0 ? Cursors.Hand : Cursors.Default;
+            Cursor = _hover >= 0 || _hoverFact >= 0 ? Cursors.Hand : Cursors.Default;
             Invalidate();
             Action<int> h = HoverChanged;
             if (h != null) h(i);
         }
 
+        void SetFactHover(int i)
+        {
+            if (i == _hoverFact) return;
+            _hoverFact = i;
+            Cursor = _hover >= 0 || _hoverFact >= 0 ? Cursors.Hand : Cursors.Default;
+            Invalidate();
+            Action<string> h = FactHover;
+            if (h != null) h(i >= 0 && i < FactTips.Count ? FactTips[i] : null);
+        }
+
+        /// <summary>The clickable fact at this point, or -1.</summary>
+        public int FactAt(Point p)
+        {
+            for (int i = 0; i < _factRects.Count; i++)
+                if (_factRects[i].Contains(p) && FactClick(i) != null) return i;
+            return -1;
+        }
+
+        /// <summary>Do what a click on this fact does (false when it isn't clickable).</summary>
+        public bool ClickFact(int i)
+        {
+            Action a = FactClick(i);
+            if (a == null) return false;
+            a();
+            return true;
+        }
+
         protected override void OnMouseClick(MouseEventArgs e)
         {
             base.OnMouseClick(e);
-            if (e.Button != MouseButtons.Left || _hover < 0) return;
-            Action<int> c = PartClicked;
-            if (c != null) c(_hover);
+            if (e.Button != MouseButtons.Left) return;
+            if (_hover >= 0)
+            {
+                Action<int> c = PartClicked;
+                if (c != null) c(_hover);
+                return;
+            }
+            int f = FactAt(e.Location);
+            if (f >= 0) ClickFact(f);
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -212,12 +259,14 @@ namespace TimeTracker
                 if (e.X >= r.Left && e.X < r.Right && e.Y >= r.Top - Theme.Px(6) && e.Y <= r.Bottom + Theme.Px(6)) { found = i; break; }
             }
             SetHover(found);
+            SetFactHover(found >= 0 ? -1 : FactAt(e.Location));
         }
 
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
             SetHover(-1);
+            SetFactHover(-1);
         }
     }
 

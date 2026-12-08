@@ -84,6 +84,67 @@ static partial class T
         Near(3600, AppSecs(st, day, "code.exe"), "undo with nothing left changes nothing");
     }
 
+    /// <summary>A category change and stop / resume tracking (one click in the list menus) can be undone like an edit.</summary>
+    static void TestUndoAppChanges()
+    {
+        const string day = "2026-12-02";
+        string dir = NewDir();
+        var st = new UsageStore(dir);
+        st.AddUsage(day, 9, "code.exe", "", 1800); st.AddUsage(day, 10, "chrome.exe", "", 600); st.AddUsage(day, 11, "game.exe", "", 900);
+        st.SetCategory("game.exe", "Games");
+        var svc = new Service(st, MakeTracker(st), () => new DateTime(2026, 12, 2));
+        string codeAuto = Service.CategoryOf(st.GetApps(), "code.exe");
+
+        int serial = svc.UndoSerial;
+        svc.SetCategory("code.exe", "Games");
+        Check(svc.UndoText.StartsWith("Moved ") && svc.UndoText.EndsWith(" to Games"), "category undo text: " + svc.UndoText);
+        Check(svc.UndoSerial == serial + 1, "a category change is offered for undo");
+        Eq("Games", Service.CategoryOf(st.GetApps(), "code.exe"), "moved");
+        svc.Undo();
+        Eq(codeAuto, Service.CategoryOf(st.GetApps(), "code.exe"), "undo puts it back to automatic");
+        Check(st.GetApps()["code.exe"].Category == null, "as automatic, not as a fixed category");
+        Check(svc.UndoText == null, "undo used up");
+
+        svc.SetCategory(new[] { "game.exe", "chrome.exe" }, "Work");
+        Eq("Moved 2 apps to Work", svc.UndoText, "several apps");
+        svc.Undo();
+        Eq("Games", st.GetApps()["game.exe"].Category, "each app gets its own category back");
+        Check(!st.GetApps().ContainsKey("chrome.exe") || st.GetApps()["chrome.exe"].Category == null, "and the other its automatic one");
+        svc.SetCategory("game.exe", "");
+        Check(svc.UndoText.StartsWith("Sorted ") && svc.UndoText.EndsWith(" automatically"), "back to automatic: " + svc.UndoText);
+        svc.Undo();
+        Eq("Games", st.GetApps()["game.exe"].Category, "automatic undone");
+
+        serial = svc.UndoSerial;
+        svc.SetCategory("game.exe", "Games");
+        Check(svc.UndoSerial == serial && svc.UndoText == null, "a change to the same category offers nothing");
+
+        svc.SetIgnored("chrome.exe", true);
+        Check(svc.UndoText.StartsWith("Stopped tracking "), "stop tracking undo text: " + svc.UndoText);
+        Check(st.GetApps()["chrome.exe"].Ignored, "stopped");
+        svc.Undo();
+        Check(!st.GetApps()["chrome.exe"].Ignored, "stop tracking undone");
+        Check(!new UsageStore(dir).GetApps()["chrome.exe"].Ignored, "and saved");
+        svc.SetIgnored("chrome.exe", true);
+        svc.SetIgnored("chrome.exe", false);
+        Check(svc.UndoText.StartsWith("Tracking ") && svc.UndoText.EndsWith(" again"), "track again undo text: " + svc.UndoText);
+        svc.Undo();
+        Check(st.GetApps()["chrome.exe"].Ignored, "track again undone");
+
+        // a time edit after a category change takes over the undo, and the other way round
+        svc.SetCategory("code.exe", "Social");
+        svc.DeleteUsage("game.exe", day);
+        Check(svc.UndoText.StartsWith("Deleted "), "the newest edit is the one undone");
+        svc.Undo();
+        Near(900, AppSecs(st, day, "game.exe"), "delete undone");
+        Eq("Social", st.GetApps()["code.exe"].Category, "the older category change stays");
+        svc.DeleteUsage("game.exe", day);
+        svc.SetCategory("code.exe", "Work");
+        svc.Undo();
+        Eq("Social", st.GetApps()["code.exe"].Category, "category undone");
+        Near(0, AppSecs(st, day, "game.exe"), "the older delete stays");
+    }
+
     static double AppSecs(UsageStore st, string day, string exe)
     {
         double t = 0;

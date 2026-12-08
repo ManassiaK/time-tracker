@@ -130,8 +130,9 @@ namespace TimeTracker
 
             DialogUi.Fact(g, ref row, "Total time tracked", Fmt.Dur(r.AllTime) + " over " + r.DaysTracked + (r.DaysTracked == 1 ? " day" : " days"));
             DialogUi.Fact(g, ref row, "Most used app", r.MostUsedApp == null ? "—" : r.MostUsedApp.Name + " · " + Fmt.Dur(r.MostUsedApp.Seconds));
-            DialogUi.Fact(g, ref row, "Longest session", r.LongestSession == null ? "Not enough data yet"
+            Label longest = DialogUi.Fact(g, ref row, "Longest session", r.LongestSession == null ? "Not enough data yet"
                 : r.LongestSessionName + " · " + Fmt.Dur(r.LongestSession.Length) + " on " + Fmt.ShortDay(Fmt.ParseDay(r.LongestSessionDay)));
+            if (r.LongestSession != null) DayLink(longest, Fmt.ParseDay(r.LongestSessionDay));
 
             var td = UI.MakeLabel("Top 5 days", Theme.Head, Theme.Fg);
             td.Margin = new Padding(0, Theme.Px(14), 0, Theme.Px(6));
@@ -141,8 +142,8 @@ namespace TimeTracker
             {
                 DayRecord d = r.TopDays[i];
                 DateTime dd = Fmt.ParseDay(d.Day);
-                DialogUi.Fact(g, ref row, "#" + (i + 1), Fmt.DayLabel(dd, dd.Year != App.Svc.Today.Year) + " · " + Fmt.Dur(d.Seconds)
-                    + (d.TopApp != null ? " · mostly " + Fmt.Clip(d.TopApp, 20) : ""));
+                DayLink(DialogUi.Fact(g, ref row, "#" + (i + 1), Fmt.DayLabel(dd, dd.Year != App.Svc.Today.Year) + " · " + Fmt.Dur(d.Seconds)
+                    + (d.TopApp != null ? " · mostly " + Fmt.Clip(d.TopApp, 20) : "")), dd);
             }
 
             var sh = UI.MakeLabel("Streaks", Theme.Head, Theme.Fg);
@@ -167,7 +168,7 @@ namespace TimeTracker
                 DialogUi.Fact(g, ref row, Fmt.DayLabel(md, md.Year != App.Svc.Today.Year), Game.Num(m.Hours) + " hours in " + Fmt.Clip(m.Name, 28));
             }
             if (game.Milestones.Count > 3) DialogUi.Fact(g, ref row, "", "+" + (game.Milestones.Count - 3) + " earlier");
-            var note = DialogUi.Note("Longest session = the longest unbroken stretch in one app.", Theme.Px(440));
+            var note = DialogUi.Note("Longest session = the longest unbroken stretch in one app. Click a day to open it.", Theme.Px(440));
             note.Margin = new Padding(0, Theme.Px(10), 0, 0);
             g.Controls.Add(note, 0, row); g.SetColumnSpan(note, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
 
@@ -189,6 +190,15 @@ namespace TimeTracker
         }
 
         static string Days(int n) { return n + (n == 1 ? " day" : " days"); }
+
+        /// <summary>The days that open in the main window, in order (tests click them).</summary>
+        public readonly List<KeyValuePair<Label, DateTime>> DayLinks = new List<KeyValuePair<Label, DateTime>>();
+
+        void DayLink(Label l, DateTime day)
+        {
+            DayLinks.Add(new KeyValuePair<Label, DateTime>(l, day));
+            DialogUi.Link(l, delegate { App.ShowDay(day); });
+        }
     }
 
     // ===================================================================== weekly recap

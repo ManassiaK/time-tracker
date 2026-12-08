@@ -378,8 +378,10 @@ static partial class UiTests
                 foreach (ToolStripItem it in form.InsightsMenu.Items)
                     if (it.Text == "More") foreach (ToolStripItem sub in ((ToolStripMenuItem)it).DropDownItems) more.Add(sub.Text);
                 Eq("Rhythm, Breaks, Other screens, Calls && sound", string.Join(", ", more.ToArray()), "the More side menu holds the less used windows");
-                foreach (string want in new[] { "Progress && badges", "Games", "Sites && docs", "Records && streaks", "Keyboard && mouse", "More", "Reports", "Daily limits", "Focus session", "Title rules", "Export CSV", "Backups", "Search titles" })
+                foreach (string want in new[] { "Progress && badges", "Games", "Sites && docs", "Records && streaks", "Keyboard && mouse", "More", "Reports", "Daily limits", "Focus session", "Title rules", "What's new", "Search titles" })
                     Check(all.Exists(t => t.StartsWith(want, StringComparison.Ordinal)), "footer menus have " + want);
+                foreach (string gone in new[] { "Export CSV", "Backups", "Open data folder" })
+                    Check(!all.Exists(t => t.StartsWith(gone, StringComparison.Ordinal)), "one home for each action: " + gone + " is in Settings > Data, not in Tools");
                 Check(form.InsightsMenu.Font.Equals(Theme.Base) && form.ToolsMenu.Font.Equals(Theme.Base), "footer menus use the theme font");
                 Eq(MainForm.QuitText, form.ToolsMenu.Items[form.ToolsMenu.Items.Count - 1].Text, "Quit is the last item of Tools");
             }, "footer menus");
@@ -469,6 +471,7 @@ static partial class UiTests
                 {
                     Check(System.Text.RegularExpressions.Regex.IsMatch(Release.Version, @"^20\d\d\.\d{1,2}\.\d{1,2}(\.\d+)?$"), "the version is a date (" + Release.Version + ")");
                     Eq("Time Tracker " + Release.Version, sd.VersionLabel.Text, "Settings shows the version");
+                    Check(Array.IndexOf(SettingsDialog.Groups, "Data") >= 0 && sd.ExportButton != null, "Settings has a Data tab with Export CSV");
                 }
 
                 using (var up = new ProgressUp(form))
@@ -836,6 +839,7 @@ static partial class UiTests
                     Check(wn.Data[0].Version.Length > 0, "what's new: only released versions");
                     wn.Close();
                 }
+                form.PickRange("today"); Application.DoEvents();   // the pages open on the main window's period (it showed yesterday above)
                 using (var sd = new ScreensDialog(form))
                 {
                     sd.Location = new Point(-30000, -30000); sd.Show(form); Application.DoEvents();
@@ -857,6 +861,79 @@ static partial class UiTests
                     cd.Close();
                 }
             }, "calls and sound dialog");
+
+            // one period across the app: a page opens on the main window's period, and a pick there moves the main window
+            NoThrow(() =>
+            {
+                form.PickRange("7"); Application.DoEvents();
+                using (var cd = new CallsDialog(form))
+                {
+                    cd.Location = new Point(-30000, -30000); cd.Show(form); Application.DoEvents();
+                    Eq("7", cd.Range.Mode, "a page opens on the main window's period");
+                    cd.Range.Switch.Pick(3); Application.DoEvents();
+                    Eq("all", form.Mode, "a pick on the page moves the main window too");
+                    Eq(2, cd.Data.Count, "and the page shows the period picked");
+                    cd.Close();
+                }
+                form.ShowDay(today.AddDays(-1)); Application.DoEvents();
+                using (var sd = new ScreensDialog(form))
+                {
+                    sd.Location = new Point(-30000, -30000); sd.Show(form); Application.DoEvents();
+                    Check(sd.Range.Mode == "day" && sd.Range.Index == -1 && sd.Range.Start == y && sd.Range.End == y, "a past day in the main window: the page shows that day");
+                    Eq(0, sd.Data.Count, "nothing on other screens that day");
+                    sd.Range.Switch.Pick(0); Application.DoEvents();
+                    Check(form.Mode == "today" && sd.Data.Count == 1, "Today from the page: both show today");
+                    sd.Close();
+                }
+                form.PickRange("today"); Application.DoEvents();
+            }, "pages follow the main window's period");
+
+            // numbers that have somewhere to go take you there with a click
+            NoThrow(() =>
+            {
+                form.PickRange("today"); form.ClearFilters(); Application.DoEvents();
+                HeroPanel hero = form.Hero;
+                int busy = hero.Facts.FindIndex(f => f.Key == "Busiest hour");
+                Check(busy >= 0 && hero.ClickFact(busy), "the busiest hour is clickable");
+                Application.DoEvents();
+                Eq("10", form.FilterBucket, "and narrows the list to that hour");
+                hero.ClickFact(hero.Facts.FindIndex(f => f.Key == "Busiest hour")); Application.DoEvents();
+                Check(!form.Filtering, "clicking it again shows everything");
+                int first = hero.Facts.FindIndex(f => f.Key == "First – last");
+                Check(first < 0 || !hero.ClickFact(first), "a fact with nowhere to go isn't clickable");
+                int most = hero.Facts.FindIndex(f => f.Key == "Most used");
+                Check(most >= 0 && hero.ClickFact(most), "the most used app is clickable");
+                Application.DoEvents();
+                Check(form.TopDialog is AppDialog, "and opens its details");
+                form.ClosePages(); Application.DoEvents();
+
+                form.PickRange("7"); Application.DoEvents();
+                int busyDay = hero.Facts.FindIndex(f => f.Key == "Busiest day");
+                Check(busyDay >= 0 && hero.ClickFact(busyDay), "the busiest day is clickable");
+                Application.DoEvents();
+                Check(form.Mode == "day" && form.Day == today.AddDays(-1), "and opens that day (yesterday's game)");
+                form.PickRange("today"); Application.DoEvents();
+
+                // a day picked on a page (records, the calendar, search) is shown: the pages close
+                form.Open("records"); Application.DoEvents();
+                var rd = form.TopDialog as RecordsDialog;
+                Check(rd != null && rd.DayLinks.Count >= 2, "records: the top days are links");
+                Check(rd.DayLinks[0].Key.Cursor == Cursors.Hand, "with the hand cursor");
+                form.ShowDay(rd.DayLinks[0].Value); Application.DoEvents();
+                Check(!form.PageShowing && form.Mode == "day" && form.Day == today.AddDays(-1), "a day from a page closes the pages and shows it");
+                form.PickRange("today"); Application.DoEvents();
+
+                // a category's own page is one click from its menu
+                Func<string, List<string>> texts = key =>
+                {
+                    var list = new List<string>();
+                    using (ContextMenuStrip m = form.BuildCategoryMenu(key)) foreach (ToolStripItem it in m.Items) list.Add(it.Text);
+                    return list;
+                };
+                Check(texts("cat:Games").Contains("Open Games"), "the Games menu opens the Games page");
+                Check(texts("cat:Browsing").Exists(t => t.StartsWith("Open Sites", StringComparison.Ordinal)), "the Browsing menu opens Sites & docs");
+                Check(!texts("cat:Work").Exists(t => t.StartsWith("Open ", StringComparison.Ordinal)), "Work has no page of its own");
+            }, "click through to the details");
 
             NoThrow(() =>
             {

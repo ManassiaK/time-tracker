@@ -364,9 +364,25 @@ namespace TimeTracker
         /// <summary>Stop or resume tracking several apps at once (one save).</summary>
         public void SetIgnored(IEnumerable<string> exes, bool ignored)
         {
-            foreach (string exe in exes) _store.SetIgnored(CleanExe(exe), ignored);
+            Dictionary<string, AppInfo> apps = _store.GetApps();
+            var list = new List<string>();
+            var was = new List<bool>();
+            foreach (string e in exes)
+            {
+                string exe = CleanExe(e);
+                AppInfo a;
+                list.Add(exe); was.Add(apps.TryGetValue(exe, out a) && a.Ignored);
+                _store.SetIgnored(exe, ignored);
+            }
             _store.Save();
             _tracker.Reload();
+            if (!was.Exists(w => w != ignored)) return;   // nothing changed: the last undo stays
+            KeepPut(ignored ? "Stopped tracking " + AppsText(list) : "Tracking " + AppsText(list) + " again", delegate
+            {
+                for (int i = 0; i < list.Count; i++) _store.SetIgnored(list[i], was[i]);
+                _store.Save();
+                _tracker.Reload();
+            });
         }
 
         public void ClearAll()
@@ -419,8 +435,24 @@ namespace TimeTracker
             if (c.Length > 0)
                 foreach (string d in AllCategories())
                     if (string.Equals(d, c, StringComparison.OrdinalIgnoreCase)) { c = d; break; }   // reuse existing spelling
-            foreach (string exe in exes) _store.SetCategory(CleanExe(exe), c.Length == 0 ? null : c);
+            Dictionary<string, AppInfo> apps = _store.GetApps();
+            var list = new List<string>();
+            var was = new List<string>();
+            string to = c.Length == 0 ? null : c;
+            foreach (string e in exes)
+            {
+                string exe = CleanExe(e);
+                AppInfo a;
+                list.Add(exe); was.Add(apps.TryGetValue(exe, out a) ? a.Category : null);
+                _store.SetCategory(exe, to);
+            }
             _store.Save();
+            if (!was.Exists(w => !string.Equals(w, to, StringComparison.Ordinal))) return;   // nothing changed: the last undo stays
+            KeepPut(to == null ? "Sorted " + AppsText(list) + " automatically" : "Moved " + AppsText(list) + " to " + to, delegate
+            {
+                for (int i = 0; i < list.Count; i++) _store.SetCategory(list[i], was[i]);
+                _store.Save();
+            });
         }
 
         // ---------------------------------------------------------------- comparison

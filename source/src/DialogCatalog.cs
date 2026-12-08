@@ -55,12 +55,10 @@ namespace TimeTracker
             D("focus", "Tools", "Focus session…", f => new FocusDialog(f)),
             D("limits", "Tools", "Daily limits…", f => new LimitsDialog(f)),
             D("rules", "Tools", "Title rules…", f => new RulesDialog(f)),
-            Sep(A("Tools", "Export CSV…", f => f.ExportCsv(f))),
-            D("backups", "Tools", "Backups…", f => new BackupsDialog(f)),
-            A("Tools", "Open data folder", f => f.OpenDataFolder()),
             Sep(D("whatsnew", "Tools", "What's new", f => new WhatsNewDialog(f))),
 
             D("rewards", null, "Rewards", f => new RewardsDialog(f)),   // from Progress
+            D("backups", null, "Backups", f => new BackupsDialog(f)),   // from Settings > Data, with export, the data folder and delete all
         };
 
         /// <summary>The dialog with this id, or null.</summary>

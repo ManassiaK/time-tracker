@@ -276,29 +276,56 @@ namespace TimeTracker
             _hero.Chip = ChipFor(_cmp, cats, out tone);
             _hero.ChipTone = tone;
 
-            // facts on the right
+            // facts on the right; the busiest hour / day / week and the most used app take you there with a click
             var facts = new List<KeyValuePair<string, string>>();
+            var clicks = new List<Action>();
+            var tips = new List<string>();
+            Action<string, string, Action, string> fact = (k, v, click, tip) =>
+            {
+                facts.Add(new KeyValuePair<string, string>(k, v)); clicks.Add(click); tips.Add(tip);
+            };
             string top = d.Apps.Count > 0 ? Fmt.Clip(d.Apps[0].Name, 24) : "\u2014";
+            Action topClick = null;
+            string topTip = null;
+            if (d.Apps.Count > 0)
+            {
+                string topExe = d.Apps[0].Exe, topName = d.Apps[0].Name;
+                if (Categories.IsKey(topExe)) { topClick = () => ShowCategory(topExe); topTip = "Click to see the apps in " + topName; }
+                else { topClick = () => OpenApp(topExe); topTip = "Click for " + topName + "'s details"; }
+            }
             Bucket busiest = null;
             if (d.Total > 0) foreach (Bucket b in d.Buckets) if (busiest == null || b.Total > busiest.Total) busiest = b;
             if (DayMode)
             {
-                if (busiest != null) facts.Add(new KeyValuePair<string, string>("Busiest hour", Fmt.HourLabel(int.Parse(busiest.Key, Fmt.Inv), false) + " \u00b7 " + Fmt.Dur(busiest.Total)));
-                facts.Add(new KeyValuePair<string, string>("Most used", top));
+                if (busiest != null)
+                {
+                    string key = busiest.Key, label = Fmt.HourLabel(int.Parse(key, Fmt.Inv), false);
+                    fact("Busiest hour", label + " \u00b7 " + Fmt.Dur(busiest.Total), () => ToggleBucket(key), "Click to see only " + label);
+                }
+                fact("Most used", top, topClick, topTip);
                 DayLength dl = _svc.GetDayLength(Fmt.Iso(_day));
                 var cul = System.Globalization.CultureInfo.CurrentCulture;
-                if (dl.First.HasValue) facts.Add(new KeyValuePair<string, string>("First \u2013 last", dl.First.Value.ToString("h:mm tt", cul) + " \u2013 " + dl.Last.Value.ToString("h:mm tt", cul)));
-                if (dl.OnSeconds >= 60) facts.Add(new KeyValuePair<string, string>("PC on", Fmt.Dur(dl.OnSeconds)));
-                else facts.Add(new KeyValuePair<string, string>(_byCategory ? "Categories" : "Apps", d.Apps.Count.ToString(Fmt.Inv)));
+                if (dl.First.HasValue) fact("First \u2013 last", dl.First.Value.ToString("h:mm tt", cul) + " \u2013 " + dl.Last.Value.ToString("h:mm tt", cul), null, null);
+                if (dl.OnSeconds >= 60) fact("PC on", Fmt.Dur(dl.OnSeconds), null, null);
+                else fact(_byCategory ? "Categories" : "Apps", d.Apps.Count.ToString(Fmt.Inv), null, null);
             }
             else
             {
-                facts.Add(new KeyValuePair<string, string>("Daily average", Fmt.Dur(d.DailyAvg)));
-                if (busiest != null) facts.Add(new KeyValuePair<string, string>(d.Kind == "week" ? "Busiest week" : "Busiest day", ChartControl.BucketLabel(d.Kind, busiest.Key, true) + " \u00b7 " + Fmt.Dur(busiest.Total)));
-                facts.Add(new KeyValuePair<string, string>("Most used", top));
-                facts.Add(new KeyValuePair<string, string>(_byCategory ? "Categories" : "Apps", d.Apps.Count.ToString(Fmt.Inv)));
+                fact("Daily average", Fmt.Dur(d.DailyAvg), null, null);
+                if (busiest != null)
+                {
+                    string key = busiest.Key, kind = d.Kind;
+                    bool day = kind == "day";
+                    fact(kind == "week" ? "Busiest week" : "Busiest day", ChartControl.BucketLabel(kind, key, true) + " \u00b7 " + Fmt.Dur(busiest.Total),
+                         day ? (Action)(() => ShowDay(Fmt.ParseDay(key))) : () => ToggleBucket(key),
+                         day ? "Click to open that day" : "Click to see only that week");
+                }
+                fact("Most used", top, topClick, topTip);
+                fact(_byCategory ? "Categories" : "Apps", d.Apps.Count.ToString(Fmt.Inv), null, null);
             }
             _hero.Facts = facts;
+            _hero.FactClicks = clicks;
+            _hero.FactTips = tips;
             _hero.Changed();
         }
 

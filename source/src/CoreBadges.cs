@@ -419,7 +419,7 @@ namespace TimeTracker
             Env(One("Setup", "timelord", "Time Lord", "clock", "Change when your day starts", r => r.Env.DayStart)),
             Env(One("Setup", "belt", "Belt and Braces", "save", "Set an extra backup copy folder", r => r.Env.BackupCopy)),
             Env(One("Setup", "cheese", "Say Cheese", "camera", "Save your player card as an image", r => r.Env.CardSaved)),
-            Env(One("Setup", "papertrail", "Paper Trail", "doc", "Export your usage as a CSV file (Tools)", r => r.Env.Exported)),
+            Env(One("Setup", "papertrail", "Paper Trail", "doc", "Export your usage as a CSV file (Settings > Data)", r => r.Env.Exported)),
             Env(One("Setup", "offrecord", "Off the Record", "power", "Pause tracking", r => r.Env.Paused)),
         };
 

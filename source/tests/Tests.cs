@@ -111,6 +111,7 @@ static partial class T
         Run(TestCollectors);
         Run(TestCallsAndSound);
         Run(TestRemoveTime);
+        Run(TestUndoAppChanges);
         Run(TestFlushPacing);
         Run(TestPauseForAWhile);
         Run(TestGame);

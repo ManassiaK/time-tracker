@@ -15,6 +15,8 @@ namespace TimeTracker
         public Button UpdateButton { get; private set; }
         /// <summary>"Uninstall...", only in the copy the setup installed.</summary>
         public Button UninstallButton { get; private set; }
+        /// <summary>"Export CSV...", on the Data tab.</summary>
+        public Button ExportButton { get; private set; }
 
         /// <summary>Downloads the new setup on a worker thread, then opens it (it closes this copy and replaces it).</summary>
         void StartUpdate(UpdateInfo u)
@@ -50,11 +52,11 @@ namespace TimeTracker
         }
         int _idleSaved;
         /// <summary>The headings, in order.</summary>
-        public static readonly string[] Groups = { "Tracking", "Display", "Notifications", "General" };
+        public static readonly string[] Groups = { "Tracking", "Display", "Notifications", "General", "Data" };
         /// <summary>The tab switch at the top: one tab per group.</summary>
         public Segmented Tabs { get; private set; }
         Action<int> _show;
-        /// <summary>Switches to a tab (0 = Tracking ... 3 = General), as a click on it does.</summary>
+        /// <summary>Switches to a tab (0 = Tracking ... 4 = Data), as a click on it does.</summary>
         public void ShowTab(int tab) { Tabs.Selected = tab; _show(tab); }
         static int _lastTab;   // Settings reopens on the tab used last (for this run of the app)
 
@@ -168,11 +170,15 @@ namespace TimeTracker
             party.CheckedChanged += delegate { Save2(delegate { App.Svc.SetCelebrate(party.Checked); }); };
             add("Display", "Celebrations", "A burst of confetti in the window when you level up or earn a badge.", party);
 
-            var rules = UI.MakeButton("Title rules…", delegate { App.OpenRules(); }, false);
-            add("Tracking", "Title rules", "Count time by window title, e.g. YouTube in Chrome as Entertainment.", rules);
-
-            var backups = UI.MakeButton("Backups…", delegate { App.OpenBackups(); }, false);
-            add("General", "Backups", "Your data is copied automatically once a day; the last " + UsageStore.KeepBackups + " days are kept.", backups);
+            // your data: everything you do with the files is on this tab, and only here (title rules are in Tools, with limits)
+            var backups = UI.MakeButton("Backups…", delegate { App.Open("backups", true); }, false);
+            add("Data", "Backups", "Your data is copied automatically once a day; the last " + UsageStore.KeepBackups + " days are kept. Restore one, or keep a second copy in a folder you pick.", backups);
+            ExportButton = UI.MakeButton("Export CSV…", delegate { App.ExportCsv(this); }, false);
+            add("Data", "Export to CSV", "Every app's time per day, in a file a spreadsheet opens.", ExportButton);
+            var folder = UI.MakeButton("Open folder", delegate { App.OpenDataFolder(); }, false);
+            add("Data", "Data folder", "Plain text files: your time, settings and backups. Everything stays on this PC.", folder);
+            var wipe = UI.MakeButton("Delete all data…", delegate { ClearAll(); }, false);
+            add("Data", "Delete all data", "Removes every recorded minute. It asks first, and it can't be undone.", wipe);
 
             var upd = new Toggle { Checked = App.Svc.UpdateCheck, BackColor = Theme.Bg };
             upd.CheckedChanged += delegate { Save2(delegate { App.Svc.SetUpdateCheck(upd.Checked); }); };
@@ -243,12 +249,9 @@ namespace TimeTracker
             var bottom = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0) };
             bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             bottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            var bl = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
-            bl.Controls.Add(UI.MakeButton("Export CSV…", delegate { App.ExportCsv(this); }, false));
-            bl.Controls.Add(UI.MakeButton("Delete all data…", delegate { ClearAll(); }, false));
             var close = UI.MakeButton("Close", delegate { Close(); }, false);
             close.Margin = new Padding(0);
-            bottom.Controls.Add(bl, 0, 0); bottom.Controls.Add(close, 1, 0);
+            bottom.Controls.Add(new Label { AutoSize = true, Margin = new Padding(0) }, 0, 0); bottom.Controls.Add(close, 1, 0);
             g.Controls.Add(bottom, 0, row); g.SetColumnSpan(bottom, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
 
             VersionLabel = UI.MakeLabel("Time Tracker " + Release.Version, Theme.Small, Theme.Muted);

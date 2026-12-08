@@ -498,8 +498,8 @@ namespace TimeTracker
             return bottom;
         }
 
-        /// <summary>Label/value rows for the records and recap windows.</summary>
-        public static void Fact(TableLayoutPanel g, ref int row, string label, string value)
+        /// <summary>Label/value rows for the records and recap windows. Returns the value's label (to make it a <see cref="Link"/>).</summary>
+        public static Label Fact(TableLayoutPanel g, ref int row, string label, string value)
         {
             var l = UI.MakeLabel(label, Theme.Base, Theme.Muted);
             l.Margin = new Padding(0, Theme.Px(5), Theme.Px(16), Theme.Px(5));
@@ -509,18 +509,30 @@ namespace TimeTracker
             g.Controls.Add(l, 0, row); g.Controls.Add(v, 1, row);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             row++;
+            return v;
+        }
+
+        /// <summary>Make a label act as a link (a day that opens in the main window): the hand cursor, the accent colour
+        /// under the mouse, and a click.</summary>
+        public static void Link(Label l, Action click)
+        {
+            Color normal = l.ForeColor;
+            l.Cursor = Cursors.Hand;
+            l.MouseEnter += delegate { l.ForeColor = Theme.Accent; };
+            l.MouseLeave += delegate { l.ForeColor = normal; };
+            l.Click += delegate { click(); };
         }
 
     }
 
     /// <summary>
-    /// The shape of the small Insights lists: a note, an optional Today / 7 days / 30 days / All time switch, a list (or a
-    /// line saying there's nothing yet) and Close. A subclass passes its columns and fills the list in <see cref="Fill"/>;
-    /// it calls <see cref="Pick"/> and Place at the end of its constructor.
+    /// The shape of the small Insights lists: a note, an optional period switch (<see cref="RangePicker"/>: it opens on the
+    /// main window's period), a list (or a line saying there's nothing yet) and Close. A subclass passes its columns and
+    /// fills the list in <see cref="Fill"/>; it calls <see cref="Refill"/> and Place at the end of its constructor.
     /// </summary>
     public abstract class ListDialog : DialogBase
     {
-        readonly Segmented _range;   // null: no period switch
+        readonly RangePicker _range;   // null: no period switch
         readonly SimpleList _list;
         readonly Label _empty;
 
@@ -535,8 +547,8 @@ namespace TimeTracker
             g.Controls.Add(DialogUi.Note(note, Theme.Px(560)), 0, 0);
             if (periods)
             {
-                _range = new Segmented(Period.Labels()) { Margin = new Padding(0, Theme.Px(10), 0, 0) };
-                _range.Picked += delegate { Refill(); };
+                _range = new RangePicker(app) { Margin = new Padding(0, Theme.Px(10), 0, 0) };
+                _range.Changed += Refill;
             }
             g.Controls.Add(_range != null ? (Control)_range : new Label { AutoSize = true, Margin = new Padding(0) }, 0, 1);   // keeps the rows in place
             _empty = UI.MakeLabel(emptyText, Theme.Base, Theme.Muted);
@@ -551,17 +563,27 @@ namespace TimeTracker
             Controls.Add(g);
         }
 
-        /// <summary>Show the period at this index of <see cref="Period.All"/> (ignored without a switch).</summary>
+        /// <summary>Show the period at this index of <see cref="Period.All"/> (ignored without a switch). The main window
+        /// stays as it is: only a click on the switch moves it.</summary>
         public void Pick(int range)
         {
-            if (_range != null) _range.Selected = Math.Max(0, Math.Min(range, Period.All.Length - 1));
+            if (_range != null) _range.SetPeriod(Period.All[Math.Max(0, Math.Min(range, Period.All.Length - 1))].Key);
             Refill();
         }
 
-        void Refill() { Fill(_range == null ? null : Period.All[Math.Max(0, _range.Selected)]); }
+        /// <summary>The period switch (null without one).</summary>
+        public RangePicker Range { get { return _range; } }
 
-        /// <summary>Fill the list for this period (null without a switch), through <see cref="SetRows"/>.</summary>
-        protected abstract void Fill(Period period);
+        /// <summary>Fill the list again for the period shown.</summary>
+        protected void Refill()
+        {
+            if (_range == null) Fill(null, null);
+            else Fill(_range.Start, _range.End);
+        }
+
+        /// <summary>Fill the list for these days (start null: from the first day; both null without a switch), through
+        /// <see cref="SetRows"/>.</summary>
+        protected abstract void Fill(string start, string end);
 
         /// <summary>The rows (keys: one per row, or null); none shows the empty line instead.</summary>
         protected void SetRows(List<string[]> rows, List<string> keys)
@@ -571,25 +593,72 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>The Today / 7 days / 30 days / All time switch for the stats windows: the same pill as everywhere else.</summary>
-    sealed class RangePicker : FlowLayoutPanel
+    /// <summary>
+    /// The Today / 7 days / 30 days / All time switch for the stats pages: the same pill as everywhere else. One period
+    /// across the app: it opens on the main window's period (a past day the main window shows: no pill lit, the day
+    /// beside it), and a click on it moves the main window too, so Back shows the same period.
+    /// </summary>
+    public sealed class RangePicker : FlowLayoutPanel
     {
-        readonly Service _svc;
-        public string Mode = "7";
+        readonly MainForm _app;
+        readonly Segmented _seg;
+        readonly Label _dayLabel;
+        DateTime _day;
+        /// <summary>A <see cref="Period"/> key, or "day": the past day the main window showed when the page opened.</summary>
+        public string Mode { get; private set; }
+        /// <summary>Raised when the user picks a period (not when it is set in code).</summary>
         public event Action Changed;
 
-        public RangePicker(Service svc, string initial)
+        public RangePicker(MainForm app)
         {
-            _svc = svc; Mode = initial;
+            _app = app;
             AutoSize = true; WrapContents = false; Margin = new Padding(0, 0, 0, Theme.Px(10));
-            var seg = new Segmented(Period.Labels()) { Margin = new Padding(0) };
-            for (int i = 0; i < Period.All.Length; i++) if (Period.All[i].Key == Mode) seg.Selected = i;
-            seg.Picked += delegate(int i) { Mode = Period.All[i].Key; var h = Changed; if (h != null) h(); };
-            Controls.Add(seg);
+            _seg = new Segmented(Period.Labels()) { Margin = new Padding(0) };
+            _dayLabel = UI.MakeLabel("", Theme.Base, Theme.Fg);
+            _dayLabel.Visible = false;
+            _seg.SizeChanged += delegate { PlaceDay(); };
+            _seg.Picked += delegate(int i)
+            {
+                SetPeriod(Period.All[i].Key);
+                _app.PickRange(Mode);
+                var h = Changed; if (h != null) h();
+            };
+            Controls.Add(_seg);
+            Controls.Add(_dayLabel);
+            string m = app.Mode;
+            _day = app.Day;
+            Mode = m == "day" ? "day" : Period.IndexOf(m) >= 0 ? m : Period.All[0].Key;
+            ShowMode();
         }
 
-        public string Start { get { return Period.Find(Mode).Start(_svc.Today); } }
-        public string End { get { return Period.Find(Mode).End(_svc.Today); } }
+        /// <summary>Show this period (a <see cref="Period"/> key) without moving the main window.</summary>
+        public void SetPeriod(string key)
+        {
+            if (Period.IndexOf(key) < 0) throw new ArgumentException("no period " + key);
+            Mode = key;
+            ShowMode();
+        }
+
+        /// <summary>The pill itself (tests click it with Pick).</summary>
+        public Segmented Switch { get { return _seg; } }
+
+        /// <summary>Where the period shown sits in <see cref="Period.All"/>; -1 for a past day.</summary>
+        public int Index { get { return Period.IndexOf(Mode); } }
+
+        // the day sits beside the pill, centred on it
+        void PlaceDay() { _dayLabel.Margin = new Padding(Theme.Px(14), Math.Max(0, (_seg.Height - _dayLabel.PreferredHeight) / 2), 0, 0); }
+
+        void ShowMode()
+        {
+            bool day = Mode == "day";
+            _seg.Selected = day ? -1 : Period.IndexOf(Mode);
+            _dayLabel.Text = day ? Fmt.DayLabel(_day, _day.Year != _app.Svc.Today.Year) : "";
+            _dayLabel.Visible = day;
+            PlaceDay();
+        }
+
+        public string Start { get { return Mode == "day" ? Fmt.Iso(_day) : Period.Find(Mode).Start(_app.Svc.Today); } }
+        public string End { get { return Mode == "day" ? Fmt.Iso(_day) : Period.Find(Mode).End(_app.Svc.Today); } }
     }
 
     static class Ui3

@@ -119,6 +119,10 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
 - Drill down: `ClickBar` (hour/week bars set `_filterBucket`, day bars `ShowDay`), `ClickCategory` (`_filterCat`). `_data` is
   the whole period (hero); `_view` (chart, legend, list) may be one category. A new period drops `_filterBucket`; switching
   Apps/Categories drops both.
+- **One home per action**: data actions (backups, export, data folder, delete all) are only on Settings > Data; title rules
+  and limits only in Tools. **One period**: a page's period switch is a `RangePicker(app)`, which opens on the main window's
+  period or past day and moves the main window when clicked. A number that has a page or a filter behind it is clickable
+  (hero facts: `HeroPanel.FactClicks`; days: `DialogUi.Link` + `MainForm.ShowDay`, which closes the pages).
 - Footer: `Insights` and `Tools` menus plus Settings (Quit is the last Tools item, added in `MainForm.Build`). Insights is grouped, with the less used windows in a "More" side menu (`CatalogEntry.Sub`). A new dialog is a row in `DialogCatalog` (menu, `Open(id)`, the
   UI test and the `dlg-<id>` picture, taken as a page, follow); a test fails for a `DialogBase` subclass missing from it.
 - The `window` and `view` settings are written by the tracker's background flush, not at once.

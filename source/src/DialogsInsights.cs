@@ -79,7 +79,7 @@ namespace TimeTracker
             var g = Grid(2);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
-            _range = new RangePicker(app.Svc, "7");
+            _range = new RangePicker(app);
             _range.Changed += Reload;
             g.Controls.Add(_range, 0, 0); g.SetColumnSpan(_range, 2);
             g.Controls.Add(Ui3.Head("Websites"), 0, 1);
@@ -278,7 +278,7 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             int row = 0;
-            _range = new RangePicker(app.Svc, "today");
+            _range = new RangePicker(app);
             _range.Changed += Reload;
             g.Controls.Add(_range, 0, row); g.SetColumnSpan(_range, 2); row++;
 

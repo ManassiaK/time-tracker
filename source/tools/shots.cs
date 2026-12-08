@@ -160,6 +160,7 @@ static class Shots
                     new KeyValuePair<string, Func<Form>>("dlg-settings-display", () => { var sd = new SettingsDialog(f); sd.ShowTab(1); return sd; }),
                     new KeyValuePair<string, Func<Form>>("dlg-settings-notifications", () => { var sd = new SettingsDialog(f); sd.ShowTab(2); return sd; }),
                     new KeyValuePair<string, Func<Form>>("dlg-settings-general", () => { var sd = new SettingsDialog(f); sd.ShowTab(3); return sd; }),
+                    new KeyValuePair<string, Func<Form>>("dlg-settings-data", () => { var sd = new SettingsDialog(f); sd.ShowTab(4); return sd; }),
                     new KeyValuePair<string, Func<Form>>("dlg-welcome", () => new WelcomeDialog(f)),
                     new KeyValuePair<string, Func<Form>>("dlg-recap", () => new RecapDialog(f, recap)),
                 };

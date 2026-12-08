@@ -166,6 +166,16 @@ namespace TimeTracker
                 mi.DropDownItems.Add(details);
                 menu.Items.Add(mi);
             }
+            // the category's own page, where it has one
+            CatalogEntry page = DialogCatalog.Find(string.Equals(cat, "Games", StringComparison.OrdinalIgnoreCase) ? "games"
+                                                 : string.Equals(cat, "Browsing", StringComparison.OrdinalIgnoreCase) ? "sites" : "");
+            if (page != null)
+            {
+                menu.Items.Add(new ToolStripSeparator());
+                var open = new ToolStripMenuItem("Open " + page.Text);
+                open.Click += delegate { Open(page.Id); };
+                menu.Items.Add(open);
+            }
             return menu;
         }
 
@@ -419,6 +429,8 @@ namespace TimeTracker
 
         /// <summary>The period shown: today, day (a past day), 7, 30 or all.</summary>
         public string Mode { get { return _mode; } }
+        /// <summary>The day shown while <see cref="Mode"/> is today or day.</summary>
+        public DateTime Day { get { return _mode == "today" ? _svc.Today : _day; } }
 
         public void OpenSettings()
         {
