@@ -24,6 +24,7 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
+            E("2026.12.8", "Starting with Windows now always stays quietly in the tray: the window no longer pops up when you sign in."),
             E("2026.12.7", "Far more apps sort themselves into a category, so little is left in Other. " +
                            "Tools > What's new now shows what each update changed."),
             E("2026.12.5.7", "Games whose file is just \"game.exe\" or \"launcher.exe\" are now named after the folder they are installed in."),

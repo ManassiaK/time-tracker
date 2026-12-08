@@ -3,6 +3,11 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.8
+- Start with Windows: Time Tracker now always starts quietly in the tray when you sign in. Before, the window could
+  pop up if Windows started it twice (for example from a second startup entry). Opening it yourself still brings
+  the window forward.
+
 ## 2026.12.7
 - Categories: far more apps sort themselves, so very little is left in Other. Time Tracker now knows about 600
   common programs, recognises Windows' own tools, and reads hints in an app's name and folders (an installer, a
