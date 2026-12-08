@@ -60,7 +60,8 @@ namespace TimeTracker
                 return 1;
             }
 
-            if (preview == null && !WinPlatform.AcquireSingleInstance()) return 0;   // the running copy shows itself
+            // a second copy exits; the running one shows itself, except for a start with Windows (--minimized)
+            if (preview == null && !WinPlatform.AcquireSingleInstance(!minimized)) return 0;
 
             Application.ThreadException += delegate(object s, System.Threading.ThreadExceptionEventArgs e) { OnUiError(e.Exception); };
             AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)

@@ -414,13 +414,15 @@ namespace TimeTracker
         const string SingletonName = @"Local\TimeTrackerNative.Singleton";
 
         /// <summary>True if we are the only instance. Otherwise asks the running one to show its window.</summary>
-        public static bool AcquireSingleInstance()
+        /// <summary>True for the first copy. A later copy asks the running one to show its window, unless
+        /// showRunning is off (a start with Windows: a second startup entry must not pop the window up).</summary>
+        public static bool AcquireSingleInstance(bool showRunning)
         {
             bool created;
             _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\TimeTrackerNative.Show");
             _mutex = new Mutex(true, SingletonName, out created);
             if (created) { _quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName); return true; }
-            try { _showEvent.Set(); } catch { }
+            if (showRunning) { try { _showEvent.Set(); } catch { } }
             return false;
         }
 
