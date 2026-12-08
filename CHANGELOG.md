@@ -3,6 +3,14 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.7
+- Categories: far more apps sort themselves, so very little is left in Other. Time Tracker now knows about 600
+  common programs, recognises Windows' own tools, and reads hints in an app's name and folders (an installer, a
+  player, a studio, a known publisher). Other is only for apps it really can't place. Categories you picked
+  yourself stay as they are; guessed ones are re-sorted for past days too.
+- What's new: after an update, one notification says in a sentence what changed. Click it, or open Tools > What's
+  new, to see the last few updates. A new install says nothing.
+
 ## 2026.12.5.7
 - App names: games whose program file is just "game.exe", "launcher.exe" or similar (Castlevania Anniversary
   Collection on Steam, many Unreal games) no longer show up as "Game". They are now named after the folder they

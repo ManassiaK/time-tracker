@@ -24,8 +24,8 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
-            E("", "Apps sort themselves into categories far better, so very little is left in Other. " +
-                  "And after an update, Time Tracker tells you in a sentence what changed (Tools > What's new)."),
+            E("2026.12.7", "Far more apps sort themselves into a category, so little is left in Other. " +
+                           "Tools > What's new now shows what each update changed."),
             E("2026.12.5.7", "Games whose file is just \"game.exe\" or \"launcher.exe\" are now named after the folder they are installed in."),
             E("2026.12.5.6", "When a newer version is out, \"Update available\" stays at the bottom of the window until you update."),
             E("2026.12.5.5", "One window: Progress, every Insights and Tools page, Settings and an app's details open inside " +
