@@ -1,5 +1,4 @@
-- Far more apps sort themselves into a category, so very little is left in Other. Time Tracker now knows about 600 common programs, recognises Windows' own tools, and reads hints in an app's name and folders. Categories you picked yourself stay as they are; guessed ones are re-sorted for past days too.
-- What's new: after an update, one notification says in a sentence what changed. Click it, or open Tools > What's new, to see the last few updates.
+- Start with Windows: Time Tracker now always starts quietly in the tray when you sign in. Before, the window could pop up if Windows started it twice (for example from a second startup entry). Opening it yourself still brings the window forward.
 
 Already installed? Open Settings > General and click "Update now" (it appears within a day), or download the setup file below and run it. Your tracked time and settings are kept.
 
