@@ -51,6 +51,10 @@
   .row .pic { display: flex; justify-content: center; }
   .row .pic img { max-height: 460px; width: auto; max-width: 100%; }
   .row.flip .pic { order: 2; }
+  .row.wide { grid-template-columns: 1fr; gap: 24px; }
+  .row.wide .pic { order: 2; }
+  .row.wide .pic img { max-height: none; }
+  .row.wide > div:not(.pic) { max-width: 720px; }
   ul.plain { margin: 0; padding-left: 20px; color: var(--muted); }
   ul.plain li { margin-bottom: 6px; }
   ol.steps { list-style: none; counter-reset: s; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
@@ -119,7 +123,7 @@
       </div>
     </div>
     <div class="row flip">
-      <div class="pic"><img class="shot" src="img/rhythm.png" width="866" height="679" loading="lazy" alt="A grid of weekdays and hours showing when in the week the PC is used most"></div>
+      <div class="pic"><img class="shot" src="img/rhythm.png" width="1213" height="1096" loading="lazy" alt="A grid of weekdays and hours showing when in the week the PC is used most"></div>
       <div>
         <h2>Your week, your habits</h2>
         <p class="muted">See when in the week you are usually at the PC, how each month compares with the last, and how long you go without a break.</p>
@@ -130,8 +134,8 @@
         </ul>
       </div>
     </div>
-    <div class="row">
-      <div class="pic"><img class="shot" src="img/calls.png" width="866" height="722" loading="lazy" alt="The Calls and sound window: time each app spent in calls and playing sound in the background"></div>
+    <div class="row wide">
+      <div class="pic"><img class="shot" src="img/calls.png" width="1213" height="430" loading="lazy" alt="The Calls and sound page: time each app spent in calls and playing sound in the background"></div>
       <div>
         <h2>Calls, music and your other screen</h2>
         <p class="muted">Some time never shows up as the window in front. Time Tracker keeps it in lists of its own, apart from your totals.</p>
@@ -143,7 +147,7 @@
       </div>
     </div>
     <div class="row flip">
-      <div class="pic"><img class="shot" src="img/progress.png" width="1235" height="1328" loading="lazy" alt="The Progress page: level, streak, daily quests and badges"></div>
+      <div class="pic"><img class="shot" src="img/progress.png" width="1213" height="1270" loading="lazy" alt="The Progress page: level, streak, daily quests and badges"></div>
       <div>
         <h2>A little game, if you like</h2>
         <p class="muted">Levels, a daily streak, three small quests a day and 864 badges to collect. It stays in the corner and never nags; ignore it and nothing changes.</p>
@@ -153,11 +157,11 @@
         </ul>
       </div>
     </div>
-    <div class="row">
-      <div class="pic"><img class="shot" src="img/settings.png" width="895" height="1024" loading="lazy" alt="The Settings window, with tabs for Tracking, Display, Notifications and General"></div>
+    <div class="row wide">
+      <div class="pic"><img class="shot" src="img/settings.png" width="1213" height="780" loading="lazy" alt="Settings, with tabs for Tracking, Display, Notifications, General and Data"></div>
       <div>
         <h2>You decide what is counted</h2>
-        <p class="muted">Settings are on four short tabs, and every kind of counting has its own switch. A new install opens with a short welcome that says what is counted and where to find the tray icon.</p>
+        <p class="muted">Settings are on five short tabs, and every kind of counting has its own switch. A new install opens with a short welcome that says what is counted and where to find the tray icon.</p>
         <ul class="plain">
           <li>Turn off window titles, websites, documents or key and click counts</li>
           <li>Pause for 15 minutes, an hour, until tomorrow or until you resume</li>
