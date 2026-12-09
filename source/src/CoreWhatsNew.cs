@@ -24,6 +24,7 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
+            E("2026.12.8.2", "Insights is now a few pages with a switch on top, app details opens on an overview of the app, and one Reports page covers a day, week, month or year."),
             E("2026.12.8", "Starting with Windows now always stays quietly in the tray: the window no longer pops up when you sign in."),
             E("2026.12.7", "Far more apps sort themselves into a category, so little is left in Other. " +
                            "Tools > What's new now shows what each update changed."),

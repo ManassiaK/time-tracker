@@ -3,6 +3,28 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.8.2
+- Insights: the menu is shorter. Over time (calendar, trends, rhythm), Where it goes (sites, games, other screens,
+  calls) and Habits (records, breaks, keyboard) each open one page with a switch at the top to move between them.
+  A group opens on the page you used last. The "More" side menu is gone.
+- App details: opens on an Overview of that app: its total, days used, best day (click to open it), longest
+  session, this year's calendar, when in the week you use it, and its top websites and documents. Time per day and
+  Window titles are one click away on the same switch.
+- Reports: one page for a day, a week, a month or a year, with arrows to step back. It shows the total, the change
+  against the same days before, the daily average, the busiest day, the longest session, top categories and top
+  apps, and can be printed. The end-of-day notification and the Monday recap open it; the old weekly recap window
+  is gone.
+- Timeline: hovering a gap says what it was, e.g. "1:05 PM – 1:17 PM · Break · 12m", or "Away" for two hours or
+  more.
+- Pages follow the main window's period: Sites & docs, Keyboard & mouse, Other screens and Calls open on the
+  period or day the window shows, and picking another one there changes the window too.
+- Settings: a new Data tab holds Backups, Export CSV, the data folder and Delete all data. Tools no longer repeats
+  them.
+- Clickable numbers: the busiest hour, day or week drills in, the most used app opens its details, and a day in
+  Records opens that day.
+- Undo: also takes back a category change and Stop / Track again.
+- Dark mode: the scrollbar on the app Overview is dark too.
+
 ## 2026.12.8
 - Start with Windows: Time Tracker now always starts quietly in the tray when you sign in. Before, the window could
   pop up if Windows started it twice (for example from a second startup entry). Opening it yourself still brings

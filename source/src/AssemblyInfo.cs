@@ -6,9 +6,9 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyDescription("Tracks how long each program is in the foreground.")]
 // The version is the date of the change: year.month.day (a second release that day adds .2, .3...).
 // Bump all three lines together and add an entry to CHANGELOG.md.
-[assembly: AssemblyVersion("2026.12.8.0")]
-[assembly: AssemblyFileVersion("2026.12.8.0")]
-[assembly: AssemblyInformationalVersion("2026.12.8")]
+[assembly: AssemblyVersion("2026.12.8.2")]
+[assembly: AssemblyFileVersion("2026.12.8.2")]
+[assembly: AssemblyInformationalVersion("2026.12.8.2")]
 [assembly: ComVisible(false)]
 // Windows libraries (dwmapi, uxtheme, shcore, xinput...) load from System32 only, never from the folder the exe is in:
 // a look-alike DLL dropped next to a downloaded setup file must not run.
