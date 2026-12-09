@@ -420,6 +420,7 @@ namespace TimeTracker
         {
             // a scrolling panel with the content docked to its top: as wide as the panel, as tall as it needs
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Margin = new Padding(0) };
+            scroll.HandleCreated += delegate { Theme.DarkControl(scroll); };   // a dark scrollbar in dark mode
             var p = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, Margin = new Padding(0), Padding = new Padding(0, 0, Theme.Px(4), 0) };
             p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
