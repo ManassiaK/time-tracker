@@ -3,6 +3,11 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.9
+- Games: two games whose program file has the same generic name (Steam ships several as game.exe) are two apps
+  again. Before, the second one's time was added to the first, and its icon took the first one's place. Time already
+  recorded that way stays with the game it was named after; the other game gets its own entry the next time it runs.
+
 ## 2026.12.8.2
 - Insights: the menu is shorter. Over time (calendar, trends, rhythm), Where it goes (sites, games, other screens,
   calls) and Habits (records, breaks, keyboard) each open one page with a switch at the top to move between them.
