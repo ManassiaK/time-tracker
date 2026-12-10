@@ -53,8 +53,11 @@ namespace TimeTracker
             get
             {
                 if (!string.IsNullOrEmpty(CustomName)) return CustomName;
-                if (!string.IsNullOrEmpty(Name)) return AppNames.Better(Name, Path);   // "Game" stored by an older build
-                return AppNames.Better(Fmt.TitleCase(Fmt.Stem(Exe)), Path);
+                // a generic name ("Game", stored by an older build or made from the file name) gives way to the folder:
+                // the one in the path, else the one in the key
+                string shown = AppNames.Better(!string.IsNullOrEmpty(Name) ? Name : Fmt.TitleCase(Fmt.Stem(Exe)), Path);
+                if (AppNames.IsGeneric(shown)) return AppNames.FolderOfKey(Exe) ?? shown;
+                return shown;
             }
         }
     }
@@ -150,6 +153,36 @@ namespace TimeTracker
             string folder = FromFolder(path);
             return string.IsNullOrEmpty(folder) ? name : folder;
         }
+
+        /// <summary>The key an app's time is stored under: the exe's file name in lower case ("chrome.exe"). For a generic
+        /// one ("game.exe") the folder that names the game goes in front ("castlevania anniversary collection\game.exe"),
+        /// so two games shipped as game.exe stay two apps. A key given again, or one with no naming folder, comes back as it is.</summary>
+        public static string KeyFor(string exe, string path)
+        {
+            if (string.IsNullOrEmpty(exe) || exe.IndexOf('\\') >= 0 || !IsGeneric(Fmt.Stem(exe))) return exe;
+            string folder = FromFolder(path);
+            return string.IsNullOrEmpty(folder) ? exe : folder.ToLowerInvariant() + "\\" + exe;
+        }
+
+        /// <summary>The folder a key carries, as a name ("Castlevania Anniversary Collection"), or null for a plain exe.</summary>
+        public static string FolderOfKey(string key)
+        {
+            if (key == null) return null;
+            int i = key.LastIndexOf('\\');
+            return i <= 0 ? null : Clean(key.Substring(0, i));
+        }
+
+        /// <summary>The exe's file name out of a key: "game.exe" from "castlevania anniversary collection\game.exe".</summary>
+        public static string FileOf(string key)
+        {
+            if (key == null) return null;
+            int i = key.LastIndexOf('\\');
+            return i < 0 ? key : key.Substring(i + 1);
+        }
+
+        /// <summary>True when two names are the same but for case, spaces, dots and dashes ("Gal*Gun Returns" ~ "GalGun Returns" is not,
+        /// "pixel-farm" ~ "Pixel Farm" is).</summary>
+        public static bool Alike(string a, string b) { return Key(a) == Key(b); }
     }
 
     /// <summary>One row of the list: an app, or a category when grouping (then Exe is "cat:Name").</summary>

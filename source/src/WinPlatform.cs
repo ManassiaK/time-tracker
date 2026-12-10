@@ -121,7 +121,8 @@ namespace TimeTracker
                 uint real = UwpRealPid(hwnd, pid);
                 path = ExePath(real) ?? path;
             }
-            return path != null ? Path.GetFileName(path).ToLowerInvariant() : ExeNameByPid(pid);
+            // a generic file name (game.exe) gets its folder in front, so two such games are two apps
+            return path != null ? AppNames.KeyFor(Path.GetFileName(path).ToLowerInvariant(), path) : ExeNameByPid(pid);
         }
 
         [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
@@ -240,7 +241,7 @@ namespace TimeTracker
                 Func<bool> media = MediaKeepsActive;
                 try
                 {
-                    if (media != null && media() && (MediaDetect.IsFullScreen(hwnd) || MediaDetect.AppIsPlaying(exe))) idle = 0;
+                    if (media != null && media() && (MediaDetect.IsFullScreen(hwnd) || MediaDetect.AppIsPlaying(AppNames.FileOf(exe)))) idle = 0;
                 }
                 catch (Exception ex) { Log.Error("media check failed", ex); }
             }

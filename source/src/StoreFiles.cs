@@ -130,6 +130,108 @@ namespace TimeTracker
                         || !double.TryParse(p[3], NumberStyles.Float, Fmt.Inv, out dd)) continue;
                     _focus.Add(new FocusRecord { Start = st, Minutes = mins, Focused = f, Distracted = dd, Completed = p[4] == "1" });
                 }
+
+            RekeyGenericApps();
+        }
+
+        /// <summary>Builds before 2026.12.9 stored every game shipped as game.exe under that bare name, so a second such game
+        /// landed on the first (its time, and its path, so the icon changed while the name stayed). Such an app moves under
+        /// <see cref="AppNames.KeyFor"/>'s key, the one new samples get. When the stored name is another game's than the folder
+        /// in the path (the second game was played on top), the name wins: its history keeps its name, and the path is dropped
+        /// until that game runs again. Harmless to run again; older builds read the new keys as apps they don't know.</summary>
+        void RekeyGenericApps()
+        {
+            var moves = new List<KeyValuePair<string, string>>();
+            foreach (AppInfo a in _apps.Values)
+            {
+                if (a.Exe.IndexOf('\\') >= 0 || !AppNames.IsGeneric(Fmt.Stem(a.Exe))) continue;
+                string folder = AppNames.FromFolder(a.Path);
+                if (string.IsNullOrEmpty(folder)) continue;      // nothing names it: new samples stay under the bare name too
+                string key;
+                if (!string.IsNullOrEmpty(a.Name) && !AppNames.IsGeneric(a.Name) && !AppNames.Alike(a.Name, folder))
+                {
+                    key = a.Name.ToLowerInvariant() + "\\" + a.Exe;
+                    a.Path = null; _dirtyApps = true;
+                }
+                else key = AppNames.KeyFor(a.Exe, a.Path);
+                if (key != a.Exe) moves.Add(new KeyValuePair<string, string>(a.Exe, key));
+            }
+            foreach (var m in moves) RenameApp(m.Key, m.Value);
+        }
+
+        /// <summary>Move everything stored under one app key to another: usage, timeline, stats, limit, title rules, milestones.</summary>
+        void RenameApp(string from, string to)
+        {
+            AppInfo a;
+            if (_apps.TryGetValue(from, out a))
+            {
+                _apps.Remove(from);
+                a.Exe = to;
+                if (!_apps.ContainsKey(to)) _apps[to] = a;
+                _dirtyApps = true;
+            }
+            foreach (var day in _days)
+            {
+                var moved = new List<KeyValuePair<RowKey, double>>();
+                foreach (var kv in day.Value) if (kv.Key.Exe == from) moved.Add(kv);
+                if (moved.Count == 0) continue;
+                foreach (var kv in moved)
+                {
+                    day.Value.Remove(kv.Key);
+                    var nk = new RowKey(kv.Key.Hour, to, kv.Key.Title, kv.Key.Cat);
+                    double have;
+                    day.Value.TryGetValue(nk, out have);
+                    day.Value[nk] = have + kv.Value;
+                }
+                Changed(day.Key);
+            }
+            foreach (var day in _segments)
+            {
+                bool any = false;
+                foreach (Segment s in day.Value) if (s.Exe == from) { s.Exe = to; any = true; }
+                if (any) Changed(day.Key);
+            }
+            foreach (var day in _stats)
+            {
+                var moved = new List<KeyValuePair<string, double>>();
+                foreach (var kv in day.Value)
+                {
+                    string[] parts = kv.Key.Split(Sep);
+                    bool hit = false;
+                    for (int i = 1; i < parts.Length; i++) if (parts[i] == from) { parts[i] = to; hit = true; }
+                    if (hit) moved.Add(new KeyValuePair<string, double>(kv.Key, kv.Value));
+                }
+                if (moved.Count == 0) continue;
+                foreach (var kv in moved)
+                {
+                    day.Value.Remove(kv.Key);
+                    string[] parts = kv.Key.Split(Sep);
+                    for (int i = 1; i < parts.Length; i++) if (parts[i] == from) parts[i] = to;
+                    string nk = string.Join(Sep.ToString(), parts);
+                    double have;
+                    day.Value.TryGetValue(nk, out have);
+                    day.Value[nk] = have + kv.Value;
+                }
+                Changed(day.Key);
+            }
+            double limit;
+            if (_limits.TryGetValue(from, out limit))
+            {
+                _limits.Remove(from);
+                if (!_limits.ContainsKey(to)) _limits[to] = limit;
+                _dirtyLimits = true;
+            }
+            foreach (TitleRule r in _rules)
+                if (string.Equals(r.Exe, from, StringComparison.OrdinalIgnoreCase)) { r.Exe = to; _dirtyRules = true; }
+            var ms = new List<string>(_milestones);
+            foreach (string m in ms)
+            {
+                if (!m.StartsWith(from + "|", StringComparison.Ordinal)) continue;
+                _milestones.Remove(m);
+                _milestones.Add(to + m.Substring(from.Length));
+                _dirtyMilestones = true;
+            }
+            _epoch++;
         }
 
         // ---------------------------------------------------------------- saving

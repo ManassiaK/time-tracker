@@ -73,6 +73,7 @@ static partial class T
         Run(TestTitles);
         Run(TestPad);
         Run(TestStore);
+        Run(TestRekeyGenericApps);
         Run(TestService);
         Run(TestCategories);
         Run(TestSegments);

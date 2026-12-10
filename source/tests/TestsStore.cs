@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using TimeTracker;
 
 static partial class T
@@ -36,6 +37,92 @@ static partial class T
         Eq("Castlevania Anniversary Collection",
             new AppInfo { Exe = "game.exe", Path = @"D:\steamapps\common\Castlevania Anniversary Collection\game.exe" }.DisplayName, "unnamed app shows its folder");
 
+        // the key time is stored under: two games shipped as game.exe must be two apps
+        Eq(@"castlevania anniversary collection\game.exe", AppNames.KeyFor("game.exe", @"D:\SteamLibrary\steamapps\common\Castlevania Anniversary Collection\game.exe"), "key: folder in front of a generic exe");
+        Eq(@"gal gun returns\game.exe", AppNames.KeyFor("game.exe", @"D:\SteamLibrary\steamapps\common\Gal Gun Returns\game.exe"), "key: another game.exe is another key");
+        Eq(@"some quest\ue4game-win64-shipping.exe", AppNames.KeyFor("ue4game-win64-shipping.exe", @"C:\Program Files\Epic Games\Some Quest\Binaries\Win64\UE4Game-Win64-Shipping.exe"), "key: Unreal's default exe");
+        Eq("chrome.exe", AppNames.KeyFor("chrome.exe", @"C:\Program Files\Google\Chrome\Application\chrome.exe"), "key: a real name is the key");
+        Eq("hades-win64-shipping.exe", AppNames.KeyFor("hades-win64-shipping.exe", @"C:\Games\Hades\Hades-Win64-Shipping.exe"), "key: an Unreal exe with a project name stays");
+        Eq("game.exe", AppNames.KeyFor("game.exe", @"D:\Games\game.exe"), "key: no naming folder, the bare name stays");
+        Eq("game.exe", AppNames.KeyFor("game.exe", null), "key: no path, the bare name stays");
+        Eq(@"gal gun returns\game.exe", AppNames.KeyFor(@"gal gun returns\game.exe", @"D:\Other\game.exe"), "key: a key stays a key");
+        Eq("game.exe", AppNames.FileOf(@"castlevania anniversary collection\game.exe"), "the file name out of a key");
+        Eq("chrome.exe", AppNames.FileOf("chrome.exe"), "a plain exe is its own file name");
+        Eq("Castlevania Anniversary Collection", new AppInfo { Exe = @"castlevania anniversary collection\game.exe" }.DisplayName, "a keyed app with no path shows its folder");
+        Check(AppNames.Alike("pixel-farm", "Pixel Farm") && AppNames.Alike("Some Game", "some_game") && !AppNames.Alike("Gal Gun Returns", "Castlevania Anniversary Collection"), "alike names");
+        CheckStoredNames();
+    }
+
+    /// <summary>Data stored by a build that keyed every game.exe alike moves under the new keys when loaded.</summary>
+    static void TestRekeyGenericApps()
+    {
+        string dir = NewDir();
+        string sep = UsageStore.Sep.ToString();
+        // Castlevania was played under game.exe for days, then Gal Gun (also game.exe) ran on top and replaced the path
+        File.WriteAllText(Path.Combine(dir, "apps.tsv"),
+            "game.exe\tD:\\SteamLibrary\\steamapps\\common\\Gal Gun Returns\\game.exe\tCastlevania Anniversary Collection\t\t0\tGames\n" +
+            "launcher.exe\tC:\\Program Files\\Epic Games\\Some Quest\\launcher.exe\tSome Quest\t\t0\t\n" +
+            "launcher64.exe\tD:\\Downloads\\pixel-farm\\launcher64.exe\tPixel Farm\tFarm\t0\t\n" +
+            "game.exe\tD:\\Games\\game.exe\tSome Game\t\t0\t\n".Replace("game.exe\tD:\\Games", "other.exe\tD:\\Games") +     // not generic: stays
+            "chrome.exe\tC:\\Apps\\Chrome\\chrome.exe\tGoogle Chrome\t\t0\t\n", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(dir, "usage-2026-12.tsv"),
+            "2026-12-01\t20\tgame.exe\t\t3600\n2026-12-01\t21\tgame.exe\tLevel 2\t1800\n2026-12-02\t20\tgame.exe\t\t600\n" +
+            "2026-12-02\t20\tlauncher.exe\t\t300\n2026-12-02\t20\tchrome.exe\tGitHub\t200\n", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(dir, "sessions-2026-12.tsv"), "2026-12-01\t72000\t77400\tgame.exe\n2026-12-02\t72000\t72300\tlauncher.exe\n", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(dir, "stats-2026-12.tsv"), "2026-12-01\tscr" + sep + "game.exe\t900\n2026-12-01\tin.keys\t50\n", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(dir, "limits.tsv"), "game.exe\t7200\nchrome.exe\t3600\n", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(dir, "rules.tsv"), "Level\tgame.exe\tGames\n", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(dir, "milestones.tsv"), "game.exe|10\nchrome.exe|50\nbadge|regular|1\n", Encoding.UTF8);
+
+        string cv = @"castlevania anniversary collection\game.exe", quest = @"some quest\launcher.exe", farm = @"pixel farm\launcher64.exe";
+        var st = new UsageStore(dir);
+        Dictionary<string, AppInfo> apps = st.GetApps();
+        Check(!apps.ContainsKey("game.exe") && !apps.ContainsKey("launcher.exe") && !apps.ContainsKey("launcher64.exe"), "rekey: no bare generic keys are left");
+        Check(apps.ContainsKey(cv) && apps[cv].Name == "Castlevania Anniversary Collection" && apps[cv].Path == null && apps[cv].Category == "Games",
+            "rekey: the named game keeps its name and category, the other game's path is dropped");
+        Eq("Castlevania Anniversary Collection", apps[cv].DisplayName, "rekey: still shown by its name");
+        Check(apps.ContainsKey(quest) && apps[quest].Path == @"C:\Program Files\Epic Games\Some Quest\launcher.exe", "rekey: name and folder agree, the path stays");
+        Check(apps.ContainsKey(farm) && apps[farm].CustomName == "Farm", "rekey: a name alike the folder counts as the folder's");
+        Check(apps.ContainsKey("other.exe") && apps.ContainsKey("chrome.exe"), "rekey: real names stay");
+        Near(5400, SecsOf(st, cv, "2026-12-01"), "rekey: usage rows moved");
+        Near(600, SecsOf(st, cv, "2026-12-02"), "rekey: every day moved");
+        Near(0, SecsOf(st, "game.exe", "2026-12-01"), "rekey: nothing left under the old key");
+        Near(300, SecsOf(st, quest, "2026-12-02"), "rekey: the second app moved too");
+        Check(st.Titles(cv, "2026-12-01", "2026-12-01", 10).Exists(t => t.Title == "Level 2"), "rekey: titles kept");
+        Check(st.Segments("2026-12-01").Exists(g => g.Exe == cv) && !st.Segments("2026-12-01").Exists(g => g.Exe == "game.exe"), "rekey: timeline moved");
+        var stats = st.StatSums("2026-12-01", "2026-12-01", "");
+        Check(stats.ContainsKey("scr" + sep + cv) && !stats.ContainsKey("scr" + sep + "game.exe") && stats["in.keys"] == 50, "rekey: stat keys naming the app moved");
+        Dictionary<string, double> lim = st.GetLimits();
+        Check(lim.Count == 2 && lim[cv] == 7200 && lim["chrome.exe"] == 3600, "rekey: limits moved");
+        Check(st.GetRules()[0].Exe == cv, "rekey: title rules moved");
+        Check(st.HasMilestone(cv + "|10") && !st.HasMilestone("game.exe|10") && st.HasMilestone("chrome.exe|50") && st.HasMilestone("badge|regular|1"), "rekey: milestones moved");
+
+        // the move is saved, and loading the saved files changes nothing more
+        st.Save();
+        Check(File.ReadAllText(Path.Combine(dir, "usage-2026-12.tsv")).Contains(cv) && !File.ReadAllText(Path.Combine(dir, "limits.tsv")).Contains("\ngame.exe")
+              && File.ReadAllText(Path.Combine(dir, "apps.tsv")).Contains(cv + "\t\tCastlevania"), "rekey: written to the files");
+        var again = new UsageStore(dir);
+        Check(again.GetApps().ContainsKey(cv) && again.GetApps().Count == apps.Count, "rekey: a second load keeps the keys");
+        Near(5400, SecsOf(again, cv, "2026-12-01"), "rekey: usage read back under the new key");
+
+        // from now on the two games are two apps
+        again.UpsertApp(AppNames.KeyFor("game.exe", @"D:\SteamLibrary\steamapps\common\Gal Gun Returns\game.exe"), @"D:\SteamLibrary\steamapps\common\Gal Gun Returns\game.exe", "Gal Gun Returns");
+        again.UpsertApp(AppNames.KeyFor("game.exe", @"D:\SteamLibrary\steamapps\common\Castlevania Anniversary Collection\game.exe"), @"D:\SteamLibrary\steamapps\common\Castlevania Anniversary Collection\game.exe", "Castlevania Anniversary Collection");
+        apps = again.GetApps();
+        Check(apps[@"gal gun returns\game.exe"].Name == "Gal Gun Returns" && apps[cv].Name == "Castlevania Anniversary Collection"
+              && apps[cv].Path == @"D:\SteamLibrary\steamapps\common\Castlevania Anniversary Collection\game.exe", "rekey: each game under its own key, the path back when it runs");
+    }
+
+    static double SecsOf(UsageStore st, string exe, string day)
+    {
+        double s = 0;
+        foreach (UsageRow r in st.Rows(day, day)) if (r.Exe == exe) s += r.Seconds;
+        return s;
+    }
+
+    /// <summary>The rest of TestAppNames: how a stored name changes.</summary>
+    static void CheckStoredNames()
+    {
         // a "Game" stored by an older build gives way; a real name never does; a custom name always wins
         var st = new UsageStore(NewDir());
         st.UpsertApp("game.exe", @"D:\steamapps\common\Castlevania Anniversary Collection\game.exe", "Game");

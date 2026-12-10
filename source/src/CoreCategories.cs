@@ -88,11 +88,11 @@ namespace TimeTracker
             return "Other";
         }
 
-        /// <summary>"Chrome.EXE" -> "chrome".</summary>
+        /// <summary>"Chrome.EXE" -> "chrome"; a key with a folder in front ("some game\game.exe") -> "game".</summary>
         static string Stem(string exe)
         {
             if (string.IsNullOrEmpty(exe)) return "";
-            string s = exe.Trim().ToLowerInvariant();
+            string s = AppNames.FileOf(exe).Trim().ToLowerInvariant();
             return s.EndsWith(".exe", StringComparison.Ordinal) ? s.Substring(0, s.Length - 4) : s;
         }
 
