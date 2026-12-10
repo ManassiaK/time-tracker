@@ -3,6 +3,12 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.10
+- Games: a game whose program file is generic (game.exe) and whose folder says nothing either (a code, a hash, a
+  Store package folder) now gets its real name from Steam's own records for that install folder, from the Apps
+  list Windows keeps, or, failing those, from its window title with version numbers and brackets removed. A
+  folder that only looks like a code never names a game any more.
+
 ## 2026.12.9
 - Games: two games whose program file has the same generic name (Steam ships several as game.exe) are two apps
   again. Before, the second one's time was added to the first, and its icon took the first one's place. Time already
