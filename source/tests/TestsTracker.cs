@@ -82,6 +82,21 @@ static partial class T
         tr2.Tick(2, new DateTime(2026, 12, 3, 0, 0, 0), S("a.exe"));
         tr2.Commit();
 
+        // A generic exe nothing names takes its window title; a real exe keeps its own name; a title is never taken twice.
+        var st4 = new UsageStore(NewDir());
+        var tr4 = new Tracker(st4, () => null, p => "Game", 1.0);
+        tr4.Tick(1, new DateTime(2026, 12, 3, 10, 0, 0), new Sample("game.exe", @"D:\Games\a7f3c9e2\game.exe", "Gal*Gun Returns v1.02 (64-bit)", 0));
+        tr4.Tick(2, new DateTime(2026, 12, 3, 10, 0, 1), new Sample("game.exe", @"D:\Games\a7f3c9e2\game.exe", "Loading...", 0));
+        tr4.Tick(3, new DateTime(2026, 12, 3, 10, 0, 2), new Sample("notepad++.exe", @"C:\Apps\notepad++.exe", "readme.txt - Notepad++", 0));
+        tr4.Commit();
+        Eq("Gal*Gun Returns", st4.GetApps()["game.exe"].Name, "a generic exe in a cryptic folder is named by its title");
+        Eq("Game", st4.GetApps()["notepad++.exe"].Name, "a real exe keeps what describe said");
+        var st5 = new UsageStore(NewDir());
+        var tr5 = new Tracker(st5, () => null, p => "Game", 1.0);
+        tr5.Tick(1, new DateTime(2026, 12, 3, 10, 0, 0), new Sample("game.exe", @"D:\Games\a7f3c9e2\game.exe", "Loading...", 0));
+        tr5.Commit();
+        Eq("Game", st5.GetApps()["game.exe"].Name, "a loading screen names nothing: the generic name stays");
+
         // Thread start/stop works and flushes.
         var st3 = new UsageStore(NewDir());
         int n = 0;

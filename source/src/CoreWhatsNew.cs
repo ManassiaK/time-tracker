@@ -24,7 +24,8 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
-            E("2026.12.9", "Two games whose program file is just game.exe no longer share one entry: each is its own app, with its own icon and time."),
+            E("", "A game whose file and folder say nothing about it is now named from Steam's own records, the Apps list, or its window title."),
+            E("2026.12.9","Two games whose program file is just game.exe no longer share one entry: each is its own app, with its own icon and time."),
             E("2026.12.8.2","Insights is now a few pages with a switch on top, app details opens on an overview of the app, and one Reports page covers a day, week, month or year."),
             E("2026.12.8", "Starting with Windows now always stays quietly in the tray: the window no longer pops up when you sign in."),
             E("2026.12.7", "Far more apps sort themselves into a category, so little is left in Other. " +

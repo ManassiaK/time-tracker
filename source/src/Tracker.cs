@@ -332,6 +332,9 @@ namespace TimeTracker
                 try { name = _describe(sample.Path); }
                 catch (Exception ex) { Log.Error("describe failed for " + sample.Path, ex); }
             }
+            // a generic exe nothing on disk names ("Game" in a cryptic folder): the window's title is the last resort
+            if (AppNames.IsGeneric(name) && AppNames.IsGeneric(Fmt.Stem(AppNames.FileOf(sample.Exe))) && !Extract.IsPrivateWindow(sample.Exe, sample.Title))
+                name = AppNames.FromTitle(sample.Title) ?? name;
             _store.UpsertApp(sample.Exe, sample.Path, name);
         }
 

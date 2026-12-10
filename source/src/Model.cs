@@ -67,7 +67,7 @@ namespace TimeTracker
     /// with no version info or a generic one. Then the folder they are installed in names them
     /// (steamapps\common\Castlevania Anniversary Collection\game.exe -> "Castlevania Anniversary Collection").
     /// </summary>
-    public static class AppNames
+    public static partial class AppNames   // the Steam manifest, the window title and cryptic folders: CoreAppNames.cs
     {
         // Compared with spaces, dots, dashes and underscores taken out, lower case.
         static readonly HashSet<string> GenericNames = new HashSet<string>(StringComparer.Ordinal)
@@ -111,8 +111,12 @@ namespace TimeTracker
         }
 
         /// <summary>The folder that names the app the exe belongs to, or null: the folder under steamapps\common
-        /// (or another store's library), else the nearest folder above the exe that isn't a generic one.</summary>
-        public static string FromFolder(string path)
+        /// (or another store's library), else the nearest folder above the exe that isn't a generic one. A cryptic
+        /// folder ("a7f3c9e2") names nothing either: the window title is a better guess then.</summary>
+        public static string FromFolder(string path) { return OwnFolder(path, false); }
+
+        /// <summary>The folder that is the app's own, cryptic or not: it tells two generic exes apart (<see cref="KeyFor"/>).</summary>
+        static string OwnFolder(string path, bool cryptic)
         {
             if (string.IsNullOrEmpty(path)) return null;
             string[] parts = path.Replace('/', '\\').Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries);
@@ -123,7 +127,8 @@ namespace TimeTracker
                 string p = Key(parts[i]);
                 bool library = (p == "common" && i > 0 && Key(parts[i - 1]) == "steamapps")
                     || p == "epicgames" || p == "goggames" || p == "xboxgames" || p == "amazongames" || p == "ubisoftgamelauncher";
-                if (library && !GenericFolders.Contains(Key(parts[i + 1]))) return Clean(parts[i + 1]);
+                if (library && !GenericFolders.Contains(Key(parts[i + 1])))
+                    return cryptic || !IsCryptic(parts[i + 1]) ? Clean(parts[i + 1]) : null;
             }
             // otherwise the nearest meaningful folder above the exe (never the drive)
             for (int i = parts.Length - 2; i >= 1; i--)
@@ -132,7 +137,7 @@ namespace TimeTracker
                 if (k.Length == 0 || GenericFolders.Contains(k) || GenericNames.Contains(k)) continue;
                 if (k.StartsWith("v") && k.Length > 1 && char.IsDigit(k[1])) continue;      // "v1.2"
                 if (char.IsDigit(k[0]) && k.Trim("0123456789".ToCharArray()).Length == 0) continue;
-                return Clean(parts[i]);
+                return cryptic || !IsCryptic(parts[i]) ? Clean(parts[i]) : null;
             }
             return null;
         }
@@ -160,7 +165,7 @@ namespace TimeTracker
         public static string KeyFor(string exe, string path)
         {
             if (string.IsNullOrEmpty(exe) || exe.IndexOf('\\') >= 0 || !IsGeneric(Fmt.Stem(exe))) return exe;
-            string folder = FromFolder(path);
+            string folder = OwnFolder(path, true);
             return string.IsNullOrEmpty(folder) ? exe : folder.ToLowerInvariant() + "\\" + exe;
         }
 

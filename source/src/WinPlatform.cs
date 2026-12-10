@@ -329,7 +329,8 @@ namespace TimeTracker
 
         // ------------------------------------------------------------ friendly names and icons
         /// <summary>Friendly app name from the exe's version resource, e.g. "Google Chrome"; for a generic one
-        /// ("game.exe" with no version info) the folder it is installed in (<see cref="AppNames"/>).</summary>
+        /// ("game.exe" with no version info) Steam's manifest, the Apps list, else the folder it is installed in
+        /// (<see cref="AppNames"/>). The tracker tries the window title when this is still generic.</summary>
         public static string Describe(string path)
         {
             try
@@ -339,7 +340,52 @@ namespace TimeTracker
                 if (!AppNames.IsGeneric(v.ProductName)) return v.ProductName.Trim();
             }
             catch (Exception ex) { Log.Error("describe failed for " + path, ex); }
+            string name = AppNames.FromSteam(path) ?? FromAppsList(path);
+            if (!AppNames.IsGeneric(name)) return name;
             return AppNames.Better(Fmt.TitleCase(Fmt.Stem(path)), path);
+        }
+
+        const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+
+        /// <summary>The name Windows' Apps list gives the program the exe belongs to, or null: the entry whose icon is
+        /// the exe, else the one with the longest install location holding it (<see cref="AppNames.InstalledAt"/>).
+        /// A few hundred registry keys, read once per new app.</summary>
+        public static string FromAppsList(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            string best = null;
+            int bestLen = -1;
+            try
+            {
+                var roots = new[]
+                {
+                    RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64),
+                    RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32),
+                    RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Default)
+                };
+                foreach (RegistryKey root in roots)
+                {
+                    using (root)
+                    using (RegistryKey list = root.OpenSubKey(UninstallKey))
+                    {
+                        if (list == null) continue;
+                        foreach (string sub in list.GetSubKeyNames())
+                        {
+                            using (RegistryKey k = list.OpenSubKey(sub))
+                            {
+                                if (k == null) continue;
+                                string name = k.GetValue("DisplayName") as string;
+                                if (AppNames.IsGeneric(name)) continue;
+                                string loc = k.GetValue("InstallLocation") as string, icon = k.GetValue("DisplayIcon") as string;
+                                if (AppNames.InstalledAt(path, null, icon)) return name.Trim();
+                                if (!string.IsNullOrEmpty(loc) && loc.Length > bestLen && AppNames.InstalledAt(path, loc, null)) { best = name.Trim(); bestLen = loc.Length; }
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Error("apps list for " + path, ex); }
+            return best;
         }
 
         /// <summary>The exe's icon at 32x32, or null when it can't be read. Caller owns the bitmap.</summary>

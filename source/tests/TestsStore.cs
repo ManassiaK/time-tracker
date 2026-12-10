@@ -51,6 +51,53 @@ static partial class T
         Eq("Castlevania Anniversary Collection", new AppInfo { Exe = @"castlevania anniversary collection\game.exe" }.DisplayName, "a keyed app with no path shows its folder");
         Check(AppNames.Alike("pixel-farm", "Pixel Farm") && AppNames.Alike("Some Game", "some_game") && !AppNames.Alike("Gal Gun Returns", "Castlevania Anniversary Collection"), "alike names");
         CheckStoredNames();
+        CheckNameFallbacks();
+    }
+
+    /// <summary>When the folder is cryptic too: Steam's manifest, the Apps list match, and the window title.</summary>
+    static void CheckNameFallbacks()
+    {
+        Check(AppNames.IsCryptic("a7f3c9e2") && AppNames.IsCryptic("12345") && AppNames.IsCryptic("xqzt") && AppNames.IsCryptic("Publisher.Game_8wekyb3d8bbwe"),
+            "cryptic: hashes, ids, no vowels, Store package folders");
+        Check(!AppNames.IsCryptic("Castlevania Anniversary Collection") && !AppNames.IsCryptic("Hades") && !AppNames.IsCryptic("Fallout4") && !AppNames.IsCryptic("pixel-farm"),
+            "cryptic: real names are not");
+        Eq(null, AppNames.FromFolder(@"D:\SteamLibrary\steamapps\common\a7f3c9e2\game.exe"), "a cryptic folder names nothing");
+        Eq("Game", AppNames.Better("Game", @"D:\SteamLibrary\steamapps\common\a7f3c9e2\game.exe"), "a cryptic folder leaves the generic name");
+        Eq(@"a7f3c9e2\game.exe", AppNames.KeyFor("game.exe", @"D:\SteamLibrary\steamapps\common\a7f3c9e2\game.exe"), "but still tells the game's key apart");
+
+        // the window title, cleaned
+        Eq("Gal*Gun Returns", AppNames.FromTitle("Gal*Gun Returns v1.02 (64-bit)"), "title: version and brackets go");
+        Eq("Portal 2", AppNames.FromTitle("Portal 2"), "title: a number that is part of the name stays");
+        Eq("Some Quest", AppNames.FromTitle("  Some Quest - 1.4.0 [DX12] "), "title: trailing separators go");
+        Eq("Some Quest", AppNames.FromTitle("Some Quest Build 1234"), "title: build numbers go");
+        Eq(null, AppNames.FromTitle("Game"), "title: a generic title is no name");
+        Eq(null, AppNames.FromTitle("UE4Game"), "title: Unreal's default title is no name");
+        Eq(null, AppNames.FromTitle("Loading..."), "title: a loading screen is no name");
+        Eq(null, AppNames.FromTitle(""), "title: nothing");
+        Eq(null, AppNames.FromTitle(new string('x', 80)), "title: too long to be a name");
+
+        // the Apps list: the icon is the exe, or the install location holds it, with no store library in between
+        Check(AppNames.InstalledAt(@"D:\Games\Some Quest\game.exe", null, @"""D:\Games\Some Quest\game.exe"",0"), "apps list: the icon is the exe");
+        Check(AppNames.InstalledAt(@"D:\Games\Some Quest\bin\game.exe", @"D:\Games\Some Quest", null), "apps list: installed in that folder");
+        Check(AppNames.InstalledAt(@"D:\Games\Some Quest\bin\game.exe", @"""D:\Games\Some Quest\""", null), "apps list: a quoted location with a trailing slash");
+        Check(!AppNames.InstalledAt(@"D:\Steam\steamapps\common\Some Quest\game.exe", @"D:\Steam", null), "apps list: Steam's own entry names no game");
+        Check(!AppNames.InstalledAt(@"D:\Games\Some Quest\game.exe", @"D:\Games\Some Quest 2", null), "apps list: a folder with a longer name is another");
+        Check(!AppNames.InstalledAt(@"D:\Games\Some Quest\game.exe", @"D:\", null) && !AppNames.InstalledAt(@"D:\Games\Some Quest\game.exe", "", ""), "apps list: a drive or nothing holds nothing");
+
+        // Steam's manifest names the install folder
+        string lib = NewDir();
+        string steamapps = Path.Combine(lib, "steamapps");
+        Directory.CreateDirectory(Path.Combine(Path.Combine(steamapps, "common"), "xyz123"));
+        File.WriteAllText(Path.Combine(steamapps, "appmanifest_1001.acf"),
+            "\"AppState\"\n{\n\t\"appid\"\t\t\"1001\"\n\t\"name\"\t\t\"Gal*Gun Returns\"\n\t\"installdir\"\t\t\"xyz123\"\n\t\"UserConfig\"\n\t{\n\t\t\"language\"\t\t\"english\"\n\t}\n}\n", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(steamapps, "appmanifest_1002.acf"), "\"AppState\"\n{\n\t\"name\"\t\t\"Other Game\"\n\t\"installdir\"\t\t\"Other Game\"\n}\n", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(steamapps, "appmanifest_1003.acf"), "not a manifest at all", Encoding.UTF8);
+        Eq("Gal*Gun Returns", AppNames.FromSteam(Path.Combine(Path.Combine(Path.Combine(steamapps, "common"), "xyz123"), "game.exe")), "steam: the manifest's name for the install folder");
+        Eq("Gal*Gun Returns", AppNames.FromSteam(Path.Combine(Path.Combine(Path.Combine(Path.Combine(steamapps, "common"), "XYZ123"), "bin"), "game.exe")), "steam: deeper inside, any case");
+        Eq(null, AppNames.FromSteam(Path.Combine(Path.Combine(Path.Combine(steamapps, "common"), "unknown"), "game.exe")), "steam: no manifest for that folder");
+        Eq(null, AppNames.FromSteam(@"D:\Games\xyz123\game.exe"), "steam: not in a Steam library");
+        Eq(null, AppNames.FromSteam(@"D:\Nowhere\steamapps\common\xyz123\game.exe"), "steam: a library that does not exist");
+        Eq(null, AppNames.FromSteam(null), "steam: no path");
     }
 
     /// <summary>Data stored by a build that keyed every game.exe alike moves under the new keys when loaded.</summary>
