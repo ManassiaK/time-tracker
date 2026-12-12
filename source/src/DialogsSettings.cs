@@ -5,8 +5,17 @@ using System.Windows.Forms;
 
 namespace TimeTracker
 {
+    /// <summary>One row of Settings: its tab, the title, the line under it and the control on the right.</summary>
+    public sealed class SettingRow
+    {
+        public string Group, Title, Text;
+        public Control Control;
+    }
+
     public sealed class SettingsDialog : DialogBase
     {
+        /// <summary>Every row, in the order built (shown grouped by tab): tests and tools read it.</summary>
+        public readonly List<SettingRow> Rows = new List<SettingRow>();
         TextBox _idle;
         Toggle _titles, _auto;
         /// <summary>"Time Tracker 2026.12.3" at the bottom.</summary>
@@ -68,9 +77,8 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             int row = 0;
-            // built in any order below, shown under a heading per group
-            var items = new List<Tuple<string, string, string, Control>>();
-            Action<string, string, string, Control> add = (grp, title, desc, w) => items.Add(Tuple.Create(grp, title, desc, w));
+            // one add() per row, in any order; each tab shows its group's rows (the Rows list is the data)
+            Action<string, string, string, Control> add = (grp, title, desc, w) => Rows.Add(new SettingRow { Group = grp, Title = title, Text = desc, Control = w });
 
             _idle = UI.MakeTextBox(Theme.Px(56));
             _idle.Text = s.IdleMinutes.ToString(Fmt.Inv);
@@ -138,7 +146,7 @@ namespace TimeTracker
 
             var media = new Toggle { Checked = s2.MediaActive, BackColor = Theme.Bg };
             media.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, media.Checked, null, null, null, null); }); };
-            items.Insert(1, Tuple.Create<string, string, string, Control>("Tracking", "Media keeps me active", "Don't pause while the app in front is playing sound or is full-screen (videos, games).", media));   // right under "Pause when away"
+            Rows.Insert(1, new SettingRow { Group = "Tracking", Title = "Media keeps me active", Text = "Don't pause while the app in front is playing sound or is full-screen (videos, games).", Control = media });   // right under "Pause when away"
 
             var sites = new Toggle { Checked = s2.TrackSites, BackColor = Theme.Bg };
             sites.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, sites.Checked, null, null, null); }); };
@@ -216,8 +224,8 @@ namespace TimeTracker
             {
                 perGroup[gi] = new List<Control>();
                 int n = 0;
-                foreach (Tuple<string, string, string, Control> it in items)
-                    if (it.Item1 == Groups[gi]) { AddSetting(g, ref row, it.Item2, it.Item3, it.Item4, perGroup[gi]); n++; }
+                foreach (SettingRow it in Rows)
+                    if (it.Group == Groups[gi]) { AddSetting(g, ref row, it.Title, it.Text, it.Control, perGroup[gi]); n++; }
                 mostRows = Math.Max(mostRows, n);
                 if (gi == 0) trackRows = n;
             }

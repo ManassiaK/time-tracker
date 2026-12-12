@@ -515,6 +515,25 @@ static partial class UiTests
                     Check(System.Text.RegularExpressions.Regex.IsMatch(Release.Version, @"^20\d\d\.\d{1,2}\.\d{1,2}(\.\d+)?$"), "the version is a date (" + Release.Version + ")");
                     Eq("Time Tracker " + Release.Version, sd.VersionLabel.Text, "Settings shows the version");
                     Check(Array.IndexOf(SettingsDialog.Groups, "Data") >= 0 && sd.ExportButton != null, "Settings has a Data tab with Export CSV");
+                    // the rows as data: every row sits on one of the tabs, reads well, and shows only on its own tab
+                    Check(sd.Rows.Count >= 18, "Settings has its rows (" + sd.Rows.Count + ")");
+                    var titles = new HashSet<string>();
+                    foreach (SettingRow r in sd.Rows)
+                    {
+                        Check(Array.IndexOf(SettingsDialog.Groups, r.Group) >= 0, "a row's group is a tab: " + r.Title + " / " + r.Group);
+                        Check(titles.Add(r.Title), "row titles are unique: " + r.Title);
+                        Check(r.Text.Length > 20 && r.Text.EndsWith(".") && r.Control != null, "a row has a sentence under it and a control: " + r.Title);
+                    }
+                    foreach (string grp in SettingsDialog.Groups)
+                        Check(sd.Rows.Exists(r => r.Group == grp), "no empty tab: " + grp);
+                    sd.Location = new Point(-30000, -30000); sd.Show(form); Application.DoEvents();
+                    for (int tab = 0; tab < SettingsDialog.Groups.Length; tab++)
+                    {
+                        sd.ShowTab(tab); Application.DoEvents();
+                        foreach (SettingRow r in sd.Rows)
+                            Check(r.Control.Visible == (r.Group == SettingsDialog.Groups[tab]), "a row shows only on its tab: " + r.Title + " on " + SettingsDialog.Groups[tab]);
+                    }
+                    sd.Close();
                 }
 
                 using (var up = new ProgressUp(form))
