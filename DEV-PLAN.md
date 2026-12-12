@@ -7,27 +7,47 @@ daily update check, the public GitHub repository with releases, tests on every p
 git and `CHANGELOG.md`. This file keeps only what is still open
 and what was decided, so nothing gets proposed twice.
 
-## Open ideas (none started; each needs a go-ahead)
+## Approved for the loop (2026-12-12: every small and medium idea, in this order)
+
+The user approved all of these at once; a `/loop` session takes the first row, builds it following `CLAUDE.md` and the
+matching skill, runs `test.bat` and the pictures, commits and pushes when everything passes, and moves the row to
+"Done by the loop". It never publishes a release (that stays the user's yes, each time) and never pushes a tag.
+Anything that needs the user's judgment goes under "Needs a decision" and the loop takes the next row.
 
 | Idea | Size | Notes |
 |---|---|---|
+| Split CLAUDE.md | small | Move its Data and Tests sections to `docs/` (about 1,000 fewer tokens a session). `TestDocs` reads the file maps, so update it too |
+| GitHub builds the release | small | The release workflow would run `build.bat` on the tagged source instead of taking the exe from `release\`: the built file stays out of history and the download provably matches the code. Change the workflow only; publish nothing |
 | A shortcut key for the tray pop-up | small | Opt-in setting (e.g. Ctrl+Alt+T), `RegisterHotKey` in `WinPlatform`, never on in tests |
-| Projects | medium | Time per project across apps: the workspace name in code editors' titles plus Office documents by folder. Best effort from titles, stored going forward as `prj␟name` (a collector: the `add-tracker` skill) |
-| 15-minute bars for Today | medium | From the timeline's exact segments; other periods keep hours. Needs care with `HourAxis` (night hours) |
+| Focus as a state | small | The header status shows "Focus · 18:32 left" while a session runs; start one from the tray pop-up |
+| One page layout | small | Note, period switch, content, actions in one place on every page; Calendar's metric lists the real categories |
+| A demo video per release | small | `release` would run `tools.bat video` when an ffmpeg path is set |
+| Settings rows as data | small | The rows are already one `add(group, title, text, control)` call each; a table would only pay off with many more settings |
+| Limits in the app list | medium | "20m / 1h" where the milestone ring sits, amber near and red past the limit; right-click to set one |
 | Website limits | medium | E.g. YouTube 1 h a day, from the site stats. First check how an older build reads an unknown key in `limits.tsv`; if badly, use a new file |
 | Weekday and weekend limits | medium | Same compatibility check |
 | Tidy history | medium | Optional "forget window titles older than N months", and the data size in Settings |
-| Ten years of data | large | At 10 years the app starts in ~2.1 s and takes ~400 MB. Fix: load the last 13 months in full, older months as daily totals, titles on demand for search. Only when start-up on real data passes ~1 s |
-| A demo video per release | small | `release` would run `tools.bat video` when an ffmpeg path is set |
-| Settings rows as data | small | The rows are already one `add(group, title, text, control)` call each; a table would only pay off with many more settings |
-| GitHub builds the release | small | The release workflow would run `build.bat` on the tagged source instead of taking the exe from `release\`: the built file stays out of history and the download provably matches the code |
-| Code-signing certificate | costs money | The only thing that removes the "Windows protected your PC" warning (roughly $100 to $400 a year). The user's call |
 | A category as a hub | medium | App details became a hub (Overview: calendar, rhythm, records, sites and documents for one app); the same page for a category, from the Categories view |
-| Limits in the app list | medium | "20m / 1h" where the milestone ring sits, amber near and red past the limit; right-click to set one |
-| Focus as a state | small | The header status shows "Focus · 18:32 left" while a session runs; start one from the tray pop-up |
+| 15-minute bars for Today | medium | From the timeline's exact segments; other periods keep hours. Needs care with `HourAxis` (night hours) |
+| Projects | medium | Time per project across apps: the workspace name in code editors' titles plus Office documents by folder. Best effort from titles, stored going forward as `prj␟name` (a collector: the `add-tracker` skill) |
+
+## Needs a decision
+
+Written by the loop when a row can't be finished without the user: a visible choice, a data-format question, a reverted
+idea. Empty means nothing is waiting.
+
+## Done by the loop
+
+| Idea | Commit | Notes |
+|---|---|---|
+
+## Open ideas (not approved for the loop; each needs a go-ahead)
+
+| Idea | Size | Notes |
+|---|---|---|
+| Ten years of data | large | At 10 years the app starts in ~2.1 s and takes ~400 MB. Fix: load the last 13 months in full, older months as daily totals, titles on demand for search. Only when start-up on real data passes ~1 s |
+| Code-signing certificate | costs money | The only thing that removes the "Windows protected your PC" warning (roughly $100 to $400 a year). The user's call |
 | Ctrl+K "go to anything" | large | One box finds an app, site, page, setting or window title; replaces Search titles |
-| One page layout | small | Note, period switch, content, actions in one place on every page; Calendar's metric lists the real categories |
-| Split CLAUDE.md | small | Move its Data and Tests sections to `docs/` (about 1,000 fewer tokens a session). `TestDocs` reads the file maps, so update it too |
 
 ## Still yours to do
 
