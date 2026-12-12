@@ -122,6 +122,19 @@ namespace TimeTracker
             if (h != null) h();
         }
 
+        // ================================================================ shortcut key for the quick glance
+        /// <summary>Whether Ctrl+Alt+T opens the tray's quick glance from any app. Off by default; the app registers
+        /// the key when it is on (never in tests: this only stores the choice).</summary>
+        public bool GlanceHotkey { get { return _store.GetSettings().GlanceHotkey; } }
+
+        public void SetGlanceHotkey(bool on)
+        {
+            _store.EditSettings(s => s.GlanceHotkey = on);
+            _store.Save();
+            var h = SettingsChanged;
+            if (h != null) h();
+        }
+
         // ================================================================ year in review notice
         /// <summary>The year whose review should be announced now (Dec 31 evening or the first week of January), or 0.</summary>
         public int DueYearReview(DateTime now)

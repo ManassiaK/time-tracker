@@ -262,6 +262,7 @@ namespace TimeTracker
         public int Welcome;                     // the first-run welcome: 0 not decided, 1 still to show, 2 shown (or not needed)
         public string SeenVersion = "";         // the version that last ran here: a different one means an update, and one "what's new" notice
         public string UpdateNotified = "";      // the newest version already announced in the tray: one notice per version
+        public bool GlanceHotkey;               // Ctrl+Alt+T opens the tray's quick glance from any app (Program registers it); off by default
 
         public Settings Clone() { return (Settings)MemberwiseClone(); }
     }

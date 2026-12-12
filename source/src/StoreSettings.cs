@@ -109,6 +109,7 @@ namespace TimeTracker
             Text("update_notified", 40, s => s.UpdateNotified, (s, v) => s.UpdateNotified = v),
             Int("welcome", 0, 2, s => s.Welcome, (s, v) => s.Welcome = v, v => v > 0),
             Text("seen_version", 40, s => s.SeenVersion, (s, v) => s.SeenVersion = v),
+            Bool("glance_hotkey", s => s.GlanceHotkey, (s, v) => s.GlanceHotkey = v),
         };
 
         // after SettingDefs, in this file: static fields are set in the order they are written

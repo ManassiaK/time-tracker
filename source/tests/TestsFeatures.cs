@@ -826,6 +826,21 @@ static partial class T
         return Convert.ToBase64String(key.SignHash(Updates.SignedHash(Updates.Parse(manifest)), System.Security.Cryptography.CryptoConfig.MapNameToOID("SHA256")));
     }
 
+    static void TestGlanceHotkey()
+    {
+        // the choice only: the key itself is registered by the app (WinPlatform), never here
+        string dir = NewDir();
+        Service svc = Svc(new UsageStore(dir), new DateTime(2026, 12, 12));
+        Check(!svc.GlanceHotkey, "the shortcut key is off by default");
+        int changed = 0;
+        svc.SettingsChanged += delegate { changed++; };
+        svc.SetGlanceHotkey(true);
+        Check(svc.GlanceHotkey && changed == 1, "turning it on is stored and tells the app");
+        Check(new UsageStore(dir).GetSettings().GlanceHotkey, "on survives a restart");
+        svc.SetGlanceHotkey(false);
+        Check(!new UsageStore(dir).GetSettings().GlanceHotkey && changed == 2, "and off again");
+    }
+
     static void TestWhatsNew()
     {
         // the table: newest first, real versions (only the first row may still wait for one), short enough for a notification

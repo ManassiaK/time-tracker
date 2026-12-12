@@ -103,6 +103,7 @@ static partial class T
         Run(TestYearReviewTiming);
         Run(TestNotices);
         Run(TestUpdates);
+        Run(TestGlanceHotkey);
         Run(TestWhatsNew);
         Run(TestReleaseFiles);
         Run(TestWelcome);

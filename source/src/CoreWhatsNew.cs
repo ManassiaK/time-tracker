@@ -24,6 +24,7 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
+            E("", "Settings can turn on a shortcut key: Ctrl+Alt+T opens the quick look at today from any app, like a click on the tray icon."),
             E("2026.12.10", "A game whose file and folder say nothing about it is now named from Steam's own records, the Apps list, or its window title."),
             E("2026.12.9","Two games whose program file is just game.exe no longer share one entry: each is its own app, with its own icon and time."),
             E("2026.12.8.2","Insights is now a few pages with a switch on top, app details opens on an overview of the app, and one Reports page covers a day, week, month or year."),

@@ -473,6 +473,53 @@ namespace TimeTracker
             return false;
         }
 
+        // ------------------------------------------------------------ shortcut key for the quick glance
+        [DllImport("user32.dll", SetLastError = true)] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint mods, uint vk);
+        [DllImport("user32.dll", SetLastError = true)] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+        const uint MOD_ALT = 0x0001, MOD_CONTROL = 0x0002, MOD_NOREPEAT = 0x4000;
+        const int WM_HOTKEY = 0x0312, GlanceHotkeyId = 1;
+
+        /// <summary>The key that opens the quick glance when the setting is on, as Settings and the README name it.</summary>
+        public const string GlanceHotkeyText = "Ctrl+Alt+T";
+
+        /// <summary>A message-only window: Windows posts WM_HOTKEY to it on the UI thread.</summary>
+        sealed class HotkeyWindow : NativeWindow
+        {
+            readonly Action _onPress;
+            public HotkeyWindow(Action onPress)
+            {
+                _onPress = onPress;
+                CreateHandle(new CreateParams { Parent = new IntPtr(-3) });   // HWND_MESSAGE
+            }
+            protected override void WndProc(ref Message m)
+            {
+                if (m.Msg == WM_HOTKEY && m.WParam.ToInt32() == GlanceHotkeyId)
+                {
+                    try { _onPress(); } catch (Exception ex) { Log.Error("shortcut key failed", ex); }
+                }
+                base.WndProc(ref m);
+            }
+        }
+        static HotkeyWindow _hotkey;
+
+        /// <summary>Registers Ctrl+Alt+T for this process and calls <paramref name="onPress"/> (on the UI thread) each time it
+        /// is pressed, wherever the focus is. False when another program holds that key. UI thread only; never from tests.</summary>
+        public static bool RegisterGlanceHotkey(Action onPress)
+        {
+            UnregisterGlanceHotkey();
+            var w = new HotkeyWindow(onPress);
+            if (!RegisterHotKey(w.Handle, GlanceHotkeyId, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.T)) { w.DestroyHandle(); return false; }
+            _hotkey = w;
+            return true;
+        }
+
+        public static void UnregisterGlanceHotkey()
+        {
+            if (_hotkey == null) return;
+            try { UnregisterHotKey(_hotkey.Handle, GlanceHotkeyId); _hotkey.DestroyHandle(); } catch { }
+            _hotkey = null;
+        }
+
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool DeleteFileW(string path);
 
         /// <summary>Removes Windows' "this file came from the internet" mark from a file, if it has one.</summary>

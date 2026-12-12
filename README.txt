@@ -10,6 +10,7 @@ GETTING STARTED
   - Open Time Tracker from the desktop or the Start menu. It shows today's time per app.
   - Closing the window does not stop it. It keeps counting from the tray, next to the clock:
       click the tray icon         a quick look at today
+      Ctrl+Alt+T                  the same from any app, once turned on in Settings
       double-click it             the full window
       right-click it              Open, Pause or Quit
   - It stops counting by itself after 5 minutes without keyboard, mouse or controller input, and when
@@ -57,8 +58,8 @@ MORE, IN THE MENUS AT THE BOTTOM
   Tools         Focus sessions, daily limits, title rules (for example "YouTube in Chrome counts as
                 Entertainment"), what's new, and Quit.
   Settings      What is tracked, window size, night hours, notifications, start with Windows,
-                updates, and on the Data tab: backups, export to CSV, the data folder and deleting
-                everything. The version number is at the bottom.
+                the shortcut key, updates, and on the Data tab: backups, export to CSV, the data
+                folder and deleting everything. The version number is at the bottom.
 
   Most windows explain themselves in a line at the top; hover over things for details.
 

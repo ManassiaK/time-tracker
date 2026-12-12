@@ -113,6 +113,7 @@ namespace TimeTracker
             _mmPerPx = InputHooks.MmPerPixel();
             _checkUpdates = preview == null;
             if (preview == null) { ApplyInputSetting(); svc.SettingsChanged += ApplyInputSetting; }
+            ApplyHotkeySetting(); svc.SettingsChanged += ApplyHotkeySetting;   // the Ctrl+Alt+T shortcut, when Settings turned it on
 
             // focus sessions tick every second while one runs
             _focusTimer = new System.Windows.Forms.Timer { Interval = 1000 };
@@ -335,6 +336,26 @@ namespace TimeTracker
             catch (Exception ex) { Log.Error("input hooks failed", ex); }
         }
 
+        static bool _hotkeyOn;
+
+        /// <summary>Registers or drops the Ctrl+Alt+T shortcut as the setting says (off by default). The key is held by
+        /// this process only while the setting is on, so other programs can use it otherwise.</summary>
+        static void ApplyHotkeySetting()
+        {
+            try
+            {
+                bool want = _svc.Store.GetSettings().GlanceHotkey;
+                if (want == _hotkeyOn) return;
+                if (want)
+                {
+                    _hotkeyOn = WinPlatform.RegisterGlanceHotkey(ToggleGlance);
+                    if (!_hotkeyOn) Log.Info("the shortcut key " + WinPlatform.GlanceHotkeyText + " is taken by another program");
+                }
+                else { WinPlatform.UnregisterGlanceHotkey(); _hotkeyOn = false; }
+            }
+            catch (Exception ex) { Log.Error("shortcut key failed", ex); }
+        }
+
         static void DrainInput()
         {
             try { _svc.AddInput(DateTime.Now, _agg.Drain(_mmPerPx)); } catch (Exception ex) { Log.Error("input save failed", ex); }
@@ -428,6 +449,7 @@ namespace TimeTracker
                 if (_chores != null) _chores.Stop();
                 if (_focusTimer != null) _focusTimer.Stop();
                 try { InputHooks.Stop(); } catch { }
+                try { WinPlatform.UnregisterGlanceHotkey(); } catch { }
                 DrainInput();
                 try { _form.SavePlacement(); } catch { }
                 _form.CloseDialogs();

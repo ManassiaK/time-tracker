@@ -183,6 +183,10 @@ namespace TimeTracker
             var upd = new Toggle { Checked = App.Svc.UpdateCheck, BackColor = Theme.Bg };
             upd.CheckedChanged += delegate { Save2(delegate { App.Svc.SetUpdateCheck(upd.Checked); }); };
             add("General", "Check for updates", "Looks for a newer version once a day. Nothing about you or this PC is sent.", upd);
+
+            var hotkey = new Toggle { Checked = App.Svc.GlanceHotkey, BackColor = Theme.Bg };
+            hotkey.CheckedChanged += delegate { Save2(delegate { App.Svc.SetGlanceHotkey(hotkey.Checked); }); };
+            add("General", "Shortcut key", WinPlatform.GlanceHotkeyText + " opens the quick look at today from any app, like a click on the tray icon.", hotkey);
             UpdateInfo newer = App.Svc.AvailableUpdate;
             if (newer != null)
             {
