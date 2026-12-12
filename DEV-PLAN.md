@@ -16,7 +16,6 @@ Anything that needs the user's judgment goes under "Needs a decision" and the lo
 
 | Idea | Size | Notes |
 |---|---|---|
-| A demo video per release | small | `release` would run `tools.bat video` when an ffmpeg path is set |
 | Settings rows as data | small | The rows are already one `add(group, title, text, control)` call each; a table would only pay off with many more settings |
 | Limits in the app list | medium | "20m / 1h" where the milestone ring sits, amber near and red past the limit; right-click to set one |
 | Website limits | medium | E.g. YouTube 1 h a day, from the site stats. First check how an older build reads an unknown key in `limits.tsv`; if badly, use a new file |
@@ -38,6 +37,10 @@ idea. Empty means nothing is waiting.
   (the key leaves this PC); (b) release with the SDK compiler (`build-roslyn.bat`, `/deterministic` + `/pathmap`) so GitHub and
   this PC build the same bytes, which changes "C# 5 with Windows' own compiler" for releases; (c) GitHub builds and uploads,
   then you sign its `version.txt` locally and upload `version.sig` as a second step; (d) keep the exe in `release\` as now.
+- **Where the demo video goes** (2026-12-12): `release` now makes `source\tools\out\video\TimeTracker-demo.mp4` (1.2 MB, 20 s,
+  made-up data) but nothing publishes it. Options: (a) a release asset (copy it to `release\` and add it to `release.yml`: +1.2 MB of
+  git history per release, like the setup exe); (b) on the web page (`site\`, one file replaced each release, same cost on
+  `gh-pages`); (c) keep it local and post it by hand where you like, as now.
 
 ## Done by the loop
 
@@ -47,6 +50,7 @@ idea. Empty means nothing is waiting.
 | A shortcut key for the tray pop-up | c17c79a | Settings > General > Shortcut key: Ctrl+Alt+T toggles the quick glance, off by default. Pressed for real on a copy of the samples: opens, closes, clean log |
 | Focus as a state | 221af05 | Header: "Focus · 18:32 left  ·  Tracking · app"; the quick glance shows the same and has a "Focus 25 min" / "Stop focus" button (the Focus page's defaults, one shared definition) |
 | One page layout | 80f56c1 | Sites & docs, Keyboard & mouse, Search, Records and Reports now read note, period switch, content, actions like the small lists. Calendar: "All" plus every real category (custom too), each in its own colour; `CalendarDay` keeps seconds per category name |
+| A demo video per release | 3a4adba | `tools.bat video` finds ffmpeg by itself (`TIMETRACKER_FFMPEG`, else PATH: winget's Gyan.FFmpeg is installed here); the `release` skill runs it after the build and says where the MP4 is. Not published anywhere yet: see "Needs a decision" |
 
 ## Open ideas (not approved for the loop; each needs a go-ahead)
 
