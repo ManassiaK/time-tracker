@@ -16,7 +16,6 @@ Anything that needs the user's judgment goes under "Needs a decision" and the lo
 
 | Idea | Size | Notes |
 |---|---|---|
-| A shortcut key for the tray pop-up | small | Opt-in setting (e.g. Ctrl+Alt+T), `RegisterHotKey` in `WinPlatform`, never on in tests |
 | Focus as a state | small | The header status shows "Focus · 18:32 left" while a session runs; start one from the tray pop-up |
 | One page layout | small | Note, period switch, content, actions in one place on every page; Calendar's metric lists the real categories |
 | A demo video per release | small | `release` would run `tools.bat video` when an ffmpeg path is set |
@@ -47,6 +46,7 @@ idea. Empty means nothing is waiting.
 | Idea | Commit | Notes |
 |---|---|---|
 | Split CLAUDE.md | 154054c | `docs/DATA.md` and `docs/TESTS.md`; `TestDocs` reads every `docs/*.md` for the file map. On the way, 6cb02cf: the confetti picture was taken from a shown form whose clock runs, so it differed every run |
+| A shortcut key for the tray pop-up | c17c79a | Settings > General > Shortcut key: Ctrl+Alt+T toggles the quick glance, off by default. Pressed for real on a copy of the samples: opens, closes, clean log |
 
 ## Open ideas (not approved for the loop; each needs a go-ahead)
 
