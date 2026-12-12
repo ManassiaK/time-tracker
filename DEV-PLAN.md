@@ -16,7 +16,6 @@ Anything that needs the user's judgment goes under "Needs a decision" and the lo
 
 | Idea | Size | Notes |
 |---|---|---|
-| GitHub builds the release | small | The release workflow would run `build.bat` on the tagged source instead of taking the exe from `release\`: the built file stays out of history and the download provably matches the code. Change the workflow only; publish nothing |
 | A shortcut key for the tray pop-up | small | Opt-in setting (e.g. Ctrl+Alt+T), `RegisterHotKey` in `WinPlatform`, never on in tests |
 | Focus as a state | small | The header status shows "Focus · 18:32 left" while a session runs; start one from the tray pop-up |
 | One page layout | small | Note, period switch, content, actions in one place on every page; Calendar's metric lists the real categories |
@@ -34,6 +33,14 @@ Anything that needs the user's judgment goes under "Needs a decision" and the lo
 
 Written by the loop when a row can't be finished without the user: a visible choice, a data-format question, a reverted
 idea. Empty means nothing is waiting.
+
+- **GitHub builds the release** (2026-12-12): not possible as written. `version.sig` signs `version.txt`, which holds the
+  setup file's SHA-256, and installed copies refuse a download whose hash differs. Windows' `csc.exe` 4.0 is not reproducible
+  (two builds of the same source hash differently, and it has no `/deterministic` flag), so an exe built on GitHub can never
+  match the hash signed on this PC. Options, all yours: (a) sign on GitHub, with the release key as a repository secret
+  (the key leaves this PC); (b) release with the SDK compiler (`build-roslyn.bat`, `/deterministic` + `/pathmap`) so GitHub and
+  this PC build the same bytes, which changes "C# 5 with Windows' own compiler" for releases; (c) GitHub builds and uploads,
+  then you sign its `version.txt` locally and upload `version.sig` as a second step; (d) keep the exe in `release\` as now.
 
 ## Done by the loop
 
