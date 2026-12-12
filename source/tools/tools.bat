@@ -9,7 +9,8 @@ rem   tools.bat sim [years] [seeds] [families]   badge pacing: 5 simulated years
 rem                                              e.g. tools.bat sim 5 2 ctrl,alt   (prints those families' tiers and days)
 rem   tools.bat glyphs [used ^| E700-E7FF ^| E715,E736]  a sheet of badge icons (default: every icon the badges use)
 rem   tools.bat counts                           badge, family, secret, one-off, input and setup counts, per section
-rem   tools.bat video [ffmpeg.exe] [dark^|light]  a ~20 s demo video on made-up data (MP4 with ffmpeg, else PNG frames)
+rem   tools.bat video [ffmpeg.exe] [dark^|light]  a ~20 s demo video on made-up data: tools\out\video\TimeTracker-demo.mp4
+rem                                              ffmpeg: the path given, else TIMETRACKER_FFMPEG, else the one on PATH; none: PNG frames
 rem   tools.bat sign [key ^| backup file ^| restore file]  sign dist\version.txt as dist\version.sig with the release key (after
 rem                                              build.bat); key: make or show the key; backup/restore: its private half
 rem Output goes to tools\out\<tool>\ (ignored by git). Fake data in temp folders only: never your real data.
@@ -52,7 +53,16 @@ goto :go
 
 :go
 if not exist tools\out\%TOOL% mkdir tools\out\%TOOL%
+if /i "%TOOL%"=="video" call :ffmpeg
 %BIN%\%TOOL%.exe tools\out\%TOOL% %ARGS% || goto :fail
+exit /b 0
+
+:ffmpeg
+rem no ffmpeg.exe given: TIMETRACKER_FFMPEG, else ffmpeg.exe on PATH (winget's Gyan.FFmpeg puts it there)
+echo %ARGS% | findstr /i "\.exe" >nul && exit /b 0
+set "FF=%TIMETRACKER_FFMPEG%"
+if not defined FF for %%p in (ffmpeg.exe) do set "FF=%%~$PATH:p"
+if defined FF (set ARGS="%FF%" %ARGS%) else echo No ffmpeg.exe found: writing PNG frames. Install it (winget install Gyan.FFmpeg) or set TIMETRACKER_FFMPEG.
 exit /b 0
 
 :usage

@@ -24,6 +24,9 @@ Run from `C:\Users\manas\OneDrive\Desktop\TimeTracker\source` in PowerShell (`Se
 5. **Build**: `.\build.bat` writes `source\dist\TimeTracker.exe` and the identical `TimeTrackerSetup.exe` (the setup file
    for friends). Then `.\tools\tools.bat sign` writes `dist\version.sig`, the release key's signature of `dist\version.txt`
    (it fails if this PC has no key or the wrong one: never work around that, never make a new key, tell the user). Copy `dist\TimeTrackerSetup.exe` over the top-level one yourself (it is never running); never run it.
+   Then the **demo video** of this release: `.\tools\tools.bat video` (about 25 s) writes `tools\out\video\TimeTracker-demo.mp4`
+   with the ffmpeg on PATH (or `TIMETRACKER_FFMPEG`); if it prints `No ffmpeg.exe found`, say so to the user and go on
+   (never download one for a release). The video is not committed or published: it is for the user to post where they like.
 6. **Commit**: `git add -A` the version, changelog and docs, with the message `Release <v>` and a line on what's in it.
 7. **Push**: `git push origin main`, then check GitHub's test run for that commit passed (CLAUDE.md has the curl lines).
 8. **Publish for friends** (public: only with the user's yes for that release). Copy `source\dist\TimeTrackerSetup.exe`,
@@ -42,7 +45,7 @@ Run from `C:\Users\manas\OneDrive\Desktop\TimeTracker\source` in PowerShell (`Se
    Copy-Item "C:\Users\manas\OneDrive\Desktop\TimeTracker\source\dist\TimeTracker.exe" "C:\Users\manas\OneDrive\Desktop\TimeTracker\TimeTracker.exe" -Force
    ```
 
-   Say that the new version shows at the bottom of Settings, and list anything the tests can't cover (the tray, real clicks,
-   the live resize) for them to try by hand.
+   Say that the new version shows at the bottom of Settings, where the demo video is (`source\tools\out\video\TimeTracker-demo.mp4`,
+   made on made-up data), and list anything the tests can't cover (the tray, real clicks, the live resize) for them to try by hand.
 
 Never copy the exe yourself while the app may be running, and never touch `%APPDATA%\TimeTracker\`.

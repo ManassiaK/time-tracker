@@ -58,7 +58,8 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 - From a tool shell call them from **PowerShell** (`cmd //c` from Git Bash fails). In Git Bash csc's `/flags` become paths.
 - Dev tools (`source\tools`, never shipped, output in `tools\out\`): `.\tools\tools.bat shots | look | sim | glyphs | counts | video`
   (usage at the top of `tools.bat`). Use them instead of scratch programs; `shots` is how to look at the UI. `video` makes
-  a ~20 s demo MP4 on made-up data; it needs an `ffmpeg.exe` path (not in the repo: download it to a temp folder).
+  a ~20 s demo MP4 on made-up data with the `ffmpeg.exe` on PATH (winget's Gyan.FFmpeg; `TIMETRACKER_FFMPEG` or an argument
+  overrides; PNG frames without one). The `release` skill makes one per release.
 - Shell gotchas: no Python. For exact multi-line edits from Git Bash, a perl script that reads the file raw and replaces
   with `index`/`substr` (dying when the text is missing) keeps BOMs and line endings. Prefer the Edit tool; sed/perl with `\|` or Windows paths misfire (grep after), and Git
   Bash's `sed -i` turns a CRLF file into LF (check `git diff --stat`). PowerShell 5.1
