@@ -16,7 +16,6 @@ Anything that needs the user's judgment goes under "Needs a decision" and the lo
 
 | Idea | Size | Notes |
 |---|---|---|
-| Settings rows as data | small | The rows are already one `add(group, title, text, control)` call each; a table would only pay off with many more settings |
 | Limits in the app list | medium | "20m / 1h" where the milestone ring sits, amber near and red past the limit; right-click to set one |
 | Website limits | medium | E.g. YouTube 1 h a day, from the site stats. First check how an older build reads an unknown key in `limits.tsv`; if badly, use a new file |
 | Weekday and weekend limits | medium | Same compatibility check |
@@ -51,6 +50,7 @@ idea. Empty means nothing is waiting.
 | Focus as a state | 221af05 | Header: "Focus · 18:32 left  ·  Tracking · app"; the quick glance shows the same and has a "Focus 25 min" / "Stop focus" button (the Focus page's defaults, one shared definition) |
 | One page layout | 80f56c1 | Sites & docs, Keyboard & mouse, Search, Records and Reports now read note, period switch, content, actions like the small lists. Calendar: "All" plus every real category (custom too), each in its own colour; `CalendarDay` keeps seconds per category name |
 | A demo video per release | 3a4adba | `tools.bat video` finds ffmpeg by itself (`TIMETRACKER_FFMPEG`, else PATH: winget's Gyan.FFmpeg is installed here); the `release` skill runs it after the build and says where the MP4 is. Not published anywhere yet: see "Needs a decision" |
+| Settings rows as data | e9622d2 | The rows are `SettingRow`s in `SettingsDialog.Rows` (still one `add()` each: the controls are wired by hand, so a static table would not pay off). The UI test reads them: group is a tab, unique titles, a sentence each, no empty tab, each row visible only on its tab |
 
 ## Open ideas (not approved for the loop; each needs a go-ahead)
 
