@@ -339,6 +339,8 @@ static partial class T
         for (int i = 62; i <= 90; i++) Check(!f.Tick(t0.AddSeconds(i), "Discord", "Social"), "only reported once");
         for (int i = 91; i <= 100; i++) f.Tick(t0.AddSeconds(i), null, null);   // away: not counted
         Near(59, f.Focused, "focused seconds");
+        Eq("Focus · 24:30 left", f.LeftText(t0.AddSeconds(30)), "the state line counts down");
+        Eq("Focus · 0:00 left", f.LeftText(t0.AddMinutes(30)), "and stops at zero");
         Near(30, f.Distracted, "distracted seconds");
         Eq(1, f.Distractions, "one distraction");
         Check(f.Summary().Contains("Discord"), "summary names the distraction");

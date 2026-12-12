@@ -215,10 +215,11 @@ namespace TimeTracker
         readonly MainForm _main;
         readonly Action _open;
         readonly GlancePanel _panel;
-        readonly Button _openBtn, _pauseBtn;
+        readonly Button _openBtn, _pauseBtn, _focusBtn;
         readonly FlowLayoutPanel _buttons;
         readonly Timer _timer;
         public GlancePanel Panel { get { return _panel; } }   // for tests
+        public Button FocusButton { get { return _focusBtn; } }
 
         public GlanceForm(Service svc, Tracker tracker, MainForm main, Action open)
         {
@@ -239,8 +240,9 @@ namespace TimeTracker
             _openBtn = UI.MakeButton("Open Time Tracker", delegate { Close(); if (_open != null) _open(); }, true);
             _openBtn.Margin = new Padding(0);
             _pauseBtn = UI.MakeButton("Pause", delegate { TogglePause(); }, false);
+            _focusBtn = UI.MakeButton("Focus " + Service.QuickFocusMinutes + " min", delegate { ToggleFocus(); }, false);
             _buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.RightToLeft, Margin = new Padding(0), BackColor = Theme.Bg };
-            _buttons.Controls.Add(_openBtn); _buttons.Controls.Add(_pauseBtn);
+            _buttons.Controls.Add(_openBtn); _buttons.Controls.Add(_pauseBtn); _buttons.Controls.Add(_focusBtn);
             Controls.Add(_panel);
             Controls.Add(_buttons);
 
@@ -272,6 +274,19 @@ namespace TimeTracker
             Fill();
         }
 
+        /// <summary>One click starts the default focus session (the Focus page has the choices); another stops it early.</summary>
+        void ToggleFocus()
+        {
+            try
+            {
+                if (_svc.Focus != null) _svc.StopFocus(DateTime.Now);
+                else _svc.StartFocus(Service.QuickFocusMinutes, Service.DefaultDistractions, DateTime.Now);
+                try { _main.RefreshAll(false, true); } catch (Exception ex) { Log.Error("refresh after focus failed", ex); }
+            }
+            catch (Exception ex) { Log.Error("focus from the quick glance failed", ex); }
+            Fill();
+        }
+
         /// <summary>Read today's numbers and lay the pop-up out for them.</summary>
         public void Fill()
         {
@@ -298,6 +313,10 @@ namespace TimeTracker
                     default: _panel.Status = "Waiting for a window"; break;
                 }
                 _panel.StatusColor = st.State == "active" ? Theme.Good : (st.State == "idle" || st.State == "paused") ? Theme.Warn : Theme.Muted;
+                FocusSession focus = _svc.Focus;
+                if (focus != null) _panel.Status = focus.LeftText(DateTime.Now);   // focusing is the state, as in the header
+                _focusBtn.Text = focus != null ? "Stop focus" : "Focus " + Service.QuickFocusMinutes + " min";
+                _timer.Interval = focus != null ? 1000 : 2000;   // the countdown ticks by the second
 
                 var parts = new List<SplitPart>();
                 foreach (AppTotal a in cats.Apps)
@@ -332,9 +351,9 @@ namespace TimeTracker
 
         void LayoutNow()
         {
-            int pad = Theme.Px(18), w = Theme.Px(340);
-            _panel.SetBounds(pad, pad, w - 2 * pad, _panel.PreferredHeightNow());
             Size bs = _buttons.PreferredSize;
+            int pad = Theme.Px(18), w = Math.Max(Theme.Px(340), bs.Width + 2 * pad);   // the three buttons always fit on one line
+            _panel.SetBounds(pad, pad, w - 2 * pad, _panel.PreferredHeightNow());
             int by = _panel.Bottom + Theme.Px(16);
             _buttons.SetBounds(w - pad - bs.Width, by, bs.Width, bs.Height);
             Size want = new Size(w, by + bs.Height + pad);

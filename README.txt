@@ -13,6 +13,7 @@ GETTING STARTED
       Ctrl+Alt+T                  the same from any app, once turned on in Settings
       double-click it             the full window
       right-click it              Open, Pause or Quit
+    The quick look has buttons to open the window, pause, or start a 25-minute focus session.
   - It stops counting by itself after 5 minutes without keyboard, mouse or controller input, and when
     the PC sleeps or is locked. Watching a video or playing full-screen still counts.
   - A day runs from 4 AM to 4 AM, so a late night counts toward the day before.

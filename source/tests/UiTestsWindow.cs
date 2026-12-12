@@ -429,6 +429,21 @@ static partial class UiTests
                         g.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
                         Check(HasColour(b, Theme.Series[0]), "quick glance draws Work in its blue");
                     }
+                    // focus as a state: one click starts the default session, the pop-up and the header lead with it
+                    Eq("Focus 25 min", g.FocusButton.Text, "the quick glance offers a focus session");
+                    g.FocusButton.PerformClick(); Application.DoEvents();
+                    Check(svc.Focus != null && svc.Focus.Minutes == Service.QuickFocusMinutes && svc.Focus.Distracting.Contains("Social"),
+                          "a click starts the default session");
+                    Eq("Stop focus", g.FocusButton.Text, "and the button now stops it");
+                    Check(g.Panel.Status.StartsWith("Focus · ", StringComparison.Ordinal) && g.Panel.Status.EndsWith(" left", StringComparison.Ordinal),
+                          "the pop-up shows the time left: " + g.Panel.Status);
+                    Check(g.Width >= g.FocusButton.Right, "the buttons fit the pop-up");
+                    form.RefreshAll(false, true); Application.DoEvents();
+                    Check(form.StatusText.StartsWith("Focus · ", StringComparison.Ordinal), "the header leads with the focus state: " + form.StatusText);
+                    g.FocusButton.PerformClick(); Application.DoEvents();
+                    Check(svc.Focus == null && g.FocusButton.Text == "Focus 25 min", "a second click stops it early");
+                    form.RefreshAll(false, true); Application.DoEvents();
+                    Check(!form.StatusText.StartsWith("Focus", StringComparison.Ordinal), "and the header is back to tracking");
                     g.Close();
                 }
             }, "quick glance");

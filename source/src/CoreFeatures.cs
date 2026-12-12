@@ -195,6 +195,10 @@ namespace TimeTracker
         FocusSession _focus;
         public FocusSession Focus { get { return _focus; } }
 
+        /// <summary>The session one click starts (the tray's quick glance): the Focus page's defaults.</summary>
+        public const int QuickFocusMinutes = 25;
+        public static readonly string[] DefaultDistractions = { "Social", "Entertainment", "Games" };
+
         public void StartFocus(int minutes, IEnumerable<string> distracting, DateTime now)
         {
             if (minutes < 1 || minutes > 240) throw new UserException("A focus session can be 1 to 240 minutes.");

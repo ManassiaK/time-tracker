@@ -32,7 +32,7 @@ namespace TimeTracker
             g.Controls.Add(Ui3.Head("Count as distractions"), 0, 2);
             _cats = new ThemedCheckList { Dock = DockStyle.Fill };
             foreach (string c in app.Svc.AllCategories())
-                _cats.Items.Add(c, c == "Social" || c == "Entertainment" || c == "Games");
+                _cats.Items.Add(c, Array.IndexOf(Service.DefaultDistractions, c) >= 0);
             g.Controls.Add(_cats, 0, 3);
             var start = UI.MakeButton("Start focus", delegate { Start(); }, true);
             g.Controls.Add(DialogUi.Buttons(start, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 4);

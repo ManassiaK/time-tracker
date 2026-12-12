@@ -25,6 +25,13 @@ namespace TimeTracker
         public double Remaining(DateTime now) { return Math.Max(0, (Ends - now).TotalSeconds); }
         public bool IsOver(DateTime now) { return now >= Ends; }
 
+        /// <summary>The state line the header and the quick glance show while the session runs: "Focus · 18:32 left".</summary>
+        public string LeftText(DateTime now)
+        {
+            int left = (int)Math.Ceiling(Remaining(now));
+            return "Focus · " + (left / 60) + ":" + (left % 60).ToString("00", Fmt.Inv) + " left";
+        }
+
         /// <summary>Call about once a second. category = what the app in front counts as, or null when nothing is
         /// being tracked (away, paused). Returns true at the moment you switch into a distracting app.</summary>
         public bool Tick(DateTime now, string appName, string category)

@@ -200,11 +200,7 @@ namespace TimeTracker
                 default: text = "Waiting for a window"; break;
             }
             FocusSession f = _svc.Focus;
-            if (f != null)
-            {
-                int left = (int)Math.Ceiling(f.Remaining(DateTime.Now));
-                text += "  ·  Focus " + (left / 60) + ":" + (left % 60).ToString("00") + " left";
-            }
+            if (f != null) text = f.LeftText(DateTime.Now) + "  ·  " + text;   // focusing is the state; what is tracked comes after
             bool readOnly = _svc.Store.ReadOnly;   // data from a newer build: nothing is saved
             if (readOnly) text = "Read-only · nothing is saved";
             _status.Text = text;
