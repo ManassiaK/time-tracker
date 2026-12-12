@@ -16,7 +16,6 @@ Anything that needs the user's judgment goes under "Needs a decision" and the lo
 
 | Idea | Size | Notes |
 |---|---|---|
-| Split CLAUDE.md | small | Move its Data and Tests sections to `docs/` (about 1,000 fewer tokens a session). `TestDocs` reads the file maps, so update it too |
 | GitHub builds the release | small | The release workflow would run `build.bat` on the tagged source instead of taking the exe from `release\`: the built file stays out of history and the download provably matches the code. Change the workflow only; publish nothing |
 | A shortcut key for the tray pop-up | small | Opt-in setting (e.g. Ctrl+Alt+T), `RegisterHotKey` in `WinPlatform`, never on in tests |
 | Focus as a state | small | The header status shows "Focus · 18:32 left" while a session runs; start one from the tray pop-up |
@@ -40,6 +39,7 @@ idea. Empty means nothing is waiting.
 
 | Idea | Commit | Notes |
 |---|---|---|
+| Split CLAUDE.md | 154054c | `docs/DATA.md` and `docs/TESTS.md`; `TestDocs` reads every `docs/*.md` for the file map. On the way, 6cb02cf: the confetti picture was taken from a shown form whose clock runs, so it differed every run |
 
 ## Open ideas (not approved for the loop; each needs a go-ahead)
 
