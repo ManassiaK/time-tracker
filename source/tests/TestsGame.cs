@@ -161,13 +161,15 @@ static partial class T
                 Eq(Game.FamilyCount + "/" + Game.BadgeCount + "/" + Game.SecretFamilyCount, c.Groups[1].Value + "/" + c.Groups[2].Value + "/" + c.Groups[3].Value,
                    "docs: docs/GAME.md's families/badges/secret counts match the code");
         }
-        // every source file is named in a file map (CLAUDE.md, or docs/GAME.md for the game), by name or by a pattern like `Dialogs*.cs`
-        string src = Path.Combine(source, "src");
+        // every source file is named in a file map (CLAUDE.md, or any docs\*.md: GAME.md for the game, DATA.md, TESTS.md), by name
+        // or by a pattern like `Dialogs*.cs`
+        string src = Path.Combine(source, "src"), docs = Path.Combine(top, "docs");
         if (File.Exists(claude) && File.Exists(game) && Directory.Exists(src))
         {
+            string maps = File.ReadAllText(claude);
+            foreach (string doc in Directory.GetFiles(docs, "*.md")) maps += File.ReadAllText(doc);
             var named = new List<string>();
-            foreach (System.Text.RegularExpressions.Match t in System.Text.RegularExpressions.Regex.Matches(
-                         File.ReadAllText(claude) + File.ReadAllText(game), @"`([A-Za-z0-9*]+\.cs)`"))
+            foreach (System.Text.RegularExpressions.Match t in System.Text.RegularExpressions.Regex.Matches(maps, @"`([A-Za-z0-9*]+\.cs)`"))
                 named.Add(t.Groups[1].Value);
             foreach (string path in Directory.GetFiles(src, "*.cs"))
             {
@@ -181,7 +183,7 @@ static partial class T
                                  : name.Length >= n.Length - 1 && name.StartsWith(n.Substring(0, star), StringComparison.Ordinal)
                                    && name.EndsWith(n.Substring(star + 1), StringComparison.Ordinal)) { found = true; break; }
                 }
-                Check(found, "docs: " + name + " is in the file map of CLAUDE.md or docs/GAME.md");
+                Check(found, "docs: " + name + " is in the file map of CLAUDE.md or a docs\\*.md");
             }
         }
         // UI rule (CLAUDE.md): a control placed directly in the main window's _root is never hidden, or every row below it

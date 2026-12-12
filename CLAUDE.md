@@ -5,6 +5,7 @@ window, sampled once a second. The same exe is its own setup wizard and uninstal
 thing only: the daily update check (`CoreUpdate.cs`), which sends nothing about the user and has a Settings switch.
 Public on GitHub: source, releases, tests on every push, and a web page (see Hard constraints). User docs: `README.txt` (`source/README.txt` must stay an identical copy).
 **Before touching the game** (XP, quests, streaks, badges, rewards, Progress, confetti), read `docs/GAME.md`.
+Data files and formats: `docs/DATA.md`. Writing tests: `docs/TESTS.md`.
 Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count something new), `add-notice`, `add-setting`,
 `add-badge`, `screenshots`.
 
@@ -136,37 +137,10 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
   go on top, Back/Esc pops one. Only the welcome, the tray pop-up, confetti and the setup are windows of their own.
   `DrawToBitmap` (pictures, tests) draws overlapping siblings wrongly, so never lay a page over `_root`.
 
-## Data (`%APPDATA%\TimeTracker\`, UTF-8 TSV)
-- `usage-YYYY-MM.tsv` (day, hour, exe, title, seconds, [rule category]); `sessions-YYYY-MM.tsv` (seconds from the *logical*
-  midnight, can pass 24h); `stats-YYYY-MM.tsv` (keys joined by `\u001f`, `UsageStore.Sep`). Every key kind
-  is in `StatKeys` (`CoreStatKeys.cs`); a new per-day number is a new key there (the `add-tracker` skill): older builds keep keys they don't know.
-- Also `apps.tsv`, `limits.tsv` (exe or `cat:Name`), `rules.tsv`, `focus.tsv`, `milestones.tsv`, `settings.ini`, `backups\`
-  (plus an optional copy in `backup_copy`: `CopyBackupOut` never creates that folder and never throws).
-- Changing a past day must `_merged.Remove(day)` **and** bump `_epoch` (or write through `Touch(day)`), or the game and
-  the cached past part of long summaries (`Service.SummaryPast`, checked by `TestSummaryCache`) go stale.
-- A new setting is a `Settings` field plus one row in `SettingDefs` (`StoreSettings.cs`): the `add-setting` skill.
-- Other versions: settings.ini keys this build doesn't know are kept and written back. `data_version`
-  (`UsageStore.DataVersion`, now 1) goes up only when a file format changes in a way older builds would misread: data with a
-  higher number opens **read-only** (`UsageStore.ReadOnly`: no saves, backups or restores; the header says so).
-  `tests\samples` pins every file as written today (`TestSampleFiles`); after a deliberate format change, copy the new files
-  from `tools\out\samples-now` and decide whether `DataVersion` must go up.
-
-## Tests (`source/tests`)
-- Harness: `Check`, `Eq`, `Near`, `Throws` (for `UserException`), `NoThrow`. Write a `TestX()` and add `Run(TestX);` to `Main`: a `Test*` method that never runs fails the suite.
-- `Tests*.cs`: core, also runs on Mono. `Tests.cs` (harness, `Main`), `TestsTracker`, `TestsStore` (files, backups, samples), `TestsFeatures`, `TestsGame`. Temp dirs (`NewDir()`), fake times and samples, "today" injected into `Service`.
-- `UiTests*.cs` (`UiTestsWindow.cs`: the main window and dialogs): show forms at (-30000, -30000), location set **before** `Show()`. Assert content with `HasColour(bmp, ...)`.
-  `TestScale` reruns at 90% and 200%. A new dialog goes in the `makers` list in `TestMainFormAndDialogs`. Tests only read
-  state: never write to the registry or start the hooks.
-- `TestDocs` checks the README copy, the badge counts in the README and `docs/GAME.md`, and that every `src` file is in a file map.
-- Stress: `tests\stress\stress.bat [volume [years] | conc | edges | long | all]`. All-time `RefreshAll` stays under ~20 ms on
-  3 years of data (~40 ms at 10; the past part of the summary is cached); slow work (backups) goes on a worker thread, never the UI thread.
-- Never run the setup for real here (`TimeTrackerSetup.exe`, `--setup`, `--uninstall`): it writes the registry and asks the
-  user's running app to quit. Exercise `Installer` with a `SetupPaths` in temp folders and `Real = false`, as `TestSetup` does.
-- Not covered: real clicks and hover, MessageBoxes, the tray, `Program.Main`, live resize. Ask the user to try these by hand.
-  For `Program.Main`, start `dist\TimeTracker.exe --data <a copy of tests\samples>`, check it responds and `tracker.log` is clean, then close it.
-- **The screen matters.** On a narrow screen (a remote or phone session, under ~1300 px wide) dialogs at 200% are capped to
-  the screen: the pictures differ and three header checks fail ("the level pill..."). Check
-  `[System.Windows.Forms.Screen]::AllScreens` before blaming a change, and never `look accept` on such a screen.
+## Data and tests
+- The data files, formats, `data_version` and cache rules: `docs/DATA.md`. Read it before touching `Store*.cs`, `StatKeys`, a setting
+  or a file format.
+- Writing tests (harness, UI tests, stress, what is not covered, the screen size trap): `docs/TESTS.md`.
 
 ## Conventions
 - Errors for the user throw `UserException`; everything else goes to `Log.Error`, and background code never throws to the UI.

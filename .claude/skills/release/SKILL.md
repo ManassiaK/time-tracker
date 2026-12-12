@@ -20,7 +20,7 @@ Run from `C:\Users\manas\OneDrive\Desktop\TimeTracker\source` in PowerShell (`Se
    `<v>` and tighten it. `TestWhatsNew` fails while the newest changelog version has no row.
 3. **Docs.** If a feature changed, check `README.txt` says so, and copy it over `source\README.txt` (they must be identical).
 4. **Test**: `.\test.bat`. It must end in `All tests passed.` Delete `build\` afterwards. (On a narrow screen three header
-   checks fail and the pictures are skipped: see CLAUDE.md, Tests. Say so in the commit and to the user.)
+   checks fail and the pictures are skipped: see `docs/TESTS.md`. Say so in the commit and to the user.)
 5. **Build**: `.\build.bat` writes `source\dist\TimeTracker.exe` and the identical `TimeTrackerSetup.exe` (the setup file
    for friends). Then `.\tools\tools.bat sign` writes `dist\version.sig`, the release key's signature of `dist\version.txt`
    (it fails if this PC has no key or the wrong one: never work around that, never make a new key, tell the user). Copy `dist\TimeTrackerSetup.exe` over the top-level one yourself (it is never running); never run it.

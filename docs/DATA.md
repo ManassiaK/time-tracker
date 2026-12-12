@@ -1,0 +1,19 @@
+# Data: the files in `%APPDATA%\TimeTracker\`
+
+For Claude. Read this before touching `Store*.cs`, `StatKeys`, a file format, a setting or anything that edits a past day.
+`CLAUDE.md` has the rules for the rest of the app. **Never touch the real data folder**: run the app on a copy with `--data <dir>`.
+
+## Files (UTF-8 TSV)
+- `usage-YYYY-MM.tsv` (day, hour, exe, title, seconds, [rule category]); `sessions-YYYY-MM.tsv` (seconds from the *logical*
+  midnight, can pass 24h); `stats-YYYY-MM.tsv` (keys joined by `\u001f`, `UsageStore.Sep`). Every key kind
+  is in `StatKeys` (`CoreStatKeys.cs`); a new per-day number is a new key there (the `add-tracker` skill): older builds keep keys they don't know.
+- Also `apps.tsv`, `limits.tsv` (exe or `cat:Name`), `rules.tsv`, `focus.tsv`, `milestones.tsv`, `settings.ini`, `backups\`
+  (plus an optional copy in `backup_copy`: `CopyBackupOut` never creates that folder and never throws).
+- Changing a past day must `_merged.Remove(day)` **and** bump `_epoch` (or write through `Touch(day)`), or the game and
+  the cached past part of long summaries (`Service.SummaryPast`, checked by `TestSummaryCache`) go stale.
+- A new setting is a `Settings` field plus one row in `SettingDefs` (`StoreSettings.cs`): the `add-setting` skill.
+- Other versions: settings.ini keys this build doesn't know are kept and written back. `data_version`
+  (`UsageStore.DataVersion`, now 1) goes up only when a file format changes in a way older builds would misread: data with a
+  higher number opens **read-only** (`UsageStore.ReadOnly`: no saves, backups or restores; the header says so).
+  `tests\samples` pins every file as written today (`TestSampleFiles`); after a deliberate format change, copy the new files
+  from `tools\out\samples-now` and decide whether `DataVersion` must go up.

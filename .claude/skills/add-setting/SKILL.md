@@ -16,7 +16,7 @@ builds keep keys they don't know and write them back.
    - `Day(key, get, set)` (yyyy-MM-dd or nothing), `Text(key, maxLength, get, set)` (written when not empty),
      `Look(key, get, set)` (a reward key)
    Reading and writing both come from the row, so the two can't disagree. Add rows at the end: the write order is
-   pinned by `tests\samples` (`TestSampleFiles`), so a new key also needs the samples renewed (see CLAUDE.md, Data).
+   pinned by `tests\samples` (`TestSampleFiles`), so a new key also needs the samples renewed (see `docs/DATA.md`).
 3. **Setter** on `Service` (`src\CoreFeatures.cs`, or the feature's own `Core*.cs`):
    ```csharp
    public void SetCelebrate(bool on)
