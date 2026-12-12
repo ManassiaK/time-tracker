@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s https://api.github.com/repos/ManassiaK/time-tracker/*)",
+      "Bash(curl -s \"https://api.github.com/repos/ManassiaK/time-tracker/*)",
+      "Bash(curl -s -o /dev/null -w *)",
+      "mcp__terminal__read_terminal",
+      "mcp__Claude_Browser__read_console_messages",
+      "mcp__Claude_Browser__find",
+      "mcp__Claude_Browser__tabs_context"
+    ]
+  }
+}
