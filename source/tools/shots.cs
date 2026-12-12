@@ -124,7 +124,7 @@ static class Shots
                         g.ScrollOffset = int.MaxValue; Application.DoEvents(); saved += Save("grid-bottom", gf);
                     }
                 if (Want("confetti"))
-                    using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, f.ClientSize.Width, f.ClientSize.Height), 3)) { cf.Show(); for (int k = 0; k < 30; k++) cf.Step(); Application.DoEvents(); saved += Save("confetti", cf); cf.Close(); }
+                    using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, f.ClientSize.Width, f.ClientSize.Height), 3)) { IntPtr h = cf.Handle; for (int k = 0; k < 30; k++) cf.Step(); saved += Save("confetti", cf); }   // not shown: shown, its clock runs and the frame depends on timing
                 if (Want("main-7days")) { f.PickRange("7"); Application.DoEvents(); saved += Save("main-7days", f); f.PickRange("today"); Application.DoEvents(); }
                 if (Want("main-alltime")) { f.PickRange("all"); Application.DoEvents(); saved += Save("main-alltime", f); f.PickRange("today"); Application.DoEvents(); }
                 if (Want("main-update"))
