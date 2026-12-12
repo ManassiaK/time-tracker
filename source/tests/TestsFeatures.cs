@@ -310,8 +310,13 @@ static partial class T
         Eq(2025, cy.FirstYear, "calendar: the first year with data");
         Eq(2026, cy.LastYear, "calendar: up to this year");
         Near(9000, cy.At(new DateTime(2026, 1, 5), 0), "calendar: a day's total");
-        Near(9000, cy.At(new DateTime(2026, 1, 5), 1), "calendar: a day's Work");
-        Near(7200, cy.At(new DateTime(2026, 1, 6), 2), "calendar: a day's games");
+        // metrics: 0 = all time, then every real category in Service.AllCategories order
+        Eq(string.Join(",", Categories.Defaults), string.Join(",", cy.Categories.ToArray()), "calendar: the metrics are the real categories");
+        Check(cy.MetricOf("Work") > 0 && cy.CategoryOf(cy.MetricOf("Work")) == "Work" && cy.MetricOf("Nope") == 0 && cy.CategoryOf(0) == null, "calendar: metric <-> category");
+        Near(9000, cy.At(new DateTime(2026, 1, 5), cy.MetricOf("Work")), "calendar: a day's Work");
+        Near(7200, cy.At(new DateTime(2026, 1, 6), cy.MetricOf("Games")), "calendar: a day's games");
+        Near(3600, cy.At(new DateTime(2026, 1, 7), cy.MetricOf("Browsing")), "calendar: any category, not only Work and games");
+        Near(0, cy.At(new DateTime(2026, 1, 7), cy.MetricOf("Social")), "calendar: a category with nothing that day");
         Near(3600, cy.At(new DateTime(2026, 1, 7), 0), "calendar: ignored apps don't count");
         Eq(0, CalendarYear.Level(30, 0), "level 0 under a minute");
         Eq(1, CalendarYear.Level(3600, 0), "level 1: under 2 h");
@@ -324,7 +329,7 @@ static partial class T
         Eq(3, run, "calendar: longest run");
         Eq("2026-01-05", bestDay, "calendar: best day");
         Near(9000 + 7200 + 3600 + 30, total, "calendar: total");
-        cy.Facts(2, out used, out total, out bestDay, out best, out run);
+        cy.Facts(cy.MetricOf("Games"), out used, out total, out bestDay, out best, out run);
         Check(used == 1 && bestDay == "2026-01-06", "calendar: games only");
         Eq(0, svc.GetCalendar(2025).Days.ContainsKey("2026-01-05") ? 1 : 0, "calendar: another year is separate");
     }

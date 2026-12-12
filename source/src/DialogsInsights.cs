@@ -79,20 +79,21 @@ namespace TimeTracker
             var g = Grid(2);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
-            _range = new RangePicker(app);
+            // every page: note, period switch, content, actions (ListDialog is the model)
+            _note = DialogUi.Note("", Theme.Px(680));
+            g.Controls.Add(_note, 0, 0); g.SetColumnSpan(_note, 2);
+            _range = new RangePicker(app) { Margin = new Padding(0, Theme.Px(10), 0, Theme.Px(10)) };
             _range.Changed += Reload;
-            g.Controls.Add(_range, 0, 0); g.SetColumnSpan(_range, 2);
-            g.Controls.Add(Ui3.Head("Websites"), 0, 1);
-            g.Controls.Add(Ui3.Head("Documents"), 1, 1);
+            g.Controls.Add(_range, 0, 1); g.SetColumnSpan(_range, 2);
+            g.Controls.Add(Ui3.Head("Websites"), 0, 2);
+            g.Controls.Add(Ui3.Head("Documents"), 1, 2);
             _sites = new SimpleList(new[] { "Website", "Time" }, new[] { 80 }) { EmptyText = "No websites in this period.", Dock = DockStyle.Fill, Margin = new Padding(0, 0, Theme.Px(12), 0) };
             _docs = new SimpleList(new[] { "Document", "App", "Time" }, new[] { 110, 80 }) { EmptyText = "No documents in this period.", Dock = DockStyle.Fill, Margin = new Padding(0) };
-            g.Controls.Add(_sites, 0, 2); g.Controls.Add(_docs, 1, 2);
-            _note = DialogUi.Note("", Theme.Px(680));
-            g.Controls.Add(_note, 0, 3); g.SetColumnSpan(_note, 2);
+            g.Controls.Add(_sites, 0, 3); g.Controls.Add(_docs, 1, 3);
             var bt = DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false));
             g.Controls.Add(bt, 0, 4); g.SetColumnSpan(bt, 2);
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(g);
             Reload();
             Place(760, 520);
@@ -278,7 +279,10 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             int row = 0;
-            _range = new RangePicker(app);
+            // note, period switch, content, actions: the order of every page
+            _note = DialogUi.Note("Only counts are kept: never what you type or the order of keys. Can be turned off in Settings.", Theme.Px(700));
+            g.Controls.Add(_note, 0, row); g.SetColumnSpan(_note, 2); row++;
+            _range = new RangePicker(app) { Margin = new Padding(0, Theme.Px(10), 0, Theme.Px(10)) };
             _range.Changed += Reload;
             g.Controls.Add(_range, 0, row); g.SetColumnSpan(_range, 2); row++;
 
@@ -308,14 +312,12 @@ namespace TimeTracker
             _clicks = new ClickHeatmap { Dock = DockStyle.Fill, Margin = new Padding(0, 0, Theme.Px(12), 0) };
             _apps = new SimpleList(new[] { "App", "Keys", "Clicks" }, new[] { 80, 70 }) { EmptyText = "Nothing counted in this period.", Dock = DockStyle.Fill, Margin = new Padding(0) };
             g.Controls.Add(_clicks, 0, row); g.Controls.Add(_apps, 1, row); row++;
-            _note = DialogUi.Note("Only counts are kept: never what you type or the order of keys. Can be turned off in Settings.", Theme.Px(700));
-            g.Controls.Add(_note, 0, row); g.SetColumnSpan(_note, 2); row++;
             var bt = DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false));
             g.Controls.Add(bt, 0, row); g.SetColumnSpan(bt, 2);
+            // note, range, stats, "Keyboard", the keyboard, hover, heads, click map + apps, buttons
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.Absolute, Theme.Px(200))); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Absolute, Theme.Px(200))); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(g);
             _hover.Text = "Hover over a key to see its count";
             Reload();
@@ -371,18 +373,20 @@ namespace TimeTracker
             _query.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Run(); } };
             bar.Controls.Add(_query);
             bar.Controls.Add(UI.MakeButton("Search", delegate { Run(); }, true));
-            g.Controls.Add(bar, 0, 0);
+            bar.Margin = new Padding(0, Theme.Px(10), 0, 0);
+            // note first, as on every page; the search box is this page's "period switch"
+            _note = DialogUi.Note("", Theme.Px(680));
+            g.Controls.Add(_note, 0, 0);
+            g.Controls.Add(bar, 0, 1);
             _list = new SimpleList(new[] { "Found", "App", "Type", "Day", "Time" }, new[] { 120, 80, 90, 70 }) { EmptyText = "Type a word above, then Search.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _list.ItemActivate += delegate
             {
                 if (_list.SelectedItems.Count > 0) { App.ShowDay(Fmt.ParseDay((string)_list.SelectedItems[0].Tag)); }
             };
-            g.Controls.Add(_list, 0, 1);
-            _note = DialogUi.Note("", Theme.Px(680));
-            g.Controls.Add(_note, 0, 2);
+            g.Controls.Add(_list, 0, 2);
             g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 3);
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(g);
             bool titles = app.Svc.Store.GetSettings().TrackTitles;
             _note.Text = (titles ? "Searches websites, documents and window titles" : "Searches websites and documents") + ". Double-click a result to see that day." +

@@ -793,6 +793,11 @@ static partial class UiTests
                     Check(tip != null && tip.Contains(today.Year.ToString()) && tip.Contains("Work"), "calendar hover text: " + tip);
                     Check(!cd.CanGoForward, "no years after this one");
                     Check(cd.FactsText.Contains("with the PC on"), "calendar facts: " + cd.FactsText);
+                    int browsing = Array.IndexOf(cd.MetricLabels, "Browsing");
+                    Check(cd.MetricLabels[0] == "All" && browsing > 0 && cd.MetricLabels.Length == 1 + svc.AllCategories().Count, "the metric switch lists the real categories: " + string.Join(" ", cd.MetricLabels));
+                    cd.PickMetric(browsing); Application.DoEvents();
+                    Check(cd.FactsText.Contains("with Browsing") && cd.FactsText.Contains("of Browsing"), "facts for one category: " + cd.FactsText);
+                    cd.PickMetric(0); Application.DoEvents();
                     double secs = svc.GetCalendar(today.Year).At(today, 0);
                     using (Bitmap b = new Bitmap(cs.Width, cs.Height))
                     {

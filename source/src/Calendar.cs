@@ -91,8 +91,18 @@ namespace TimeTracker
             return Theme.Blend(Hue, Theme.Bg, 0.12 + 0.88 * t);
         }
 
-        /// <summary>All = the accent; Work and Games use their category colours, as everywhere else.</summary>
-        Color Hue { get { return _metric == 1 ? Theme.Series[0] : _metric == 2 ? Theme.Series[1] : Theme.Accent; } }
+        /// <summary>A category's colour, as everywhere else (the main window's; set by the page). Null: the accent.</summary>
+        public Func<string, Color> CategoryColor;
+
+        /// <summary>All = the accent; a category uses its own colour, as everywhere else.</summary>
+        Color Hue
+        {
+            get
+            {
+                string cat = _year != null ? _year.CategoryOf(_metric) : null;
+                return cat != null && CategoryColor != null ? CategoryColor(cat) : Theme.Accent;
+            }
+        }
 
         /// <summary>The hover text for a point, or null.</summary>
         public string TipAt(Point p)
@@ -101,12 +111,15 @@ namespace TimeTracker
             if (d == DateTime.MinValue || _year == null) return null;
             string head = d.ToString("ddd, MMM d, yyyy", CultureInfo.CurrentCulture);
             if (d > _year.Today) return head;
-            double total = _year.At(d, 0), work = _year.At(d, 1), games = _year.At(d, 2);
+            double total = _year.At(d, 0);
             if (total < CalendarYear.MinSeconds) return head + "\nNot used";
             string s = head + "\n" + Fmt.Dur(total);
             var parts = new List<string>();
-            if (work >= CalendarYear.MinSeconds) parts.Add("Work " + Fmt.Dur(work));
-            if (games >= CalendarYear.MinSeconds) parts.Add("Games " + Fmt.Dur(games));
+            for (int m = 1; m <= _year.Categories.Count; m++)   // every real category with a minute or more
+            {
+                double v = _year.At(d, m);
+                if (v >= CalendarYear.MinSeconds) parts.Add(_year.CategoryOf(m) + " " + Fmt.Dur(v));
+            }
             if (parts.Count > 0) s += "  ·  " + string.Join("  ·  ", parts.ToArray());
             return s + "\nClick to open this day";
         }
@@ -228,6 +241,9 @@ namespace TimeTracker
 
         public CalendarStrip Strip { get { return _strip; } }
         public int Year { get { return _year; } }
+        /// <summary>The metric switch's labels: "All", then every real category (for tests).</summary>
+        public readonly string[] MetricLabels;
+        public void PickMetric(int metric) { _metric.Selected = metric; Render(); }
         public string FactsText { get { var l = new List<string>(); for (int i = 0; i < 4; i++) l.Add(_factValue[i].Text + " " + _factText[i].Text); return string.Join(" | ", l.ToArray()); } }
         public bool CanGoBack { get { return _prev.Enabled; } }
         public bool CanGoForward { get { return _next.Enabled; } }
@@ -237,25 +253,24 @@ namespace TimeTracker
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            var head = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(0, 0, 0, Theme.Px(14)) };
-            head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            var yr = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+            // the year to show, then the metric: all time or one of the real categories (as many as there are), then the strip
+            var yr = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, Theme.Px(10)) };
             _prev = UI.MakeButton("‹", delegate { ShowYear(_year - 1); }, false);
             _yearLabel = UI.MakeLabel("", Theme.Mid, Theme.Fg);
             _yearLabel.Margin = new Padding(Theme.Px(8), Theme.Px(3), Theme.Px(8), 0);
             _next = UI.MakeButton("›", delegate { ShowYear(_year + 1); }, false);
             yr.Controls.Add(_prev); yr.Controls.Add(_yearLabel); yr.Controls.Add(_next);
-            head.Controls.Add(yr, 0, 0);
-            _metric = new Segmented("All", "Work", "Games") { Anchor = AnchorStyles.Right, Margin = new Padding(0, Theme.Px(2), 0, 0) };
+            g.Controls.Add(yr, 0, 0);
+            var labels = new List<string> { "All" };
+            labels.AddRange(app.Svc.AllCategories());
+            MetricLabels = labels.ToArray();
+            _metric = new Segmented(MetricLabels) { Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 0, Theme.Px(14)) };
             _metric.Picked += delegate { Render(); };
-            head.Controls.Add(_metric, 2, 0);
-            g.Controls.Add(head, 0, 0);
+            g.Controls.Add(_metric, 0, 1);
 
-            _strip = new CalendarStrip { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            _strip = new CalendarStrip { Dock = DockStyle.Fill, Margin = new Padding(0), CategoryColor = app.CategoryColor };
             _strip.DayClicked += d => App.ShowDay(d);
-            g.Controls.Add(_strip, 0, 1);
+            g.Controls.Add(_strip, 0, 2);
 
             var facts = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 4, Margin = new Padding(0, Theme.Px(14), 0, 0) };
             for (int i = 0; i < 4; i++)
@@ -267,8 +282,9 @@ namespace TimeTracker
                 p.Controls.Add(_factValue[i]); p.Controls.Add(_factText[i]);
                 facts.Controls.Add(p, i, 0);
             }
-            g.Controls.Add(facts, 0, 2);
-            g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 3);
+            g.Controls.Add(facts, 0, 3);
+            g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 4);
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             _stripRow = new RowStyle(SizeType.Absolute, Theme.Px(150));
             g.RowStyles.Add(_stripRow);
@@ -346,9 +362,9 @@ namespace TimeTracker
             _strip.SetData(_data, m);
             int used, run; double total, best; string bestDay;
             _data.Facts(m, out used, out total, out bestDay, out best, out run);
-            string what = m == 1 ? "with Work" : m == 2 ? "with games" : "with the PC on";
-            Set(0, used == 1 ? "1 day" : used.ToString("#,0", CultureInfo.CurrentCulture) + " days", what);
-            Set(1, Hours(total), m == 1 ? "of Work" : m == 2 ? "of games" : "in all");
+            string cat = _data.CategoryOf(m);
+            Set(0, used == 1 ? "1 day" : used.ToString("#,0", CultureInfo.CurrentCulture) + " days", cat == null ? "with the PC on" : "with " + cat);
+            Set(1, Hours(total), cat == null ? "in all" : "of " + cat);
             Set(2, bestDay == null ? "–" : Fmt.Dur(best), bestDay == null ? "best day" : "best day, " + Fmt.ParseDay(bestDay).ToString("MMM d", CultureInfo.CurrentCulture));
             Set(3, run == 1 ? "1 day" : run.ToString("#,0", CultureInfo.CurrentCulture) + " days", "longest run in a row");
         }

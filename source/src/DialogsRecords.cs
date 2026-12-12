@@ -124,6 +124,10 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             int row = 0;
+            // note first, then the content, then the actions: the order of every page
+            var note = DialogUi.Note("Longest session = the longest unbroken stretch in one app. Click a day to open it.", Theme.Px(440));
+            note.Margin = new Padding(0, 0, 0, Theme.Px(10));
+            g.Controls.Add(note, 0, row); g.SetColumnSpan(note, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
             var head = UI.MakeLabel("Records", Theme.Head, Theme.Fg);
             head.Margin = new Padding(0, 0, 0, Theme.Px(6));
             g.Controls.Add(head, 0, row); g.SetColumnSpan(head, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
@@ -168,9 +172,6 @@ namespace TimeTracker
                 DialogUi.Fact(g, ref row, Fmt.DayLabel(md, md.Year != App.Svc.Today.Year), Game.Num(m.Hours) + " hours in " + Fmt.Clip(m.Name, 28));
             }
             if (game.Milestones.Count > 3) DialogUi.Fact(g, ref row, "", "+" + (game.Milestones.Count - 3) + " earlier");
-            var note = DialogUi.Note("Longest session = the longest unbroken stretch in one app. Click a day to open it.", Theme.Px(440));
-            note.Margin = new Padding(0, Theme.Px(10), 0, 0);
-            g.Controls.Add(note, 0, row); g.SetColumnSpan(note, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
 
             var recap = UI.MakeButton("Last week's report…", delegate
             {

@@ -210,6 +210,10 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             int row = 0;
 
+            // note, period switch, content, actions: the order of every page
+            var note = DialogUi.Note("Print or save opens the report in your web browser; use its Print button to save a PDF. Double-click an app for its details.", Theme.Px(520));
+            note.Margin = new Padding(0, 0, 0, Theme.Px(10));
+            g.Controls.Add(note, 0, row++);
             var head = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0) };
             head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -255,10 +259,7 @@ namespace TimeTracker
             _review = UI.MakeButton("Year in review…", delegate { App.OpenYearInReview(Fmt.ParseDay(Data.Start).Year); }, false);
             left.Controls.Add(_review);
             g.Controls.Add(DialogUi.Buttons(left, UI.MakeButton("Close", delegate { Close(); }, false)), 0, row++);
-            var note = DialogUi.Note("Print or save opens the report in your web browser; use its Print button to save a PDF. Double-click an app for its details.", Theme.Px(520));
-            note.Margin = new Padding(0, Theme.Px(8), 0, 0);
-            g.Controls.Add(note, 0, row++);
-            for (int i = 0; i < row; i++) g.RowStyles.Add(i == 6 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
+            for (int i = 0; i < row; i++) g.RowStyles.Add(i == 7 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));   // the app list takes the room
             Controls.Add(g);
             Place(560, 600);
             ShowPeriod(kind, day);

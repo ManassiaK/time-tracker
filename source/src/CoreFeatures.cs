@@ -519,6 +519,7 @@ namespace TimeTracker
             cy.FirstYear = first != null && Fmt.TryParseDay(first, out d0) ? Math.Min(d0.Year, Today.Year) : Today.Year;
             cy.LastYear = Today.Year;
             var meta = _store.GetApps();
+            cy.Categories = AllCategories();
             foreach (UsageRow r in _store.Rows(year.ToString("0000", Fmt.Inv) + "-01-01", year.ToString("0000", Fmt.Inv) + "-12-31"))
             {
                 if (exe != null && !string.Equals(r.Exe, exe, StringComparison.OrdinalIgnoreCase)) continue;
@@ -526,10 +527,8 @@ namespace TimeTracker
                 if (exe == null && meta.TryGetValue(r.Exe, out a) && a.Ignored) continue;   // one app: its own history, tracked or not
                 CalendarDay cd;
                 if (!cy.Days.TryGetValue(r.Day, out cd)) { cd = new CalendarDay { Day = r.Day }; cy.Days[r.Day] = cd; }
-                string cat = RowCategory(meta, r);
                 cd.Total += r.Seconds;
-                if (IsCat(cat, "Work")) cd.Work += r.Seconds;
-                else if (IsCat(cat, "Games")) cd.Games += r.Seconds;
+                cd.Add(RowCategory(meta, r), r.Seconds);
             }
             return cy;
         }
@@ -538,9 +537,25 @@ namespace TimeTracker
     public sealed class CalendarDay
     {
         public string Day;
-        public double Total, Work, Games;
-        /// <summary>0 = all time, 1 = Work, 2 = games.</summary>
-        public double Of(int metric) { return metric == 1 ? Work : metric == 2 ? Games : Total; }
+        public double Total;
+        /// <summary>Seconds per category name: every real category, custom ones too.</summary>
+        public readonly Dictionary<string, double> ByCategory = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+        public void Add(string category, double seconds)
+        {
+            if (string.IsNullOrEmpty(category)) return;
+            double cur;
+            ByCategory.TryGetValue(category, out cur);
+            ByCategory[category] = cur + seconds;
+        }
+
+        /// <summary>The day's seconds in a category, or in all (null).</summary>
+        public double Of(string category)
+        {
+            if (category == null) return Total;
+            double v;
+            return ByCategory.TryGetValue(category, out v) ? v : 0;
+        }
     }
 
     public sealed class CalendarYear
@@ -550,14 +565,26 @@ namespace TimeTracker
         public Dictionary<string, CalendarDay> Days = new Dictionary<string, CalendarDay>(StringComparer.Ordinal);
         /// <summary>A day counts as used with a minute or more.</summary>
         public const double MinSeconds = 60;
+        /// <summary>The categories a metric can be (Service.AllCategories, in that order): metric 1 is Categories[0]; 0 is all time.</summary>
+        public List<string> Categories = new List<string>();
+
+        /// <summary>The category a metric stands for (null: all time, or a metric past the list).</summary>
+        public string CategoryOf(int metric) { return metric >= 1 && metric <= Categories.Count ? Categories[metric - 1] : null; }
+
+        /// <summary>The metric of a category name (0 for all time, and for a name not listed).</summary>
+        public int MetricOf(string category)
+        {
+            int i = Categories.FindIndex(c => string.Equals(c, category, StringComparison.OrdinalIgnoreCase));
+            return i < 0 ? 0 : i + 1;
+        }
 
         public double At(DateTime day, int metric)
         {
             CalendarDay cd;
-            return Days.TryGetValue(Fmt.Iso(day), out cd) ? cd.Of(metric) : 0;
+            return Days.TryGetValue(Fmt.Iso(day), out cd) ? cd.Of(CategoryOf(metric)) : 0;
         }
 
-        /// <summary>The shade for a day, 0 (none) to 4, from fixed hour steps: all time 2/5/8 h, Work and games 1/3/5 h.</summary>
+        /// <summary>The shade for a day, 0 (none) to 4, from fixed hour steps: all time 2/5/8 h, one category 1/3/5 h.</summary>
         public static int Level(double seconds, int metric)
         {
             if (seconds < MinSeconds) return 0;
