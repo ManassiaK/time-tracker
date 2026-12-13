@@ -80,6 +80,7 @@ static partial class T
         Run(TestComparison);
         Run(TestLimits);
         Run(TestTidyHistory);
+        Run(TestQuarterBars);
         Run(TestRecapRecords);
         Run(TestBackups);
         Run(TestExtract);

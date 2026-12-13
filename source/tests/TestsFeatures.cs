@@ -278,6 +278,50 @@ static partial class T
         Check(!Svc(old, now.Date).GetLimitStatuses(now.Date).Find(x => x.Key == "odd:Thing").Over, "never reached");
     }
 
+    // a single day's chart: each hour spread over its quarters by the timeline's segments, adding up to the hour
+    static void TestQuarterBars()
+    {
+        var st = new UsageStore(NewDir());
+        DateTime today = new DateTime(2026, 12, 2);
+        var svc = new Service(st, MakeTracker(st), () => today);
+        st.AddUsage("2026-12-02", 9, "code.exe", "", 1800);
+        st.AddUsage("2026-12-02", 9, "chrome.exe", "", 600);
+        st.AddUsage("2026-12-02", 14, "code.exe", "", 1200);
+        Check(svc.GetSummary("2026-12-02", "2026-12-02").Quarters == null, "no timeline: the hours stay");
+        Check(svc.GetSummary("2026-12-01", "2026-12-02").Quarters == null, "a range has no quarters");
+
+        st.AddSegment("2026-12-02", "code.exe", 9 * 3600, 9 * 3600 + 900);            // 9:00-9:15
+        st.AddSegment("2026-12-02", "code.exe", 9 * 3600 + 2700, 9 * 3600 + 3600);     // 9:45-10:00
+        st.AddSegment("2026-12-02", "chrome.exe", 9 * 3600 + 900, 9 * 3600 + 1200);    // 9:15-9:20
+        Summary s = svc.GetSummary("2026-12-02", "2026-12-02");
+        Check(s.Quarters != null && s.Quarters.Count == 96, "a day with a timeline has 96 quarters");
+        Eq("4:00", s.Quarters[0].Key, "quarters start at the day-start hour");
+        Eq("9:15", s.Quarters[(9 - 4) * 4 + 1].Key, "a quarter's key is its clock time");
+        Func<string, Bucket> q = key => s.Quarters.Find(b => b.Key == key);
+        Near(900, q("9:00").Apps["code.exe"], "code's half hour goes where its segments were: the first quarter");
+        Near(900, q("9:45").Apps["code.exe"], "and the last");
+        Check(!q("9:15").Apps.ContainsKey("code.exe") && !q("9:30").Apps.ContainsKey("code.exe"), "nothing in between");
+        Near(600, q("9:15").Apps["chrome.exe"], "chrome's 10 minutes sit in the quarter it was in front");
+        Near(600, q("9:15").Total, "a quarter's total");
+        foreach (string k in new[] { "14:00", "14:15", "14:30", "14:45" }) Near(300, q(k).Apps["code.exe"], "an hour without segments spreads evenly: " + k);
+        double sum = 0;
+        foreach (Bucket b in s.Quarters) sum += b.Total;
+        Near(s.Total, sum, "the quarters add up to the day");
+        Near(0, q("4:00").Total + q("3:45").Total, "empty quarters at both ends");
+
+        // by category and one category: the ids and the filter as the hours have them
+        Summary c = svc.GetSummary("2026-12-02", "2026-12-02", true);
+        Near(900, c.Quarters.Find(b => b.Key == "9:00").Apps["cat:Work"], "by category: code's quarter is Work's");
+        Summary only = svc.GetSummary("2026-12-02", "2026-12-02", false, "cat:Browsing");
+        Near(600, only.Quarters.Find(b => b.Key == "9:15").Apps["chrome.exe"], "one category: only its app");
+        Check(!only.Quarters.Find(b => b.Key == "9:00").Apps.ContainsKey("code.exe"), "the other app is filtered out");
+
+        // the late night: a segment past midnight (25h) lands on the 1 AM quarters
+        st.AddUsage("2026-12-02", 1, "game.exe", "", 600);
+        st.AddSegment("2026-12-02", "game.exe", 25 * 3600 + 1800, 25 * 3600 + 2400);
+        Near(600, svc.GetSummary("2026-12-02", "2026-12-02").Quarters.Find(b => b.Key == "1:30").Apps["game.exe"], "1:30 AM, the next calendar day, is this day's quarter");
+    }
+
     static void TestTidyHistory()
     {
         string dir = NewDir();

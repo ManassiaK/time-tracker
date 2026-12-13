@@ -207,6 +207,9 @@ namespace TimeTracker
         public int Days;
         public List<AppTotal> Apps = new List<AppTotal>();
         public List<Bucket> Buckets = new List<Bucket>();
+        /// <summary>A single day with a timeline: its 24 hours as 96 quarter-hour buckets (keys "13:15"), which the chart
+        /// draws instead of the hours. Null otherwise. They add up to Buckets (Service.QuarterBuckets).</summary>
+        public List<Bucket> Quarters;
     }
 
     public sealed class DayTotal { public string Day; public double Seconds; }

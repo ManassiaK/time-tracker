@@ -222,6 +222,34 @@ static partial class UiTests
         sum.Buckets[2].Apps.Remove("code.exe"); sum.Buckets[2].Total = 0;
         chart.Axis = null;
 
+        // a day with quarter hours: 96 narrower bars in the hours' places; a quarter's label and its hour on a click
+        Eq("1:15p", ChartControl.BucketLabel("quarter", "13:15", true), "short quarter label");
+        Eq("1:15\u20131:30 PM", ChartControl.BucketLabel("quarter", "13:15", false), "long quarter label");
+        Eq("11:45 AM\u201312:00 PM", ChartControl.BucketLabel("quarter", "11:45", false), "a quarter across noon");
+        Eq("12:00\u201312:15 AM", ChartControl.BucketLabel("quarter", "0:00", false), "midnight");
+        sum.Quarters = new List<Bucket>();
+        for (int h = 0; h < 24; h++) for (int k = 0; k < 4; k++) sum.Quarters.Add(new Bucket { Key = h + ":" + (k * 15).ToString("00") });
+        sum.Quarters[10 * 4 + 1].Apps["code.exe"] = 3000; sum.Quarters[10 * 4 + 1].Total = 3000;   // all of 10 AM in 10:15
+        sum.Quarters[14 * 4].Apps["chrome.exe"] = 900; sum.Quarters[14 * 4].Total = 900;
+        sum.Quarters[14 * 4 + 2].Apps["chrome.exe"] = 900; sum.Quarters[14 * 4 + 2].Total = 900;
+        Check(ChartControl.Bars(sum) == sum.Quarters && ChartControl.BarKind(sum) == "quarter", "a summary with quarters draws them");
+        chart.Axis = new HourAxis(0, 0, 8);
+        chart.SetData(sum, new Dictionary<string, int> { { "code.exe", 0 }, { "chrome.exe", 1 } });
+        using (Bitmap b = Render(chart, 700, 220))
+        {
+            int quarterBar = 0;
+            for (int x = 0; x < b.Width; x++)
+            {
+                bool hit = false;
+                for (int yy = 0; yy < b.Height && !hit; yy++) hit = b.GetPixel(x, yy).ToArgb() == Theme.Series[0].ToArgb();
+                if (hit) quarterBar++;
+            }
+            Check(quarterBar > 0 && quarterBar < 12, "a quarter bar is a quarter of an hour wide (" + quarterBar + " px)");
+            Check(HasColour(b, Theme.Series[1]), "chrome's two quarters draw");
+        }
+        sum.Quarters = null;
+        chart.Axis = null;
+
         var empty = new ChartControl();
         NoThrow(() => { using (Render(empty, 700, 220)) { } }, "chart with no data draws");
 

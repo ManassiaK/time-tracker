@@ -22,7 +22,8 @@ GETTING STARTED
 THE WINDOW
   Top           Today's total, how it compares with the day before, and a bar split by category.
                 Click the busiest hour (or day) to see just that, and the most used app for its details.
-  Chart         Time per hour. Click a bar to see just that hour; click a category in the top bar to
+  Chart         Time per hour; a single day shows quarter hours (where in the hour each app was in front,
+                from the timeline). Click a bar to see just that hour; click a category in the top bar to
                 see just its apps. Esc goes back.
   Timeline      The strip under the chart: which app was in front, and when. Hover over a gap to see
                 whether it was a break or time away. Drag across a stretch to remove it (someone else

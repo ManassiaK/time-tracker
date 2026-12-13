@@ -220,6 +220,7 @@ namespace TimeTracker
             if (kind == "hour") order.Sort((x, y) => ((int.Parse(x, Fmt.Inv) - shift + 24) % 24).CompareTo((int.Parse(y, Fmt.Inv) - shift + 24) % 24));
             else order.Sort(string.CompareOrdinal);
             foreach (string k in order) sum.Buckets.Add(buckets[k]);
+            if (kind == "hour") sum.Quarters = QuarterBuckets(sum, Fmt.Iso(startD), byCategory, onlyCategory, meta);
             return sum;
         }
 

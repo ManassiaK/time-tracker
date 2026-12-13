@@ -21,9 +21,9 @@ namespace TimeTracker
         /// <summary>A faint tint behind night hours (chart columns and the timeline track).</summary>
         public static Color NightShade { get { return Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.07 : 0.045); } }
 
-        /// <summary>Bucket index under the mouse, or -1.</summary>
+        /// <summary>Bar index under the mouse, or -1: into <see cref="Summary.Quarters"/> when a day has them, else Buckets.</summary>
         public event Action<int> HoverChanged;
-        /// <summary>A bar was clicked (bucket index).</summary>
+        /// <summary>A bar was clicked (bucket index into Buckets: a quarter bar gives its hour).</summary>
         public event Action<int> BarClicked;
         /// <summary>The bucket the app list is narrowed to (drawn highlighted), or -1.</summary>
         public int Selected = -1;
@@ -65,7 +65,9 @@ namespace TimeTracker
             float ml = 40 * S, mr = 4 * S, mt = 6 * S, mb = 20 * S;
             float pw = W - ml - mr, ph = H - mt - mb;
             if (pw < 10 || ph < 10) return;
-            List<Bucket> buckets = d.Buckets;
+            // a day with a timeline draws its quarter hours; the axis, labels and the selection stay by the hour
+            List<Bucket> buckets = Bars(d);
+            int per = buckets == d.Quarters ? 4 : 1;   // bars per hour bucket
             double maxSecs = 0;
             foreach (Bucket b in buckets) maxSecs = Math.Max(maxSecs, b.Total);
 
@@ -75,21 +77,24 @@ namespace TimeTracker
             Func<double, float> y = secs => (float)(mt + ph - (secs / unit / top) * ph);
 
             // where each bucket sits: from the hour axis for a day (night hours narrow), otherwise evenly spaced
-            int n = buckets.Count;
-            HourAxis ax = d.Kind == "hour" && n == 24 ? Axis : null;
-            var bx = new float[n]; var bwid = new float[n]; var night = new bool[n]; var clock = new int[n];
-            for (int i = 0; i < n; i++)
+            int n = buckets.Count, nh = n / per;
+            HourAxis ax = d.Kind == "hour" && nh == 24 ? Axis : null;
+            // per bar: its left edge and width; per hour bucket: whether it is a night hour and its clock hour
+            var bx = new float[n]; var bwid = new float[n]; var night = new bool[nh]; var clock = new int[nh];
+            for (int h = 0; h < nh; h++)
             {
+                float left, width;
                 if (ax != null)
                 {
-                    clock[i] = int.Parse(buckets[i].Key, Fmt.Inv);
-                    int slot = ax.SlotOf(clock[i]);
-                    bx[i] = ml + (float)(ax.Left(slot) * pw); bwid[i] = (float)(ax.Width(slot) * pw); night[i] = ax.IsNightSlot(slot);
+                    clock[h] = int.Parse(d.Buckets[h].Key, Fmt.Inv);
+                    int slot = ax.SlotOf(clock[h]);
+                    left = ml + (float)(ax.Left(slot) * pw); width = (float)(ax.Width(slot) * pw); night[h] = ax.IsNightSlot(slot);
                 }
-                else { bx[i] = ml + pw * i / n; bwid[i] = pw / n; }
+                else { left = ml + pw * h / nh; width = pw / nh; }
+                for (int k = 0; k < per; k++) { bx[h * per + k] = left + width * k / per; bwid[h * per + k] = width / per; }
             }
             using (var shade = new SolidBrush(NightShade))
-                for (int i = 0; i < n; i++) if (night[i]) g.FillRectangle(shade, bx[i], mt, bwid[i], ph);
+                for (int h = 0; h < nh; h++) if (night[h]) g.FillRectangle(shade, bx[h * per], mt, bwid[h * per] * per, ph);
 
             using (var grid = new Pen(Theme.Grid))
             {
@@ -108,24 +113,25 @@ namespace TimeTracker
             int every;
             if (ax != null)
             {
-                // label every 1, 2, 3, 4, 6 or 12 hours, by the width of a normal (day) hour
+                // label every 1, 2, 3, 4, 6 or 12 nh, by the width of a normal (day) hour
                 float dayHour = 0;
-                for (int i = 0; i < n; i++) if (!night[i]) { dayHour = bwid[i]; break; }
-                if (dayHour <= 0) dayHour = pw / n;
+                for (int h = 0; h < nh; h++) if (!night[h]) { dayHour = bwid[h * per] * per; break; }
+                if (dayHour <= 0) dayHour = pw / nh;
                 every = 12;
                 foreach (int e2 in new[] { 1, 2, 3, 4, 6, 12 }) if (e2 * dayHour >= labelW) { every = e2; break; }
             }
-            else every = Math.Max(1, (int)Math.Ceiling(n / (double)Math.Max(1, (int)(pw / labelW))));
+            else every = Math.Max(1, (int)Math.Ceiling(nh / (double)Math.Max(1, (int)(pw / labelW))));
 
-            // the selected bucket and the hover highlight go underneath the bars
-            if (Selected >= 0 && Selected < n)
+            // the selected bucket (an hour: all its bars) and the hover highlight go underneath the bars
+            if (Selected >= 0 && Selected < nh)
             {
+                float sx = bx[Selected * per], sw = bwid[Selected * per] * per;
                 using (var sel = new SolidBrush(Theme.Blend(Theme.Accent, Theme.Bg, Theme.Dark ? 0.24 : 0.14)))
-                    g.FillRectangle(sel, bx[Selected], mt, bwid[Selected], ph);
+                    g.FillRectangle(sel, sx, mt, sw, ph);
                 using (var line = new SolidBrush(Theme.Accent))
-                    g.FillRectangle(line, bx[Selected], mt + ph + 1 * S, bwid[Selected], 2 * S);   // just under the baseline, below the bar
+                    g.FillRectangle(line, sx, mt + ph + 1 * S, sw, 2 * S);   // just under the baseline, below the bar
             }
-            if (_hover >= 0 && _hover < n && _hover != Selected)
+            if (_hover >= 0 && _hover < n && _hover / per != Selected)
             {
                 using (var hl = new SolidBrush(Theme.Hover))
                     g.FillRectangle(hl, bx[_hover], mt, bwid[_hover], ph);
@@ -163,19 +169,20 @@ namespace TimeTracker
             }
 
             // x-axis labels, in two passes so the ones that matter most win any overlap:
-            // 1) the edges of squeezed night blocks (night start, and the first day hour after it), 2) the regular every-N hours.
+            // 1) the edges of squeezed night blocks (night start, and the first day hour after it), 2) the regular every-N nh.
             // Inside a night block only its first hour is labelled; in-between labels would sit next to the wrong bar.
             var taken = new List<float[]>();
             for (int pass = 0; pass < 2; pass++)
-                for (int i = 0; i < n; i++)
+                for (int i = 0; i < nh; i++)
                 {
                     bool edge = ax != null && (night[i] ? (i == 0 || !night[i - 1]) : (i > 0 && night[i - 1]));
                     bool regular = ax == null ? i % every == 0 : !night[i] && clock[i] % every == 0;
                     if (pass == 0 ? !edge : (edge || !regular)) continue;
-                    string label = BucketLabel(d.Kind, buckets[i].Key, true);
+                    string label = BucketLabel(d.Kind, d.Buckets[i].Key, true);
                     Size ls = TextRenderer.MeasureText(label, Theme.Small, Size.Empty, Flags);
-                    float lx = bx[i] + bwid[i] / 2 - ls.Width / 2f;
-                    if (night[i]) lx = Math.Max(ml - 4 * S, bx[i]);   // night start: left-align at the block's edge
+                    float hx = bx[i * per], hw = bwid[i * per] * per;
+                    float lx = hx + hw / 2 - ls.Width / 2f;
+                    if (night[i]) lx = Math.Max(ml - 4 * S, hx);   // night start: left-align at the block's edge
                     float rx = lx + ls.Width, gap = 4 * S;
                     bool clash = false;
                     foreach (float[] t in taken) if (lx < t[1] + gap && rx + gap > t[0]) { clash = true; break; }
@@ -184,22 +191,50 @@ namespace TimeTracker
                     TextRenderer.DrawText(g, label, Theme.Small,
                         new Point((int)lx, (int)(H - mb / 2 - ls.Height / 2f + 2 * S)), Theme.Muted, Flags);
                 }
-            _bx = bx; _bwid = bwid; _hasLayout = true;
+            _bx = bx; _bwid = bwid; _per = per; _hasLayout = true;
         }
+
+        /// <summary>The bars drawn for a summary: a day's quarter hours when it has them, else its buckets.</summary>
+        public static List<Bucket> Bars(Summary d) { return d.Quarters != null && d.Quarters.Count == 4 * d.Buckets.Count ? d.Quarters : d.Buckets; }
+
+        /// <summary>What a bar stands for: "quarter" for a quarter-hour bar, else the summary's kind.</summary>
+        public static string BarKind(Summary d) { return Bars(d) == d.Quarters ? "quarter" : d.Kind; }
 
         public static string BucketLabel(string kind, string key, bool shortForm)
         {
             if (kind == "hour") return Fmt.HourLabel(int.Parse(key, Fmt.Inv), shortForm);
+            if (kind == "quarter") return QuarterLabel(key, shortForm);
             DateTime dd = Fmt.ParseDay(key);
             if (kind == "week") return (shortForm ? "" : "Week of ") + Fmt.ShortDay(dd);
             return shortForm ? Fmt.ShortDay(dd) : Fmt.DayLabel(dd, false);
         }
 
+        /// <summary>A quarter hour "13:15" as "1:15p", or "1:15–1:30 PM" (the hour's label style, with minutes).</summary>
+        public static string QuarterLabel(string key, bool shortForm)
+        {
+            int colon = key.IndexOf(':');
+            int h = int.Parse(key.Substring(0, colon), Fmt.Inv), m = int.Parse(key.Substring(colon + 1), Fmt.Inv);
+            if (shortForm) return Clock(h, m, true);
+            int h2 = m + 15 >= 60 ? (h + 1) % 24 : h, m2 = (m + 15) % 60;
+            bool sameHalf = (h < 12) == (h2 < 12);
+            return (sameHalf ? Clock(h, m, false, false) : Clock(h, m, false)) + "\u2013" + Clock(h2, m2, false);
+        }
+
+        static string Clock(int h, int m, bool shortForm, bool suffix = true)
+        {
+            string hh = (h == 0 || h == 12 ? 12 : h % 12).ToString(Fmt.Inv) + ":" + m.ToString("00", Fmt.Inv);
+            if (!suffix) return hh;
+            return hh + (shortForm ? (h < 12 ? "a" : "p") : (h < 12 ? " AM" : " PM"));
+        }
+
+        int _per = 1;   // bars per bucket at the last paint
+
         void SetHover(int i)
         {
             if (i == _hover) return;
             _hover = i;
-            Cursor = i >= 0 && Data != null && i < Data.Buckets.Count && (Data.Buckets[i].Total > 0 || i == Selected) ? Cursors.Hand : Cursors.Default;
+            List<Bucket> bars = Data != null ? Bars(Data) : null;
+            Cursor = i >= 0 && bars != null && i < bars.Count && (bars[i].Total > 0 || i / _per == Selected) ? Cursors.Hand : Cursors.Default;
             Invalidate();
             Action<int> h = HoverChanged;
             if (h != null) h(i);
@@ -210,7 +245,7 @@ namespace TimeTracker
             base.OnMouseClick(e);
             if (e.Button != MouseButtons.Left || _hover < 0) return;
             Action<int> c = BarClicked;
-            if (c != null) c(_hover);
+            if (c != null) c(_hover / _per);   // a quarter bar picks its hour
         }
 
         protected override void OnMouseMove(MouseEventArgs e)

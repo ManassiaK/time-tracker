@@ -529,9 +529,10 @@ namespace TimeTracker
         void OnChartHover(int i)
         {
             Summary d = _view;
-            if (i < 0 || d == null || i >= d.Buckets.Count) { _info.Text = HoverHint; return; }
-            Bucket b = d.Buckets[i];
-            string label = ChartControl.BucketLabel(d.Kind, b.Key, false);
+            List<Bucket> bars = d != null ? ChartControl.Bars(d) : null;   // a day's quarter hours, or the buckets
+            if (i < 0 || d == null || i >= bars.Count) { _info.Text = HoverHint; return; }
+            Bucket b = bars[i];
+            string label = ChartControl.BucketLabel(ChartControl.BarKind(d), b.Key, false);
             if (b.Total <= 0) { _info.Text = label + " · no usage"; return; }
             var names = new Dictionary<string, string>();
             foreach (AppTotal a in d.Apps) names[a.Exe] = a.Name;
