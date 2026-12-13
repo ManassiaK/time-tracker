@@ -7,7 +7,7 @@ For Claude. Read this before touching `Store*.cs`, `StatKeys`, a file format, a 
 - `usage-YYYY-MM.tsv` (day, hour, exe, title, seconds, [rule category]); `sessions-YYYY-MM.tsv` (seconds from the *logical*
   midnight, can pass 24h); `stats-YYYY-MM.tsv` (keys joined by `\u001f`, `UsageStore.Sep`). Every key kind
   is in `StatKeys` (`CoreStatKeys.cs`); a new per-day number is a new key there (the `add-tracker` skill): older builds keep keys they don't know.
-- Also `apps.tsv`, `limits.tsv` (exe or `cat:Name`), `rules.tsv`, `focus.tsv`, `milestones.tsv`, `settings.ini`, `backups\`
+- Also `apps.tsv`, `limits.tsv` (exe, `cat:Name` or `site:Name`: a website in any browser, from the `site` stats), `rules.tsv`, `focus.tsv`, `milestones.tsv`, `settings.ini`, `backups\`
   (plus an optional copy in `backup_copy`: `CopyBackupOut` never creates that folder and never throws).
 - Changing a past day must `_merged.Remove(day)` **and** bump `_epoch` (or write through `Touch(day)`), or the game and
   the cached past part of long summaries (`Service.SummaryPast`, checked by `TestSummaryCache`) go stale.

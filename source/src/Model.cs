@@ -353,7 +353,7 @@ namespace TimeTracker
 
     public sealed class LimitStatus
     {
-        public string Key, Name;                // key: exe, or "cat:Name"
+        public string Key, Name;                // key: exe, "cat:Name" or "site:Name"
         public double LimitSeconds, UsedSeconds;
         public bool Over { get { return UsedSeconds >= LimitSeconds; } }
     }
@@ -384,6 +384,16 @@ namespace TimeTracker
         public bool HasLimits;
         public int ActiveStreak, BestActiveStreak;   // days in a row with any tracked time
         public int FocusSessions; public double FocusSeconds;   // completed focus sessions
+    }
+
+    /// <summary>A website as a limit key: "site:YouTube" in limits.tsv. Its time is every site|*|name stat of the day, so
+    /// the same site in two browsers counts once. Builds before 2026.12.13 keep such a key as it is and never reach it.</summary>
+    public static class SiteKey
+    {
+        public const string Prefix = "site:";
+        public static bool Is(string key) { return key != null && key.StartsWith(Prefix, StringComparison.Ordinal); }
+        public static string Of(string site) { return Prefix + site; }
+        public static string NameOf(string key) { return Is(key) ? key.Substring(Prefix.Length) : key; }
     }
 
     /// <summary>Built-in categories and a best guess for well-known programs.</summary>

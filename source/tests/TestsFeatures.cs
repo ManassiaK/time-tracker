@@ -238,6 +238,28 @@ static partial class T
         Check(g != null && g.Over && Math.Abs(g.UsedSeconds - 7300) < 1e-6, "category limit counts its apps");
         svc.SetLimit("cat:Games", "");
         Eq(1, svc.GetLimitStatuses(now.Date).Count, "limit removed");
+
+        // a website: its time is the site stats of every browser, however the name is spelt
+        svc.SetLimit("site:YouTube", "1h");
+        Throws(() => svc.SetLimit("site:  ", "1h"), "no site name");
+        st.AddStat("2026-12-02", StatKeys.Of(StatKeys.Site, "chrome.exe", "YouTube"), 2000);
+        st.AddStat("2026-12-02", StatKeys.Of(StatKeys.Site, "firefox.exe", "youtube"), 1500);
+        LimitStatus yt = svc.GetLimitStatuses(now.Date).Find(x => x.Key == "site:YouTube");
+        Check(yt != null && !yt.Over && Math.Abs(yt.UsedSeconds - 3500) < 1e-6, "a website limit adds up its browsers");
+        Eq("YouTube (website)", yt.Name, "website limit name");
+        st.AddStat("2026-12-02", StatKeys.Of(StatKeys.Site, "chrome.exe", "YouTube"), 200);
+        hit = svc.NewlyReachedLimits(now);   // (chrome's limit is reported again too: the day moved back)
+        Check(hit.Exists(x => x.Key == "site:YouTube"), "website limit reached");
+        Check(!svc.NewlyReachedLimits(now).Exists(x => x.Key == "site:YouTube"), "reported once");
+        Check(new UsageStore(dir).GetLimits().ContainsKey("site:YouTube"), "website limit persisted");
+
+        // what an older build does with a key it doesn't know: keeps it and never reaches it
+        File.WriteAllText(Path.Combine(dir, "limits.tsv"), "chrome.exe\t7200\nodd:Thing\t600\n");
+        var old = new UsageStore(dir);
+        Check(old.GetLimits().ContainsKey("odd:Thing"), "an unknown limit key is kept");
+        old.SetLimit("chrome.exe", 3600); old.Save();
+        Check(File.ReadAllText(Path.Combine(dir, "limits.tsv")).Contains("odd:Thing\t600"), "and written back as it was");
+        Check(!Svc(old, now.Date).GetLimitStatuses(now.Date).Find(x => x.Key == "odd:Thing").Over, "never reached");
     }
 
     static void TestRecapRecords()
@@ -291,6 +313,11 @@ static partial class T
         Check(rec.HasLimits, "has limits");
         Eq(2, rec.CurrentStreak, "under limits Dec 1 and Dec 2");
         Eq(6, rec.BestStreak, "best: Nov 18-23 (Nov 24 was over too)");
+        svc2.SetLimit("site:Reddit", "10m");
+        st2.AddStat("2026-12-01", StatKeys.Of(StatKeys.Site, "chrome.exe", "Reddit"), 400);
+        st2.AddStat("2026-12-01", StatKeys.Of(StatKeys.Site, "edge.exe", "reddit"), 300);   // 700 s over two browsers: over
+        rec = svc2.GetRecords(now.Date);
+        Eq(1, rec.CurrentStreak, "a website limit breaks the streak (Dec 1 over, Dec 2 fine)");
     }
 
     // ------------------------------------------------------------------ v1.3 features

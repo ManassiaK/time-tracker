@@ -25,11 +25,11 @@ namespace TimeTracker
         {
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            g.Controls.Add(DialogUi.Note("Get a Windows notification when an app or a category reaches its limit for the day. " +
+            g.Controls.Add(DialogUi.Note("Get a Windows notification when an app, a website or a category reaches its limit for the day. " +
                                          "Each app's row in the main window shows how far along its limit it is: amber near it, red once reached.", Theme.Px(460)), 0, 0);
 
             _list = new SimpleList("Limit for", "Today") { EmptyText = "No limits yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
-            _list.IconFor = (k, t) => Categories.IsKey(k) ? null : app.IconFor(k, t);   // a category limit has no app icon
+            _list.IconFor = (k, t) => Categories.IsKey(k) || SiteKey.Is(k) ? null : app.IconFor(k, t);   // only an app's limit has an icon
             _list.Columns[1].Width = Theme.Px(230);
             _list.SelectedIndexChanged += delegate { PickRow(); };
             g.Controls.Add(_list, 0, 1);
@@ -46,7 +46,7 @@ namespace TimeTracker
             add.Controls.Add(_target); add.Controls.Add(_dur);
             add.Controls.Add(UI.MakeButton("Set limit", delegate { Save(); }, false));
             g.Controls.Add(add, 0, 2);
-            g.Controls.Add(DialogUi.Note("Pick an app or category, type a time like 2h or 45m, then Set limit.", Theme.Px(460)), 0, 3);
+            g.Controls.Add(DialogUi.Note("Pick an app, website or category, type a time like 2h or 45m, then Set limit.", Theme.Px(460)), 0, 3);
 
             var remove = UI.MakeButton("Remove selected", delegate { Remove(); }, false);
             g.Controls.Add(DialogUi.Buttons(remove, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 4);
@@ -78,6 +78,9 @@ namespace TimeTracker
                 _target.Items.Add(new Choice { Key = Categories.KeyOf(c), Text = "Category: " + c });
             foreach (AppTotal a in App.Svc.GetSummary(null, null).Apps)
                 if (!a.Ignored) _target.Items.Add(new Choice { Key = a.Exe, Text = a.Name });
+            List<NameTime> sites = App.Svc.GetSites(null, null);   // the websites seen so far, biggest first
+            for (int i = 0; i < sites.Count && i < 40; i++)
+                _target.Items.Add(new Choice { Key = SiteKey.Of(sites[i].Name), Text = "Website: " + sites[i].Name });
             Select(keepKey);
         }
 
@@ -100,7 +103,7 @@ namespace TimeTracker
         void Save()
         {
             var c = _target.SelectedItem as Choice;
-            if (c == null) { MessageBox.Show(this, "Pick an app or category first.", "Time Tracker"); return; }
+            if (c == null) { MessageBox.Show(this, "Pick an app, website or category first.", "Time Tracker"); return; }
             if (_dur.Text.Trim().Length == 0) { MessageBox.Show(this, "Type a time, for example 2h or 45m.", "Time Tracker"); return; }
             try { App.Svc.SetLimit(c.Key, _dur.Text.Trim()); Reload(); App.RefreshAll(false, false); }
             catch (Exception ex) { Fail(ex); }

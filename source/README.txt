@@ -57,8 +57,8 @@ MORE, IN THE MENUS AT THE BOTTOM
                 goes (websites and documents, games, other screens, calls and sound) and Habits
                 (records, breaks, keyboard and mouse). Then search, and Reports: a day, week, month
                 or year at a glance, with the arrows to step back, printable, and a year in review.
-  Tools         Focus sessions, daily limits, title rules (for example "YouTube in Chrome counts as
-                Entertainment"), what's new, and Quit.
+  Tools         Focus sessions, daily limits (an app, a website or a category), title rules (for
+                example "YouTube in Chrome counts as Entertainment"), what's new, and Quit.
   Settings      What is tracked, window size, night hours, notifications, start with Windows,
                 the shortcut key, updates, and on the Data tab: backups, export to CSV, the data
                 folder and deleting everything. The version number is at the bottom.

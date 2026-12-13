@@ -504,16 +504,18 @@ namespace TimeTracker
         static string KeyName(Dictionary<string, AppInfo> meta, string key)
         {
             if (Categories.IsKey(key)) return Categories.NameOf(key) + " (category)";
+            if (SiteKey.Is(key)) return SiteKey.NameOf(key) + " (website)";
             AppInfo a;
             return (meta.TryGetValue(key, out a) ? a : new AppInfo { Exe = key }).DisplayName;
         }
 
-        /// <summary>key = exe or "cat:Name"; duration like "2h" or empty to remove.</summary>
+        /// <summary>key = exe, "cat:Name" or "site:Name"; duration like "2h" or empty to remove.</summary>
         public void SetLimit(string key, string duration)
         {
-            if (string.IsNullOrWhiteSpace(key)) throw new UserException("Pick an app or category.");
-            key = Categories.IsKey(key) ? Categories.KeyOf(Categories.Clean(Categories.NameOf(key))) : CleanExe(key);
-            if (key == Categories.Prefix) throw new UserException("Pick an app or category.");
+            if (string.IsNullOrWhiteSpace(key)) throw new UserException("Pick an app, website or category.");
+            key = Categories.IsKey(key) ? Categories.KeyOf(Categories.Clean(Categories.NameOf(key)))
+                : SiteKey.Is(key) ? SiteKey.Of(SiteKey.NameOf(key).Trim()) : CleanExe(key);
+            if (key == Categories.Prefix || key == SiteKey.Prefix) throw new UserException("Pick an app, website or category.");
             double secs = string.IsNullOrWhiteSpace(duration) ? 0 : ParseDuration(duration);
             if (secs > 24 * 3600) throw new UserException("A day only has 24 hours.");
             if (secs > 0 && secs < 60) throw new UserException("Limits must be at least 1 minute.");
@@ -527,7 +529,7 @@ namespace TimeTracker
             _tracker.Commit();
             var meta = _store.GetApps();
             var limits = _store.GetLimits();
-            var used = new Dictionary<string, double>();
+            var used = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);   // a site's name is spelt as its title gave it
             string d = Fmt.Iso(today);
             foreach (UsageRow r in _store.Rows(d, d))
             {
@@ -538,6 +540,7 @@ namespace TimeTracker
                     used[k] = cur + r.Seconds;
                 }
             }
+            AddSiteTime(used, _store.StatSums(d, d, StatKeys.Prefix(StatKeys.Site)));
             var list = new List<LimitStatus>();
             foreach (var kv in limits)
             {
@@ -547,6 +550,20 @@ namespace TimeTracker
             }
             list.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
             return list;
+        }
+
+        /// <summary>Adds site|exe|name stats to used under "site:name": one website across every browser.</summary>
+        static void AddSiteTime(Dictionary<string, double> used, Dictionary<string, double> siteStats)
+        {
+            foreach (var kv in siteStats)
+            {
+                string[] p = kv.Key.Split(Sep);
+                if (p.Length < 3) continue;
+                string k = SiteKey.Of(p[2]);
+                double cur;
+                used.TryGetValue(k, out cur);
+                used[k] = cur + kv.Value;
+            }
         }
 
         /// <summary>Limits that have just been reached today (each reported once per day and limit value).</summary>
@@ -719,7 +736,7 @@ namespace TimeTracker
             var meta = _store.GetApps();
             var limits = _store.GetLimits();
             var dayTotals = new SortedDictionary<string, double>(StringComparer.Ordinal);
-            var dayKeys = new Dictionary<string, Dictionary<string, double>>();   // day -> exe/cat -> seconds
+            var dayKeys = new Dictionary<string, Dictionary<string, double>>();   // day -> exe / cat: / site: -> seconds (a site's name is spelt as its title gave it)
             var appTotals = new Dictionary<string, double>();
             var dayApps = new Dictionary<string, Dictionary<string, double>>();   // day -> exe -> seconds
             foreach (UsageRow r in _store.Rows(null, Fmt.Iso(today)))
@@ -733,13 +750,26 @@ namespace TimeTracker
                 if (limits.Count > 0)
                 {
                     Dictionary<string, double> m;
-                    if (!dayKeys.TryGetValue(r.Day, out m)) { m = new Dictionary<string, double>(); dayKeys[r.Day] = m; }
+                    if (!dayKeys.TryGetValue(r.Day, out m)) { m = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase); dayKeys[r.Day] = m; }
                     foreach (string k in new[] { r.Exe, Categories.KeyOf(RowCategory(meta, r)) })
                     {
                         m.TryGetValue(k, out cur); m[k] = cur + r.Seconds;
                     }
                 }
             }
+
+            bool siteLimits = false;
+            foreach (string k in limits.Keys) if (SiteKey.Is(k)) siteLimits = true;
+            if (siteLimits)
+                foreach (var e in _store.StatsByDay(null, Fmt.Iso(today), StatKeys.Prefix(StatKeys.Site)))
+                {
+                    Dictionary<string, double> m;
+                    if (!dayKeys.TryGetValue(e.Key, out m)) { m = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase); dayKeys[e.Key] = m; }
+                    string[] p = e.Value.Key.Split(Sep);
+                    if (p.Length < 3) continue;
+                    double cur;
+                    m.TryGetValue(SiteKey.Of(p[2]), out cur); m[SiteKey.Of(p[2])] = cur + e.Value.Value;
+                }
 
             var rec = new Records { HasLimits = limits.Count > 0 };
             foreach (var kv in dayTotals)

@@ -123,6 +123,7 @@ namespace TimeTracker
                 {
                     double used;
                     if (kv.Key.StartsWith("cat:", StringComparison.Ordinal)) f.Cats.TryGetValue(kv.Key.Substring(4), out used);
+                    else if (SiteKey.Is(kv.Key)) f.SiteTime.TryGetValue(SiteKey.NameOf(kv.Key), out used);
                     else f.Apps.TryGetValue(kv.Key, out used);
                     if (used > kv.Value) f.WithinLimits = false;
                     if (used > kv.Value / 2) f.HalfLimits = false;
