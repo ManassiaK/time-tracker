@@ -16,7 +16,6 @@ Anything that needs the user's judgment goes under "Needs a decision" and the lo
 
 | Idea | Size | Notes |
 |---|---|---|
-| Projects | medium | Time per project across apps: the workspace name in code editors' titles plus Office documents by folder. Best effort from titles, stored going forward as `prj␟name` (a collector: the `add-tracker` skill) |
 
 ## Needs a decision
 
@@ -51,6 +50,7 @@ idea. Empty means nothing is waiting.
 | Tidy history | 8244295 | Settings > Data: "Keep window titles" Always / 1 / 3 / 6 / 12 months (`title_months`, written only when set) and "Data size". Once a day `Service.TidyHistory` folds the rows of days before the last N whole months into one per hour, app and rule category (`UsageStore.ForgetTitles`): the time stays, the month's file is rewritten |
 | A category as a hub | d381d8d | Double-click or Details… on a category row in the Categories view opens `CategoryDialog`: apps, total, its daily limit and the Overview (`OverviewPanel`, shared with `AppDialog`; `Service.GetAppOverview` takes `cat:Name` too) |
 | 15-minute bars for Today | 37e16bc | A single day with a timeline draws 96 quarter-hour bars (`Summary.Quarters`, `CoreQuarters.cs`): each hour spread over its quarters by the segments, adding up to the hours; same `HourAxis`, a click still picks the hour. Other periods and days without a timeline keep hours |
+| Projects | 3af835a | `ProjectCollector` stores `prj␟exe␟name` from `Extract.ProjectOf` (VS Code family, Visual Studio, Zed, JetBrains, Sublime, and the folder of a path in the title, like Notepad++); `GetProjects` adds it up by name across apps, listed on Sites & docs. Office titles carry no folder, so Office documents give no project |
 
 ## Open ideas (not approved for the loop; each needs a go-ahead)
 
