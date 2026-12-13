@@ -16,7 +16,6 @@ Anything that needs the user's judgment goes under "Needs a decision" and the lo
 
 | Idea | Size | Notes |
 |---|---|---|
-| Website limits | medium | E.g. YouTube 1 h a day, from the site stats. First check how an older build reads an unknown key in `limits.tsv`; if badly, use a new file |
 | Weekday and weekend limits | medium | Same compatibility check |
 | Tidy history | medium | Optional "forget window titles older than N months", and the data size in Settings |
 | A category as a hub | medium | App details became a hub (Overview: calendar, rhythm, records, sites and documents for one app); the same page for a category, from the Categories view |
@@ -51,6 +50,7 @@ idea. Empty means nothing is waiting.
 | A demo video per release | 3a4adba | `tools.bat video` finds ffmpeg by itself (`TIMETRACKER_FFMPEG`, else PATH: winget's Gyan.FFmpeg is installed here); the `release` skill runs it after the build and says where the MP4 is. Not published anywhere yet: see "Needs a decision" |
 | Settings rows as data | e9622d2 | The rows are `SettingRow`s in `SettingsDialog.Rows` (still one `add()` each: the controls are wired by hand, so a static table would not pay off). The UI test reads them: group is a tab, unique titles, a sentence each, no empty tab, each row visible only on its tab |
 | Limits in the app list | 0683b74 | A ring and "20m / 1h" at the right of the name (the milestone's spot; the limit wins), muted / amber from 80% / red when reached, hover says what is left; the Time column is plain again. Right-click > "Set daily limit…" opens the app's details on the limit box (one home: the box that was already there) |
+| Website limits | 36be02a | A `site:Name` key in the same `limits.tsv` (an older build keeps an unknown key and never reaches it, so no new file): the day is every browser's `site` stat for that name added up. Reached, notified, in the Records streak and the game like an app's; the Limits page picks from the forty biggest websites. Not on the app list's site rows: a row shows one browser's time, the limit spans all |
 
 ## Open ideas (not approved for the loop; each needs a go-ahead)
 
