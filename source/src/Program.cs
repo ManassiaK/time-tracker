@@ -283,7 +283,7 @@ namespace TimeTracker
                 else if (_balloonKind == "focus") _form.OpenFocus();
                 else if (_balloonKind == "game") _form.OpenProgress();
                 else if (_balloonKind == "break") _form.Open("breaks");
-                else if (_balloonKind == "update") _form.OpenSettings();
+                else if (_balloonKind == "update") _form.OpenUpdate();
                 else if (_balloonKind == "whatsnew") _form.Open("whatsnew");
             };
         }

@@ -59,10 +59,26 @@ static partial class UiTests
                 Check(HasColour(b, Theme.Accent), "and it is drawn in the accent colour");
             }
             Eq(null, form.RootLayoutProblem(), "the rows are as before with the button showing");
+            // Settings reopens on the tab used last: the click must land on the tab with "Update now" all the same
+            using (var other = new SettingsDialog(form)) other.ShowTab(0);
             form.UpdateButton.PerformClick(); Application.DoEvents();
             var sd = form.TopDialog as SettingsDialog;
-            Check(sd != null && sd.UpdateButton != null, "a click opens Settings, where \"Update now\" is");
+            Check(sd != null && sd.UpdateButton != null && sd.UpdateButton.Visible, "a click opens Settings on the tab where \"Update now\" is");
             Check(form.UpdateButton.Visible, "it stays while a page is up");
+            sd.ShowTab(0); Application.DoEvents();
+            Check(!sd.UpdateButton.Visible, "(another tab hides \"Update now\")");
+            form.UpdateButton.PerformClick(); Application.DoEvents();
+            Check(form.TopDialog == sd && sd.UpdateButton.Visible, "with Settings up on another tab, a click turns it to \"Update now\"");
+            // Settings opened before the check found the version has no "Update now": a click builds it again
+            form.ClosePages(); svc.TakeManifest("", null);
+            form.OpenSettings(); Application.DoEvents();
+            var before = form.TopDialog as SettingsDialog;
+            Check(before != null && before.UpdateButton == null, "no update: Settings has no \"Update now\"");
+            Check(svc.TakeManifest(m, sig) != null, "the update is found while Settings is open");
+            form.RefreshAll(false, true); Application.DoEvents();
+            form.UpdateButton.PerformClick(); Application.DoEvents();
+            sd = form.TopDialog as SettingsDialog;
+            Check(sd != null && sd != before && sd.UpdateButton != null && sd.UpdateButton.Visible, "Settings opened before the version was found gets \"Update now\" on a click");
             svc.SetUpdateCheck(false);
             form.RefreshAll(false, true); Application.DoEvents();
             Check(!form.UpdateShown && !form.UpdateButton.Visible, "with the check turned off it goes away");

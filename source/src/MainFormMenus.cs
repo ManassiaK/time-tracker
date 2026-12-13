@@ -479,6 +479,20 @@ namespace TimeTracker
             ShowDialogPage(dlg);
         }
 
+        /// <summary>Settings on the tab that has "Update now": the footer's "Update available" and a click on the update
+        /// notice. Settings reopens on the tab used last, and one that is already up stays as it is, so without this a
+        /// click showed some other tab, or changed nothing. One opened before the check found the version has no
+        /// "Update now" at all: it is built again.</summary>
+        public void OpenUpdate()
+        {
+            Form d;
+            SettingsDialog old = _dialogs.TryGetValue("__settings__", out d) ? d as SettingsDialog : null;
+            if (old != null && !old.IsDisposed && old.UpdateButton == null && _svc.AvailableUpdate != null) old.Close();
+            OpenSettings();
+            var sd = TopDialog as SettingsDialog;
+            if (sd != null) sd.ShowUpdate();
+        }
+
         void RegisterDialog(string key, Form f)
         {
             _dialogs[key] = f;

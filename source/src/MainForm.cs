@@ -460,7 +460,7 @@ namespace TimeTracker
             var settings = UI.MakeButton("Settings", delegate { OpenSettings(); }, false);
             settings.Margin = new Padding(0);
             // only there while the daily check has a newer version waiting (RenderStatus): Settings has "Update now"
-            _updateBtn = UI.MakeButton("Update available", delegate { OpenSettings(); }, true);
+            _updateBtn = UI.MakeButton("Update available", delegate { OpenUpdate(); }, true);
             _updateBtn.Margin = new Padding(0, 0, Theme.Px(8), 0);
             _updateBtn.Visible = false;
             buttons.Controls.Add(settings); buttons.Controls.Add(_updateBtn);   // right to left: it sits left of Settings

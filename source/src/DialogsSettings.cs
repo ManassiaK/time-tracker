@@ -67,6 +67,10 @@ namespace TimeTracker
         Action<int> _show;
         /// <summary>Switches to a tab (0 = Tracking ... 4 = Data), as a click on it does.</summary>
         public void ShowTab(int tab) { Tabs.Selected = tab; _show(tab); }
+        /// <summary>The tab "Update now" is on.</summary>
+        const string UpdateGroup = "General";
+        /// <summary>Switches to the tab with "Update now" (MainForm.OpenUpdate).</summary>
+        public void ShowUpdate() { ShowTab(Array.IndexOf(Groups, UpdateGroup)); }
         static int _lastTab;   // Settings reopens on the tab used last (for this run of the app)
 
         public SettingsDialog(MainForm app) : base(app, "Settings")
@@ -208,7 +212,7 @@ namespace TimeTracker
             if (newer != null)
             {
                 UpdateButton = UI.MakeButton("Update now", delegate { StartUpdate(newer); }, true);
-                add("General", "Version " + newer.Version + " is available", "Downloads it and opens its setup. Your tracked time and settings are kept.", UpdateButton);
+                add(UpdateGroup, "Version " + newer.Version + " is available", "Downloads it and opens its setup. Your tracked time and settings are kept.", UpdateButton);
             }
 
             // only the installed copy can remove itself; one run from a folder is removed by deleting it
