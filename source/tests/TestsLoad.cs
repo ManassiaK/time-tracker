@@ -104,7 +104,7 @@ static partial class T
     {
         string writeDay;
         List<string> expected = ReferenceLines(dir, out writeDay);
-        var st = new UsageStore(dir);
+        var st = new UsageStore(dir, int.MaxValue);   // everything in memory: old titles left on disk are TestTitlesOnDisk's
         SameLines(expected, st.Lines(), "loader: " + what);
         Eq(writeDay, st.WriteDay, "loader: " + what + ", the day last written");
         return expected.Count;

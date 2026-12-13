@@ -49,11 +49,10 @@ idea. Empty means nothing is waiting.
 
 | Idea | Size | Notes |
 |---|---|---|
-| Ten years of data: step 3 | large | Planned below ("Ten years of data: the plan"); steps 0, 1 and 2 are built. Step 3 when the start-up line in `tracker.log` passes ~150 MB |
 | Code-signing certificate | costs money | The only thing that removes the "Windows protected your PC" warning (roughly $100 to $400 a year). The user's call |
 | Ctrl+K "go to anything" | large | One box finds an app, site, page, setting or window title; replaces Search titles |
 
-## Ten years of data: the plan (2026-12-13: steps 0, 1 and 2 built, 3 not approved yet)
+## Ten years of data: the plan (2026-12-13: all four steps built)
 
 The app reads every saved day into memory when it starts and keeps it there. Nothing is wrong at today's size. This is
 what happens later, and how to fix it in steps that each stand alone. No step changes a file: older builds and backups
@@ -64,13 +63,13 @@ keep working and `data_version` stays 1.
 `tests\stress\stress.bat volume 10`: ten years of heavy use (3,651 days, 1.3 million usage rows with titles, 102 MB of
 files) on this PC (16 cores).
 
-| At start | Before | Now, with steps 0, 1 and 2 |
+| At start | Before | Now, with all four steps |
 |---|---|---|
 | Reading the data | 2.3 s | 0.4 s the first time the files are read, 0.28 s once they are in Windows' cache |
 | The first window | 1.2 s more, 0.63 s of it the game replaying every day | 0.25 s more; the game strip fills in about half a second later |
-| Memory for the data | 368 MB: usage with its window titles 233, stats 93, timeline 41 | 145 MB: 80, 44 and 23 |
-| With the window open | ~400 MB | ~180 MB |
-| Everything afterwards | fine: a refresh 5 to 40 ms, All time 0.2 s once and then cached, Search 0.16 s | the same |
+| Memory for the data | 368 MB: usage with its window titles 233, stats 93, timeline 41 | 107 MB: 42, 44 and 23 (145 before step 3) |
+| With the window open | ~400 MB | ~150 MB |
+| Everything afterwards | fine: a refresh 5 to 40 ms, All time 0.2 s once and then cached, Search 0.16 s | the same; Search 0.09 s (the old files are read on all cores), an app's page 0.065 s instead of 0.04 (its all-time titles come from the files) |
 
 At three years: 0.12 s and 44 MB. A first start on the sample files takes 4 ms longer than before (77 against 73).
 
@@ -89,9 +88,9 @@ At ten years of heavy use: data read in under half a second, the window up withi
 | 0. A start-up line in the log | built | The real numbers on real data, without anyone opening it | `Program.cs`, the stress test |
 | 1. A faster loader | built | Reading 2.3 s to 0.3–0.4 s, memory 368 to 145 MB (more with titles that never repeat) | `StoreLoad.cs` |
 | 2. The window doesn't wait for the game | built | The first window 0.8 s to 0.25 s (same run of the stress test) | `CoreGameRun.cs`, `MainFormRender.cs`, `Program.cs` |
-| 3. Old titles stay on disk | large | ~110 MB whatever the titles are | `Store*.cs`, `docs/DATA.md` |
+| 3. Old titles stay on disk | built | Memory 145 to 107 MB on the test data; titles that never repeat no longer cost memory past 13 months | `StoreTitles.cs`, `Store*.cs`, `docs/DATA.md` |
 
-### Built: steps 0, 1 and 2
+### Built
 - `tracker.log` gets a line at every start, like `loaded 3,651 days in 250 ms, about 160 MB in memory` (`Program.cs`).
   The memory is counted before a clean-up, so at ten years it reads 15 to 20 MB high. This line on the real data
   decides when steps 2 and 3 are worth building; nobody has to copy or open the data to know.
@@ -109,31 +108,22 @@ At ten years of heavy use: data read in under half a second, the window up withi
   half a history to fire a level-up. A history counted within the 40 ms (a few months) opens with the game in
   place, as before. The stress test times it: "first window as the app starts".
 
-### Step 3: old titles stay on disk
-- **In memory**, a day in a month older than "this month and the 12 before" keeps its rows without titles: one per hour,
-  app and rule category, the shape `ForgetTitles` already leaves. The files keep everything. The loader skips the title
-  text for those months and the store remembers which of them have titles on disk that memory doesn't (`_titlesOnDisk`,
-  month to number of days).
-- **Why 13 months**: Today, 7 and 30 days and every "Keep window titles" choice (1 to 12 months) stay inside it, so
-  everyday use never reads an old file.
-- **Untouched**: everything that reads `Rows()`. Summaries, Trends, Rhythm, reports, records, the calendar and the game
-  see the same numbers, hours included. Timeline and stats stay in memory as now.
-- **Two readers want titles**: `Titles()` (the app's Window titles tab) and `SearchTitles()`. For a month in
-  `_titlesOnDisk` they read its usage file and add it up without putting it into the store. The list of months is taken
-  under `_lock`, the files are read after it is released: the tracker must never wait on the disk.
-- **Writers go through one door.** `Save` writes a month from memory, so a change to a day in such a month must bring its
-  titles back first: read the file, replace those days' rows, drop the month from `_titlesOnDisk`. Writers get a day's
-  rows from `DayForWrite(day)` and never from `_days` directly: `SetDayTotal`, `DeleteUsage`, `ShrinkUsage`, `Undo`,
-  `RenameApp`, and `AddLocked` (a clock set back). 3 ms a month, so this one may happen under the lock.
-- **`ForgetTitles`** on such a month needs no file: memory already is what should be written. Drop the month from
-  `_titlesOnDisk`, mark it dirty, count its days. `ClearUsage` and a reload empty `_titlesOnDisk`.
-- **The guard**: `Save` refuses to write a month that is still in `_titlesOnDisk` and logs an error. A writer someone
-  forgot then costs one unsaved edit, never a month of titles.
-- **Months only go cold at start-up.** One that leaves the 13 while the app runs, or was brought back by an edit, stays in
-  memory until the next start: nothing moves at run time.
-- **Tests**: on a store with days two years old, each writer above, then save and reload: every other title of that
-  month is still in the file. `Rows()` is equal to the last digit before and after a month's titles come back. `Titles`
-  and `SearchTitles` answer as they do with everything in memory. The stress test at 10 years is the proof of the numbers.
+### Step 3 as built: old titles stay on disk
+The rules are in `docs/DATA.md` ("Old titles stay on disk") and at the top of `StoreTitles.cs`. What differs from the plan:
+- **Which months**: the newest month *with a usage file* and the 12 before it stay whole, not "this month": the store has
+  no clock, and tests stay the same whatever today is. `new UsageStore(dir, months)` chooses another number.
+- **One door became two calls**: a writer calls `WarmDay(day)` (or `WarmWhere` for many days) before it changes anything,
+  instead of fetching rows from a `DayForWrite`. `Changed(day)` no longer marks the usage file of a month on disk, so a
+  timeline-only or stats-only edit of an old day leaves that file alone.
+- **Odd data keeps everything in memory**: a usage file not named `usage-YYYY-MM.tsv`, or one holding another month's
+  day. "The month's file" is then not where a day's titles are, so nothing goes to disk, as in every earlier build.
+- **`ForgetTitles`** reads a month only when the cut-off day is in the middle of it.
+- **A file that can't be read back** refuses the edit (`UserException`, nothing changed); for a reader of titles that
+  month is answered without titles and the error is logged.
+- **Tests** (`TestTitlesOnDisk`): three made-up years, each reader and each writer run on a store with everything in
+  memory and on one with 23 months on disk; rows, answers and saved files must be the same byte for byte.
+- Totals are the same to the last digit for files the app wrote. A hand-made file with the same hour, app, title and
+  category twice in a day can differ in the last digit of a sum until its month is brought back.
 
 ### Looked at and left out
 - **Older months as daily totals** (the first idea here): Rhythm, a past day's hourly chart, reports and the game's
@@ -146,10 +136,6 @@ At ten years of heavy use: data read in under half a second, the window up withi
 - **Past days packed into arrays** (stats 43 MB, timeline 22 MB, usage about 30 MB after step 3): maybe half of that back,
   for a second set of shapes in every reader.
 - **A database**: the app is one exe with no dependencies, and its files open in Notepad.
-
-### When
-- Step 3 when the log line passes ~150 MB. With step 1 in, that is six to ten years of heavy use away, so it may never be
-  needed; "Keep window titles" set to 12 months or less already gets the same memory by deleting the old titles.
 
 ## Still yours to do
 

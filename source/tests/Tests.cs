@@ -99,6 +99,7 @@ static partial class T
         Run(TestOtherVersions);
         Run(TestSampleFiles);
         Run(TestLoader);
+        Run(TestTitlesOnDisk);
         Run(TestSummaryCache);
         Run(TestTrends);
         Run(TestBreaks);

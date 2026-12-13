@@ -122,6 +122,8 @@ namespace TimeTracker
         /// <summary>Move everything stored under one app key to another: usage, timeline, stats, limit, title rules, milestones.</summary>
         void RenameApp(string from, string to)
         {
+            // (a month whose titles are only in its file gets them back first: its rows are about to be rewritten)
+            WarmWhere((d, rows) => { foreach (RowKey k in rows.Keys) if (k.Exe == from) return true; return false; });
             AppInfo a;
             if (_apps.TryGetValue(from, out a))
             {
@@ -215,6 +217,13 @@ namespace TimeTracker
                 {
                     foreach (string month in _dirtyMonths)
                     {
+                        // The guard: memory doesn't hold this month's titles (StoreTitles.cs), so writing it would
+                        // delete them from the file. Whatever marked it forgot WarmDay: that edit isn't saved.
+                        if (_titlesOnDisk.ContainsKey(month))
+                        {
+                            Log.Error("not saved: usage-" + month + ".tsv was changed without its window titles in memory", null);
+                            continue;
+                        }
                         var sb = new StringBuilder();
                         foreach (var day in _days)
                         {

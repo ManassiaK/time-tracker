@@ -82,7 +82,8 @@ namespace TimeTracker
             }
             // how long the history took to read and what the app holds after it: the numbers DEV-PLAN.md's "Ten years of data" waits for
             Log.Info("loaded " + store.DayCount.ToString("N0", Fmt.Inv) + " days in " + loading.ElapsedMilliseconds.ToString("N0", Fmt.Inv) + " ms, about "
-                     + (GC.GetTotalMemory(false) / 1048576).ToString("N0", Fmt.Inv) + " MB in memory");
+                     + (GC.GetTotalMemory(false) / 1048576).ToString("N0", Fmt.Inv) + " MB in memory"
+                     + (store.MonthsOnDisk > 0 ? ", the window titles of " + store.MonthsOnDisk.ToString("N0", Fmt.Inv) + " older months left in their files" : ""));
             if (store.ReadOnly)
             {
                 Log.Info("data is from a newer version: read-only");

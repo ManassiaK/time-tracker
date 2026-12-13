@@ -21,6 +21,8 @@ namespace TimeTracker
             public Dictionary<string, List<Segment>> Segs;
             public IDictionary<string, Dictionary<string, double>> Stats;
             public string LastDay;   // the day of the last usage or stats line that counted
+            public bool Odd;         // a usage file with a day of another month than its name says
+            public int TitledDays;   // read without titles: the days that have some in the file
         }
 
         /// <summary>How many days have usage.</summary>
@@ -38,16 +40,33 @@ namespace TimeTracker
             var texts = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
             Func<string, string> share = s => s.Length == 0 ? "" : texts.GetOrAdd(s, s);
 
+            // old months load without their title text, which stays in the file (StoreTitles.cs)
+            string[] cold = ColdMonths(files);
             var read = new FileData[files.Count];
             try
             {
                 Parallel.For(0, files.Count, i =>
                 {
                     string path = files[i].Value;
-                    read[i] = files[i].Key == 0 ? ReadSessions(path, share) : files[i].Key == 1 ? ReadUsage(path, share, null) : ReadStats(path, share, null);
+                    read[i] = files[i].Key == 0 ? ReadSessions(path, share)
+                            : files[i].Key == 1 ? ReadUsage(path, share, null, MonthOfFile(path), cold[i] != null, null)
+                            : ReadStats(path, share, null);
                 });
+                // a month's days in a file of another month: no build writes that, and "the month's file" no longer
+                // says where a day's titles are. Everything stays in memory then, as it always did.
+                bool odd = false;
+                foreach (FileData d in read) if (d.Odd) odd = true;
+                if (odd)
+                    Parallel.For(0, files.Count, i =>
+                    {
+                        if (cold[i] == null) return;
+                        cold[i] = null;
+                        read[i] = ReadUsage(files[i].Value, share, null, null, false, null);
+                    });
             }
             catch (AggregateException ex) { throw ex.Flatten().InnerExceptions[0]; }   // the caller gets the file's own error, as before
+            for (int i = 0; i < read.Length; i++)
+                if (cold[i] != null && read[i].TitledDays > 0) _titlesOnDisk[cold[i]] = read[i].TitledDays;
 
             for (int i = 0; i < read.Length; i++)
             {
@@ -64,7 +83,7 @@ namespace TimeTracker
                 {
                     bool again = false;
                     foreach (string day in d.Usage.Keys) if (_days.ContainsKey(day)) { again = true; break; }
-                    if (again) d = ReadUsage(files[i].Value, share, _days);
+                    if (again) d = ReadUsage(files[i].Value, share, _days, null, false, null);
                     else foreach (var day in d.Usage) _days[day.Key] = day.Value;
                 }
                 if (d.Stats != null)
@@ -134,11 +153,17 @@ namespace TimeTracker
 
         // ---------------------------------------------------------------- one file
         /// <summary>day, hour, exe, title, seconds, [rule category]. The rows go into <paramref name="into"/> (by day), or
-        /// into a table of the file's own when that is null.</summary>
-        static FileData ReadUsage(string path, Func<string, string> share, IDictionary<string, Dictionary<RowKey, double>> into)
+        /// into a table of the file's own when that is null. <paramref name="month"/> is the month the file's name gives
+        /// (null: not checked): a day of another month sets Odd. With <paramref name="cold"/> the days of that month are
+        /// read without their titles, one row per hour, app and rule category: the totals are the same, the file keeps the
+        /// rest (StoreTitles.cs). <paramref name="only"/> keeps just the lines a reader of titles wants.</summary>
+        static FileData ReadUsage(string path, Func<string, string> share, IDictionary<string, Dictionary<RowKey, double>> into,
+                                  string month, bool cold, LineFilter only)
         {
             var data = new FileData { Usage = into ?? new Dictionary<string, Dictionary<RowKey, double>>(StringComparer.Ordinal) };
-            string last = null, rowsDay = null;
+            string last = null, rowsDay = null, titledDay = null;
+            bool coldDay = false;
+            HashSet<string> titled = null;
             Dictionary<RowKey, double> rows = null;
             using (StreamReader r = Open(path))
             {
@@ -155,18 +180,31 @@ namespace TimeTracker
                     if (day == null || !Hour(line, 11, t2, out hour)) continue;
                     if (!Number(line, t4 + 1, t5 < 0 ? line.Length : t5, out secs)
                         || double.IsNaN(secs) || double.IsInfinity(secs) || secs <= 0 || secs > 86400) continue;
+                    if (only != null && !only.Wants(line, t2, t3, t4)) continue;
                     if (!ReferenceEquals(day, rowsDay))
                     {
                         if (!data.Usage.TryGetValue(day, out rows)) { rows = new Dictionary<RowKey, double>(); data.Usage[day] = rows; }
                         rowsDay = day;
+                        bool own = month != null && string.CompareOrdinal(day, 0, month, 0, 7) == 0;
+                        if (month != null && !own) data.Odd = true;
+                        coldDay = cold && own;
                     }
-                    var key = new RowKey(hour, Field(line, t2, share), Field(line, t3, share), t5 < 0 ? "" : Field(line, t5, share));
+                    string title = "";
+                    if (!coldDay) title = Field(line, t3, share);
+                    else if (t4 > t3 + 1 && !ReferenceEquals(day, titledDay))
+                    {
+                        if (titled == null) titled = new HashSet<string>(StringComparer.Ordinal);
+                        titled.Add(day);
+                        titledDay = day;
+                    }
+                    var key = new RowKey(hour, Field(line, t2, share), title, t5 < 0 ? "" : Field(line, t5, share));
                     double cur;
                     rows.TryGetValue(key, out cur);
                     rows[key] = cur + secs;
                     data.LastDay = day;
                 }
             }
+            if (titled != null) data.TitledDays = titled.Count;
             return data;
         }
 

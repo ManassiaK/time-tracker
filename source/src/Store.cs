@@ -48,6 +48,8 @@ namespace TimeTracker
         readonly object _lock = new object();
         readonly object _saveLock = new object();
         readonly string _dir;
+        // A day's rows. Months older than the newest 13 hold no titles here (StoreTitles.cs): call WarmDay before
+        // changing a day's rows, and read titles through PerTitledDay.
         readonly SortedDictionary<string, Dictionary<RowKey, double>> _days =
             new SortedDictionary<string, Dictionary<RowKey, double>>(StringComparer.Ordinal);
         readonly Dictionary<string, AppInfo> _apps = new Dictionary<string, AppInfo>(StringComparer.Ordinal);
@@ -87,9 +89,15 @@ namespace TimeTracker
 
         public string Dir { get { return _dir; } }
 
-        public UsageStore(string dir)
+        public UsageStore(string dir) : this(dir, DefaultWarmMonths) { }
+
+        /// <summary><paramref name="warmMonths"/>: how many of the newest months are loaded with their window titles; the
+        /// months before keep theirs in the file only (StoreTitles.cs). int.MaxValue loads everything, as tests that
+        /// compare what is in memory want.</summary>
+        public UsageStore(string dir, int warmMonths)
         {
             _dir = dir;
+            _warmMonths = warmMonths;
             Directory.CreateDirectory(dir);
             Load();
         }
@@ -105,6 +113,7 @@ namespace TimeTracker
             _dirtyRules = _dirtyMilestones = _dirtyFocus = false;
             _epoch++; _writeDay = null;
             _extraSettings.Clear(); _readOnly = false;
+            _titlesOnDisk.Clear(); _loads++;
         }
 
         /// <summary>Changes whenever data for a day other than the one being written to changes: edits, deletes,
@@ -271,26 +280,26 @@ namespace TimeTracker
         public List<SearchHit> SearchTitles(string text, int limit)
         {
             var hits = new List<SearchHit>();
-            lock (_lock)
+            // months whose titles are only in their file are searched there (StoreTitles.cs)
+            foreach (List<SearchHit> found in PerTitledDay(null, null, new LineFilter { TitleHas = text }, (day, rows) =>
             {
-                foreach (var day in _days)
+                var merged = new Dictionary<string, double>(StringComparer.Ordinal);
+                foreach (var kv in rows)
                 {
-                    var merged = new Dictionary<string, double>(StringComparer.Ordinal);
-                    foreach (var kv in day.Value)
-                    {
-                        if (kv.Key.Title.Length == 0 || kv.Key.Title.IndexOf(text, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                        string k = kv.Key.Exe + Sep + kv.Key.Title;
-                        double cur;
-                        merged.TryGetValue(k, out cur);
-                        merged[k] = cur + kv.Value;
-                    }
-                    foreach (var kv in merged)
-                    {
-                        string[] p = kv.Key.Split(Sep);
-                        hits.Add(new SearchHit { Day = day.Key, Kind = "Title", AppName = p[0], Text = p[1], Seconds = kv.Value });
-                    }
+                    if (kv.Key.Title.Length == 0 || kv.Key.Title.IndexOf(text, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    string k = kv.Key.Exe + Sep + kv.Key.Title;
+                    double cur;
+                    merged.TryGetValue(k, out cur);
+                    merged[k] = cur + kv.Value;
                 }
-            }
+                var list = new List<SearchHit>(merged.Count);
+                foreach (var kv in merged)
+                {
+                    string[] p = kv.Key.Split(Sep);
+                    list.Add(new SearchHit { Day = day, Kind = "Title", AppName = p[0], Text = p[1], Seconds = kv.Value });
+                }
+                return list;
+            })) hits.AddRange(found);
             hits.Sort((a, b) => string.CompareOrdinal(b.Day, a.Day));
             if (hits.Count > limit) hits.RemoveRange(limit, hits.Count - limit);
             return hits;
@@ -454,6 +463,7 @@ namespace TimeTracker
         // ---------------------------------------------------------------- usage
         void AddLocked(string day, int hour, string exe, string title, string cat, double seconds, bool markDirty)
         {
+            WarmDay(day);   // a clock set back into a month whose titles are only on disk
             Touch(day);
             Dictionary<RowKey, double> d;
             if (!_days.TryGetValue(day, out d)) { d = new Dictionary<RowKey, double>(); _days[day] = d; }
@@ -516,18 +526,25 @@ namespace TimeTracker
         public List<TitleTotal> Titles(string exe, string start, string end, int limit)
         {
             var sums = new Dictionary<string, double>();
-            lock (_lock)
+            // a day's titles of this app, days in order (months whose titles are only in their file are read there: StoreTitles.cs)
+            foreach (List<KeyValuePair<string, double>> found in PerTitledDay(start, end, new LineFilter { Exe = exe }, (day, rows) =>
             {
-                foreach (var day in _days)
+                List<KeyValuePair<string, double>> l = null;
+                foreach (var kv in rows)
                 {
-                    if (!InRange(day.Key, start, end)) continue;
-                    foreach (var kv in day.Value)
-                    {
-                        if (kv.Key.Exe != exe || kv.Key.Title.Length == 0) continue;
-                        double cur;
-                        sums.TryGetValue(kv.Key.Title, out cur);
-                        sums[kv.Key.Title] = cur + kv.Value;
-                    }
+                    if (kv.Key.Exe != exe || kv.Key.Title.Length == 0) continue;
+                    if (l == null) l = new List<KeyValuePair<string, double>>();
+                    l.Add(new KeyValuePair<string, double>(kv.Key.Title, kv.Value));
+                }
+                return l;
+            }))
+            {
+                if (found == null) continue;
+                foreach (var kv in found)
+                {
+                    double cur;
+                    sums.TryGetValue(kv.Key, out cur);
+                    sums[kv.Key] = cur + kv.Value;
                 }
             }
             var list = new List<TitleTotal>();
@@ -546,6 +563,19 @@ namespace TimeTracker
             lock (_lock)
             {
                 if (_readOnly) return 0;
+                // Months whose titles are only in their file. One that goes whole needs no reading: memory already is
+                // what the file should become. One that goes in part gets its titles back first, for the days that stay.
+                string beforeMonth = beforeDay.Length >= 7 ? beforeDay.Substring(0, 7) : beforeDay;
+                foreach (string m in new List<string>(_titlesOnDisk.Keys))
+                {
+                    int c = string.CompareOrdinal(m, beforeMonth);
+                    if (c == 0 && string.CompareOrdinal(m + "-01", beforeDay) < 0) Warm(m);
+                    if (c >= 0) continue;
+                    changed += _titlesOnDisk[m];
+                    _titlesOnDisk.Remove(m);
+                    _dirtyMonths.Add(m);
+                    if (first == null || string.CompareOrdinal(m, 0, first, 0, 7) < 0) first = m + "-01";
+                }
                 foreach (var day in _days)
                 {
                     if (string.CompareOrdinal(day.Key, beforeDay) >= 0) break;
@@ -564,7 +594,7 @@ namespace TimeTracker
                     foreach (var kv in folded) day.Value[kv.Key] = kv.Value;
                     _merged.Remove(day.Key);
                     _dirtyMonths.Add(day.Key.Substring(0, 7));
-                    if (first == null) first = day.Key;
+                    if (first == null || string.CompareOrdinal(day.Key, first) < 0) first = day.Key;
                     changed++;
                 }
                 if (first != null) BumpFrom(first);   // past days changed (the totals are the same, but that is the rule)
@@ -610,6 +640,7 @@ namespace TimeTracker
             {
                 Dictionary<RowKey, double> d;
                 double cur = 0;
+                WarmDay(day);
                 _merged.Remove(day);
                 _epoch++;
                 if (_days.TryGetValue(day, out d))
@@ -645,6 +676,13 @@ namespace TimeTracker
             lock (_lock)
             {
                 var emptied = new List<string>();
+                // the titles of every month this reaches come back first (all of the app's months when day is null)
+                WarmWhere((d, rows) =>
+                {
+                    if (day != null && d != day) return false;
+                    foreach (RowKey k in rows.Keys) if (k.Exe == exe) return true;
+                    return false;
+                });
                 _epoch++;
                 foreach (var kv in _days)
                 {
@@ -685,6 +723,7 @@ namespace TimeTracker
                 foreach (string day in _stats.Keys) _dirtyStatMonths.Add(day.Substring(0, 7));
                 _days.Clear();
                 _merged.Clear();
+                _titlesOnDisk.Clear();   // nothing left to keep: the files go
                 _epoch++;
                 _segments.Clear();
                 _stats.Clear();

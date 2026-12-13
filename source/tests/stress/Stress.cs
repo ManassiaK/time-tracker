@@ -125,7 +125,12 @@ static class Stress
         Time("load store from disk (files just written: their first read)", () => st = new UsageStore(dir), Math.Max(300, 75 * years));
         long counted = GC.GetTotalMemory(false) / (1024 * 1024) - before;   // as the app's start-up line in tracker.log counts it
         Console.WriteLine("  store memory ~" + (MemMb() - before) + " MB (before a clean-up, as the app's log line says it: ~" + counted + " MB)");
+        Console.WriteLine("  the window titles of " + st.MonthsOnDisk + " older months stay in their files (the newest " + UsageStore.DefaultWarmMonths + " are in memory)");
         Time("load again (files in Windows' cache)", () => new UsageStore(dir), Math.Max(200, 50 * years));
+        long whole = MemMb();
+        var all = new UsageStore(dir, int.MaxValue);
+        Console.WriteLine("  ... with every title in memory the store would take ~" + (MemMb() - whole) + " MB");
+        GC.KeepAlive(all); all = null;
         LoadByKind(dir);
         var tracker = new Tracker(st, () => new Sample("code.exe", null, "x", 0), null, 1.0);
         var svc = new Service(st, tracker, () => today);

@@ -10,6 +10,17 @@ For Claude. Read this before touching `Store*.cs`, `StatKeys`, a file format, a 
 - These three kinds are read at start by `StoreLoad.cs`: a worker per file, so nothing in a reader may touch the store, and
   each line by hand. Which lines count is pinned by `TestLoader` (`tests\TestsLoad.cs`), which reads the same files with the
   plain loops every earlier build used: a change to what a line may look like goes into both.
+- **Old titles stay on disk** (`StoreTitles.cs`). A usage file older than the newest one and the 12 before it is loaded
+  without its title text: its days hold one row per hour, app and rule category (same totals), and the month is in
+  `_titlesOnDisk`. The file keeps everything; `Save` writes a month from memory, so:
+  - **Before changing a day's usage rows, call `WarmDay(day)`** (`WarmWhere` for many days) under the lock, before the
+    first change: it reads the month back. Every writer does (`AddLocked`, `SetDayTotal`, `DeleteUsage`, `ShrinkUsage`,
+    `Undo`, `RenameApp`, `ForgetTitles`); a new one must too. `Save` refuses to write a month still on disk and logs it.
+  - **Never read `Title` from `_days` directly**: go through `PerTitledDay` (as `Titles` and `SearchTitles` do), which
+    reads the old files with the lock released. Everything that reads `Rows()` needs nothing.
+  - Data no build writes (a usage file with another name, a day in another month's file) keeps everything in memory.
+  - `TestTitlesOnDisk` runs every reader and writer against a store that holds everything (`new UsageStore(dir, int.MaxValue)`,
+    which is also what a test comparing `Lines()` wants): a new writer or title reader gets a line there.
 - `title_months` (Settings > Data, 0 = keep) > 0: once a day the titles of every day before the last N whole months are
   dropped (`UsageStore.ForgetTitles`, run by `Service.TidyHistory` from `Program.Chores`): a day's rows fold into one per
   hour, app and rule category, the time stays, and the month's file is rewritten by the next save.

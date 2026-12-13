@@ -36,11 +36,14 @@ namespace TimeTracker
     /// <summary>Editing a day's data in place: cutting a stretch out of the timeline, shrinking usage and stats, and undo.</summary>
     public sealed partial class UsageStore
     {
+        /// <summary>A day's timeline, stats or usage changed. A month whose titles are only in its file (StoreTitles.cs)
+        /// isn't marked for its usage: whoever changes usage there calls WarmDay first, and then it no longer is one.</summary>
         void Changed(string day)
         {
             _merged.Remove(day);
             string m = day.Substring(0, 7);
-            _dirtyMonths.Add(m); _dirtySegMonths.Add(m); _dirtyStatMonths.Add(m);
+            if (!_titlesOnDisk.ContainsKey(m)) _dirtyMonths.Add(m);
+            _dirtySegMonths.Add(m); _dirtyStatMonths.Add(m);
         }
 
         /// <summary>Cut [from, to) (timeline seconds) out of a day's timeline. Returns the pieces cut out, also kept in rec.</summary>
@@ -80,6 +83,7 @@ namespace TimeTracker
             lock (_lock)
             {
                 Dictionary<RowKey, double> d;
+                WarmDay(day);
                 if (!_days.TryGetValue(day, out d)) return 0;
                 var keys = new List<RowKey>();
                 double total = 0;
@@ -129,6 +133,7 @@ namespace TimeTracker
             lock (_lock)
             {
                 string first = null;
+                foreach (UndoRecord.Amount a in rec.Amounts) if (a.Stat == null) WarmDay(a.Day);   // before anything changes
                 foreach (UndoRecord.Amount a in rec.Amounts)
                 {
                     if (a.Stat != null)

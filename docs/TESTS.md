@@ -3,7 +3,7 @@
 For Claude. Read this before writing or changing a test. How to run them is in `CLAUDE.md` (Build and test).
 
 - Harness: `Check`, `Eq`, `Near`, `Throws` (for `UserException`), `NoThrow`. Write a `TestX()` and add `Run(TestX);` to `Main`: a `Test*` method that never runs fails the suite.
-- `Tests*.cs`: core, also runs on Mono. `Tests.cs` (harness, `Main`), `TestsTracker`, `TestsStore` (files, backups, samples), `TestsLoad` (the loader against the plain loops it replaced), `TestsFeatures`, `TestsGame`. Temp dirs (`NewDir()`), fake times and samples, "today" injected into `Service`.
+- `Tests*.cs`: core, also runs on Mono. `Tests.cs` (harness, `Main`), `TestsTracker`, `TestsStore` (files, backups, samples), `TestsLoad` (the loader against the plain loops it replaced), `TestsTitlesOnDisk` (old titles left in their files: every reader and writer against a store that holds everything), `TestsFeatures`, `TestsGame`. Temp dirs (`NewDir()`), fake times and samples, "today" injected into `Service`.
 - `UiTests*.cs` (`UiTestsWindow.cs`: the main window and dialogs): show forms at (-30000, -30000), location set **before** `Show()`. Assert content with `HasColour(bmp, ...)`.
   `TestScale` reruns at 90% and 200%. A new dialog goes in the `makers` list in `TestMainFormAndDialogs`. Tests only read
   state: never write to the registry or start the hooks.
@@ -11,7 +11,7 @@ For Claude. Read this before writing or changing a test. How to run them is in `
   (`CLAUDE.md` or any `docs/*.md`).
 - Stress: `tests\stress\stress.bat [volume [years] | conc | edges | long | all]`. All-time `RefreshAll` stays under ~20 ms on
   3 years of data (~40 ms at 10; the past part of the summary is cached); slow work (backups) goes on a worker thread, never the UI thread.
-  `volume` times the load (10 years: ~0.4 s and 145 MB) and what each kind of file costs; the limits on the load and the
+  `volume` times the load (10 years: ~0.4 s and 107 MB) and what each kind of file costs; the limits on the load and the
   game's full replay grow with the years, so `volume 10` passes when nothing is wrong. It also times the first window as
   the app starts (the game counted on its worker: ~0.25 s at 10 years, ~0.8 s when it waits for the game).
 - Never run the setup for real here (`TimeTrackerSetup.exe`, `--setup`, `--uninstall`): it writes the registry and asks the
