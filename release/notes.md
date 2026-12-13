@@ -1,8 +1,8 @@
-- Daily limits: a limit can hold every day, on weekdays only or at the weekend only, and a website in any browser can have one too (both on Tools > Daily limits). In the app list an app with a limit shows "20m / 1h" with a small ring, amber when close and red when past; right-click an app for "Set daily limit…".
-- Categories: double-click a category (or "Details…" in its menu) for its own page: its apps and total, a daily limit for all of them together, and the overview an app has (this year's calendar, when in the week you use it, best day, longest session, top websites and documents).
-- Chart: a single day shows quarter hours, placed where the timeline saw each app, instead of whole hours. Clicking a bar still narrows the list to that hour. Other periods keep their bars.
-- Projects: Insights > Sites & docs lists time per project, the workspace or folder your editor's title names (VS Code, Visual Studio, JetBrains, Sublime, Zed, Notepad++), added up across editors. Counted from this version on.
-- Settings > Data: "Keep window titles" can forget titles older than 1, 3, 6 or 12 months (the time stays), and "Data size" shows how much your data takes on disk.
+- Starting up: with years of history the app starts several times faster and takes much less memory. In a test with ten made-up years of heavy use, reading the data went from 2.3 seconds to about 0.4, and the memory for it from about 370 MB to about 110 MB.
+- Starting up: the window no longer waits for the level, quests and streak to be counted. With a long history they appear in the header a moment after the window.
+- Window titles older than 13 months now stay in their files instead of in memory. Nothing is deleted: an app's Window titles list and Search still show them.
+- Updates: "Update available" now opens Settings on the tab with "Update now"; before, it could look as if nothing happened.
+- tracker.log gets a line at every start: how many days were read, how long it took and how much memory they take.
 
 Already installed? Open Settings > General and click "Update now" (it appears within a day), or download the setup file below and run it. Your tracked time and settings are kept.
 
