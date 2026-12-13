@@ -98,7 +98,11 @@ namespace TimeTracker
             _tracker.Collectors.Add(new AppProbeCollector(StatKeys.Call, WinPlatform.CallApps, false));
             _tracker.Collectors.Add(new AppProbeCollector(StatKeys.Sound, MediaDetect.PlayingApps, true));
             var svc = new Service(store, _tracker, delegate { return Tracker.LogicalDay(DateTime.Now, store.GetSettings().DayStartHour); });
-            svc.ReplayInBackground = true;   // a category or rule change re-scores the game without freezing the window
+            svc.ReplayInBackground = true;   // the game is counted on a worker: at start, and when a category or rule change re-scores it
+            svc.GameReplayed += delegate     // on that worker: the window shows the result now, not at its next poll
+            {
+                try { MainForm f = _form; if (f != null && f.IsHandleCreated) f.BeginInvoke(new Action(f.GameArrived)); } catch { }
+            };
             svc.GetAutostart = WinPlatform.AutostartEnabled;
             svc.SetAutostart = WinPlatform.SetAutostart;
             if (preview == null) WinPlatform.RefreshAutostart();   // a run on a copy of the data never touches the real startup entry
@@ -157,6 +161,7 @@ namespace TimeTracker
 
             var _ = _form.Handle;   // create the window handle so other threads can marshal to it
             if (!minimized) _form.Show();
+            if (_form.LastGame == null && !svc.GameReplaying) _form.GameArrived();   // counted before the window had a handle to be told through
             Log.Info("started" + (minimized ? " (minimized)" : ""));
             Application.Run(new ApplicationContext());
 

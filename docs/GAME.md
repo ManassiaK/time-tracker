@@ -37,8 +37,15 @@ gives the steps for a new badge, and `release` for shipping a build.
 - In the app (`Service.ReplayInBackground`, set by `Program`) a full replay with an earlier result runs on a worker thread:
   `GetGame` returns the earlier result with today on top (`GameReplaying`), the worker builds a new run and marks in locals
   and swaps them in under `_gameLock` with the epoch it started from, so a change made meanwhile is resumed afterwards.
-  `Resume` is skipped while it runs (the marks have one writer). The first replay stays synchronous. A category change at
+  `Resume` is skipped while it runs (the marks have one writer). A category change at
   10 years: the window waits ~28 ms instead of ~520. Tests and tools keep the synchronous default (`WaitForGameReplay`).
+- The first replay after start has no earlier result to show. `GetGame` still does it on the caller's thread, except
+  when the main window got there first: its refresh (`MainForm.RenderGame`) asks `GetGameIfCounted`, which starts the
+  replay on the worker, waits `FirstReplayWaitMs` (40) and returns null if it isn't in: the window opens with an empty
+  game strip (`_gameState` null, as every reader of it already allowed) and `Service.GameReplayed` >
+  `MainForm.GameArrived` fills it in (10 years: ~0.5 s later). A `GetGame` during that time waits for the worker, so
+  no caller ever sees half a history. Only the window's refresh may use `GetGameIfCounted`: anything that shows or
+  announces numbers calls `GetGame`.
 
 ## XP, quests, streaks
 - Numbers (all in `CoreGame.cs`): 1 XP/min (Work ×2); quests 50–75, +50 for all three; badge tiers 25/50/100/250/500/750/1000, special 50

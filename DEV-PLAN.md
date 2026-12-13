@@ -49,11 +49,11 @@ idea. Empty means nothing is waiting.
 
 | Idea | Size | Notes |
 |---|---|---|
-| Ten years of data: steps 2 and 3 | small + large | Planned below ("Ten years of data: the plan"); steps 0 and 1 are built. Step 2 when the first window lags, step 3 when the start-up line in `tracker.log` passes ~150 MB |
+| Ten years of data: step 3 | large | Planned below ("Ten years of data: the plan"); steps 0, 1 and 2 are built. Step 3 when the start-up line in `tracker.log` passes ~150 MB |
 | Code-signing certificate | costs money | The only thing that removes the "Windows protected your PC" warning (roughly $100 to $400 a year). The user's call |
 | Ctrl+K "go to anything" | large | One box finds an app, site, page, setting or window title; replaces Search titles |
 
-## Ten years of data: the plan (2026-12-13: steps 0 and 1 built, 2 and 3 not approved yet)
+## Ten years of data: the plan (2026-12-13: steps 0, 1 and 2 built, 3 not approved yet)
 
 The app reads every saved day into memory when it starts and keeps it there. Nothing is wrong at today's size. This is
 what happens later, and how to fix it in steps that each stand alone. No step changes a file: older builds and backups
@@ -64,10 +64,10 @@ keep working and `data_version` stays 1.
 `tests\stress\stress.bat volume 10`: ten years of heavy use (3,651 days, 1.3 million usage rows with titles, 102 MB of
 files) on this PC (16 cores).
 
-| At start | Before | Now, with steps 0 and 1 |
+| At start | Before | Now, with steps 0, 1 and 2 |
 |---|---|---|
 | Reading the data | 2.3 s | 0.4 s the first time the files are read, 0.28 s once they are in Windows' cache |
-| The first window | 1.2 s more, 0.63 s of it the game replaying every day | the same: that is step 2 |
+| The first window | 1.2 s more, 0.63 s of it the game replaying every day | 0.25 s more; the game strip fills in about half a second later |
 | Memory for the data | 368 MB: usage with its window titles 233, stats 93, timeline 41 | 145 MB: 80, 44 and 23 |
 | With the window open | ~400 MB | ~180 MB |
 | Everything afterwards | fine: a refresh 5 to 40 ms, All time 0.2 s once and then cached, Search 0.16 s | the same |
@@ -88,10 +88,10 @@ At ten years of heavy use: data read in under half a second, the window up withi
 |---|---|---|---|
 | 0. A start-up line in the log | built | The real numbers on real data, without anyone opening it | `Program.cs`, the stress test |
 | 1. A faster loader | built | Reading 2.3 s to 0.3–0.4 s, memory 368 to 145 MB (more with titles that never repeat) | `StoreLoad.cs` |
-| 2. The window doesn't wait for the game | small | The first window 1.2 s to ~0.6 s | `CoreGameRun.cs`, the header, Progress |
+| 2. The window doesn't wait for the game | built | The first window 0.8 s to 0.25 s (same run of the stress test) | `CoreGameRun.cs`, `MainFormRender.cs`, `Program.cs` |
 | 3. Old titles stay on disk | large | ~110 MB whatever the titles are | `Store*.cs`, `docs/DATA.md` |
 
-### Built: steps 0 and 1
+### Built: steps 0, 1 and 2
 - `tracker.log` gets a line at every start, like `loaded 3,651 days in 250 ms, about 160 MB in memory` (`Program.cs`).
   The memory is counted before a clean-up, so at ten years it reads 15 to 20 MB high. This line on the real data
   decides when steps 2 and 3 are worth building; nobody has to copy or open the data to know.
@@ -100,17 +100,14 @@ At ten years of heavy use: data read in under half a second, the window up withi
   it replaced, and compares every row, timeline piece and stat.
 - The stress test times the load twice (the first read, then from Windows' cache) and per kind of file, and its load and
   replay limits grow with the years: `volume 10` reports no problems.
-
-### Step 2: the window doesn't wait for the game
-Read `docs/GAME.md` first. Today the first `GetGame` after start replays every day on the UI thread; later full replays
-already run on a worker (`ReplayInBackground`).
-- With `game_level` above 0 in settings.ini (the level last shown), the first replay goes to the worker too. Until it
-  lands, `GetGame` returns a state marked as still counting: the header pill shows the saved level, Progress says it is
-  adding up the history, and `NewGameEvents` (the game's notices) and `Celebrate` wait, so half a history never fires a
-  level-up. Every `GetGame` caller has to cope with that state: the header, the quick glance, Progress, Records and the
-  rewards (`CoreRewards.cs`, `GameRewards.cs`).
-- With `game_level` 0 (a first run, or after "delete all") it stays as now: there is nothing to wait for.
-- Tests and tools keep the synchronous default.
+- Step 2, built simpler than first planned: only the window's refresh stops waiting. With `ReplayInBackground` on,
+  `Service.GetGameIfCounted` (used by `MainForm.RenderGame` alone) starts the first replay on the worker and returns
+  null when it isn't in within 40 ms; the header's game strip stays empty until `Service.GameReplayed` fires and
+  `Program` passes it to `MainForm.GameArrived`. Every other caller (Progress, the quick glance, Records, the
+  rewards, `NewGameEvents`) still calls `GetGame`, which waits for that worker: they get the whole game or wait the
+  rest of the half second, so there is no "still counting" state to show, no saved level to trust and no way for
+  half a history to fire a level-up. A history counted within the 40 ms (a few months) opens with the game in
+  place, as before. The stress test times it: "first window as the app starts".
 
 ### Step 3: old titles stay on disk
 - **In memory**, a day in a month older than "this month and the 12 before" keeps its rows without titles: one per hour,
@@ -151,7 +148,6 @@ already run on a worker (`ReplayInBackground`).
 - **A database**: the app is one exe with no dependencies, and its files open in Notepad.
 
 ### When
-- Step 2 when the first window is felt to lag: the replay costs about 0.06 s per year of heavy use.
 - Step 3 when the log line passes ~150 MB. With step 1 in, that is six to ten years of heavy use away, so it may never be
   needed; "Keep window titles" set to 12 months or less already gets the same memory by deleting the old titles.
 

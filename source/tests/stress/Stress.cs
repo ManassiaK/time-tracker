@@ -197,6 +197,14 @@ static class Stress
         Console.WriteLine(" main window refresh (UI thread, every 2 s):");
         Theme.MakeDpiAware();
         Theme.Init(false, 120);
+        // as the app starts: nothing counted yet, the game's first replay on its worker
+        var atStart = new Service(st, tracker, () => today) { ReplayInBackground = true };
+        MainForm first = null;
+        var counting = Stopwatch.StartNew();
+        Time("first window as the app starts (the game counted on the side)", () => first = new MainForm(atStart, tracker), Math.Max(600, 40 * years));
+        atStart.WaitForGameReplay(60000);
+        Console.WriteLine("  ... the game was in " + counting.ElapsedMilliseconds + " ms after the start");
+        if (first != null) { first.AllowClose = true; first.Dispose(); }
         MainForm form = null;
         Time("MainForm constructor + first refresh", () => form = new MainForm(svc, tracker), 1500);
         if (form != null)

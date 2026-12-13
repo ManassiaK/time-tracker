@@ -95,6 +95,37 @@ static partial class UiTests
         return t;
     }
 
+    // at start the window doesn't wait for the game: the strip is empty until the replay is in, then fills
+    static void TestWindowBeforeTheGame()
+    {
+        var store = new UsageStore(NewDir());
+        DateTime today = new DateTime(2026, 12, 3);
+        for (int i = 400; i >= 0; i--)
+        {
+            string d = Fmt.Iso(today.AddDays(-i));
+            store.AddUsage(d, 10, "code.exe", "", 3 * 3600);
+            store.AddUsage(d, 14, "chrome.exe", "", 1800);
+            store.AddSegment(d, "code.exe", 10 * 3600, 13 * 3600);
+        }
+        var tracker = new Tracker(store, () => new Sample("code.exe", null, "x", 0), null, 1.0);
+        var svc = new Service(store, tracker, () => today) { ReplayInBackground = true, FirstReplayWaitMs = 0 };
+        using (var form = new MainForm(svc, tracker))
+        {
+            form.ShowInTaskbar = false; form.Location = new Point(-30000, -30000); form.Show(); Application.DoEvents();
+            // (on a fast machine the worker may be done already: then the game is simply there)
+            if (form.LastGame == null)
+            {
+                Check(form.GameStrip.State == null, "before the game: the strip shows nothing");
+                Check(form.StatusText.Length > 0 && form.RootLayoutProblem() == null, "before the game: the window is up without it: " + form.RootLayoutProblem());
+            }
+            Check(svc.WaitForGameReplay(30000), "before the game: the replay finishes");
+            form.GameArrived();
+            Check(form.LastGame != null && form.LastGame.Level > 1, "the game arrived: the window has it");
+            Check(form.GameStrip.State != null && form.GameStrip.Width > Theme.Px(60), "the game arrived: the strip is in the header (" + form.GameStrip.Width + " px)");
+            form.AllowClose = true;
+        }
+    }
+
     // a stretch chosen on Today's timeline: the menu removes it, the list hint offers Undo, Ctrl+Z undoes
     static void TestRemoveTimeWindow()
     {

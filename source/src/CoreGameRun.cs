@@ -190,11 +190,21 @@ namespace TimeTracker
 
         /// <summary>When a change needs every day replayed (a category, a rule, a setting) and there is an earlier result,
         /// replay on a worker thread and show the earlier result (with today on top) until it's done, instead of making
-        /// the caller wait (~0.5 s at 10 years). The app turns this on; tests and tools keep the synchronous default.</summary>
+        /// the caller wait (~0.5 s at 10 years). The very first replay after start goes to the worker too, for the one
+        /// caller that can do without the game for a moment: the window's refresh (GetGameIfCounted). The app turns this
+        /// on; tests and tools keep the synchronous default.</summary>
         public bool ReplayInBackground { get; set; }
 
-        /// <summary>True while a background replay runs: GetGame is showing the result from before the change.</summary>
+        /// <summary>True while a background replay runs: GetGame is showing the result from before the change, or
+        /// (the first replay after start) waiting for it.</summary>
         public bool GameReplaying { get { lock (_gameLock) return _gameWorker != null; } }
+
+        /// <summary>How long GetGameIfCounted waits for the first replay before it gives up and returns null: a short
+        /// history is counted by then, so its window opens with the game in place, as it always did.</summary>
+        public int FirstReplayWaitMs = 40;
+
+        /// <summary>A background replay's result is in. Raised on the worker thread: the window asks itself to refresh.</summary>
+        public event Action GameReplayed;
 
         /// <summary>For tests and tools: waits for a background replay to finish. False if it is still running after the timeout.</summary>
         public bool WaitForGameReplay(int timeoutMs)
@@ -208,7 +218,15 @@ namespace TimeTracker
         /// cheap enough for the 2-second refresh: only today is worked out each time. A new day adds just yesterday,
         /// and a change to a past day replays from the start of that day's month (or everything, for a change that
         /// can reach any day, like a category).</summary>
-        public GameState GetGame()
+        public GameState GetGame() { return GameNow(true); }
+
+        /// <summary>GetGame for the window's refresh, which must not hold up the start: with ReplayInBackground on, the
+        /// first replay after start runs on the worker, and until it is in (GameReplayed says when) this returns null
+        /// instead of waiting. A short history is counted within FirstReplayWaitMs and comes back at once. Every other
+        /// caller wants the real numbers and uses GetGame, which waits for that worker.</summary>
+        public GameState GetGameIfCounted() { return GameNow(false); }
+
+        GameState GameNow(bool wait)
         {
             _tracker.Commit();
             DateTime today = Today;
@@ -216,23 +234,34 @@ namespace TimeTracker
             var meta = _store.GetApps();
             string key = s.TrackSites + "|" + s.InputStats + "|" + s.DayStartHour;
             GameRun past;
-            lock (_gameLock)
+            for (;;)
             {
-                int epoch = _store.Epoch;   // read before the data: a change made meanwhile is caught next time
-                GameDaysReplayed = 0;
-                if (_gameWorker != null) { }   // a full replay is running: show the last result until it's in (no Resume: the marks have one writer)
-                else if (_gamePast != null && key == _gameKey && Resume(today, epoch, meta, s)) _gameEpoch = epoch;
-                else if (ReplayInBackground && _gamePast != null && !_gameWorkerFailed) StartReplay(today, meta, s, key, epoch);
-                else
+                Thread first;
+                bool began = false;
+                lock (_gameLock)
                 {
-                    var marks = new SortedList<DateTime, GameRun>();
-                    DateTime through;
-                    int days;
-                    _gamePast = FullReplay(today, meta, s, marks, out through, out days);
-                    _gameMarks = marks; _gameThrough = through; GameDaysReplayed = days;
-                    _gameKey = key; _gameEpoch = epoch; _gameWorkerFailed = false;
+                    int epoch = _store.Epoch;   // read before the data: a change made meanwhile is caught next time
+                    GameDaysReplayed = 0;
+                    if (_gameWorker != null) { }   // a full replay is running: show the last result until it's in (no Resume: the marks have one writer)
+                    else if (_gamePast != null && key == _gameKey && Resume(today, epoch, meta, s)) _gameEpoch = epoch;
+                    else if (ReplayInBackground && !_gameWorkerFailed && (_gamePast != null || !wait)) { StartReplay(today, meta, s, key, epoch); began = true; }
+                    else
+                    {
+                        var marks = new SortedList<DateTime, GameRun>();
+                        DateTime through;
+                        int days;
+                        _gamePast = FullReplay(today, meta, s, marks, out through, out days);
+                        _gameMarks = marks; _gameThrough = through; GameDaysReplayed = days;
+                        _gameKey = key; _gameEpoch = epoch; _gameWorkerFailed = false;
+                    }
+                    past = _gamePast;
+                    first = _gameWorker;
                 }
-                past = _gamePast;
+                if (past != null) break;
+                // nothing to show yet: the first replay is on its worker. Wait for it (outside the lock: it needs it to
+                // hand over) and look again; the window's refresh waits a moment only, and only the time it started it.
+                if (wait) first.Join();
+                else if (!first.Join(began ? Math.Max(0, FirstReplayWaitMs) : 0)) return null;
             }
             GameRun run = past.Clone();
             run.Env = Env(meta, s);
@@ -295,7 +324,8 @@ namespace TimeTracker
         }
 
         /// <summary>A full replay on a worker thread; the result and its epoch are swapped in when it's done, so a change
-        /// made meanwhile is resumed by the next GetGame like any other. Called under _gameLock.</summary>
+        /// made meanwhile is resumed by the next GetGame like any other. Called under _gameLock. If it fails with no
+        /// earlier result, the next GetGame replays on its own thread and throws there.</summary>
         void StartReplay(DateTime today, Dictionary<string, AppInfo> meta, Settings s, string key, int epoch)
         {
             var worker = new Thread(() =>
@@ -311,6 +341,8 @@ namespace TimeTracker
                     else _gameWorkerFailed = true;
                     _gameWorker = null;
                 }
+                try { Action done = GameReplayed; if (run != null && done != null) done(); }
+                catch (Exception ex) { Log.Error("after the game replay", ex); }
             });
             worker.IsBackground = true;
             worker.Name = "game replay";

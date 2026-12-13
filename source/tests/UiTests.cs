@@ -94,6 +94,7 @@ static partial class UiTests
         Run(TestReadOnlyWindow);
         Run(TestUpdateButton);
         Run(TestRemoveTimeWindow);
+        Run(TestWindowBeforeTheGame);
         Run(TestSetup);
         Theme.Init(true);
         Run(TestControls);   // dark theme draws with different colours

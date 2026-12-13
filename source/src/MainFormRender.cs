@@ -93,9 +93,23 @@ namespace TimeTracker
         // ------------------------------------------------------------ game: XP, quests, streak
         void RenderGame()
         {
-            _gameState = _svc.GetGame();
-            GamePaint.ColorKey = _svc.GetLook(_gameState).Color;   // the level-reward colour of the pill and XP bars
+            // null only right after start, while a long history is still being counted on its worker: the strip stays
+            // as it is (empty) and GameArrived fills it in. The window doesn't wait for the game.
+            GameState g = _svc.GetGameIfCounted();
+            if (g != null)
+            {
+                _gameState = g;
+                GamePaint.ColorKey = _svc.GetLook(g).Color;   // the level-reward colour of the pill and XP bars
+            }
             FitHeader();
+        }
+
+        /// <summary>The game's replay on its worker is done (Service.GameReplayed, passed on by Program): show it now
+        /// instead of at the next poll. A hidden window refreshes when it is shown.</summary>
+        public void GameArrived()
+        {
+            if (IsDisposed || !Visible || WindowState == FormWindowState.Minimized) return;
+            RefreshAll(false, false);
         }
 
         /// <summary>Keep the header on one line: the game strip drops its XP bar when space is tight, and the status

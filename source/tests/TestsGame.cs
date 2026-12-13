@@ -312,6 +312,30 @@ static partial class T
         Check(bg.WaitForGameReplay(30000), "background: the second replay finishes");
         a = GameFingerprint(bg.GetGame());
         Eq(fresh(), a, "background: an edit made during the replay is still counted");
+
+        // the first replay after start: the window's refresh (GetGameIfCounted) doesn't wait for a long history
+        int told = 0;
+        var boot = new Service(st, MakeTracker(st), () => now) { ReplayInBackground = true, FirstReplayWaitMs = 0 };
+        boot.GameReplayed += () => System.Threading.Interlocked.Increment(ref told);
+        GameState soon = boot.GetGameIfCounted();   // null, unless the worker was done before the question was out
+        Check(soon == null || GameFingerprint(soon) == fresh(), "start: the window's first look is nothing yet, or the whole game");
+        Check(soon != null || boot.GameReplaying || boot.GetGameIfCounted() != null, "start: while there is nothing, the replay is running");
+        Eq(fresh(), GameFingerprint(boot.GetGame()), "start: any other caller waits for the replay and gets the whole game");
+        Check(boot.WaitForGameReplay(30000) && !boot.GameReplaying, "start: the replay finishes");
+        Eq(1, told, "start: and says so once");
+        soon = boot.GetGameIfCounted();
+        Check(soon != null && GameFingerprint(soon) == fresh(), "start: the window's next look has it");
+        Eq(0, boot.GameDaysReplayed, "start: from the cache: nothing replayed again");
+
+        // a short history (here: given the time) is counted before the first look returns: the window opens with the game
+        var quick = new Service(st, MakeTracker(st), () => now) { ReplayInBackground = true, FirstReplayWaitMs = 30000 };
+        soon = quick.GetGameIfCounted();
+        Check(soon != null && GameFingerprint(soon) == fresh(), "start: a history counted in time is there at the first look");
+
+        // without the worker (tests, tools, pictures) the window's look is GetGame
+        var plain = new Service(st, MakeTracker(st), () => now);
+        soon = plain.GetGameIfCounted();
+        Check(soon != null && !plain.GameReplaying && GameFingerprint(soon) == fresh(), "start: with no worker the first look replays on the spot");
     }
 
     static void TestBadges2()
