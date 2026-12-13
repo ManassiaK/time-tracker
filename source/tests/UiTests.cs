@@ -241,6 +241,23 @@ static partial class UiTests
             using (Render(list, 500, 200)) { }
         }, "app list fills and draws");
         Eq(2, list.Items.Count, "app list has one item per row");
+        // daily limits on the row: the Time column keeps the plain time; a marker at the right of the name says "20m / 1h"
+        Eq("50m", list.Items[0].SubItems[1].Text, "the Time column shows the time alone; the limit has its own marker");
+        {
+            var room = new AppRow { Exe = "a.exe", Name = "A", Seconds = 1200, Limit = 3600 };
+            var near = new AppRow { Exe = "b.exe", Name = "B", Seconds = 3000, Limit = 3600 };
+            var over = new AppRow { Exe = "c.exe", Name = "C", Seconds = 3700, Limit = 3600 };
+            Check(room.HasLimit && !room.LimitNear && !room.Over && near.LimitNear && !near.Over && over.Over && !over.LimitNear, "a limit is near from 80% and reached at 100%");
+            Eq("20m / 1h", room.LimitText, "limit text");
+            Check(room.LimitTip.Contains("40m left") && over.LimitTip.StartsWith("Daily limit reached"), "limit hover text: " + room.LimitTip + " | " + over.LimitTip);
+            Check(!new AppRow { Parent = "x", Seconds = 100, Limit = 60 }.HasLimit, "detail rows show no limit");
+            var lim = new AppList { ColorFor = exe => Theme.Series[0], IconFor = (exe, name) => null };
+            lim.SetRows(new List<AppRow> { room, near, over });
+            lim.Columns[0].Width = Theme.Px(300);
+            using (Bitmap b = Render(lim, Theme.Px(900), Theme.Px(200)))   // wide enough for the marker: the three fixed columns take about 300 px
+                Check(HasColour(b, Theme.Warn) && HasColour(b, Theme.Bad), "near draws amber, reached draws red");
+            Check(lim.Items[1].ToolTipText.StartsWith("Daily limit"), "the hover text carries the limit");
+        }
 
         // an expandable app (chevron + "N sites") and its website rows, tinted under it
         var tree = new AppList { ColorFor = exe => Theme.Series[0], IconFor = (exe, name) => null };

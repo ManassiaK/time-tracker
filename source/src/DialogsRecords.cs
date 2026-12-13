@@ -26,7 +26,7 @@ namespace TimeTracker
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.Controls.Add(DialogUi.Note("Get a Windows notification when an app or a category reaches its limit for the day. " +
-                                         "Limits also show next to the time in the main window.", Theme.Px(460)), 0, 0);
+                                         "Each app's row in the main window shows how far along its limit it is: amber near it, red once reached.", Theme.Px(460)), 0, 0);
 
             _list = new SimpleList("Limit for", "Today") { EmptyText = "No limits yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _list.IconFor = (k, t) => Categories.IsKey(k) ? null : app.IconFor(k, t);   // a category limit has no app icon

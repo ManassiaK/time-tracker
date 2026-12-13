@@ -207,6 +207,30 @@ static partial class UiTests
                     Check(m.Items[2].Text == "No apps in this period", "empty category says so");
             }, "category menu builds");
 
+            // a daily limit on the row, and "Set daily limit…" in the right-click menu
+            NoThrow(() =>
+            {
+                form.PickRange("today");
+                AppList l = form.ListControl;
+                ListViewItem chrome = null;
+                foreach (ListViewItem it in l.Items) if (((AppRow)it.Tag).Exe == "chrome.exe") chrome = it;
+                Check(chrome != null, "chrome is listed");
+                if (chrome == null) return;
+                var row = (AppRow)chrome.Tag;
+                Check(row.HasLimit && row.Over && row.LimitText == "20m / 10m", "chrome's 10-minute limit is on its row and reached: " + row.LimitText);
+                Eq("20m", chrome.SubItems[1].Text, "the Time column stays the plain time");
+                ToolStripItem set = null;
+                foreach (ToolStripItem it in form.RowMenu.Items) if (it.Text == "Set daily limit…") set = it;
+                Check(set != null, "the row menu offers Set daily limit…");
+                if (set == null) return;
+                l.SelectedItems.Clear(); chrome.Selected = true;
+                set.PerformClick(); Application.DoEvents();
+                var ad = form.TopDialog as AppDialog;
+                Check(ad != null && ad.LimitBox.Text == "10m", "it opens the app's details with its limit in the box");
+                Check(ad == null || ad.LimitBox.Focused || !form.ContainsFocus, "and the cursor in the limit box");
+                form.ClosePages(); Application.DoEvents();
+            }, "limits in the app list");
+
             // click-to-expand: chrome has websites, so it gets a chevron and its sites appear under it
             NoThrow(() =>
             {

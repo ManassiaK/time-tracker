@@ -31,7 +31,8 @@ THE WINDOW
                 websites or documents. Double-click any app for its details: an overview (its year,
                 when in the week you use it, its best day, websites and documents), its time per day
                 to edit, and its window titles. There you rename it, change its category, set a daily
-                limit or stop tracking it.
+                limit or stop tracking it. Right-click an app for the same, including its daily limit;
+                a row with a limit shows "20m / 1h" at its right, amber when close, red once reached.
   Periods       Today, 7 days, 30 days, All time. Apps or Categories.
 
   Categories are Work, Games, Browsing, Entertainment, Social, System and Other. Apps are sorted

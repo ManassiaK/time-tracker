@@ -46,6 +46,16 @@ namespace TimeTracker
             else OpenApp(exe);
         }
 
+        /// <summary>"Set daily limit…": the app's details, with the cursor in the limit box.</summary>
+        void SetLimitSelected()
+        {
+            AppRow r = _list.SelectedRow;
+            if (r == null || r.IsDetail || r.MoreRow || Categories.IsKey(r.Exe)) return;
+            OpenApp(r.Exe);
+            var ad = TopDialog as AppDialog;
+            if (ad != null) ad.FocusLimit();
+        }
+
         /// <summary>The selected rows that are apps (no site, document or category rows).</summary>
         List<AppRow> SelectedApps()
         {

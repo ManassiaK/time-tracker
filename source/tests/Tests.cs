@@ -156,6 +156,10 @@ static partial class T
         Eq("12m", Fmt.Dur(12 * 60 + 20), "Dur 12m");
         Eq("3h 05m", Fmt.Dur(3 * 3600 + 5 * 60), "Dur 3h05");
         Eq("0s", Fmt.Dur(-4), "Dur negative");
+        Eq("20m", Fmt.DurShort(1200), "DurShort minutes");
+        Eq("1h", Fmt.DurShort(3600), "DurShort a whole hour");
+        Eq("1h 30m", Fmt.DurShort(5400), "DurShort hours and minutes");
+        Eq("45s", Fmt.DurShort(45), "DurShort seconds");
         Eq("'=cmd", Fmt.CsvSafe("=cmd"), "csv formula guard");
         Eq("\"a,b\"", Fmt.CsvCell("a,b"), "csv quote");
         Eq("\"say \"\"hi\"\"\"", Fmt.CsvCell("say \"hi\""), "csv quote escape");

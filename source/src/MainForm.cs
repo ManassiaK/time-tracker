@@ -107,6 +107,7 @@ namespace TimeTracker
         Label _info;
         AppList _list;
         public AppList ListControl { get { return _list; } }   // for tests
+        public ContextMenuStrip RowMenu { get { return _menu; } }   // for tests
         public string StatusText { get { return _status.Text; } }   // for tests
         public string ListHintText { get { return _listHint.Text; } }   // for tests
         public TimelineControl TimelineStrip { get { return _timeline; } }   // for tests
@@ -478,11 +479,13 @@ namespace TimeTracker
             _menu = new ContextMenuStrip { Font = Theme.Base };
             var open = new ToolStripMenuItem("Edit time / details…");
             open.Click += delegate { OpenSelected(); };
+            var limit = new ToolStripMenuItem("Set daily limit…");
+            limit.Click += delegate { SetLimitSelected(); };
             _menuIgnore = new ToolStripMenuItem("Stop tracking");
             _menuIgnore.Click += delegate { ToggleIgnoreSelected(); };
             var del = new ToolStripMenuItem("Delete all its data…");
             del.Click += delegate { DeleteSelected(); };
-            _menu.Items.Add(open); _menu.Items.Add(_menuIgnore); _menu.Items.Add(new ToolStripSeparator()); _menu.Items.Add(del);
+            _menu.Items.Add(open); _menu.Items.Add(limit); _menu.Items.Add(_menuIgnore); _menu.Items.Add(new ToolStripSeparator()); _menu.Items.Add(del);
         }
 
         static ContextMenuStrip MakeMenu() { return new ContextMenuStrip { Font = Theme.Base, ShowImageMargin = false }; }

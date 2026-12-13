@@ -15,6 +15,23 @@ namespace TimeTracker
         public double Limit;     // daily limit in seconds, 0 = none
         public bool Ignored;
         public bool Over { get { return Limit > 0 && Seconds >= Limit; } }
+        /// <summary>A limit shows on the row from the first minute, where the hours milestone sits otherwise.</summary>
+        public bool HasLimit { get { return Limit > 0 && !IsDetail && !MoreRow; } }
+        public double LimitFraction { get { return Limit > 0 ? Math.Min(1, Seconds / Limit) : 0; } }
+        /// <summary>Amber from 80% of the limit; red once it is reached (Over).</summary>
+        public bool LimitNear { get { return Limit > 0 && !Over && LimitFraction >= 0.8; } }
+        /// <summary>"20m / 1h".</summary>
+        public string LimitText { get { return Fmt.DurShort(Seconds) + " / " + Fmt.DurShort(Limit); } }
+        public string LimitTip
+        {
+            get
+            {
+                if (!HasLimit) return "";
+                return Over ? "Daily limit reached (" + Fmt.Dur(Limit) + ")" : "Daily limit " + Fmt.Dur(Limit) + ": " + Fmt.Dur(Limit - Seconds) + " left";
+            }
+        }
+        /// <summary>The row's hover text: the limit, then the milestone.</summary>
+        public string Tip { get { string a = LimitTip, b = MsTip; return a.Length > 0 && b.Length > 0 ? a + "\n" + b : a + b; } }
 
         // expandable apps (browsers -> websites, editors -> documents)
         public bool Expandable, Expanded;
@@ -179,7 +196,7 @@ namespace TimeTracker
         }
 
         static string Text0(AppRow r) { return r.Name + (r.Ignored ? "  (not tracked)" : ""); }
-        static string Text1(AppRow r) { return r.MoreRow ? "" : Fmt.Dur(r.Seconds) + (r.Limit > 0 ? " / " + Fmt.Dur(r.Limit) : ""); }
+        static string Text1(AppRow r) { return r.MoreRow ? "" : Fmt.Dur(r.Seconds); }   // a limit has its own marker on the name line
         static string Text2(AppRow r) { return r.MoreRow ? "" : Math.Round(r.Share * 100).ToString(Fmt.Inv) + "%"; }
         public static string Text3(AppRow r)
         {
@@ -219,7 +236,7 @@ namespace TimeTracker
                         it.SubItems[1].Text = Text1(rows[i]);
                         it.SubItems[2].Text = Text2(rows[i]);
                         it.SubItems[3].Text = Text3(rows[i]);
-                        it.ToolTipText = rows[i].MsTip;
+                        it.ToolTipText = rows[i].Tip;
                     }
                 }
                 else
@@ -236,7 +253,7 @@ namespace TimeTracker
                         it.SubItems.Add(Text1(r));
                         it.SubItems.Add(Text2(r));
                         it.SubItems.Add(Text3(r));
-                        it.ToolTipText = r.MsTip;
+                        it.ToolTipText = r.Tip;
                         items[i] = it;
                     }
                     Items.AddRange(items);
@@ -321,12 +338,13 @@ namespace TimeTracker
                 x += icon + gap;
                 int right = Math.Min(b.Right, b.Left + Columns[0].Width);   // never paint over the Time column
                 int nameRight = right;
-                if (row.MilestoneClose)
+                if (row.HasLimit || row.MilestoneClose)   // a limit takes the milestone's place: today matters more than the all-time total
                 {
-                    int w = MilestoneWidth(g, row);
+                    int w = row.HasLimit ? LimitWidth(g, row) : MilestoneWidth(g, row);
                     if (right - Theme.Px(16) - w - x >= Theme.Px(90))   // only when the name keeps room
                     {
-                        DrawMilestone(g, row, right - Theme.Px(16) - w, cy, back);
+                        if (row.HasLimit) DrawLimit(g, row, right - Theme.Px(16) - w, cy, back);
+                        else DrawMilestone(g, row, right - Theme.Px(16) - w, cy, back);
                         nameRight = right - Theme.Px(16) - w - Theme.Px(4);
                     }
                 }
@@ -353,7 +371,7 @@ namespace TimeTracker
             {
                 var tr = new Rectangle(b.Left, b.Top, b.Width - Theme.Px(8), b.Height - (row.MoreRow ? 0 : BarSpace));
                 Color c = e.ColumnIndex == 3 ? ChangeColor(row)
-                        : e.ColumnIndex == 2 || row.IsDetail ? Theme.Muted : (e.ColumnIndex == 1 && row.Over ? Theme.Warn : fore);
+                        : e.ColumnIndex == 2 || row.IsDetail ? Theme.Muted : fore;
                 TextRenderer.DrawText(g, e.SubItem.Text, e.ColumnIndex == 3 ? Theme.Small : Theme.Base, tr, c, flags | TextFormatFlags.Right);
             }
         }
@@ -365,6 +383,32 @@ namespace TimeTracker
         public static int MilestoneWidth(Graphics g, AppRow r)
         {
             return MsRing + Theme.Px(5) + TextRenderer.MeasureText(g, r.MsText, Theme.Small, Size.Empty, MsFlags).Width;
+        }
+
+        /// <summary>Width of the limit marker: a ring of today's share of the limit and "20m / 1h".</summary>
+        public static int LimitWidth(Graphics g, AppRow r)
+        {
+            return MsRing + Theme.Px(5) + TextRenderer.MeasureText(g, r.LimitText, Theme.Small, Size.Empty, MsFlags).Width;
+        }
+
+        /// <summary>The ring fills with today's time against the limit: muted while there is room, amber from 80%, red and
+        /// full once the limit is reached; the text takes the same colour.</summary>
+        static void DrawLimit(Graphics g, AppRow r, int x, int cy, Color back)
+        {
+            int d = MsRing;
+            float pw = Math.Max(1.5f, 2f * Theme.S);
+            var rc = new RectangleF(x + pw / 2, cy - d / 2f + pw / 2, d - pw, d - pw);
+            Color c = r.Over ? Theme.Bad : r.LimitNear ? Theme.Warn : Theme.Muted;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var track = new Pen(Theme.Blend(Theme.Fg, back, Theme.Dark ? 0.16 : 0.12), pw)) g.DrawEllipse(track, rc);
+            float sweep = (float)(r.LimitFraction * 360);
+            if (r.Over)
+                using (var br = new SolidBrush(c)) g.FillEllipse(br, rc);
+            else if (sweep >= 1)
+                using (var pen = new Pen(c, pw)) g.DrawArc(pen, rc, -90, sweep);
+            g.SmoothingMode = SmoothingMode.Default;
+            int th = TextRenderer.MeasureText(g, r.LimitText, Theme.Small, Size.Empty, MsFlags).Height;
+            TextRenderer.DrawText(g, r.LimitText, Theme.Small, new Point(x + d + Theme.Px(5), cy - th / 2), c, MsFlags);
         }
 
         /// <summary>The ring fills toward the next milestone in the colour of the last one reached (grey before the

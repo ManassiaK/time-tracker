@@ -386,6 +386,13 @@ namespace TimeTracker
             if (i == 1 && IsHandleCreated && Visible) _dur.Focus();
         }
 
+        /// <summary>Puts the cursor in the daily limit box (the row menu's "Set daily limit…").</summary>
+        public void FocusLimit()
+        {
+            ShowTab(0);
+            if (IsHandleCreated) { _limit.Focus(); _limit.SelectAll(); }
+        }
+
         Control BuildDays(MainForm app)
         {
             var p = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Margin = new Padding(0) };

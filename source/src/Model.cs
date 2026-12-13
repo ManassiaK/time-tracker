@@ -540,6 +540,16 @@ namespace TimeTracker
             return h == 0 ? m + "m" : h.ToString("#,0", Inv) + "h " + m.ToString("00", Inv) + "m";   // "2,031h 05m"
         }
 
+        /// <summary>The compact form for tight spots: "45s", "20m", "1h", "1h 30m" (Dur gives "1h 00m").</summary>
+        public static string DurShort(double seconds)
+        {
+            long s = (long)Math.Round(seconds, MidpointRounding.AwayFromZero);
+            if (s < 0) s = 0;
+            if (s < 60) return s + "s";
+            long h = s / 3600, m = s % 3600 / 60;
+            return h == 0 ? m + "m" : m == 0 ? h.ToString("#,0", Inv) + "h" : h.ToString("#,0", Inv) + "h " + m + "m";
+        }
+
         public static string HourLabel(int h, bool shortForm)
         {
             if (shortForm)
