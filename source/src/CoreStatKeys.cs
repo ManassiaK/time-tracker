@@ -18,6 +18,7 @@ namespace TimeTracker
         public const string Screen = "scr";         // scr|exe: seconds the app showed on another screen (2026.12.3.6)
         public const string Call = "call";          // call|exe: seconds the app had the microphone or camera while you were there (2026.12.3.10)
         public const string Sound = "aud";          // aud|exe: seconds the app played sound while another was in front (2026.12.3.10)
+        public const string Project = "prj";        // prj|exe|name: seconds in a project: an editor's workspace, or a file's folder, from the title (after 2026.12.12)
 
         // keyboard and mouse counts (Insights > Keyboard & mouse), all starting with "in."
         public const string Input = "in.";

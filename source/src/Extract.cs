@@ -162,6 +162,85 @@ namespace TimeTracker
             return Clean(t);
         }
 
+        // editors whose title names the open workspace: the last " - " part (VS Code: "file.cs - Workspace - Visual Studio Code")
+        static readonly Dictionary<string, string> WorkspaceLast = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "code.exe", "Visual Studio Code" }, { "code - insiders.exe", "Visual Studio Code - Insiders" }, { "codium.exe", "VSCodium" },
+            { "cursor.exe", "Cursor" }, { "windsurf.exe", "Windsurf" }, { "devenv.exe", "Microsoft Visual Studio" }, { "zed.exe", "Zed" }
+        };
+        // JetBrains: the first " – " part ("project – file.cs", "project [C:\path] – file.cs")
+        static readonly HashSet<string> WorkspaceFirst = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "idea64.exe", "pycharm64.exe", "rider64.exe", "webstorm64.exe", "clion64.exe", "goland64.exe", "phpstorm64.exe", "rubymine64.exe", "datagrip64.exe"
+        };
+        // apps whose title is the file's full path: its folder is the project ("C:\Users\me\notes\todo.txt - Notepad++")
+        static readonly Dictionary<string, string> PathApps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "notepad++.exe", "Notepad++" }, { "sumatrapdf.exe", "SumatraPDF" }
+        };
+        static readonly string[] WorkspaceNoise = { "(Running)", "(Debugging)", "(Administrator)", "[Administrator]", "(Workspace)" };
+
+        /// <summary>The project a window belongs to, or null: an editor's open workspace or solution (VS Code and its forks,
+        /// Visual Studio, Zed: the last part of the title; JetBrains: the first), Sublime's "(project)", or the folder of a file
+        /// whose path is in the title (Notepad++). Only the name is kept, never the path.</summary>
+        public static string ProjectOf(string exe, string title)
+        {
+            if (exe == null || string.IsNullOrWhiteSpace(title)) return null;
+            string t = title.Trim(), name = null, app;
+            if (WorkspaceLast.TryGetValue(exe, out app))
+            {
+                t = StripEnd(t, app);
+                if (t == null) return null;
+                // "file.cs - Workspace", "Workspace" alone (Visual Studio) or "file.cs" alone (no folder open: nothing)
+                var parts = new List<string>(t.Split(new[] { " - " }, StringSplitOptions.None));
+                if (parts.Count < 2 && exe.ToLowerInvariant() != "devenv.exe") return null;
+                name = parts[parts.Count - 1];
+            }
+            else if (WorkspaceFirst.Contains(exe))
+            {
+                int d = t.IndexOf(" \u2013 ", StringComparison.Ordinal);
+                if (d <= 0) return null;
+                name = t.Substring(0, d);
+                int br = name.IndexOf(" [", StringComparison.Ordinal);
+                if (br > 0) name = name.Substring(0, br);
+            }
+            else if (string.Equals(exe, "sublime_text.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                t = StripEnd(t, "Sublime Text");
+                if (t == null) return null;
+                int open = t.LastIndexOf(" (", StringComparison.Ordinal);
+                if (open <= 0 || !t.EndsWith(")", StringComparison.Ordinal)) return null;
+                name = t.Substring(open + 2, t.Length - open - 3);
+            }
+            else if (PathApps.TryGetValue(exe, out app))
+            {
+                t = StripEnd(t, app);
+                if (t == null) return null;
+                t = t.TrimStart('*', ' ');
+                int slash = Math.Max(t.LastIndexOf('\\'), t.LastIndexOf('/'));
+                if (slash <= 0) return null;
+                string folder = t.Substring(0, slash);
+                int up = Math.Max(folder.LastIndexOf('\\'), folder.LastIndexOf('/'));
+                name = up >= 0 ? folder.Substring(up + 1) : folder;
+                if (name.EndsWith(":", StringComparison.Ordinal)) return null;   // a file straight in a drive's root
+            }
+            if (name == null) return null;
+            foreach (string noise in WorkspaceNoise)
+                if (name.EndsWith(noise, StringComparison.OrdinalIgnoreCase)) name = name.Substring(0, name.Length - noise.Length);
+            name = name.TrimStart('\u25cf', '*', ' ', '\u2022').Trim();
+            if (name.Length == 0 || name.Length > 80) return null;
+            if (name.StartsWith("Untitled", StringComparison.OrdinalIgnoreCase) || name == "Welcome") return null;
+            return Clean(name);
+        }
+
+        /// <summary>The title without its " - App" end, or null when it is not there (another window of the app).</summary>
+        static string StripEnd(string t, string app)
+        {
+            foreach (string sep in Seps)
+                if (t.EndsWith(sep + app, StringComparison.OrdinalIgnoreCase)) return t.Substring(0, t.Length - sep.Length - app.Length).TrimEnd();
+            return null;
+        }
+
         // editors and git tools, for the "merge conflict" flag
         static readonly HashSet<string> ConflictApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {

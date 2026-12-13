@@ -276,6 +276,8 @@ static class Shots
         for (int i = 0; i < sites.Length; i++) store.AddStat(d, "site" + UsageStore.Sep + "chrome.exe" + UsageStore.Sep + sites[i], 900 - i * 75);
         store.AddStat(d, "doc" + UsageStore.Sep + "code.exe" + UsageStore.Sep + "Program.cs", 4000);
         store.AddStat(d, "doc" + UsageStore.Sep + "code.exe" + UsageStore.Sep + "MainForm.cs", 2500);
+        store.AddStat(d, StatKeys.Of(StatKeys.Project, "code.exe", "TimeTracker"), 6500); store.AddStat(d, StatKeys.Of(StatKeys.Project, "rider64.exe", "TimeTracker"), 1200);
+        store.AddStat(d, StatKeys.Of(StatKeys.Project, "code.exe", "website"), 2100); store.AddStat(d, StatKeys.Of(StatKeys.Project, "notepad++.exe", "notes"), 700);
         store.AddStat(d, StatKeys.Prefix(StatKeys.Screen) + "discord.exe", 5400); store.AddStat(d, StatKeys.Prefix(StatKeys.Screen) + "chrome.exe", 2300);
         store.AddStat(d, StatKeys.Of(StatKeys.Call, "discord.exe"), 3100); store.AddStat(d, StatKeys.Of(StatKeys.Call, "teams.exe"), 2700);
         store.AddStat(d, StatKeys.Of(StatKeys.Sound, "spotify.exe"), 7300); store.AddStat(d, StatKeys.Of(StatKeys.Sound, "chrome.exe"), 1200);

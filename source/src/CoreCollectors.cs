@@ -32,7 +32,7 @@ namespace TimeTracker
         /// <summary>The ones every tracker has, in the order they were counted before collectors (the stats file keeps it).</summary>
         public static List<Collector> Standard()
         {
-            return new List<Collector> { new SiteCollector(), new DocCollector(), new TitleFlagCollector(), new ScreenCollector() };
+            return new List<Collector> { new SiteCollector(), new DocCollector(), new TitleFlagCollector(), new ScreenCollector(), new ProjectCollector() };
         }
     }
 
@@ -69,6 +69,18 @@ namespace TimeTracker
             if (!info.TrackSites || info.Private) return;
             string[] flags = Extract.TitleFlags(s.Exe, s.Title);
             if (flags != null) foreach (string f in flags) keys.Add(StatKeys.Of(StatKeys.TitleFlag, s.Exe, f));
+        }
+    }
+
+    /// <summary>Projects: the workspace or folder in an editor's title (Settings: track documents), across apps.</summary>
+    public sealed class ProjectCollector : Collector
+    {
+        public ProjectCollector() : base("projects") { }
+        public override void Capture(Sample s, CollectInfo info, List<string> keys)
+        {
+            if (!info.TrackDocs || info.Private) return;
+            string project = Extract.ProjectOf(s.Exe, s.Title);
+            if (project != null) keys.Add(StatKeys.Of(StatKeys.Project, s.Exe, project));
         }
     }
 

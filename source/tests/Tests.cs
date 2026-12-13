@@ -113,6 +113,7 @@ static partial class T
         Run(TestRhythm);
         Run(TestOtherScreens);
         Run(TestCollectors);
+        Run(TestProjects);
         Run(TestCallsAndSound);
         Run(TestRemoveTime);
         Run(TestUndoAppChanges);

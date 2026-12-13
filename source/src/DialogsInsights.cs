@@ -71,10 +71,11 @@ namespace TimeTracker
     public sealed class SitesDialog : DialogBase
     {
         readonly RangePicker _range;
-        readonly SimpleList _sites, _docs;
+        readonly SimpleList _sites, _docs, _projects;
         readonly Label _note;
+        public SimpleList ProjectsList { get { return _projects; } }   // for tests
 
-        public SitesDialog(MainForm app) : base(app, "Websites & documents")
+        public SitesDialog(MainForm app) : base(app, "Websites, documents & projects")
         {
             var g = Grid(2);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
@@ -90,13 +91,20 @@ namespace TimeTracker
             _sites = new SimpleList(new[] { "Website", "Time" }, new[] { 80 }) { EmptyText = "No websites in this period.", Dock = DockStyle.Fill, Margin = new Padding(0, 0, Theme.Px(12), 0) };
             _docs = new SimpleList(new[] { "Document", "App", "Time" }, new[] { 110, 80 }) { EmptyText = "No documents in this period.", Dock = DockStyle.Fill, Margin = new Padding(0) };
             g.Controls.Add(_sites, 0, 3); g.Controls.Add(_docs, 1, 3);
+            // projects: the workspace or folder an editor's title names, across apps
+            var ph = Ui3.Head("Projects");
+            ph.Margin = new Padding(0, Theme.Px(14), 0, 0);
+            g.Controls.Add(ph, 0, 4); g.SetColumnSpan(ph, 2);
+            _projects = new SimpleList(new[] { "Project", "Apps", "Time" }, new[] { 200, 80 }) { EmptyText = "No projects in this period: counted from editors' window titles from now on.", Dock = DockStyle.Fill, Margin = new Padding(0) };
+            g.Controls.Add(_projects, 0, 5); g.SetColumnSpan(_projects, 2);
             var bt = DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false));
-            g.Controls.Add(bt, 0, 4); g.SetColumnSpan(bt, 2);
+            g.Controls.Add(bt, 0, 6); g.SetColumnSpan(bt, 2);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.RowStyles.Add(new RowStyle(SizeType.Percent, 55)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.RowStyles.Add(new RowStyle(SizeType.Percent, 45)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(g);
             Reload();
-            Place(760, 520);
+            Place(760, 640);
         }
 
         void Reload()
@@ -107,8 +115,12 @@ namespace TimeTracker
             rows = new List<string[]>();
             foreach (NameTime n in App.Svc.GetDocuments(_range.Start, _range.End)) rows.Add(new[] { n.Name, n.Detail, Fmt.Dur(n.Seconds) });
             _docs.SetRows(rows, null);
+            rows = new List<string[]>();
+            foreach (ProjectTime p in App.Svc.GetProjects(_range.Start, _range.End)) rows.Add(new[] { p.Name, Fmt.Clip(string.Join(", ", p.Apps.ToArray()), 40), Fmt.Dur(p.Seconds) });
+            _projects.SetRows(rows, null);
             Settings s = App.Svc.Store.GetSettings();
-            _note.Text = "Read from window titles, so it's a best guess (no browser extension needed)." +
+            _note.Text = "Read from window titles, so it's a best guess (no browser extension needed). A project is the workspace " +
+                         "or folder an editor shows in its title." +
                          (!s.TrackSites ? " Website tracking is off in Settings." : "") + (!s.TrackDocs ? " Document tracking is off in Settings." : "");
         }
     }

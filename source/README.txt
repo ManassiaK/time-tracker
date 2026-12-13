@@ -56,7 +56,7 @@ THE WINDOW
 MORE, IN THE MENUS AT THE BOTTOM
   Insights      Three groups of pages, each with a switch at the top to move between them:
                 Over time (a calendar of the year, trends by month, your weekly rhythm), Where it
-                goes (websites and documents, games, other screens, calls and sound) and Habits
+                goes (websites, documents and projects, games, other screens, calls and sound) and Habits
                 (records, breaks, keyboard and mouse). Then search, and Reports: a day, week, month
                 or year at a glance, with the arrows to step back, printable, and a year in review.
   Tools         Focus sessions, daily limits (an app, a website or a category; every day, weekdays or

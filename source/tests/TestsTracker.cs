@@ -169,6 +169,21 @@ static partial class T
         Eq("notes.txt", Extract.DocOf("notepad++.exe", "C:\\Users\\me\\notes.txt - Notepad++"), "notepad++ path");
         Eq("art.psd", Extract.DocOf("photoshop.exe", "art.psd @ 66.7% (RGB/8) - Adobe Photoshop"), "photoshop");
         Check(Extract.DocOf("chrome.exe", "x.docx - Word") == null, "not an editor");
+        // projects: the workspace or folder in the title, never the path
+        Eq("TimeTracker", Extract.ProjectOf("code.exe", "\u25cf Tests.cs - TimeTracker - Visual Studio Code"), "vs code workspace");
+        Eq("TimeTracker", Extract.ProjectOf("cursor.exe", "Tests.cs - TimeTracker (Workspace) - Cursor"), "a multi-root workspace");
+        Check(Extract.ProjectOf("code.exe", "Tests.cs - Visual Studio Code") == null, "no folder open");
+        Check(Extract.ProjectOf("code.exe", "Welcome - Visual Studio Code") == null, "the welcome page");
+        Eq("Shop", Extract.ProjectOf("devenv.exe", "Shop (Running) - Microsoft Visual Studio"), "visual studio solution");
+        Eq("Shop", Extract.ProjectOf("devenv.exe", "Program.cs - Shop - Microsoft Visual Studio"), "visual studio with a file first");
+        Eq("api", Extract.ProjectOf("rider64.exe", "api [C:\\src\\api] \u2013 Program.cs"), "jetbrains project");
+        Check(Extract.ProjectOf("rider64.exe", "Welcome to JetBrains Rider") == null, "jetbrains welcome");
+        Eq("notes", Extract.ProjectOf("sublime_text.exe", "todo.md (notes) - Sublime Text"), "sublime project");
+        Check(Extract.ProjectOf("sublime_text.exe", "todo.md - Sublime Text") == null, "sublime without a project");
+        Eq("notes", Extract.ProjectOf("notepad++.exe", "*C:\\Users\\me\\notes\\todo.txt - Notepad++"), "the folder of a path (notepad++)");
+        Check(Extract.ProjectOf("notepad++.exe", "C:\\todo.txt - Notepad++") == null, "a file in a drive's root");
+        Check(Extract.ProjectOf("winword.exe", "report.docx - Word") == null, "office shows no folder");
+        Check(Extract.ProjectOf("chrome.exe", "x - TimeTracker - Visual Studio Code") == null, "not an editor");
 
         // private windows: their pages are never stored
         Check(Extract.IsPrivateWindow("firefox.exe", "Secret page — Mozilla Firefox Private Browsing"), "firefox private");
@@ -421,12 +436,40 @@ static partial class T
         Eq(1, svc.GetOtherScreens(null, null).Count, "deleting an app deletes its other-screen time too");
     }
 
+    static void TestProjects()
+    {
+        // the workspace in an editor's title is credited per interval, like a document; off with document tracking or in private
+        var st = new UsageStore(NewDir());
+        Tracker tr = MakeTracker(st);
+        DateTime t0 = new DateTime(2026, 12, 2, 10, 0, 0);
+        for (int i = 0; i <= 10; i++) tr.Tick(i, t0.AddSeconds(i), new Sample("code.exe", null, "Tests.cs - TimeTracker - Visual Studio Code", 0));
+        for (int i = 11; i <= 15; i++) tr.Tick(i, t0.AddSeconds(i), new Sample("rider64.exe", null, "TimeTracker \u2013 Program.cs", 0));
+        for (int i = 16; i <= 20; i++) tr.Tick(i, t0.AddSeconds(i), new Sample("code.exe", null, "Welcome - Visual Studio Code", 0));
+        tr.Tick(21, t0.AddSeconds(21), new Sample("code.exe", null, "Tests.cs - Other - Visual Studio Code", 9999));   // away
+        tr.Commit();
+        Service svc = Svc(st, t0.Date);
+        List<ProjectTime> list = svc.GetProjects("2026-12-02", "2026-12-02");
+        Eq(1, list.Count, "one project across two editors");
+        Eq("TimeTracker", list[0].Name, "its name");
+        Near(16, list[0].Seconds, "11 intervals in Code plus 5 in Rider");
+        Eq("Code, Rider64", string.Join(", ", list[0].Apps.ToArray()), "its apps, most time first");
+        Eq(0, svc.GetProjects("2026-12-01", "2026-12-01").Count, "other days empty");
+        svc.DeleteUsage("rider64.exe", null);
+        Near(11, svc.GetProjects(null, null)[0].Seconds, "deleting an app deletes its project time too");
+
+        st.EditSettings(x => x.TrackDocs = false);
+        tr.Reload();
+        for (int i = 30; i <= 35; i++) tr.Tick(i, t0.AddSeconds(i), new Sample("code.exe", null, "Tests.cs - TimeTracker - Visual Studio Code", 0));
+        tr.Commit();
+        Near(11, svc.GetProjects(null, null)[0].Seconds, "nothing with document tracking off");
+    }
+
     static void TestCollectors()
     {
         // a probe collector credits what it returns, only while you are active; one that throws stops nothing else
         var st = new UsageStore(NewDir());
         Tracker tr = MakeTracker(st);
-        Eq(4, tr.Collectors.Count, "sites, docs, title flags, other screens");
+        Eq(5, tr.Collectors.Count, "sites, docs, title flags, other screens, projects");
         tr.Collectors.Insert(0, new ProbeCollector("zz", s => { throw new InvalidOperationException("broken probe"); }));
         int calls = 0;
         tr.Collectors.Add(new ProbeCollector("song", s => { calls++; return new[] { "Tune", "", null }; }));

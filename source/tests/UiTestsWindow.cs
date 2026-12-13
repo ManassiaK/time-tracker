@@ -134,6 +134,7 @@ static partial class UiTests
         store.AddStat(d, StatKeys.Of(StatKeys.Call, "discord.exe"), 900); store.AddStat(d, StatKeys.Of(StatKeys.Sound, "spotify.exe"), 600);
         store.SetLimit("chrome.exe", 600);
         for (int s = 0; s < 10; s++) store.AddStat(d, "site" + UsageStore.Sep + "chrome.exe" + UsageStore.Sep + "Site " + s, 60 + s * 10);
+        store.AddStat(d, StatKeys.Of(StatKeys.Project, "code.exe", "TimeTracker"), 2400); store.AddStat(d, StatKeys.Of(StatKeys.Project, "rider64.exe", "TimeTracker"), 600);
 
         // a fake sampler: the window is never shown and the tracker thread never starts
         var tracker = new Tracker(store, () => new Sample("code.exe", null, "x", 0), null, 1.0);
@@ -997,6 +998,13 @@ static partial class UiTests
                     wn.Close();
                 }
                 form.PickRange("today"); Application.DoEvents();   // the pages open on the main window's period (it showed yesterday above)
+                using (var sd = new SitesDialog(form))
+                {
+                    sd.Location = new Point(-30000, -30000); sd.Show(form); Application.DoEvents();
+                    Eq(1, sd.ProjectsList.Items.Count, "sites & docs: the project across two editors is one row");
+                    Eq("Code, Rider64", sd.ProjectsList.Items[0].SubItems[1].Text, "with its apps");
+                    sd.Close();
+                }
                 using (var sd = new ScreensDialog(form))
                 {
                     sd.Location = new Point(-30000, -30000); sd.Show(form); Application.DoEvents();
