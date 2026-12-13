@@ -537,6 +537,41 @@ namespace TimeTracker
             return list;
         }
 
+        /// <summary>Drops the window titles of every day before a day (yyyy-MM-dd): a day's rows fold into one per hour,
+        /// app and rule category, so its time stays. Returns the days changed; their months are rewritten by the next save.</summary>
+        public int ForgetTitles(string beforeDay)
+        {
+            int changed = 0;
+            string first = null;
+            lock (_lock)
+            {
+                if (_readOnly) return 0;
+                foreach (var day in _days)
+                {
+                    if (string.CompareOrdinal(day.Key, beforeDay) >= 0) break;
+                    bool any = false;
+                    foreach (RowKey k in day.Value.Keys) if (k.Title.Length > 0) { any = true; break; }
+                    if (!any) continue;
+                    var folded = new Dictionary<RowKey, double>();
+                    foreach (var kv in day.Value)
+                    {
+                        var k = new RowKey(kv.Key.Hour, kv.Key.Exe, "", kv.Key.Cat);
+                        double cur;
+                        folded.TryGetValue(k, out cur);
+                        folded[k] = cur + kv.Value;
+                    }
+                    day.Value.Clear();
+                    foreach (var kv in folded) day.Value[kv.Key] = kv.Value;
+                    _merged.Remove(day.Key);
+                    _dirtyMonths.Add(day.Key.Substring(0, 7));
+                    if (first == null) first = day.Key;
+                    changed++;
+                }
+                if (first != null) BumpFrom(first);   // past days changed (the totals are the same, but that is the rule)
+            }
+            return changed;
+        }
+
         /// <summary>Per-day totals for one app, newest day first.</summary>
         public List<DayTotal> AppDays(string exe, string start, string end)
         {

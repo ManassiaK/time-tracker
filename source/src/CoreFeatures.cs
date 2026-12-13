@@ -135,6 +135,39 @@ namespace TimeTracker
             if (h != null) h();
         }
 
+        // ---------------------------------------------------------------- tidy history
+        /// <summary>How long window titles are kept, in whole months (Settings > Data); 0 = for ever.</summary>
+        public static readonly int[] TitleMonthsChoices = { 0, 1, 3, 6, 12 };
+        string _tidiedDay;
+
+        public int TitleMonths { get { return _store.GetSettings().TitleMonths; } }
+
+        public void SetTitleMonths(int months)
+        {
+            if (Array.IndexOf(TitleMonthsChoices, months) < 0) throw new UserException("Pick one of the choices.");
+            _store.EditSettings(s => s.TitleMonths = months);
+            _store.Save();
+            _tidiedDay = null;   // the next chore tidies right away
+        }
+
+        /// <summary>Once a day, when titles are kept for a limited time: forgets the titles of every day before the last
+        /// TitleMonths whole months (3 months on December 12 keeps September on). The time stays. Returns the days changed.</summary>
+        public int TidyHistory(DateTime now)
+        {
+            int months = TitleMonths;
+            string day = Fmt.Iso(Tracker.LogicalDay(now, DayStartHour));
+            if (months <= 0 || day == _tidiedDay) return 0;
+            _tidiedDay = day;
+            _tracker.Commit();
+            DateTime first = new DateTime(now.Year, now.Month, 1).AddMonths(-months);
+            int n = _store.ForgetTitles(Fmt.Iso(first));
+            if (n > 0) _store.Save();
+            return n;
+        }
+
+        /// <summary>What the data folder takes on disk, and apart from it the backups.</summary>
+        public long DataBytes(out long backups) { return _store.DataBytes(out backups); }
+
         // ================================================================ year in review notice
         /// <summary>The year whose review should be announced now (Dec 31 evening or the first week of January), or 0.</summary>
         public int DueYearReview(DateTime now)

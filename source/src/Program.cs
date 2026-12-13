@@ -404,6 +404,10 @@ namespace TimeTracker
                 });
             }
 
+            // once a day, when titles are kept for a limited time: forget the old ones (in memory; the files follow with the next save)
+            try { int tidied = _svc.TidyHistory(now); if (tidied > 0) Log.Info("forgot the window titles of " + tidied + " days"); }
+            catch (Exception ex) { Log.Error("tidy failed", ex); }
+
             // once a day, when the setting is on: is there a newer version? (reads one small text file, off the UI thread)
             if (_checkUpdates && _svc.UpdateCheckDue(now))
                 System.Threading.ThreadPool.QueueUserWorkItem(delegate

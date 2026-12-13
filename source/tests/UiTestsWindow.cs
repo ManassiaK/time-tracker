@@ -226,6 +226,7 @@ static partial class UiTests
                 l.SelectedItems.Clear(); chrome.Selected = true;
                 set.PerformClick(); Application.DoEvents();
                 var ad = form.TopDialog as AppDialog;
+                for (int w = 0; w < 20 && (ad == null || ad.LimitBox.Text != "10m"); w++) { Application.DoEvents(); System.Threading.Thread.Sleep(20); ad = form.TopDialog as AppDialog; }   // the page fills in after it is shown
                 Check(ad != null && ad.LimitBox.Text == "10m", "it opens the app's details with its limit in the box");
                 Check(ad == null || ad.LimitBox.Focused || !form.ContainsFocus, "and the cursor in the limit box");
                 form.ClosePages(); Application.DoEvents();

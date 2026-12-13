@@ -13,6 +13,20 @@ namespace TimeTracker
         public const int KeepBackups = 14;
         public string BackupRoot { get { return Path.Combine(_dir, "backups"); } }
 
+        /// <summary>Bytes the data files take, and apart from them the backups folder (never throws: 0 when unreadable).</summary>
+        public long DataBytes(out long backupBytes)
+        {
+            long total = 0; backupBytes = 0;
+            try
+            {
+                foreach (string f in Directory.GetFiles(_dir)) total += new FileInfo(f).Length;
+                if (Directory.Exists(BackupRoot))
+                    foreach (string f in Directory.GetFiles(BackupRoot, "*", SearchOption.AllDirectories)) backupBytes += new FileInfo(f).Length;
+            }
+            catch (Exception ex) { Log.Error("data size", ex); }
+            return total;
+        }
+
         static bool IsDataFile(string name)
         {
             name = name.ToLowerInvariant();

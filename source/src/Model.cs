@@ -263,6 +263,7 @@ namespace TimeTracker
         public string SeenVersion = "";         // the version that last ran here: a different one means an update, and one "what's new" notice
         public string UpdateNotified = "";      // the newest version already announced in the tray: one notice per version
         public bool GlanceHotkey;               // Ctrl+Alt+T opens the tray's quick glance from any app (Program registers it); off by default
+        public int TitleMonths;                 // window titles older than this many whole months are forgotten once a day (Service.TidyHistory); 0 = kept
 
         public Settings Clone() { return (Settings)MemberwiseClone(); }
     }
@@ -584,6 +585,17 @@ namespace TimeTracker
         }
 
         /// <summary>The compact form for tight spots: "45s", "20m", "1h", "1h 30m" (Dur gives "1h 00m").</summary>
+        /// <summary>A file size: "12 B", "840 KB", "12.3 MB", "1.2 GB".</summary>
+        public static string Bytes(long bytes)
+        {
+            if (bytes < 1024) return bytes.ToString(Inv) + " B";
+            double kb = bytes / 1024.0;
+            if (kb < 1024) return kb.ToString("0", Inv) + " KB";
+            double mb = kb / 1024.0;
+            if (mb < 1024) return mb.ToString(mb < 100 ? "0.0" : "0", Inv) + " MB";
+            return (mb / 1024.0).ToString("0.0", Inv) + " GB";
+        }
+
         public static string DurShort(double seconds)
         {
             long s = (long)Math.Round(seconds, MidpointRounding.AwayFromZero);

@@ -185,6 +185,15 @@ namespace TimeTracker
             add("Data", "Export to CSV", "Every app's time per day, in a file a spreadsheet opens.", ExportButton);
             var folder = UI.MakeButton("Open folder", delegate { App.OpenDataFolder(); }, false);
             add("Data", "Data folder", "Plain text files: your time, settings and backups. Everything stays on this PC.", folder);
+            var titles = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(110) };
+            int[] titleMonths = Service.TitleMonthsChoices;
+            foreach (int m in titleMonths) titles.Items.Add(m == 0 ? "Always" : m == 1 ? "1 month" : m + " months");
+            titles.SelectedIndex = Math.Max(0, Array.IndexOf(titleMonths, App.Svc.TitleMonths));
+            titles.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.SetTitleMonths(titleMonths[titles.SelectedIndex]); }); };
+            add("Data", "Keep window titles", "Forgets older titles once a day; the time per app stays.", titles);
+            long backupBytes, dataBytes = App.Svc.DataBytes(out backupBytes);
+            var sizeText = UI.MakeLabel(Fmt.Bytes(dataBytes) + (backupBytes > 0 ? ", backups " + Fmt.Bytes(backupBytes) : ""), Theme.Base, Theme.Fg);
+            add("Data", "Data size", "Your time and settings on this PC, and the backups apart.", sizeText);
             var wipe = UI.MakeButton("Delete all data…", delegate { ClearAll(); }, false);
             add("Data", "Delete all data", "Removes every recorded minute. It asks first, and it can't be undone.", wipe);
 

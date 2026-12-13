@@ -278,6 +278,40 @@ static partial class T
         Check(!Svc(old, now.Date).GetLimitStatuses(now.Date).Find(x => x.Key == "odd:Thing").Over, "never reached");
     }
 
+    static void TestTidyHistory()
+    {
+        string dir = NewDir();
+        var st = new UsageStore(dir);
+        DateTime now = new DateTime(2026, 12, 12, 15, 0, 0);
+        Service svc = Svc(st, now.Date);
+        Eq(0, svc.TitleMonths, "titles are kept for ever by default");
+        st.AddUsage("2026-08-03", 9, "code.exe", "old.cs - Code", 600);
+        st.AddUsage("2026-08-03", 9, "code.exe", "other.cs - Code", 300);
+        st.AddUsage("2026-08-03", 9, "code.exe", "", 100);
+        st.AddUsage("2026-08-03", 10, "chrome.exe", "Reddit", 50);
+        st.AddUsage("2026-11-20", 9, "code.exe", "fresh.cs - Code", 500);
+        st.Save();
+        Eq(0, svc.TidyHistory(now), "nothing to do while titles are kept");
+        svc.SetTitleMonths(3);
+        Eq(3, new UsageStore(dir).GetSettings().TitleMonths, "the months survive a restart");
+        Throws(() => svc.SetTitleMonths(5), "only the offered choices");
+        Eq(1, svc.TidyHistory(now), "one old day tidied: with 3 months on Dec 12, September on is kept");
+        Eq(0, st.Titles("code.exe", "2026-08-01", "2026-08-31", 10).Count, "its titles are gone");
+        Near(1050, Secs(st, "2026-08-03", "2026-08-03"), "its time stays");
+        Eq(1, st.Titles("code.exe", "2026-11-01", "2026-11-30", 10).Count, "a recent day keeps its titles");
+        string file = File.ReadAllText(Path.Combine(dir, "usage-2026-08.tsv"));
+        Check(!file.Contains("old.cs") && file.Contains("2026-08-03\t9\tcode.exe\t\t1000\n"), "the month's file is rewritten with the rows folded: " + file);
+        st.AddUsage("2026-07-01", 10, "chrome.exe", "Reddit", 60);
+        Eq(0, svc.TidyHistory(now), "once a day");
+        Eq(1, svc.TidyHistory(now.AddDays(1)), "the next day tidies again");
+        svc.SetTitleMonths(0);
+        st.AddUsage("2026-06-01", 10, "chrome.exe", "Reddit", 60);
+        Eq(0, svc.TidyHistory(now.AddDays(2)), "off again: titles stay");
+        long backups, data = svc.DataBytes(out backups);
+        Check(data > 0 && backups == 0, "the data size counts the files, the backups apart");
+        Eq("12 B", Fmt.Bytes(12), "bytes"); Eq("840 KB", Fmt.Bytes(840 * 1024), "KB"); Eq("12.3 MB", Fmt.Bytes(12900000), "MB"); Eq("1.2 GB", Fmt.Bytes(1288490189), "GB");
+    }
+
     static void TestRecapRecords()
     {
         var st = new UsageStore(NewDir());
