@@ -20,12 +20,15 @@ namespace TimeTracker
         readonly SimpleList _list;
         readonly ComboBox _target;
         readonly TextBox _dur;
+        readonly Segmented _scope;
+        List<LimitStatus> _shown = new List<LimitStatus>();   // the list's rows
 
         public LimitsDialog(MainForm app) : base(app, "Daily limits")
         {
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.Controls.Add(DialogUi.Note("Get a Windows notification when an app, a website or a category reaches its limit for the day. " +
+                                         "A limit holds every day, or on weekdays or weekends only (those replace the every-day one on their days). " +
                                          "Each app's row in the main window shows how far along its limit it is: amber near it, red once reached.", Theme.Px(460)), 0, 0);
 
             _list = new SimpleList("Limit for", "Today") { EmptyText = "No limits yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
@@ -33,6 +36,9 @@ namespace TimeTracker
             _list.Columns[1].Width = Theme.Px(230);
             _list.SelectedIndexChanged += delegate { PickRow(); };
             g.Controls.Add(_list, 0, 1);
+
+            _scope = new Segmented(LimitScope.Labels) { Anchor = AnchorStyles.Left, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            g.Controls.Add(_scope, 0, 2);
 
             var add = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0) });
             _target = new ThemedCombo
@@ -45,14 +51,15 @@ namespace TimeTracker
             _dur.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Save(); } };
             add.Controls.Add(_target); add.Controls.Add(_dur);
             add.Controls.Add(UI.MakeButton("Set limit", delegate { Save(); }, false));
-            g.Controls.Add(add, 0, 2);
-            g.Controls.Add(DialogUi.Note("Pick an app, website or category, type a time like 2h or 45m, then Set limit.", Theme.Px(460)), 0, 3);
+            g.Controls.Add(add, 0, 3);
+            g.Controls.Add(DialogUi.Note("Pick the days and the target, type a time like 2h or 45m, then Set limit.", Theme.Px(460)), 0, 4);
 
             var remove = UI.MakeButton("Remove selected", delegate { Remove(); }, false);
-            g.Controls.Add(DialogUi.Buttons(remove, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 4);
+            g.Controls.Add(DialogUi.Buttons(remove, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 5);
 
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -64,9 +71,12 @@ namespace TimeTracker
         void Reload()
         {
             var rows = new List<string[]>(); var keys = new List<string>();
-            foreach (LimitStatus st in App.Svc.GetLimitStatuses(App.Svc.Today))
+            _shown = App.Svc.GetLimitStatuses(App.Svc.Today);
+            foreach (LimitStatus st in _shown)
             {
-                rows.Add(new[] { st.Name, Fmt.Dur(st.UsedSeconds) + " of " + Fmt.Dur(st.LimitSeconds) + (st.Over ? " · reached" : "") });
+                string when = st.Scope == LimitScope.All ? "" : " · " + LimitScope.Labels[LimitScope.IndexOf(st.Scope)].ToLowerInvariant();
+                rows.Add(new[] { st.Name + when, st.Today ? Fmt.Dur(st.UsedSeconds) + " of " + Fmt.Dur(st.LimitSeconds) + (st.Over ? " · reached" : "")
+                                                           : Fmt.Dur(st.LimitSeconds) + " · not today" });
                 keys.Add(st.Key);
             }
             _list.SetRows(rows, keys);
@@ -94,10 +104,11 @@ namespace TimeTracker
         void PickRow()
         {
             if (_list.SelectedItems.Count == 0) return;
-            string key = (string)_list.SelectedItems[0].Tag;
-            Select(key);
-            double lim;
-            if (App.Svc.Store.GetLimits().TryGetValue(key, out lim)) _dur.Text = Fmt.Dur(lim);
+            int i = _list.SelectedItems[0].Index;
+            if (i < 0 || i >= _shown.Count) return;
+            Select(_shown[i].Key);
+            _scope.Selected = LimitScope.IndexOf(_shown[i].Scope);
+            _dur.Text = Fmt.Dur(_shown[i].LimitSeconds);
         }
 
         void Save()
@@ -105,14 +116,16 @@ namespace TimeTracker
             var c = _target.SelectedItem as Choice;
             if (c == null) { MessageBox.Show(this, "Pick an app, website or category first.", "Time Tracker"); return; }
             if (_dur.Text.Trim().Length == 0) { MessageBox.Show(this, "Type a time, for example 2h or 45m.", "Time Tracker"); return; }
-            try { App.Svc.SetLimit(c.Key, _dur.Text.Trim()); Reload(); App.RefreshAll(false, false); }
+            try { App.Svc.SetLimit(c.Key, _dur.Text.Trim(), LimitScope.Each[Math.Max(0, _scope.Selected)]); Reload(); App.RefreshAll(false, false); }
             catch (Exception ex) { Fail(ex); }
         }
 
         void Remove()
         {
             if (_list.SelectedItems.Count == 0) return;
-            try { App.Svc.SetLimit((string)_list.SelectedItems[0].Tag, ""); _dur.Text = ""; Reload(); App.RefreshAll(false, false); }
+            int i = _list.SelectedItems[0].Index;
+            if (i < 0 || i >= _shown.Count) return;
+            try { App.Svc.SetLimit(_shown[i].Key, "", _shown[i].Scope); _dur.Text = ""; Reload(); App.RefreshAll(false, false); }
             catch (Exception ex) { Fail(ex); }
         }
     }

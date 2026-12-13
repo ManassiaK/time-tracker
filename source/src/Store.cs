@@ -57,7 +57,9 @@ namespace TimeTracker
         readonly HashSet<string> _dirtyMonths = new HashSet<string>();
         readonly SortedDictionary<string, List<Segment>> _segments = new SortedDictionary<string, List<Segment>>(StringComparer.Ordinal);
         readonly HashSet<string> _dirtySegMonths = new HashSet<string>();
-        readonly Dictionary<string, double> _limits = new Dictionary<string, double>(StringComparer.Ordinal);
+        readonly Dictionary<string, double> _limits = new Dictionary<string, double>(StringComparer.Ordinal);   // every day
+        readonly Dictionary<string, double> _weekdayLimits = new Dictionary<string, double>(StringComparer.Ordinal),
+                                            _weekendLimits = new Dictionary<string, double>(StringComparer.Ordinal);
         bool _dirtyApps, _dirtySettings, _dirtyLimits;
         Settings _settings = new Settings();
         readonly SortedDictionary<string, Dictionary<string, double>> _stats = new SortedDictionary<string, Dictionary<string, double>>(StringComparer.Ordinal);
@@ -95,7 +97,7 @@ namespace TimeTracker
         // ---------------------------------------------------------------- loading
         void Reset()
         {
-            _days.Clear(); _merged.Clear(); _apps.Clear(); _segments.Clear(); _limits.Clear();
+            _days.Clear(); _merged.Clear(); _apps.Clear(); _segments.Clear(); _limits.Clear(); _weekdayLimits.Clear(); _weekendLimits.Clear();
             _dirtyMonths.Clear(); _dirtySegMonths.Clear();
             _dirtyApps = _dirtySettings = _dirtyLimits = false;
             _settings = new Settings();
@@ -300,17 +302,45 @@ namespace TimeTracker
             lock (_lock) { EnsureApp(exe).Category = string.IsNullOrEmpty(category) ? null : category; _dirtyApps = true; _epoch++; }
         }
 
+        /// <summary>The every-day limits (key -> seconds): what every build reads. GetLimits(day) has the ones holding that day.</summary>
         public Dictionary<string, double> GetLimits()
         {
             lock (_lock) { return new Dictionary<string, double>(_limits, StringComparer.Ordinal); }
         }
 
-        /// <summary>Daily limit for an app (exe) or a category ("cat:Name"). 0 or less removes it.</summary>
-        public void SetLimit(string key, double seconds)
+        /// <summary>The limits that hold on a day: a weekday or weekend one replaces the every-day one on its days.</summary>
+        public Dictionary<string, double> GetLimits(DateTime day)
+        {
+            lock (_lock) { return LimitScope.ForDay(Rules(), day); }
+        }
+
+        /// <summary>Every limit as written: key, scope and seconds.</summary>
+        public List<LimitRule> GetLimitRules()
+        {
+            lock (_lock) { return Rules(); }
+        }
+
+        List<LimitRule> Rules()
+        {
+            var list = new List<LimitRule>();
+            foreach (string scope in LimitScope.Each)
+                foreach (var kv in Scoped(scope)) list.Add(new LimitRule { Key = kv.Key, Scope = scope, Seconds = kv.Value });
+            return list;
+        }
+
+        Dictionary<string, double> Scoped(string scope)
+        {
+            return scope == LimitScope.Weekdays ? _weekdayLimits : scope == LimitScope.Weekends ? _weekendLimits : _limits;
+        }
+
+        /// <summary>Daily limit for an app (exe), a category ("cat:Name") or a website ("site:Name"), every day or only on
+        /// weekdays or weekends (scope). 0 or less removes it.</summary>
+        public void SetLimit(string key, double seconds, string scope = LimitScope.All)
         {
             lock (_lock)
             {
-                if (seconds <= 0) _limits.Remove(key); else _limits[key] = seconds;
+                Dictionary<string, double> d = Scoped(LimitScope.Clean(scope));
+                if (seconds <= 0) d.Remove(key); else d[key] = seconds;
                 _dirtyLimits = true;
                 _epoch++;   // the "within limits" badge replays with the current limits
             }

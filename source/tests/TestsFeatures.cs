@@ -253,6 +253,22 @@ static partial class T
         Check(!svc.NewlyReachedLimits(now).Exists(x => x.Key == "site:YouTube"), "reported once");
         Check(new UsageStore(dir).GetLimits().ContainsKey("site:YouTube"), "website limit persisted");
 
+        // weekdays and weekends: Dec 2, 2026 is a Wednesday, Dec 5 a Saturday
+        svc.SetLimit("chrome.exe", "30m", LimitScope.Weekdays);
+        Near(1800, svc.Store.GetLimits(now.Date)["chrome.exe"], "the weekday limit holds on a Wednesday");
+        Near(7200, svc.Store.GetLimits(new DateTime(2026, 12, 5))["chrome.exe"], "the every-day one on a Saturday");
+        var sts = svc.GetLimitStatuses(now.Date);
+        LimitStatus wd = sts.Find(x => x.Key == "chrome.exe" && x.Scope == LimitScope.Weekdays);
+        LimitStatus every = sts.Find(x => x.Key == "chrome.exe" && x.Scope == LimitScope.All);
+        Check(wd != null && wd.Today && wd.Over, "the weekday limit is today's, and reached");
+        Check(every != null && !every.Today && !every.Over, "the every-day one is not today's");
+        Check(svc.NewlyReachedLimits(now).Exists(x => x.Key == "chrome.exe" && x.Scope == LimitScope.Weekdays), "a weekday limit is notified");
+        Check(File.ReadAllText(Path.Combine(dir, "limits.tsv")).Contains("chrome.exe\t1800\tweekdays"), "written as a third column");
+        Eq(2, new UsageStore(dir).GetLimits().Count, "GetLimits() stays the every-day ones: what an older build reads");
+        Eq(3, new UsageStore(dir).GetLimitRules().Count, "every rule reloads");
+        svc.SetLimit("chrome.exe", "", LimitScope.Weekdays);
+        Near(7200, svc.Store.GetLimits(now.Date)["chrome.exe"], "weekday limit removed");
+
         // what an older build does with a key it doesn't know: keeps it and never reaches it
         File.WriteAllText(Path.Combine(dir, "limits.tsv"), "chrome.exe\t7200\nodd:Thing\t600\n");
         var old = new UsageStore(dir);

@@ -235,26 +235,35 @@ static partial class UiTests
             NoThrow(() =>
             {
                 form.Svc.SetLimit("site:Site 3", "1h");
+                form.Svc.SetLimit("site:Site 3", "2h", LimitScope.Weekends);
                 form.Open("limits"); Application.DoEvents();
                 Form dlg = form.TopDialog;
                 Check(dlg is LimitsDialog, "the Limits page is up");
-                ComboBox pick = null; SimpleList list = null;
+                ComboBox pick = null; SimpleList list = null; Segmented days = null;
                 var queue = new Queue<Control>(); queue.Enqueue(dlg);
                 while (queue.Count > 0)
                 {
                     Control c = queue.Dequeue();
                     if (c is ComboBox) pick = (ComboBox)c;
                     if (c is SimpleList) list = (SimpleList)c;
+                    if (c is Segmented) days = (Segmented)c;
                     foreach (Control k in c.Controls) queue.Enqueue(k);
                 }
                 int sites = 0;
                 if (pick != null) foreach (object o in pick.Items) if (o.ToString().StartsWith("Website: ", StringComparison.Ordinal)) sites++;
                 Check(sites >= 10, "the picker offers the websites of the data: " + sites);
-                bool listed = false;
-                if (list != null) foreach (ListViewItem it in list.Items) if (it.Text == "Site 3 (website)") listed = true;
+                bool listed = false, weekend = false;
+                if (list != null) foreach (ListViewItem it in list.Items)
+                {
+                    if (it.Text == "Site 3 (website)") listed = true;
+                    if (it.Text == "Site 3 (website) · weekends") weekend = true;
+                }
                 Check(listed, "the website limit is listed by its name");
+                Check(weekend, "the weekend limit is listed with its days");
+                Check(days != null && days.Count == 3, "a pill picks every day / weekdays / weekends");
                 form.ClosePages(); Application.DoEvents();
                 form.Svc.SetLimit("site:Site 3", "");
+                form.Svc.SetLimit("site:Site 3", "", LimitScope.Weekends);
             }, "website limits on the Limits page");
 
             // click-to-expand: chrome has websites, so it gets a chevron and its sites appear under it

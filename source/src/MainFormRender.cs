@@ -30,7 +30,7 @@ namespace TimeTracker
                 GetRange(out start, out end);
                 Summary data = _svc.GetSummary(start, end, _byCategory);
                 _meta = _svc.Store.GetApps();
-                _limits = _svc.Store.GetLimits();
+                _limits = _svc.Store.GetLimits(_day);   // the limits that hold on the day shown
                 double now = _clock.Elapsed.TotalSeconds;
                 if (forceSlots || _slots.Count == 0 || now - _slotsAt > 30)
                 {

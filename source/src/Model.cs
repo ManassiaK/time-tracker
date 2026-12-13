@@ -354,8 +354,41 @@ namespace TimeTracker
     public sealed class LimitStatus
     {
         public string Key, Name;                // key: exe, "cat:Name" or "site:Name"
+        public string Scope = LimitScope.All;   // every day, weekdays or weekends
+        public bool Today = true;               // whether this limit is the one that holds today
         public double LimitSeconds, UsedSeconds;
-        public bool Over { get { return UsedSeconds >= LimitSeconds; } }
+        public bool Over { get { return Today && UsedSeconds >= LimitSeconds; } }
+    }
+
+    /// <summary>One line of limits.tsv: a daily limit for a key, every day or on weekdays or weekends only.</summary>
+    public sealed class LimitRule { public string Key, Scope; public double Seconds; }
+
+    /// <summary>When a daily limit holds: every day (no third column in limits.tsv), "weekdays" (Monday to Friday) or
+    /// "weekends". On its days a weekday or weekend limit replaces the every-day one. Builds before 2026.12.13 ignore
+    /// the column and hold every such limit every day.</summary>
+    public static class LimitScope
+    {
+        public const string All = "", Weekdays = "weekdays", Weekends = "weekends";
+        public static readonly string[] Each = { All, Weekdays, Weekends };
+        public static readonly string[] Labels = { "Every day", "Weekdays", "Weekends" };
+
+        public static string Clean(string scope) { return scope == Weekdays || scope == Weekends ? scope : All; }
+        public static int IndexOf(string scope) { return scope == Weekdays ? 1 : scope == Weekends ? 2 : 0; }
+
+        public static bool Applies(string scope, DateTime day)
+        {
+            bool weekend = day.DayOfWeek == DayOfWeek.Saturday || day.DayOfWeek == DayOfWeek.Sunday;
+            return scope == Weekdays ? !weekend : scope == Weekends ? weekend : true;
+        }
+
+        /// <summary>The limits that hold on a day: key -> seconds.</summary>
+        public static Dictionary<string, double> ForDay(IEnumerable<LimitRule> rules, DateTime day)
+        {
+            var r = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (LimitRule l in rules) if (l.Scope == All) r[l.Key] = l.Seconds;
+            foreach (LimitRule l in rules) if (l.Scope != All && Applies(l.Scope, day)) r[l.Key] = l.Seconds;
+            return r;
+        }
     }
 
     /// <summary>A day, week, month or year at a glance: Insights > Reports, and the Monday recap (a week).</summary>

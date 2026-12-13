@@ -60,7 +60,8 @@ namespace TimeTracker
                     string[] p = line.Split('\t');
                     double secs;
                     if (p.Length < 2 || p[0].Length == 0) continue;
-                    if (double.TryParse(p[1], NumberStyles.Float, Fmt.Inv, out secs) && secs > 0 && secs <= 86400) _limits[p[0]] = secs;
+                    if (double.TryParse(p[1], NumberStyles.Float, Fmt.Inv, out secs) && secs > 0 && secs <= 86400)
+                        Scoped(p.Length > 2 ? LimitScope.Clean(p[2]) : LimitScope.All)[p[0]] = secs;   // third column: weekdays / weekends
                 }
             }
 
@@ -214,11 +215,13 @@ namespace TimeTracker
                 }
                 Changed(day.Key);
             }
-            double limit;
-            if (_limits.TryGetValue(from, out limit))
+            foreach (string scope in LimitScope.Each)
             {
-                _limits.Remove(from);
-                if (!_limits.ContainsKey(to)) _limits[to] = limit;
+                Dictionary<string, double> lims = Scoped(scope);
+                double limit;
+                if (!lims.TryGetValue(from, out limit)) continue;
+                lims.Remove(from);
+                if (!lims.ContainsKey(to)) lims[to] = limit;
                 _dirtyLimits = true;
             }
             foreach (TitleRule r in _rules)
@@ -326,7 +329,10 @@ namespace TimeTracker
                     if (_dirtyLimits)
                     {
                         var sb = new StringBuilder();
-                        foreach (var kv in _limits) sb.Append(Clean(kv.Key)).Append('\t').Append(kv.Value.ToString("0", Fmt.Inv)).Append('\n');
+                        foreach (string scope in LimitScope.Each)   // the every-day lines first, as every build wrote them
+                            foreach (var kv in Scoped(scope))
+                                sb.Append(Clean(kv.Key)).Append('\t').Append(kv.Value.ToString("0", Fmt.Inv))
+                                  .Append(scope == LimitScope.All ? "" : "\t" + scope).Append('\n');
                         jobs.Add(new Job { Kind = "limits", Path = Path.Combine(_dir, "limits.tsv"), Content = sb.ToString() });
                     }
                     if (_dirtyApps)

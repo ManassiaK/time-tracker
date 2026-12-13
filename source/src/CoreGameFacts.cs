@@ -116,10 +116,11 @@ namespace TimeTracker
                 if (f.FirstHour < 0) f.FirstHour = h;
                 f.LastHour = h;
             }
-            if (src.Limits.Count > 0)
+            Dictionary<string, double> dayLimits = LimitScope.ForDay(src.Limits, Fmt.ParseDay(day));
+            if (dayLimits.Count > 0)
             {
                 f.HasLimits = true; f.WithinLimits = true; f.HalfLimits = true;
-                foreach (var kv in src.Limits)
+                foreach (var kv in dayLimits)
                 {
                     double used;
                     if (kv.Key.StartsWith("cat:", StringComparison.Ordinal)) f.Cats.TryGetValue(kv.Key.Substring(4), out used);

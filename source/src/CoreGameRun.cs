@@ -243,7 +243,7 @@ namespace TimeTracker
 
         GameEnv Env(Dictionary<string, AppInfo> meta, Settings s)
         {
-            var e = new GameEnv { Rules = _store.GetRules().Count, Limits = _store.GetLimits().Count };
+            var e = new GameEnv { Rules = _store.GetRules().Count, Limits = _store.GetLimitRules().Count };
             int chosen = Set1(s.GameColor) + Set1(s.GameFrame) + Set1(s.GameConfetti) + Set1(s.GameTitle);
             e.Looks = Math.Max(_store.CountMilestones("look|"), chosen);   // looks tried (SetLook remembers each)
             e.Dressed = Set1(s.GameColor) + Set1(s.GameFrame) > 0 || _store.CountMilestones("look|color|") + _store.CountMilestones("look|frame|") > 0 ? 1 : 0;
@@ -387,7 +387,7 @@ namespace TimeTracker
             public Dictionary<string, Dictionary<string, double>> Sites, Docs, Flags;
             public Dictionary<string, double[]> Sides;   // day -> seconds on another screen, in calls, of background sound, with the PC on
             public Dictionary<string, List<FocusRecord>> Focus;
-            public Dictionary<string, double> Limits;
+            public List<LimitRule> Limits;
         }
 
         DaySources Sources(string from, string to, Settings s)
@@ -395,7 +395,7 @@ namespace TimeTracker
             return new DaySources
             {
                 Input = InputByDay(from, to), Sites = NamesByDay(from, to, StatKeys.Site), Docs = NamesByDay(from, to, StatKeys.Doc), Flags = NamesByDay(from, to, StatKeys.TitleFlag), Sides = SidesByDay(from, to),
-                Focus = FocusByDay(s.DayStartHour), Limits = _store.GetLimits()
+                Focus = FocusByDay(s.DayStartHour), Limits = _store.GetLimitRules()
             };
         }
     }

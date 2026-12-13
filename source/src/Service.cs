@@ -419,8 +419,8 @@ namespace TimeTracker
             var extra = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (AppInfo a in _store.GetApps().Values)
                 if (!string.IsNullOrEmpty(a.Category) && !list.Contains(a.Category)) extra.Add(a.Category);
-            foreach (string k in _store.GetLimits().Keys)
-                if (Categories.IsKey(k) && !list.Contains(Categories.NameOf(k))) extra.Add(Categories.NameOf(k));
+            foreach (LimitRule l in _store.GetLimitRules())
+                if (Categories.IsKey(l.Key) && !list.Contains(Categories.NameOf(l.Key))) extra.Add(Categories.NameOf(l.Key));
             list.AddRange(extra);
             return list;
         }
@@ -509,8 +509,9 @@ namespace TimeTracker
             return (meta.TryGetValue(key, out a) ? a : new AppInfo { Exe = key }).DisplayName;
         }
 
-        /// <summary>key = exe, "cat:Name" or "site:Name"; duration like "2h" or empty to remove.</summary>
-        public void SetLimit(string key, string duration)
+        /// <summary>key = exe, "cat:Name" or "site:Name"; duration like "2h" or empty to remove; scope = every day,
+        /// LimitScope.Weekdays or Weekends.</summary>
+        public void SetLimit(string key, string duration, string scope = LimitScope.All)
         {
             if (string.IsNullOrWhiteSpace(key)) throw new UserException("Pick an app, website or category.");
             key = Categories.IsKey(key) ? Categories.KeyOf(Categories.Clean(Categories.NameOf(key)))
@@ -519,16 +520,17 @@ namespace TimeTracker
             double secs = string.IsNullOrWhiteSpace(duration) ? 0 : ParseDuration(duration);
             if (secs > 24 * 3600) throw new UserException("A day only has 24 hours.");
             if (secs > 0 && secs < 60) throw new UserException("Limits must be at least 1 minute.");
-            _store.SetLimit(key, secs);
+            _store.SetLimit(key, secs, scope);
             _store.Save();
         }
 
-        /// <summary>Every limit with today's usage, sorted by name.</summary>
+        /// <summary>Every limit with today's usage, sorted by name then scope. Today says whether it is the one that
+        /// holds today (a weekday or weekend limit replaces the every-day one on its days).</summary>
         public List<LimitStatus> GetLimitStatuses(DateTime today)
         {
             _tracker.Commit();
             var meta = _store.GetApps();
-            var limits = _store.GetLimits();
+            var rules = _store.GetLimitRules();
             var used = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);   // a site's name is spelt as its title gave it
             string d = Fmt.Iso(today);
             foreach (UsageRow r in _store.Rows(d, d))
@@ -542,13 +544,19 @@ namespace TimeTracker
             }
             AddSiteTime(used, _store.StatSums(d, d, StatKeys.Prefix(StatKeys.Site)));
             var list = new List<LimitStatus>();
-            foreach (var kv in limits)
+            foreach (LimitRule l in rules)
             {
                 double u;
-                used.TryGetValue(kv.Key, out u);
-                list.Add(new LimitStatus { Key = kv.Key, Name = KeyName(meta, kv.Key), LimitSeconds = kv.Value, UsedSeconds = u });
+                used.TryGetValue(l.Key, out u);
+                bool holds = LimitScope.Applies(l.Scope, today)
+                             && (l.Scope != LimitScope.All || !rules.Exists(o => o.Key == l.Key && o.Scope != LimitScope.All && LimitScope.Applies(o.Scope, today)));
+                list.Add(new LimitStatus { Key = l.Key, Scope = l.Scope, Today = holds, Name = KeyName(meta, l.Key), LimitSeconds = l.Seconds, UsedSeconds = u });
             }
-            list.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
+            list.Sort((a, b) =>
+            {
+                int c = string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
+                return c != 0 ? c : LimitScope.IndexOf(a.Scope).CompareTo(LimitScope.IndexOf(b.Scope));
+            });
             return list;
         }
 
@@ -575,7 +583,7 @@ namespace TimeTracker
             var result = new List<LimitStatus>();
             foreach (LimitStatus st in GetLimitStatuses(lday))
             {
-                string k = st.Key + "|" + st.LimitSeconds.ToString("0", Fmt.Inv);
+                string k = st.Key + "|" + st.Scope + "|" + st.LimitSeconds.ToString("0", Fmt.Inv);
                 if (st.Over && !_notified.ContainsKey(k)) { _notified[k] = true; result.Add(st); }
             }
             return result;
@@ -734,7 +742,7 @@ namespace TimeTracker
         {
             _tracker.Commit();
             var meta = _store.GetApps();
-            var limits = _store.GetLimits();
+            var rules = _store.GetLimitRules();
             var dayTotals = new SortedDictionary<string, double>(StringComparer.Ordinal);
             var dayKeys = new Dictionary<string, Dictionary<string, double>>();   // day -> exe / cat: / site: -> seconds (a site's name is spelt as its title gave it)
             var appTotals = new Dictionary<string, double>();
@@ -747,7 +755,7 @@ namespace TimeTracker
                 da.TryGetValue(r.Exe, out cur); da[r.Exe] = cur + r.Seconds;
                 dayTotals.TryGetValue(r.Day, out cur); dayTotals[r.Day] = cur + r.Seconds;
                 appTotals.TryGetValue(r.Exe, out cur); appTotals[r.Exe] = cur + r.Seconds;
-                if (limits.Count > 0)
+                if (rules.Count > 0)
                 {
                     Dictionary<string, double> m;
                     if (!dayKeys.TryGetValue(r.Day, out m)) { m = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase); dayKeys[r.Day] = m; }
@@ -759,7 +767,7 @@ namespace TimeTracker
             }
 
             bool siteLimits = false;
-            foreach (string k in limits.Keys) if (SiteKey.Is(k)) siteLimits = true;
+            foreach (LimitRule l in rules) if (SiteKey.Is(l.Key)) siteLimits = true;
             if (siteLimits)
                 foreach (var e in _store.StatsByDay(null, Fmt.Iso(today), StatKeys.Prefix(StatKeys.Site)))
                 {
@@ -771,7 +779,7 @@ namespace TimeTracker
                     m.TryGetValue(SiteKey.Of(p[2]), out cur); m[SiteKey.Of(p[2])] = cur + e.Value.Value;
                 }
 
-            var rec = new Records { HasLimits = limits.Count > 0 };
+            var rec = new Records { HasLimits = rules.Count > 0 };
             foreach (var kv in dayTotals)
             {
                 rec.AllTime += kv.Value;
@@ -810,7 +818,7 @@ namespace TimeTracker
                 bool ok = true;
                 Dictionary<string, double> m;
                 if (rec.HasLimits && dayKeys.TryGetValue(key, out m))
-                    foreach (var lim in limits) { double u; if (m.TryGetValue(lim.Key, out u) && u >= lim.Value) { ok = false; break; } }
+                    foreach (var lim in LimitScope.ForDay(rules, d)) { double u; if (m.TryGetValue(lim.Key, out u) && u >= lim.Value) { ok = false; break; } }
                 runOk = ok ? runOk + 1 : 0;
                 // today with no use yet doesn't break the active streak
                 runActive = active ? runActive + 1 : (d == today ? runActive : 0);
