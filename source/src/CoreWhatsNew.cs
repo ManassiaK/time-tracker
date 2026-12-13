@@ -24,6 +24,7 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
+            E("2026.12.12.2", "Limits for weekdays, weekends and websites, shown in the app list; a page for each category; a day's chart in quarter hours; time per project on Sites & docs."),
             E("2026.12.12", "Ctrl+Alt+T can open the quick look at today from any app (Settings > General), a focus session shows its time left in the header, and the Calendar can show any category."),
             E("2026.12.10", "A game whose file and folder say nothing about it is now named from Steam's own records, the Apps list, or its window title."),
             E("2026.12.9","Two games whose program file is just game.exe no longer share one entry: each is its own app, with its own icon and time."),
