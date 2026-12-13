@@ -16,7 +16,6 @@ Anything that needs the user's judgment goes under "Needs a decision" and the lo
 
 | Idea | Size | Notes |
 |---|---|---|
-| 15-minute bars for Today | medium | From the timeline's exact segments; other periods keep hours. Needs care with `HourAxis` (night hours) |
 | Projects | medium | Time per project across apps: the workspace name in code editors' titles plus Office documents by folder. Best effort from titles, stored going forward as `prj␟name` (a collector: the `add-tracker` skill) |
 
 ## Needs a decision
@@ -51,6 +50,7 @@ idea. Empty means nothing is waiting.
 | Weekday and weekend limits | 5ac3864 | An optional third column in `limits.tsv` (`weekdays` / `weekends`): on its days that limit replaces the every-day one; an older build ignores the column and holds it every day, so no new file. `GetLimits(day)` gives the ones holding on a day (rows, notice, streak, game); the Limits page has an Every day / Weekdays / Weekends pill and lists each rule with its days |
 | Tidy history | 8244295 | Settings > Data: "Keep window titles" Always / 1 / 3 / 6 / 12 months (`title_months`, written only when set) and "Data size". Once a day `Service.TidyHistory` folds the rows of days before the last N whole months into one per hour, app and rule category (`UsageStore.ForgetTitles`): the time stays, the month's file is rewritten |
 | A category as a hub | d381d8d | Double-click or Details… on a category row in the Categories view opens `CategoryDialog`: apps, total, its daily limit and the Overview (`OverviewPanel`, shared with `AppDialog`; `Service.GetAppOverview` takes `cat:Name` too) |
+| 15-minute bars for Today | 37e16bc | A single day with a timeline draws 96 quarter-hour bars (`Summary.Quarters`, `CoreQuarters.cs`): each hour spread over its quarters by the segments, adding up to the hours; same `HourAxis`, a click still picks the hour. Other periods and days without a timeline keep hours |
 
 ## Open ideas (not approved for the loop; each needs a go-ahead)
 
