@@ -7,6 +7,9 @@ For Claude. Read this before touching `Store*.cs`, `StatKeys`, a file format, a 
 - `usage-YYYY-MM.tsv` (day, hour, exe, title, seconds, [rule category]); `sessions-YYYY-MM.tsv` (seconds from the *logical*
   midnight, can pass 24h); `stats-YYYY-MM.tsv` (keys joined by `\u001f`, `UsageStore.Sep`). Every key kind
   is in `StatKeys` (`CoreStatKeys.cs`); a new per-day number is a new key there (the `add-tracker` skill): older builds keep keys they don't know.
+- These three kinds are read at start by `StoreLoad.cs`: a worker per file, so nothing in a reader may touch the store, and
+  each line by hand. Which lines count is pinned by `TestLoader` (`tests\TestsLoad.cs`), which reads the same files with the
+  plain loops every earlier build used: a change to what a line may look like goes into both.
 - `title_months` (Settings > Data, 0 = keep) > 0: once a day the titles of every day before the last N whole months are
   dropped (`UsageStore.ForgetTitles`, run by `Service.TidyHistory` from `Program.Chores`): a day's rows fold into one per
   hour, app and rule category, the time stays, and the month's file is rewritten by the next save.

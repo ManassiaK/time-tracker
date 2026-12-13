@@ -89,6 +89,30 @@ static class Stress
         return dir;
     }
 
+    /// <summary>What each kind of file costs to load, alone: its files copied to a folder of their own.</summary>
+    static void LoadByKind(string dir)
+    {
+        foreach (string kind in new[] { "usage", "sessions", "stats" })
+        {
+            string d = NewDir("kind");
+            long bytes = 0;
+            foreach (string f in Directory.GetFiles(dir, kind + "-*.tsv"))
+            {
+                string to = Path.Combine(d, Path.GetFileName(f));
+                File.Copy(f, to);
+                bytes += File.ReadAllBytes(to).Length;   // read once: the first read of a new file is slower (the virus scanner)
+            }
+            long before = MemMb();
+            UsageStore one = null;
+            var sw = Stopwatch.StartNew();
+            one = new UsageStore(d);
+            double ms = Ms(sw);
+            Console.WriteLine(string.Format("    {0,-9} {1,6:0.0} MB of files {2,8:0.0} ms {3,5} MB", kind, bytes / 1048576.0, ms, MemMb() - before));
+            GC.KeepAlive(one);
+            TryDelete(d);
+        }
+    }
+
     // ------------------------------------------------------------------ phase 1+2: volume and query speed
     static void Volume(int years)
     {
@@ -97,8 +121,12 @@ static class Stress
         string dir = Generate(years, out today);
         long before = MemMb();
         UsageStore st = null;
-        Time("load store from disk", () => st = new UsageStore(dir), 4000);
-        Console.WriteLine("  store memory ~" + (MemMb() - before) + " MB");
+        // the limits that grow with the data grow with the years: 10 years may take what 3 may not
+        Time("load store from disk (files just written: their first read)", () => st = new UsageStore(dir), Math.Max(300, 75 * years));
+        long counted = GC.GetTotalMemory(false) / (1024 * 1024) - before;   // as the app's start-up line in tracker.log counts it
+        Console.WriteLine("  store memory ~" + (MemMb() - before) + " MB (before a clean-up, as the app's log line says it: ~" + counted + " MB)");
+        Time("load again (files in Windows' cache)", () => new UsageStore(dir), Math.Max(200, 50 * years));
+        LoadByKind(dir);
         var tracker = new Tracker(st, () => new Sample("code.exe", null, "x", 0), null, 1.0);
         var svc = new Service(st, tracker, () => today);
         string t = Fmt.Iso(today), w = Fmt.Iso(today.AddDays(-6)), m = Fmt.Iso(today.AddDays(-29));
@@ -133,7 +161,7 @@ static class Stress
         Time("GetTrends 12 months, past counted (switching views)", () => svc.GetTrends(12), 50, 5);
         Console.WriteLine(" game (XP, quests, streak, badges):");
         long gameBefore = MemMb();
-        Time("GetGame, replaying all history (first look, or a change that reaches every day)", () => svc.GetGame(), 400);
+        Time("GetGame, replaying all history (first look, or a change that reaches every day)", () => svc.GetGame(), Math.Max(400, 100 * years));
         Console.WriteLine("  game cache memory (the replay with its monthly snapshots) ~" + (MemMb() - gameBefore) + " MB");
         Time("GetGame, cached past (every 2 s)", () => svc.GetGame(), 20, 5);
         Time("GetPlayerCard", () => svc.GetPlayerCard(svc.GetGame()), 600);

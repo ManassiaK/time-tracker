@@ -49,11 +49,11 @@ idea. Empty means nothing is waiting.
 
 | Idea | Size | Notes |
 |---|---|---|
-| Ten years of data | tiny + medium + small + large | Four steps, each useful alone, measured and planned below ("Ten years of data: the plan"). Steps 0 and 1 can go any time; 2 and 3 when the start-up line in `tracker.log` says so |
+| Ten years of data: steps 2 and 3 | small + large | Planned below ("Ten years of data: the plan"); steps 0 and 1 are built. Step 2 when the first window lags, step 3 when the start-up line in `tracker.log` passes ~150 MB |
 | Code-signing certificate | costs money | The only thing that removes the "Windows protected your PC" warning (roughly $100 to $400 a year). The user's call |
 | Ctrl+K "go to anything" | large | One box finds an app, site, page, setting or window title; replaces Search titles |
 
-## Ten years of data: the plan (2026-12-13, not approved yet)
+## Ten years of data: the plan (2026-12-13: steps 0 and 1 built, 2 and 3 not approved yet)
 
 The app reads every saved day into memory when it starts and keeps it there. Nothing is wrong at today's size. This is
 what happens later, and how to fix it in steps that each stand alone. No step changes a file: older builds and backups
@@ -62,32 +62,23 @@ keep working and `data_version` stays 1.
 ### What was measured
 
 `tests\stress\stress.bat volume 10`: ten years of heavy use (3,651 days, 1.3 million usage rows with titles, 102 MB of
-files) on this PC (16 cores), with the files already in Windows' cache.
+files) on this PC (16 cores).
 
-| At start, today | |
-|---|---|
-| Reading the data | 2.3 s |
-| The first window | 1.2 s more, 0.63 s of it the game replaying every day |
-| Memory for the data | 368 MB: usage with its window titles 233, stats 93, timeline 41 (~400 MB with the window open) |
-| Everything afterwards | fine: a refresh 5 to 40 ms, All time 0.2 s once and then cached, Search 0.16 s |
-
-Both grow in a straight line: about 0.23 s and 37 MB for each year of heavy use. The stress test reports one problem at
-10 years: the full game replay, 625 ms against a limit of 400 that was set for 3 years.
-
-Then a scratch loader (not in the repo) read the same files into the same shapes in memory, to see what each idea buys
-before building it:
-
-| Change | Reading at start | Memory for the data |
+| At start | Before | Now, with steps 0 and 1 |
 |---|---|---|
-| Today | 2.3 s | 368 MB |
-| Read each line by hand (no `Split`, the date parsed once per day) | 0.75 s | 368 MB |
-| + keep each text once (app names, stat keys, titles that repeat) | 0.65 s | 145 MB; 239 MB if no title ever repeated |
-| + one month per processor core | 0.25 s (0.4 s if no title ever repeated) | the same |
-| + titles in memory for the last 13 months only | 0.23 s | 107 MB; 117 MB if no title ever repeated |
+| Reading the data | 2.3 s | 0.4 s the first time the files are read, 0.28 s once they are in Windows' cache |
+| The first window | 1.2 s more, 0.63 s of it the game replaying every day | the same: that is step 2 |
+| Memory for the data | 368 MB: usage with its window titles 233, stats 93, timeline 41 | 145 MB: 80, 44 and 23 |
+| With the window open | ~400 MB | ~180 MB |
+| Everything afterwards | fine: a refresh 5 to 40 ms, All time 0.2 s once and then cached, Search 0.16 s | the same |
+
+At three years: 0.12 s and 44 MB. A first start on the sample files takes 4 ms longer than before (77 against 73).
 
 The test data's titles repeat a lot (16,699 different strings in 2.7 million lines); real titles repeat less, so real
-memory lands between the two numbers. Reading old titles back when asked is cheap: one month's file 3 ms, every usage
-file searched for a text 0.23 s (0.04 s on all cores). The first window with the game already counted: 0.12 s.
+memory is higher. A scratch loader that kept every title as its own text measured 239 MB at ten years, and 117 MB with
+titles in memory for the last 13 months only (step 3). Reading old titles back when asked is cheap: one month's file
+3 ms, every usage file searched for a text 0.23 s (0.04 s on all cores). The first window with the game already
+counted: 0.12 s.
 
 ### The goal
 
@@ -95,32 +86,20 @@ At ten years of heavy use: data read in under half a second, the window up withi
 
 | Step | Size | Gets (at ten years) | Touches |
 |---|---|---|---|
-| 0. A start-up line in the log | tiny | The real numbers on real data, without anyone opening it | `Program.cs`, the stress test |
-| 1. A faster loader | medium | Reading 2.3 s to ~0.25 s, memory 368 to 145–239 MB | `StoreFiles.cs` only |
+| 0. A start-up line in the log | built | The real numbers on real data, without anyone opening it | `Program.cs`, the stress test |
+| 1. A faster loader | built | Reading 2.3 s to 0.3–0.4 s, memory 368 to 145 MB (more with titles that never repeat) | `StoreLoad.cs` |
 | 2. The window doesn't wait for the game | small | The first window 1.2 s to ~0.6 s | `CoreGameRun.cs`, the header, Progress |
 | 3. Old titles stay on disk | large | ~110 MB whatever the titles are | `Store*.cs`, `docs/DATA.md` |
 
-### Step 0: a start-up line in the log
-- `Program` times `new UsageStore(dir)` and logs one line, like `loaded 3,651 days in 250 ms, about 145 MB`. This line on
-  the real data decides when steps 2 and 3 are worth building; nobody has to copy or open the data to know.
-- The stress test prints the load time and memory per kind of file (usage, timeline, stats), and its replay limit grows
-  with the years, so `volume 10` passes when nothing is wrong.
-
-### Step 1: a faster loader
-Only `Load()`'s three loops over the `usage-*`, `sessions-*` and `stats-*` files change. Nothing on disk or on screen does.
-- **By hand**: find the tabs with `IndexOf` instead of `Split`. The files are written day by day, so parse the date only
-  when a line's first ten characters differ from the line before, and keep that day's dictionary at hand. Read `0.###`
-  numbers digit by digit (the whole number divided by 10, 100 or 1000 is the same double `double.Parse` gives, which
-  stays the fallback for anything else). No `Touch` and `_merged.Remove` per row.
-- **Each text once**: app name, category, stat key and title go through one table (`ConcurrentDictionary<string, string>`,
-  dropped when loading ends), so equal texts are one object instead of one per line.
-- **One month per core**: `Parallel.For` over the months (in mscorlib: no new reference, fine for C# 5 and Mono). Each
-  worker fills its own month; the months go into `_days`, `_segments` and `_stats` in order afterwards. An error in a
-  worker must reach `Program` as today's does (unwrap the `AggregateException`).
-- **Must stay as it is**: which lines are skipped (every check in today's loops), rows that appear twice add up, a day's
-  timeline sorted by start, `RekeyGenericApps` last, `_epoch` and `_writeDay` as today's loader leaves them.
-- **Safety net**: today's three loops move into the test project as the reference loader. A test loads `tests\samples`,
-  the broken files of `Stress.Edges` and a made-up year both ways and compares every row, session and stat.
+### Built: steps 0 and 1
+- `tracker.log` gets a line at every start, like `loaded 3,651 days in 250 ms, about 160 MB in memory` (`Program.cs`).
+  The memory is counted before a clean-up, so at ten years it reads 15 to 20 MB high. This line on the real data
+  decides when steps 2 and 3 are worth building; nobody has to copy or open the data to know.
+- The loader is `StoreLoad.cs`: a worker per file, each line read by hand, equal texts kept once. `TestLoader`
+  (`tests\TestsLoad.cs`) reads the sample files, a file of odd lines and a made-up year with it and with the plain loops
+  it replaced, and compares every row, timeline piece and stat.
+- The stress test times the load twice (the first read, then from Windows' cache) and per kind of file, and its load and
+  replay limits grow with the years: `volume 10` reports no problems.
 
 ### Step 2: the window doesn't wait for the game
 Read `docs/GAME.md` first. Today the first `GetGame` after start replays every day on the UI thread; later full replays
@@ -172,10 +151,8 @@ already run on a worker (`ReplayInBackground`).
 - **A database**: the app is one exe with no dependencies, and its files open in Notepad.
 
 ### When
-- Step 0 with the next change that touches `Program.cs`.
-- Step 1 whenever: invisible, and it pays at any size (three years of heavy use: reading ~0.7 s to under 0.1 s).
 - Step 2 when the first window is felt to lag: the replay costs about 0.06 s per year of heavy use.
-- Step 3 when the log line passes ~150 MB. After step 1 that is six to ten years of heavy use away, so it may never be
+- Step 3 when the log line passes ~150 MB. With step 1 in, that is six to ten years of heavy use away, so it may never be
   needed; "Keep window titles" set to 12 months or less already gets the same memory by deleting the old titles.
 
 ## Still yours to do

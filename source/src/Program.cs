@@ -71,6 +71,7 @@ namespace TimeTracker
             };
 
             UsageStore store;
+            var loading = System.Diagnostics.Stopwatch.StartNew();
             try { store = new UsageStore(dir); }
             catch (Exception ex)
             {
@@ -79,6 +80,9 @@ namespace TimeTracker
                       "\n\nThe files were not changed. Close anything using them and try again.");
                 return 1;
             }
+            // how long the history took to read and what the app holds after it: the numbers DEV-PLAN.md's "Ten years of data" waits for
+            Log.Info("loaded " + store.DayCount.ToString("N0", Fmt.Inv) + " days in " + loading.ElapsedMilliseconds.ToString("N0", Fmt.Inv) + " ms, about "
+                     + (GC.GetTotalMemory(false) / 1048576).ToString("N0", Fmt.Inv) + " MB in memory");
             if (store.ReadOnly)
             {
                 Log.Info("data is from a newer version: read-only");

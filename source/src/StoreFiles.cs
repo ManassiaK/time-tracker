@@ -65,48 +65,7 @@ namespace TimeTracker
                 }
             }
 
-            foreach (string file in Directory.GetFiles(_dir, "sessions-*.tsv"))
-            {
-                foreach (string line in File.ReadAllLines(file, Encoding.UTF8))
-                {
-                    string[] p = line.Split('\t');
-                    DateTime d; double a, b;
-                    if (p.Length < 4 || p[0].Length != 10 || !Fmt.TryParseDay(p[0], out d)) continue;
-                    if (!double.TryParse(p[1], NumberStyles.Float, Fmt.Inv, out a) || !double.TryParse(p[2], NumberStyles.Float, Fmt.Inv, out b)) continue;
-                    if (a < 0 || b <= a || b > 31 * 3600 || p[3].Length == 0) continue;
-                    List<Segment> list;
-                    if (!_segments.TryGetValue(p[0], out list)) { list = new List<Segment>(); _segments[p[0]] = list; }
-                    list.Add(new Segment { Exe = p[3], Start = a, End = b, Cat = p.Length > 4 && p[4].Length > 0 ? p[4] : null });
-                }
-            }
-            foreach (var l in _segments.Values) l.Sort((x, y) => x.Start.CompareTo(y.Start));
-
-            foreach (string file in Directory.GetFiles(_dir, "usage-*.tsv"))
-            {
-                foreach (string line in File.ReadAllLines(file, Encoding.UTF8))
-                {
-                    string[] p = line.Split('\t');
-                    if (p.Length < 5) continue;
-                    DateTime d; int hour; double secs;
-                    if (!Fmt.TryParseDay(p[0], out d) || p[0].Length != 10) continue;
-                    if (!int.TryParse(p[1], NumberStyles.Integer, Fmt.Inv, out hour) || hour < 0 || hour > 23) continue;
-                    if (!double.TryParse(p[4], NumberStyles.Float, Fmt.Inv, out secs)
-                        || double.IsNaN(secs) || double.IsInfinity(secs) || secs <= 0 || secs > 86400) continue;
-                    AddLocked(p[0], hour, p[2], p[3], p.Length > 5 ? p[5] : "", secs, false);
-                }
-            }
-
-            foreach (string file in Directory.GetFiles(_dir, "stats-*.tsv"))
-            {
-                foreach (string line in File.ReadAllLines(file, Encoding.UTF8))
-                {
-                    string[] p = line.Split('\t');
-                    DateTime d; double v;
-                    if (p.Length < 3 || p[0].Length != 10 || !Fmt.TryParseDay(p[0], out d) || p[1].Length == 0) continue;
-                    if (!double.TryParse(p[2], NumberStyles.Float, Fmt.Inv, out v) || double.IsNaN(v) || double.IsInfinity(v) || v <= 0 || v > 1e9) continue;
-                    AddStatLocked(p[0], p[1], v, false);
-                }
-            }
+            LoadHistory();   // the usage, timeline and stats files: StoreLoad.cs
 
             string rp = Path.Combine(_dir, "rules.tsv");
             if (File.Exists(rp))

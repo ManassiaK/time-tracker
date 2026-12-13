@@ -98,6 +98,7 @@ static partial class T
         Run(TestStressFixes);
         Run(TestOtherVersions);
         Run(TestSampleFiles);
+        Run(TestLoader);
         Run(TestSummaryCache);
         Run(TestTrends);
         Run(TestBreaks);
