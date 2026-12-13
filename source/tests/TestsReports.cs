@@ -96,6 +96,15 @@ static partial class T
         Check(o.Docs.Count == 1 && o.Docs[0].Name == "Program.cs" && o.Sites.Count == 0, "its documents");
         AppOverview c = svc.GetAppOverview("chrome.exe", 2026);
         Check(c.Sites.Count == 1 && c.Sites[0].Name == "GitHub", "a browser's websites");
+        // a category: every row counted in it, its apps' sessions, websites and documents
+        AppOverview w = svc.GetAppOverview("cat:Work", 2026);
+        Near(5400, w.Total, "a category's total is its apps' (Code is Work)");
+        Check(w.DaysUsed == 2 && w.BestDay != null && w.BestDay.Day == "2026-12-07" && w.LongestSession != null && w.LongestSession.Length == 3600, "its days, best day and longest session");
+        Near(3600, w.Year.At(new DateTime(2026, 12, 7), 0), "its calendar shows the category's time");
+        Near(3600, w.Rhythm.Of("")[0, (9 - w.Rhythm.FirstHour + 24) % 24], "its rhythm is the category's");
+        Check(w.Docs.Count == 1 && w.Sites.Count == 0, "its documents are its apps'");
+        Check(svc.GetAppOverview("cat:Browsing", 2026).Sites.Count == 1, "Browsing has Chrome's website");
+        Check(svc.GetAppOverview("cat:Nothing", 2026).Total == 0, "an empty category has nothing");
         AppOverview none = svc.GetAppOverview("never.exe", 2026);
         Check(none.Total == 0 && none.BestDay == null && none.LongestSession == null && none.FirstDay == null, "an app never used has nothing");
         svc.SetIgnored("code.exe", true);

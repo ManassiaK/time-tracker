@@ -30,7 +30,8 @@ THE WINDOW
   App list      Each app with its time, share and change. Click a browser or an editor to see its
                 websites or documents. Double-click any app for its details: an overview (its year,
                 when in the week you use it, its best day, websites and documents), its time per day
-                to edit, and its window titles. There you rename it, change its category, set a daily
+                to edit, and its window titles. A category in the Categories view has the same
+                overview. In an app's details you rename it, change its category, set a daily
                 limit or stop tracking it. Right-click an app for the same, including its daily limit;
                 a row with a limit shows "20m / 1h" at its right, amber when close, red once reached.
   Periods       Today, 7 days, 30 days, All time. Apps or Categories.

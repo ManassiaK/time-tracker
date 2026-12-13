@@ -42,7 +42,7 @@ namespace TimeTracker
                 if (!_expanded.Remove(exe)) _expanded.Add(exe);
                 RenderList();
             }
-            if (Categories.IsKey(exe)) ShowCategoryMenu(exe, _list.PointToClient(Cursor.Position));
+            if (Categories.IsKey(exe)) OpenCategory(exe);   // a category's hub, like an app's details
             else OpenApp(exe);
         }
 
@@ -186,6 +186,10 @@ namespace TimeTracker
                 open.Click += delegate { Open(page.Id); };
                 menu.Items.Add(open);
             }
+            menu.Items.Add(new ToolStripSeparator());
+            var hub = new ToolStripMenuItem("Details…");   // the category's hub (its double-click too)
+            hub.Click += delegate { OpenCategory(catKey); };
+            menu.Items.Add(hub);
             return menu;
         }
 
@@ -231,6 +235,16 @@ namespace TimeTracker
             if (_dialogs.TryGetValue(exe, out d) && !d.IsDisposed) { ShowDialogPage(d); return; }
             var dlg = new AppDialog(this, exe);
             RegisterDialog(exe, dlg);
+            ShowDialogPage(dlg);
+        }
+
+        /// <summary>A category's hub page (<see cref="CategoryDialog"/>), one per category ("cat:Name").</summary>
+        public void OpenCategory(string catKey)
+        {
+            Form d;
+            if (_dialogs.TryGetValue(catKey, out d) && !d.IsDisposed) { ShowDialogPage(d); return; }
+            var dlg = new CategoryDialog(this, catKey);
+            RegisterDialog(catKey, dlg);
             ShowDialogPage(dlg);
         }
 

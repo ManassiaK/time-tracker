@@ -675,6 +675,19 @@ static partial class UiTests
                     Eq(10, ad.SitesList.Items.Count, "Chrome's overview lists its websites");
                     ad.Close();
                 }
+                // a category's hub: the same overview, for every app in it
+                using (var cd = new CategoryDialog(form, "cat:Work"))
+                {
+                    cd.Location = new Point(-30000, -30000); cd.Show(form); Application.DoEvents();
+                    Check(cd.Overview != null && cd.Overview.Total >= 3600 && cd.Panel.Calendar.Visible, "a category's hub has the overview: " + (cd.Overview == null ? "none" : Fmt.Dur(cd.Overview.Total)));
+                    Check(cd.Text.StartsWith("Work", StringComparison.Ordinal) && cd.Key == "cat:Work", "titled by the category");
+                    cd.Close();
+                }
+                form.OpenCategory("cat:Work"); Application.DoEvents();
+                Check(form.TopDialog is CategoryDialog, "the Categories view opens a category's hub");
+                form.ClosePages(); Application.DoEvents();
+                using (ContextMenuStrip m = form.BuildCategoryMenu("cat:Work"))
+                    Check(m.Items[m.Items.Count - 1].Text == "Details…", "the category menu ends with Details…");
 
                 using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, 400, 300), 1))
                 {
@@ -898,6 +911,7 @@ static partial class UiTests
             {
                 new KeyValuePair<string, Func<Form>>("app details", () => new AppDialog(form, "code.exe")),
                 new KeyValuePair<string, Func<Form>>("app details (unknown app)", () => new AppDialog(form, "never-seen.exe")),
+                new KeyValuePair<string, Func<Form>>("category details", () => new CategoryDialog(form, "cat:Work")),
                 new KeyValuePair<string, Func<Form>>("settings", () => new SettingsDialog(form)),
                 new KeyValuePair<string, Func<Form>>("welcome", () => new WelcomeDialog(form)),
                 new KeyValuePair<string, Func<Form>>("reports (a day)", () => new ReportDialog(form, "day", today)),
