@@ -3,6 +3,18 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.13
+- Starting up: with years of history the app starts several times faster and takes much less memory. In a test with ten
+  made-up years of heavy use, reading the data went from 2.3 seconds to about 0.4, and the memory for it from about
+  370 MB to about 110 MB.
+- Starting up: the window no longer waits for the level, quests and streak to be counted. With a long history they
+  appear in the header a moment after the window.
+- Window titles older than 13 months now stay in their files instead of in memory. Nothing is deleted: an app's Window
+  titles list and Search still show them.
+- Updates: "Update available" now opens Settings on the tab with "Update now"; before, it could look as if nothing
+  happened.
+- tracker.log gets a line at every start: how many days were read, how long it took and how much memory they take.
+
 ## 2026.12.12.2
 - Daily limits: a limit can hold every day, on weekdays only or at the weekend only, and a website in any browser can
   have one too (both on Tools > Daily limits). In the app list an app with a limit shows "20m / 1h" with a small ring,
