@@ -140,7 +140,8 @@ static partial class UiTests
         if (s != null)
         {
             Check(s.Exe.Length > 0 && s.Exe == s.Exe.ToLowerInvariant(), "foreground exe is lower-case: " + s.Exe);
-            Check(s.Path == null || Path.GetFileName(s.Path).ToLowerInvariant() == s.Exe, "exe matches its path");
+            // a generic game.exe carries its folder in the key (AppNames.KeyFor): the file name is what must match
+            Check(s.Path == null || Path.GetFileName(s.Path).ToLowerInvariant() == AppNames.FileOf(s.Exe), "exe matches its path: " + s.Exe);
             Check(s.Title != null, "title is never null");
         }
 
