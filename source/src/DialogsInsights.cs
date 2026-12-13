@@ -19,7 +19,7 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));   // the list of games is short: the sessions get the room
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
             var note = DialogUi.Note("Apps in the Games category. A play session ends after 15 minutes away from the game. " +
-                                     "Not seeing a game? Set its category to Games in its details window.", Theme.Px(680));
+                                     "Not seeing a game? Set its category to Games in its details window.", DialogUi.PageWidth);
             g.Controls.Add(note, 0, 0); g.SetColumnSpan(note, 2);
             _games = new SimpleList(new[] { "Game", "Played", "Sessions" }, new[] { 80, 70 }) { EmptyText = "No games yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), Theme.Px(12), 0) };
             _games.IconFor = app.IconFor;
@@ -81,7 +81,7 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
             // every page: note, period switch, content, actions (ListDialog is the model)
-            _note = DialogUi.Note("", Theme.Px(680));
+            _note = DialogUi.Note("", DialogUi.PageWidth);
             g.Controls.Add(_note, 0, 0); g.SetColumnSpan(_note, 2);
             _range = new RangePicker(app) { Margin = new Padding(0, Theme.Px(10), 0, Theme.Px(10)) };
             _range.Changed += Reload;
@@ -250,9 +250,18 @@ namespace TimeTracker
             Rectangle vs;
             try { vs = SystemInformation.VirtualScreen; } catch { vs = new Rectangle(0, 0, 1920, 1080); }
             if (vs.Width <= 0 || vs.Height <= 0) vs = new Rectangle(0, 0, 1920, 1080);
+            // under its heading, from the left like it; only the screens themselves are filled (two of different sizes
+            // leave a corner of the rectangle around them that belongs to neither)
             float scale = Math.Min((Width - 2f) / vs.Width, (Height - 2f) / vs.Height);
-            float w = vs.Width * scale, h = vs.Height * scale, ox = (Width - w) / 2, oy = (Height - h) / 2;
-            using (var br = new SolidBrush(Theme.Hover)) g.FillRectangle(br, ox, oy, w, h);
+            float w = vs.Width * scale, h = vs.Height * scale, ox = 0, oy = 0;
+            Screen[] screens;
+            try { screens = Screen.AllScreens; } catch { screens = new Screen[0]; }
+            using (var br = new SolidBrush(Theme.Hover))
+            {
+                if (screens.Length == 0) g.FillRectangle(br, ox, oy, w, h);
+                foreach (Screen s in screens)
+                    g.FillRectangle(br, ox + (s.Bounds.Left - vs.Left) * scale, oy + (s.Bounds.Top - vs.Top) * scale, s.Bounds.Width * scale, s.Bounds.Height * scale);
+            }
             double max = 0;
             foreach (var kv in Heat) max = Math.Max(max, kv.Value);
             float cw = w / InputAggregator.GridW, ch = h / InputAggregator.GridH;
@@ -261,18 +270,14 @@ namespace TimeTracker
                 int cx = kv.Key % InputAggregator.GridW, cy = kv.Key / InputAggregator.GridW;
                 using (var br = new SolidBrush(Ui3.Heat(Math.Sqrt(kv.Value / max)))) g.FillRectangle(br, ox + cx * cw, oy + cy * ch, cw + 0.5f, ch + 0.5f);
             }
-            try
-            {
-                using (var pen = new Pen(Theme.Border))
-                    foreach (Screen s in Screen.AllScreens)
-                    {
-                        Rectangle b = s.Bounds;
-                        g.DrawRectangle(pen, ox + (b.Left - vs.Left) * scale, oy + (b.Top - vs.Top) * scale, b.Width * scale - 1, b.Height * scale - 1);
-                    }
-            }
-            catch { }
+            using (var pen = new Pen(Theme.Border))
+                foreach (Screen s in screens)
+                {
+                    Rectangle b = s.Bounds;
+                    g.DrawRectangle(pen, ox + (b.Left - vs.Left) * scale, oy + (b.Top - vs.Top) * scale, b.Width * scale - 1, b.Height * scale - 1);
+                }
             if (Heat.Count == 0)
-                TextRenderer.DrawText(g, "No clicks recorded yet", Theme.Small, ClientRectangle, Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                TextRenderer.DrawText(g, "No clicks recorded yet", Theme.Small, Rectangle.Round(new RectangleF(ox, oy, w, h)), Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
     }
 
@@ -292,7 +297,7 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             int row = 0;
             // note, period switch, content, actions: the order of every page
-            _note = DialogUi.Note("Only counts are kept: never what you type or the order of keys. Can be turned off in Settings.", Theme.Px(700));
+            _note = DialogUi.Note("Only counts are kept: never what you type or the order of keys. Can be turned off in Settings.", DialogUi.PageWidth);
             g.Controls.Add(_note, 0, row); g.SetColumnSpan(_note, 2); row++;
             _range = new RangePicker(app) { Margin = new Padding(0, Theme.Px(10), 0, Theme.Px(10)) };
             _range.Changed += Reload;
@@ -387,7 +392,7 @@ namespace TimeTracker
             bar.Controls.Add(UI.MakeButton("Search", delegate { Run(); }, true));
             bar.Margin = new Padding(0, Theme.Px(10), 0, 0);
             // note first, as on every page; the search box is this page's "period switch"
-            _note = DialogUi.Note("", Theme.Px(680));
+            _note = DialogUi.Note("", DialogUi.PageWidth);
             g.Controls.Add(_note, 0, 0);
             g.Controls.Add(bar, 0, 1);
             _list = new SimpleList(new[] { "Found", "App", "Type", "Day", "Time" }, new[] { 120, 80, 90, 70 }) { EmptyText = "Type a word above, then Search.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };

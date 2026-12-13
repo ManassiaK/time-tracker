@@ -29,7 +29,7 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.Controls.Add(DialogUi.Note("Get a Windows notification when an app, a website or a category reaches its limit for the day. " +
                                          "A limit holds every day, or on weekdays or weekends only (those replace the every-day one on their days). " +
-                                         "Each app's row in the main window shows how far along its limit it is: amber near it, red once reached.", Theme.Px(460)), 0, 0);
+                                         "Each app's row in the main window shows how far along its limit it is: amber near it, red once reached.", DialogUi.PageWidth), 0, 0);
 
             _list = new SimpleList("Limit for", "Today") { EmptyText = "No limits yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _list.IconFor = (k, t) => Categories.IsKey(k) || SiteKey.Is(k) ? null : app.IconFor(k, t);   // only an app's limit has an icon
@@ -141,7 +141,7 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             int row = 0;
             // note first, then the content, then the actions: the order of every page
-            var note = DialogUi.Note("Longest session = the longest unbroken stretch in one app. Click a day to open it.", Theme.Px(440));
+            var note = DialogUi.Note("Longest session = the longest unbroken stretch in one app. Click a day to open it.", DialogUi.PageWidth);
             note.Margin = new Padding(0, 0, 0, Theme.Px(10));
             g.Controls.Add(note, 0, row); g.SetColumnSpan(note, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
             var head = UI.MakeLabel("Records", Theme.Head, Theme.Fg);
@@ -229,7 +229,7 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.Controls.Add(DialogUi.Note("A copy of your data is saved automatically once a day. The last " + UsageStore.KeepBackups +
                                          " days are kept. Restoring replaces everything with that day's copy; your current data is " +
-                                         "saved as a \"before restore\" copy first.", Theme.Px(440)), 0, 0);
+                                         "saved as a \"before restore\" copy first.", DialogUi.PageWidth), 0, 0);
             _list = new SimpleList("Backup", "Size") { EmptyText = "No backups yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _list.ItemActivate += delegate { Restore(); };
             g.Controls.Add(_list, 0, 1);
@@ -392,7 +392,7 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             int row = 0;
             g.Controls.Add(DialogUi.Note("The short version of each update, newest first. Every detail is in CHANGELOG.md on the website.",
-                                         Theme.Px(500)), 0, row++);
+                                         DialogUi.PageWidth), 0, row++);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             if (Data.Count == 0)
             {

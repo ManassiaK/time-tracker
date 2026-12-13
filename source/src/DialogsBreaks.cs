@@ -24,7 +24,7 @@ namespace TimeTracker
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             var note = DialogUi.Note("A break is 3 minutes or more with nothing tracked: away (after the pause-when-away time), " +
-                                     "locked, asleep or paused. A gap of 2 hours or more is time away, not a break: it ends a stretch but isn't counted. Read from the timeline.", Theme.Px(560));
+                                     "locked, asleep or paused. A gap of 2 hours or more is time away, not a break: it ends a stretch but isn't counted. Read from the timeline.", DialogUi.PageWidth);
             g.Controls.Add(note, 0, 0);
             _facts = UI.MakeLabel("", Theme.BaseBold, Theme.Fg);
             _facts.MaximumSize = new Size(Theme.Px(560), 0);

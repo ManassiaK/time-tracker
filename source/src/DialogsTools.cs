@@ -21,7 +21,7 @@ namespace TimeTracker
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.Controls.Add(DialogUi.Note("Work in a focused block. If you switch to an app in a category you tick below, " +
-                                         "you'll get a gentle nudge. At the end you get a short summary.", Theme.Px(380)), 0, 0);
+                                         "you'll get a gentle nudge. At the end you get a short summary.", DialogUi.PageWidth), 0, 0);
             var lenRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(12), 0, 0) };
             var ll = UI.MakeLabel("Length", Theme.Base, Theme.Fg); ll.Margin = new Padding(0, Theme.Px(4), Theme.Px(10), 0);
             _length = Ui3.Combo(false, Theme.Px(130));
@@ -110,7 +110,7 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.Controls.Add(DialogUi.Note("Sort time by window title. Example: title contains \"YouTube\" in Google Chrome → Entertainment. " +
                                          "Rules apply from now on and change the Categories view, category limits and the timeline; " +
-                                         "app totals stay the same.", Theme.Px(560)), 0, 0);
+                                         "app totals stay the same.", DialogUi.PageWidth), 0, 0);
             _list = new SimpleList(new[] { "Title contains", "App", "Category" }, new[] { 140, 120 }) { EmptyText = "No rules yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             g.Controls.Add(_list, 0, 1);
             var add = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0) });
@@ -211,7 +211,7 @@ namespace TimeTracker
             int row = 0;
 
             // note, period switch, content, actions: the order of every page
-            var note = DialogUi.Note("Print or save opens the report in your web browser; use its Print button to save a PDF. Double-click an app for its details.", Theme.Px(520));
+            var note = DialogUi.Note("Print or save opens the report in your web browser; use its Print button to save a PDF. Double-click an app for its details.", DialogUi.PageWidth);
             note.Margin = new Padding(0, 0, 0, Theme.Px(10));
             g.Controls.Add(note, 0, row++);
             var head = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0) };
@@ -221,9 +221,9 @@ namespace TimeTracker
             _kind.Picked += i => ShowPeriod(Service.RecapKinds[i], _day);
             head.Controls.Add(_kind, 0, 0);
             var nav = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
-            _prev = UI.MakeButton("‹", delegate { Step(-1); }, false);
-            _next = UI.MakeButton("›", delegate { Step(1); }, false);
-            _prev.Margin = new Padding(0, 0, Theme.Px(6), 0); _next.Margin = new Padding(0);
+            _prev = UI.MakeNavButton(false, delegate { Step(-1); });
+            _next = UI.MakeNavButton(true, delegate { Step(1); });
+            _prev.Margin = new Padding(0, 0, Theme.Px(6), 0);
             nav.Controls.Add(_prev); nav.Controls.Add(_next);
             head.Controls.Add(nav, 1, 0);
             g.Controls.Add(head, 0, row++);

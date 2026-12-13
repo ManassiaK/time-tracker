@@ -29,7 +29,7 @@ namespace TimeTracker
             var g = _grid = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             var note = DialogUi.Note("Average time a day, month by month (this month, still going, is faded). \"vs before\" compares the last " +
-                                     "3 months with the 3 before; \"vs a year ago\" compares the last 30 days with the same days a year earlier.", Theme.Px(700));
+                                     "3 months with the 3 before; \"vs a year ago\" compares the last 30 days with the same days a year earlier.", DialogUi.PageWidth);
             g.Controls.Add(note, 0, 0);
 
             var bar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(0, Theme.Px(10), 0, 0) };
@@ -611,7 +611,7 @@ namespace TimeTracker
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.Controls.Add(DialogUi.Note("When in the week you usually use the PC: the average time in each hour of each weekday, over " +
-                                         "the last weeks (today isn't counted until it's over). The stronger the colour, the more time.", Theme.Px(560)), 0, 0);
+                                         "the last weeks (today isn't counted until it's over). The stronger the colour, the more time.", DialogUi.PageWidth), 0, 0);
             var bar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));

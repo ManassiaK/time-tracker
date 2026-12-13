@@ -139,10 +139,35 @@ namespace TimeTracker
         }
     }
 
+    /// <summary>The app's one arrow, a chevron drawn by <see cref="UI.DrawChevron"/> (a font's ‹ and ▾ come out thin,
+    /// small and different from each other).</summary>
+    public enum Arrow { None, Left, Right, Down }
+
     /// <summary>A flat button with rounded corners. Colours come from the usual Button properties (UI.Style sets them).</summary>
     public sealed class RoundButton : Button
     {
         bool _over, _down;
+        Arrow _arrow;
+
+        /// <summary>A chevron drawn with the text: Left before it ("Back"), Right or Down after it (Down: the button
+        /// opens a menu). Without text the chevron is the whole button (previous, next).</summary>
+        public Arrow Arrow
+        {
+            get { return _arrow; }
+            set { if (_arrow == value) return; _arrow = value; if (Parent != null) Parent.PerformLayout(this, "Arrow"); Invalidate(); }
+        }
+
+        static int ArrowHalf { get { return Theme.Px(4); } }
+        static int ArrowGap { get { return Theme.Px(7); } }
+        int ArrowWidth { get { return _arrow == Arrow.Down ? 2 * ArrowHalf : ArrowHalf; } }
+
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            Size s = base.GetPreferredSize(proposedSize);
+            if (_arrow != Arrow.None && Text.Length > 0) s.Width += ArrowGap + ArrowWidth;
+            return s;
+        }
+
         protected override void OnMouseEnter(EventArgs e) { _over = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { _over = _down = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnMouseDown(MouseEventArgs e) { _down = true; Invalidate(); base.OnMouseDown(e); }
@@ -165,9 +190,67 @@ namespace TimeTracker
                     using (var pen = new Pen(cue ? Theme.Blend(Theme.Fg, Theme.Bg, 0.55) : FlatAppearance.BorderColor)) g.DrawPath(pen, path);
             }
             g.SmoothingMode = SmoothingMode.Default;
-            TextRenderer.DrawText(g, Text, Font, ClientRectangle, Enabled ? ForeColor : Theme.Blend(ForeColor, fill, 0.4),
-                                  TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
-                                  (UseMnemonic ? TextFormatFlags.HidePrefix : TextFormatFlags.NoPrefix));
+            Color ink = Enabled ? ForeColor : Theme.Blend(ForeColor, fill, 0.4);
+            TextFormatFlags tf = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | (UseMnemonic ? TextFormatFlags.HidePrefix : TextFormatFlags.NoPrefix);
+            if (_arrow == Arrow.None) { TextRenderer.DrawText(g, Text, Font, ClientRectangle, ink, tf | TextFormatFlags.HorizontalCenter); return; }
+            if (Text.Length == 0) { UI.DrawChevron(g, Width / 2f, Height / 2f, ArrowHalf, _arrow, ink); return; }
+            // the text and the chevron as one centred group
+            tf |= TextFormatFlags.NoPadding | TextFormatFlags.Left;
+            int tw = TextRenderer.MeasureText(g, Text, Font, Size.Empty, tf).Width, aw = ArrowWidth;
+            int x = (Width - tw - ArrowGap - aw) / 2;
+            bool first = _arrow == Arrow.Left;
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(first ? x + aw + ArrowGap : x, 0, tw + Theme.Px(2), Height), ink, tf);
+            // an arrow that opens a menu is quieter than the word, as in the drop-downs
+            UI.DrawChevron(g, first ? x + aw / 2f : x + tw + ArrowGap + aw / 2f, Height / 2f + (_arrow == Arrow.Down ? Theme.S : 0), ArrowHalf, _arrow,
+                           _arrow == Arrow.Down ? Theme.Blend(ink, fill, 0.6) : ink);
+        }
+    }
+
+    /// <summary>The fold switch above the chart: a chevron, down while the chart shows and right while it is folded,
+    /// then with the words that say what a click brings back.</summary>
+    public sealed class FoldSwitch : Control
+    {
+        const TextFormatFlags Flags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter | TextFormatFlags.Left;
+        bool _open = true, _over;
+
+        public FoldSwitch()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Font = Theme.Small;
+            BackColor = Theme.Bg;
+            Cursor = Cursors.Hand;
+            TabStop = false;
+            Fit();
+        }
+
+        public bool Open { get { return _open; } }
+
+        /// <summary>Open: the chevron alone. Folded: the chevron and <paramref name="caption"/>.</summary>
+        public void Set(bool open, string caption)
+        {
+            _open = open;
+            Text = open ? "" : caption;
+            Fit();
+            Invalidate();
+        }
+
+        void Fit()
+        {
+            int w = Theme.Px(14);
+            if (Text.Length > 0) w += Theme.Px(6) + TextRenderer.MeasureText(Text, Font, Size.Empty, Flags).Width;
+            Size = new Size(w, Theme.Px(18));
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { _over = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _over = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(BackColor);
+            Color c = _over ? Theme.Fg : Theme.Muted;
+            UI.DrawChevron(g, Theme.Px(6), Height / 2f, Theme.Px(4), _open ? Arrow.Down : Arrow.Right, c);
+            if (Text.Length > 0) TextRenderer.DrawText(g, Text, Font, new Rectangle(Theme.Px(20), 0, Width - Theme.Px(20), Height), c, Flags);
         }
     }
 
@@ -235,6 +318,41 @@ namespace TimeTracker
             if (onClick != null) b.Click += onClick;
             Style(b, selected);
             return b;
+        }
+
+        /// <summary>A button with a chevron beside its text: Left for the way back, Down for one that opens a menu.</summary>
+        public static Button MakeButton(string text, Arrow arrow, EventHandler onClick)
+        {
+            Button b = MakeButton(text, onClick, false);
+            ((RoundButton)b).Arrow = arrow;
+            return b;
+        }
+
+        /// <summary>A "previous" or "next" button, the same wherever something is stepped through (the main window's
+        /// days, the calendar's years, the reports).</summary>
+        public static Button MakeNavButton(bool forward, EventHandler onClick)
+        {
+            Button b = MakeButton("", forward ? Arrow.Right : Arrow.Left, onClick);
+            b.AutoSize = false;
+            b.Padding = new Padding(0);
+            b.Margin = new Padding(0);
+            b.Size = new Size(Theme.Px(36), Theme.Px(30));
+            return b;
+        }
+
+        /// <summary>A chevron centred on (cx, cy): <paramref name="r"/> to each side across its open end, half that
+        /// deep. Every arrow in the app is this one (buttons, drop-downs, the fold switch, list rows, badge groups).</summary>
+        public static void DrawChevron(Graphics g, float cx, float cy, float r, Arrow dir, Color c)
+        {
+            if (dir == Arrow.None) return;
+            SmoothingMode old = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float h = r / 2f;
+            using (var pen = new Pen(c, Math.Max(1.5f, 1.6f * Theme.S)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                g.DrawLines(pen, dir == Arrow.Down ? new[] { new PointF(cx - r, cy - h), new PointF(cx, cy + h), new PointF(cx + r, cy - h) }
+                               : dir == Arrow.Left ? new[] { new PointF(cx + h, cy - r), new PointF(cx - h, cy), new PointF(cx + h, cy + r) }
+                               : new[] { new PointF(cx - h, cy - r), new PointF(cx + h, cy), new PointF(cx - h, cy + r) });
+            g.SmoothingMode = old;
         }
 
         public static void Style(Button b, bool selected)
@@ -359,11 +477,9 @@ namespace TimeTracker
                 int bw = SystemInformation.HorizontalScrollBarArrowWidth + 2;
                 var btn = new Rectangle(r.Right - bw - 1, r.Top + 1, bw, r.Height - 2);
                 using (var br = new SolidBrush(Theme.Input)) g.FillRectangle(br, btn);
-                float s = 3.5f * Theme.S, cx = btn.Left + btn.Width / 2f, cy = btn.Top + btn.Height / 2f;
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var pen = new Pen(Enabled ? Theme.Muted : Theme.Border, Math.Max(1f, 1.4f * Theme.S)))
-                    g.DrawLines(pen, new[] { new PointF(cx - s, cy - s / 2), new PointF(cx, cy + s / 2), new PointF(cx + s, cy - s / 2) });
-                g.SmoothingMode = SmoothingMode.Default;
+                // the button is as wide as Windows makes it, whatever the size setting: at 200% the arrow gives way
+                float half = Math.Min(3.5f * Theme.S, btn.Width / 2f - 2f * Theme.S);
+                UI.DrawChevron(g, btn.Left + btn.Width / 2f, btn.Top + btn.Height / 2f, half, Arrow.Down, Enabled ? Theme.Muted : Theme.Border);
             }
             using (var pen = new Pen(Theme.Input)) { g.DrawRectangle(pen, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3); g.DrawRectangle(pen, r.X, r.Y, r.Width - 1, r.Height - 1); }   // the flat style's rings
             Theme.RoundFrame(g, r, Theme.BackOf(this), Focused || DroppedDown ? Theme.Accent : Theme.Border);

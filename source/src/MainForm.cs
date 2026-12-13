@@ -70,7 +70,7 @@ namespace TimeTracker
             finally { _fittingChart = false; }
         }
         bool _chartFolded;
-        Label _fold;
+        FoldSwitch _fold;
         readonly ToolTip _foldTip = new ToolTip();
         public bool ChartFolded { get { return _chartFolded; } }   // for tests
 
@@ -86,7 +86,7 @@ namespace TimeTracker
         {
             if (_root == null) return;
             _root.SuspendLayout();
-            _fold.Text = _chartFolded ? "▸  Show hourly chart" : "▾";
+            _fold.Set(!_chartFolded, "Show hourly chart");
             _foldTip.SetToolTip(_fold, _chartFolded ? "Show the hourly chart" : "Hide the hourly chart to see more apps");
             if (_info.Text.StartsWith("Hover ", StringComparison.Ordinal)) _info.Text = HoverHint;
             _legend.Visible = !_chartFolded;   // inside its own panel with fixed cells, so hiding it is safe
@@ -329,20 +329,8 @@ namespace TimeTracker
             _range = new Segmented(Period.Labels()) { Margin = new Padding(0), Anchor = AnchorStyles.Left };
             _range.Picked += i => PickRange(Period.All[i].Key);
             var right = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
-            _prev = UI.MakeButton("‹", delegate { Step(-1); }, false);
-            _next = UI.MakeButton("›", delegate { Step(1); }, false);
-            _prev.AutoSize = _next.AutoSize = false;
-            _prev.Font = _next.Font = new Font(Theme.Base.FontFamily, Theme.Pt(13f), FontStyle.Bold);
-            _prev.Padding = _next.Padding = new Padding(0);
-            _prev.Size = _next.Size = new Size(Theme.Px(36), Theme.Px(30));
-            foreach (Button nb in new[] { _prev, _next })
-            {
-                nb.BackColor = Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.09 : 0.06);
-                nb.FlatAppearance.BorderSize = 0;
-                nb.FlatAppearance.MouseOverBackColor = Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.16 : 0.11);
-                nb.FlatAppearance.MouseDownBackColor = Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.22 : 0.16);
-            }
-            _prev.Margin = new Padding(0); _next.Margin = new Padding(0);
+            _prev = UI.MakeNavButton(false, delegate { Step(-1); });
+            _next = UI.MakeNavButton(true, delegate { Step(1); });
             _period = new Label
             {
                 AutoSize = false, Size = new Size(Theme.Px(190), Theme.Px(30)), TextAlign = ContentAlignment.MiddleCenter,
@@ -367,13 +355,8 @@ namespace TimeTracker
             ch.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             ch.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             ch.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            _fold = UI.MakeLabel("", Theme.Small, Theme.Muted);
-            _fold.Cursor = Cursors.Hand;
-            _fold.Anchor = AnchorStyles.Left;
-            _fold.Margin = new Padding(0, 0, Theme.Px(10), 0);
+            _fold = new FoldSwitch { Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, Theme.Px(6), 0) };
             _fold.Click += delegate { SetChartFolded(!_chartFolded); };
-            _fold.MouseEnter += delegate { _fold.ForeColor = Theme.Fg; };
-            _fold.MouseLeave += delegate { _fold.ForeColor = Theme.Muted; };
             _legend = new LegendControl { Dock = DockStyle.Fill, Margin = new Padding(0) };
             ch.Controls.Add(_fold, 0, 0); ch.Controls.Add(_legend, 1, 0);
             root.Controls.Add(ch); row(SizeType.Absolute, Theme.Px(22));
@@ -505,11 +488,11 @@ namespace TimeTracker
             // a click on the button while the menu is open first closes the menu (mouse down outside it); don't reopen it
             DateTime closedAt = DateTime.MinValue;
             menu.Closed += delegate { closedAt = DateTime.Now; };
-            b = UI.MakeButton(text + "  ▾", delegate
+            b = UI.MakeButton(text, Arrow.Down, delegate
             {
                 if ((DateTime.Now - closedAt).TotalMilliseconds < 250) return;
                 menu.Show(b, new Point(0, -menu.PreferredSize.Height));
-            }, false);
+            });
             return b;
         }
 

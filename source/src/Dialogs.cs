@@ -46,7 +46,7 @@ namespace TimeTracker
             var top = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, Theme.Px(12), 0, 0), BackColor = Theme.Bg };
             top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            BackButton = UI.MakeButton("‹  Back", delegate { app.ClosePage(this); }, false);
+            BackButton = UI.MakeButton("Back", Arrow.Left, delegate { app.ClosePage(this); });
             BackButton.Anchor = AnchorStyles.Left;
             BackButton.Margin = new Padding(0);
             Label title = UI.MakeLabel(f.Text, Theme.Head, Theme.Fg);
@@ -89,13 +89,17 @@ namespace TimeTracker
         /// own, and the content should line up with the header and footer) and the Close button (Back does that).</summary>
         void Trim(Form f)
         {
+            // the margin is on the grid that fills the dialog, or on the grids of the panels that do (Focus has two,
+            // one showing at a time)
             int pad = Theme.Px(18);
+            bool had = false;
             foreach (Control c in f.Controls)
             {
-                if (c.Dock != DockStyle.Fill || c.Padding != new Padding(pad)) continue;
-                c.Padding = new Padding(0, Theme.Px(10), 0, 0);
-                _min = new Size(_min.Width - 2 * pad, _min.Height - 2 * pad + Theme.Px(10));
+                if (c.Dock != DockStyle.Fill) continue;
+                if (DropMargin(c, pad)) { had = true; continue; }
+                foreach (Control k in c.Controls) if (k.Dock == DockStyle.Fill && DropMargin(k, pad)) had = true;
             }
+            if (had) _min = new Size(_min.Width - 2 * pad, _min.Height - 2 * pad + Theme.Px(10));
             // a dialog whose content scrolls by itself (Settings, Records) fits any height
             foreach (Control c in f.Controls)
             {
@@ -104,25 +108,38 @@ namespace TimeTracker
                 _min.Height = Math.Min(_min.Height, Theme.Px(240));
                 if (sc.IsHandleCreated) Theme.DarkControl(sc); else sc.HandleCreated += delegate { Theme.DarkControl(sc); };
             }
-            Button close = FindClose(f);
-            if (close == null) return;
-            close.Visible = false;
-            Control row = close.Parent;
-            bool alone = row != null && row != f;
-            if (alone) foreach (Control c in row.Controls) if (c != close) alone = false;
-            if (alone) { _min.Height -= row.Height > 0 ? row.Height + row.Margin.Vertical : Theme.Px(48); row.Visible = false; }
+            var closes = new List<Button>();
+            FindCloses(f, closes);
+            bool rowGone = false;
+            foreach (Button close in closes)
+            {
+                close.Visible = false;
+                Control row = close.Parent;
+                bool alone = row != null && row != f;
+                if (alone) foreach (Control c in row.Controls) if (c != close) alone = false;
+                if (!alone) continue;
+                if (!rowGone) _min.Height -= row.Height > 0 ? row.Height + row.Margin.Vertical : Theme.Px(48);
+                rowGone = true;
+                row.Visible = false;
+            }
         }
 
-        static Button FindClose(Control c)
+        static bool DropMargin(Control c, int pad)
+        {
+            if (c.Padding != new Padding(pad)) return false;
+            c.Padding = new Padding(0, Theme.Px(10), 0, 0);
+            return true;
+        }
+
+        /// <summary>Every Close button of a dialog (one per panel in a dialog that swaps panels).</summary>
+        static void FindCloses(Control c, List<Button> found)
         {
             foreach (Control k in c.Controls)
             {
                 Button b = k as Button;
-                if (b != null && b.Text == "Close") return b;
-                b = FindClose(k);
-                if (b != null) return b;
+                if (b != null && b.Text == "Close") found.Add(b);
+                else FindCloses(k, found);
             }
-            return null;
         }
 
         /// <summary>Show the dialog in the page (first time) and give it the keyboard.</summary>
@@ -752,6 +769,10 @@ namespace TimeTracker
 
     static class DialogUi
     {
+        /// <summary>How wide the note at the top of a page runs before it wraps: the same on every page, and it fits
+        /// the narrowest the main window goes.</summary>
+        public static int PageWidth { get { return Theme.Px(640); } }
+
         public static Label Note(string text, int maxWidthPx)
         {
             var l = UI.MakeLabel(text, Theme.Small, Theme.Muted);
@@ -816,7 +837,7 @@ namespace TimeTracker
         {
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            g.Controls.Add(DialogUi.Note(note, Theme.Px(560)), 0, 0);
+            g.Controls.Add(DialogUi.Note(note, DialogUi.PageWidth), 0, 0);
             if (periods)
             {
                 _range = new RangePicker(app) { Margin = new Padding(0, Theme.Px(10), 0, 0) };

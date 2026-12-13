@@ -210,7 +210,7 @@ namespace TimeTracker
             var top = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Margin = new Padding(0, 0, 0, Theme.Px(12)), BackColor = Theme.Bg };
             top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            _back = UI.MakeButton("‹  Back", delegate { App.HideProgress(); }, false);
+            _back = UI.MakeButton("Back", Arrow.Left, delegate { App.HideProgress(); });
             _back.Anchor = AnchorStyles.Left;
             _back.Margin = new Padding(0);
             var save = UI.MakeButton("Save card as image…", delegate { SaveCard(); }, false);

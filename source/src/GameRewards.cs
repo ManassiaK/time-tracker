@@ -455,7 +455,7 @@ namespace TimeTracker
             int row = 0;
             Action<Control> add = c => { _grid.Controls.Add(c, 0, row++); _grid.RowStyles.Add(new RowStyle(SizeType.AutoSize)); };
 
-            _head = DialogUi.Note("Levelling up unlocks these. They only change how the game bits look.", Theme.Px(520));
+            _head = DialogUi.Note("Levelling up unlocks these. They only change how the game bits look.", DialogUi.PageWidth);
             _head.Margin = new Padding(0, 0, 0, Theme.Px(4));
             add(_head);
             string[] heads = { "Colour", "Confetti", "Card frame", "Title" };

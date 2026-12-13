@@ -213,6 +213,13 @@ namespace TimeTracker
             return s > 0 ? Theme.Good : s < 0 ? Theme.Bad : Theme.Muted;
         }
 
+        /// <summary>What the first column lists: "App", or "Category" in the Categories view.</summary>
+        public string NameHeader
+        {
+            get { return Columns[0].Text; }
+            set { if (Columns[0].Text != value) Columns[0].Text = value; }
+        }
+
         public void SetRows(List<AppRow> rows)
         {
             string selected = SelectedExe;   // the first one gets the focus back
@@ -364,7 +371,7 @@ namespace TimeTracker
                         TextRenderer.DrawText(g, row.DetailHint, Theme.Small, new Rectangle(hx, tr.Top, hs.Width + Theme.Px(4), tr.Height), hc, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.Left);
                         hx += hs.Width + Theme.Px(6);
                     }
-                    if (hx < right - Theme.Px(14)) DrawChevron(g, hx + Theme.Px(5), cy, Theme.Px(4), row.Expanded, hc);
+                    if (hx < right - Theme.Px(14)) UI.DrawChevron(g, hx + Theme.Px(5), cy, Theme.Px(4), row.Expanded ? Arrow.Down : Arrow.Right, hc);
                 }
             }
             else
@@ -455,16 +462,6 @@ namespace TimeTracker
         public static Color DetailBack { get { return Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.05 : 0.03); } }
 
         /// <summary>A small chevron centred on (cx, cy): pointing right when closed, down when open.</summary>
-        static void DrawChevron(Graphics g, int cx, int cy, int r, bool open, Color c)
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var pen = new Pen(c, Math.Max(1.5f, 1.6f * Theme.S)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
-            {
-                if (open) g.DrawLines(pen, new[] { new Point(cx - r, cy - r / 2), new Point(cx, cy + r / 2), new Point(cx + r, cy - r / 2) });
-                else g.DrawLines(pen, new[] { new Point(cx - r / 2, cy - r), new Point(cx + r / 2, cy), new Point(cx - r / 2, cy + r) });
-            }
-            g.SmoothingMode = SmoothingMode.Default;
-        }
     }
 
 }

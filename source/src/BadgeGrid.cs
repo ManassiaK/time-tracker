@@ -254,7 +254,7 @@ namespace TimeTracker
                 foreach (Badge b in f.Tiers) { total++; if (b.Earned) earned++; }
             }
             int cy = r.Top + (r.Height - Theme.Px(4)) / 2;
-            DrawChevronAt(g, r.Left + Theme.Px(6), cy, Theme.Px(4), !folded, Theme.Muted);
+            UI.DrawChevron(g, r.Left + Theme.Px(6), cy, Theme.Px(4), folded ? Arrow.Right : Arrow.Down, Theme.Muted);
             int x = r.Left + Theme.Px(18);
             Size ns = TextRenderer.MeasureText(g, it.Section, Theme.BaseBold, Size.Empty, GamePaint.Flags);
             TextRenderer.DrawText(g, it.Section, Theme.BaseBold, new Point(x, cy - bh / 2), Theme.Fg, GamePaint.Flags);
@@ -266,18 +266,6 @@ namespace TimeTracker
                 int lx = x + ns.Width + Theme.Px(8) + cs.Width + Theme.Px(10);
                 if (lx < r.Right) g.DrawLine(pen, lx, cy, r.Right, cy);
             }
-        }
-
-        static void DrawChevronAt(Graphics g, int x, int cy, int s, bool open, Color c)
-        {
-            SmoothingMode old = g.SmoothingMode;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var pen = new Pen(c, Math.Max(1.5f, 1.6f * Theme.S)))
-            {
-                if (open) g.DrawLines(pen, new[] { new PointF(x - s, cy - s / 2f), new PointF(x, cy + s / 2f), new PointF(x + s, cy - s / 2f) });
-                else g.DrawLines(pen, new[] { new PointF(x - s / 2f, cy - s), new PointF(x + s / 2f, cy), new PointF(x - s / 2f, cy + s) });
-            }
-            g.SmoothingMode = old;
         }
 
         void PaintCard(Graphics g, Rectangle r, FamilyView f, int bh, int sh)
@@ -308,7 +296,9 @@ namespace TimeTracker
             string name = hidden ? "???" : f.Name;
             Size ns = TextRenderer.MeasureText(g, name, Theme.BaseBold, Size.Empty, GamePaint.Flags);
             TextRenderer.DrawText(g, name, Theme.BaseBold, new Rectangle(x, y, Math.Max(0, right - pipsW - Theme.Px(8) - x), bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
-            if (best != null && best.Tier != Game.SpecialTier && x + ns.Width + Theme.Px(8) < right - pipsW - Theme.Px(40))
+            // the tier's name after the badge's, only where it ends clear of the pips (a narrow card goes without)
+            if (best != null && best.Tier != Game.SpecialTier
+                && x + ns.Width + Theme.Px(6) + TextRenderer.MeasureText(g, best.TierName, Theme.Small, Size.Empty, GamePaint.Flags).Width + Theme.Px(8) <= right - pipsW)
                 TextRenderer.DrawText(g, best.TierName, Theme.Small, new Point(x + ns.Width + Theme.Px(6), y + (bh - sh) / 2 + Theme.Px(1)), GamePaint.TierColor(best.Tier), GamePaint.Flags);
 
             y += bh + Theme.Px(3);

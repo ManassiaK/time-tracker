@@ -398,6 +398,7 @@ namespace TimeTracker
         {
             var rows = new List<AppRow>();
             Summary view = _view ?? _data;
+            _list.NameHeader = _byCategory ? "Category" : "App";
 
             // narrowed to one bar (an hour or a week): that bucket's apps, shares of the bucket, nothing to compare with
             Bucket only = null;
