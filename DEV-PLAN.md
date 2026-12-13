@@ -62,14 +62,10 @@ idea. Empty means nothing is waiting.
 
 ## Still yours to do
 
-- **Fewer permission prompts**: Claude can't change its own permission settings. Run `/fewer-permission-prompts`, or add a
-  project `.claude/settings.json` allowing `test.bat`, `build.bat`, `stress.bat`, the tools and `git status/diff/log/add/commit`.
 - **Try the setup for real**: the tests install into temp folders only, and nobody has reported a real install yet. On a PC
   (a friend's, or yours) run `TimeTrackerSetup.exe`; check the desktop shortcut, the Apps-list entry, Settings > Uninstall.
 - **Try an update for real**: someone with an installed 2026.12.4.7 or later should see "Update now" in Settings within a
   day of the next published release. Unproven until one person has done it.
-- **Accept the Settings picture**: after a `test.bat` on the normal (wide) screen, `look accept dlg-settings` (new rows:
-  Check for updates, and Update / Uninstall when shown). The session of 2026-12-04 ran on a narrow screen and could not.
 - **GitHub's command-line tool** (optional): `gh` is not installed. With it, signed in once, Claude could read issues and
   test logs and change repository settings; without it only pushes and public pages work.
 - **A licence** (optional): the public repository has none, so others may read the code but not reuse it.
