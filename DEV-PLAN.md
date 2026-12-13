@@ -22,13 +22,6 @@ Anything that needs the user's judgment goes under "Needs a decision" and the lo
 Written by the loop when a row can't be finished without the user: a visible choice, a data-format question, a reverted
 idea. Empty means nothing is waiting.
 
-- **GitHub builds the release** (2026-12-12): not possible as written. `version.sig` signs `version.txt`, which holds the
-  setup file's SHA-256, and installed copies refuse a download whose hash differs. Windows' `csc.exe` 4.0 is not reproducible
-  (two builds of the same source hash differently, and it has no `/deterministic` flag), so an exe built on GitHub can never
-  match the hash signed on this PC. Options, all yours: (a) sign on GitHub, with the release key as a repository secret
-  (the key leaves this PC); (b) release with the SDK compiler (`build-roslyn.bat`, `/deterministic` + `/pathmap`) so GitHub and
-  this PC build the same bytes, which changes "C# 5 with Windows' own compiler" for releases; (c) GitHub builds and uploads,
-  then you sign its `version.txt` locally and upload `version.sig` as a second step; (d) keep the exe in `release\` as now.
 - **Where the demo video goes** (2026-12-12): `release` now makes `source\tools\out\video\TimeTracker-demo.mp4` (1.2 MB, 20 s,
   made-up data) but nothing publishes it. Options: (a) a release asset (copy it to `release\` and add it to `release.yml`: +1.2 MB of
   git history per release, like the setup exe); (b) on the web page (`site\`, one file replaced each release, same cost on
@@ -82,6 +75,9 @@ idea. Empty means nothing is waiting.
 - **One public repository** (github.com/ManassiaK/time-tracker) for source, releases and the web page; commits use the
   GitHub noreply address. Releases are published only on the user's yes, each time.
 - **Our own setup wizard**, not Inno Setup or similar: one build, matches the app. Revisit only for wide public distribution.
+- **Releases are built and signed on this PC** (2026-12-13), the setup file committed to `release\` as now. GitHub only
+  checks the hash and publishes. The release key never leaves this PC: no key as a repository secret, no signing on GitHub.
+  If the repository grows heavy, the next step is identical-bytes builds with the SDK compiler, still signed here.
 - **The update check** is on by default, once a day, sends nothing, and never installs without a click.
 - **Left out on purpose**: cloud sync (the app goes online only for the update check), blocking or minimising apps, typing
   in offline activities.
