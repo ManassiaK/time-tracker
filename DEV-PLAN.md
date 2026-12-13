@@ -22,11 +22,6 @@ Anything that needs the user's judgment goes under "Needs a decision" and the lo
 Written by the loop when a row can't be finished without the user: a visible choice, a data-format question, a reverted
 idea. Empty means nothing is waiting.
 
-- **Where the demo video goes** (2026-12-12): `release` now makes `source\tools\out\video\TimeTracker-demo.mp4` (1.2 MB, 20 s,
-  made-up data) but nothing publishes it. Options: (a) a release asset (copy it to `release\` and add it to `release.yml`: +1.2 MB of
-  git history per release, like the setup exe); (b) on the web page (`site\`, one file replaced each release, same cost on
-  `gh-pages`); (c) keep it local and post it by hand where you like, as now.
-
 ## Done by the loop
 
 | Idea | Commit | Notes |
@@ -35,7 +30,7 @@ idea. Empty means nothing is waiting.
 | A shortcut key for the tray pop-up | c17c79a | Settings > General > Shortcut key: Ctrl+Alt+T toggles the quick glance, off by default. Pressed for real on a copy of the samples: opens, closes, clean log |
 | Focus as a state | 221af05 | Header: "Focus · 18:32 left  ·  Tracking · app"; the quick glance shows the same and has a "Focus 25 min" / "Stop focus" button (the Focus page's defaults, one shared definition) |
 | One page layout | 80f56c1 | Sites & docs, Keyboard & mouse, Search, Records and Reports now read note, period switch, content, actions like the small lists. Calendar: "All" plus every real category (custom too), each in its own colour; `CalendarDay` keeps seconds per category name |
-| A demo video per release | 3a4adba | `tools.bat video` finds ffmpeg by itself (`TIMETRACKER_FFMPEG`, else PATH: winget's Gyan.FFmpeg is installed here); the `release` skill runs it after the build and says where the MP4 is. Not published anywhere yet: see "Needs a decision" |
+| A demo video per release | 3a4adba | `tools.bat video` finds ffmpeg by itself (`TIMETRACKER_FFMPEG`, else PATH: winget's Gyan.FFmpeg is installed here); the `release` skill runs it after the build and says where the MP4 is. On the web page since 2026-12-13 (`site\demo.mp4`, see "Decided") |
 | Settings rows as data | e9622d2 | The rows are `SettingRow`s in `SettingsDialog.Rows` (still one `add()` each: the controls are wired by hand, so a static table would not pay off). The UI test reads them: group is a tab, unique titles, a sentence each, no empty tab, each row visible only on its tab |
 | Limits in the app list | 0683b74 | A ring and "20m / 1h" at the right of the name (the milestone's spot; the limit wins), muted / amber from 80% / red when reached, hover says what is left; the Time column is plain again. Right-click > "Set daily limit…" opens the app's details on the limit box (one home: the box that was already there) |
 | Website limits | 36be02a | A `site:Name` key in the same `limits.tsv` (an older build keeps an unknown key and never reaches it, so no new file): the day is every browser's `site` stat for that name added up. Reached, notified, in the Records streak and the game like an app's; the Limits page picks from the forty biggest websites. Not on the app list's site rows: a row shows one browser's time, the limit spans all |
@@ -162,6 +157,8 @@ The rules are in `docs/DATA.md` ("Old titles stay on disk") and at the top of `S
 - **Releases are built and signed on this PC** (2026-12-13), the setup file committed to `release\` as now. GitHub only
   checks the hash and publishes. The release key never leaves this PC: no key as a repository secret, no signing on GitHub.
   If the repository grows heavy, the next step is identical-bytes builds with the SDK compiler, still signed here.
+- **The demo video goes on the web page** (2026-12-13), under "Watch it for 20 seconds": `site\demo.mp4`, one file
+  replaced each time a release is published (about 1.2 MB of git history per release). Not a release asset.
 - **The update check** is on by default, once a day, sends nothing, and never installs without a click.
 - **Left out on purpose**: cloud sync (the app goes online only for the update check), blocking or minimising apps, typing
   in offline activities.

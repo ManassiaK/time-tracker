@@ -25,7 +25,8 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   no personal data or paths from `%APPDATA%`. Never force-push. Pushing a `v<version>` tag publishes a release: only with
   the user's yes for that release (the `release` skill). `.gitattributes` has `* -text`: files mix
   LF, CRLF and BOMs, so keep each file's line endings and BOM when writing it.
-- The public page is `site\` (one `index.html`, screenshots in `site\img` taken from `tools\out\look\base`, made-up data only),
+- The public page is `site\` (one `index.html`, screenshots in `site\img` taken from `tools\out\look\base`, and `demo.mp4`,
+  the published release's demo video, replaced by the `release` skill when it publishes; made-up data only),
   live at https://manassiak.github.io/time-tracker/. After changing it: commit, push, then
   `git subtree push --prefix site origin gh-pages` (GitHub Pages serves that branch). Keep its claims true when features change.
 - Versions are dates (`2026.12.3`, a second release that day `.2`) in `AssemblyInfo.cs`; a build for the user gets a bump and
@@ -59,7 +60,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 - Dev tools (`source\tools`, never shipped, output in `tools\out\`): `.\tools\tools.bat shots | look | sim | glyphs | counts | video`
   (usage at the top of `tools.bat`). Use them instead of scratch programs; `shots` is how to look at the UI. `video` makes
   a ~20 s demo MP4 on made-up data with the `ffmpeg.exe` on PATH (winget's Gyan.FFmpeg; `TIMETRACKER_FFMPEG` or an argument
-  overrides; PNG frames without one). The `release` skill makes one per release.
+  overrides; PNG frames without one). The `release` skill makes one per release and puts it on the page when it publishes.
 - Shell gotchas: no Python. For exact multi-line edits from Git Bash, a perl script that reads the file raw and replaces
   with `index`/`substr` (dying when the text is missing) keeps BOMs and line endings. Prefer the Edit tool; sed/perl with `\|` or Windows paths misfire (grep after), and Git
   Bash's `sed -i` turns a CRLF file into LF (check `git diff --stat`). PowerShell 5.1
