@@ -430,8 +430,34 @@ static partial class UiTests
                 // the list takes the room the chart gave up (on a short screen the chart is small, so that can be under 100 px)
                 Check(l.Height - listOpen >= Math.Min(Theme.Px(100), chartOpen * 3 / 4), "folded: the list grows (" + listOpen + " -> " + l.Height + ", chart was " + chartOpen + ")");
                 Check(l.Top > timeline.Bottom, "folded: the list stays below the timeline (rows did not shift)");
+                // the list's scrollbar is the app's slim one: it scrolls the list, and Windows' own is gone
+                using (var lf = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ClientSize = new Size(300, 200), ShowInTaskbar = false })
+                {
+                    var lv = new ListView { View = View.Details, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
+                    lv.Columns.Add("x", 100);
+                    for (int i = 0; i < 60; i++) lv.Items.Add("row " + i);
+                    lf.Controls.Add(lv);
+                    SlimScroll slim = SlimScroll.Attach(lv);
+                    lf.Show(form); Application.DoEvents();
+                    Check(slim.Shown && slim.MaxPosition > 0, "slim scrollbar: shown when the rows don't fit");
+                    Check(lv.ClientSize.Width == lv.Width - SlimLook.Gutter, "slim scrollbar: takes its strip from the list, no more (" + lv.ClientSize.Width + " of " + lv.Width + ")");
+                    slim.ScrollTo(slim.MaxPosition); Application.DoEvents();
+                    Check(slim.Position == slim.MaxPosition && lv.TopItem != null && lv.TopItem.Index > 0, "slim scrollbar: scrolls the list to its end (" + slim.Position + " of " + slim.MaxPosition + ")");
+                    slim.ScrollTo(0); Application.DoEvents();
+                    Check(slim.Position == 0 && lv.TopItem.Index == 0, "slim scrollbar: and back to the top");
+                    while (lv.Items.Count > 2) lv.Items.RemoveAt(2);
+                    lv.Refresh(); Application.DoEvents(); System.Threading.Thread.Sleep(300); lv.Refresh(); Application.DoEvents();
+                    Check(!slim.Shown && lv.ClientSize.Width == lv.Width, "slim scrollbar: gone when the rows fit again");
+                    lf.Close();
+                }
+                var sb = new SlimBar { Minimum = 0, Maximum = 99, LargeChange = 20 };
+                int changes = 0;
+                sb.ValueChanged += delegate { changes++; };
+                sb.Value = 500;
+                Check(sb.Value == 80 && changes == 1, "SlimBar: the value stops at Maximum - LargeChange + 1 (" + sb.Value + ")");
+                sb.Dispose();
                 form.SetChartFolded(false); Application.DoEvents();
-                Check(Math.Abs(l.Height - listOpen) <= 2 && chart.Height > Theme.Px(60), "unfolding restores the layout");
+                Check(Math.Abs(l.Height - listOpen) <= 2 && chart.Height > Theme.Px(60), "unfolding restores the layout (" + listOpen + " -> " + l.Height + ", chart " + chartOpen + " -> " + chart.Height + ")");
                 form.SetChartFolded(was); Application.DoEvents();
             }, "fold the hourly chart");
 

@@ -575,6 +575,7 @@ namespace TimeTracker
         {
             base.OnHandleCreated(e);
             Theme.DarkControl(this);
+            SlimScroll.Attach(this);
             _filler = HeaderFiller.Attach(this);
             Fit();
         }
@@ -584,7 +585,7 @@ namespace TimeTracker
             if (Columns.Count < 2) return;
             int others = 0;
             for (int i = 1; i < Columns.Count; i++) others += Columns[i].Width;
-            int w = ClientSize.Width - others - SystemInformation.VerticalScrollBarWidth;
+            int w = Width - others - SystemInformation.VerticalScrollBarWidth;   // Windows' own width: the list decides on a horizontal bar by it
             if (w > 60 && Columns[0].Width != w) Columns[0].Width = w;
         }
 

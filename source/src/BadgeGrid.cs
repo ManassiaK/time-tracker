@@ -33,7 +33,7 @@ namespace TimeTracker
         List<Item> _items = new List<Item>();
         int _layoutWidth = -1, _contentH = 1, _offset;
         bool _syncing;   // Items() is setting the bar up: its ValueChanged is not the user scrolling
-        readonly VScrollBar _bar = new VScrollBar { Dock = DockStyle.Right, Visible = false, TabStop = false };
+        readonly SlimBar _bar = new SlimBar { Dock = DockStyle.Right, Visible = false };
         readonly ToolTip _tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 20000, ShowAlways = true };
         int _tipFor = -2;
 
@@ -46,7 +46,6 @@ namespace TimeTracker
             BackColor = Theme.Bg;
             Controls.Add(_bar);
             _bar.ValueChanged += delegate { if (!_syncing && _bar.Value != _offset) { _offset = _bar.Value; Scrolled(); } };
-            _bar.HandleCreated += delegate { Theme.DarkControl(_bar); };
         }
 
         /// <summary>The height of all the headings and cards at the current width.</summary>
@@ -198,7 +197,7 @@ namespace TimeTracker
             List<Item> items = LayoutItems(full, out h);
             bool need = cs.Height > 0 && h > cs.Height;
             int w = full;
-            if (need) { w = Math.Max(1, full - SystemInformation.VerticalScrollBarWidth); items = LayoutItems(w, out h); }
+            if (need) { w = Math.Max(1, full - SlimLook.Gutter); items = LayoutItems(w, out h); }
             _items = items; _contentH = h; _layoutWidth = w; _layoutFor = cs;
             _offset = Math.Max(0, Math.Min(_offset, h - cs.Height));
             if (need)

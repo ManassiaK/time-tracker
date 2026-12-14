@@ -154,6 +154,7 @@ namespace TimeTracker
         {
             base.OnHandleCreated(e);
             Theme.DarkControl(this);
+            SlimScroll.Attach(this);
             _filler = HeaderFiller.Attach(this);
             FitColumns();
         }
@@ -166,11 +167,9 @@ namespace TimeTracker
         void FitColumns()
         {
             if (Columns.Count < 4) return;
-            // always leave room for the vertical scrollbar so a horizontal one never appears
-            // (ClientSize already excludes a visible scrollbar; when there is none yet, keep room for one)
-            int rowsH = Items.Count * (SmallImageList != null ? SmallImageList.ImageSize.Height : 30) + Theme.Px(30);
-            int sb = rowsH > ClientSize.Height ? 0 : SystemInformation.VerticalScrollBarWidth;
-            int w = ClientSize.Width - Columns[1].Width - Columns[2].Width - Columns[3].Width - sb;
+            // always leave room for a scrollbar so a horizontal one never appears. Room for Windows' own, wider than
+            // the slim strip: the list itself decides on a horizontal bar as if its vertical one were that wide
+            int w = Width - Columns[1].Width - Columns[2].Width - Columns[3].Width - SystemInformation.VerticalScrollBarWidth;
             if (w > 100 && Columns[0].Width != w) Columns[0].Width = w;
         }
 

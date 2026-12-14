@@ -39,7 +39,7 @@ namespace TimeTracker
             f.Location = Point.Empty;
 
             _body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Bg };
-            _body.HandleCreated += delegate { Theme.DarkControl(_body); };
+            _body.HandleCreated += delegate { Theme.DarkControl(_body); }; SlimScroll.Attach(_body);
             _body.Controls.Add(f);
             Controls.Add(_body);
 
@@ -107,6 +107,7 @@ namespace TimeTracker
                 if (sc == null || !sc.AutoScroll) continue;
                 _min.Height = Math.Min(_min.Height, Theme.Px(240));
                 if (sc.IsHandleCreated) Theme.DarkControl(sc); else sc.HandleCreated += delegate { Theme.DarkControl(sc); };
+                SlimScroll.Attach(sc);
             }
             var closes = new List<Button>();
             FindCloses(f, closes);
@@ -158,7 +159,7 @@ namespace TimeTracker
             try
             {
                 // worked out here, not read back: a scrollbar only comes or goes on the next layout
-                int bar = SystemInformation.VerticalScrollBarWidth, hbar = SystemInformation.HorizontalScrollBarHeight;
+                int bar = SlimLook.Gutter, hbar = SystemInformation.HorizontalScrollBarHeight;
                 bool down = _body.Height < _min.Height, across = _body.Width - (down ? bar : 0) < _min.Width;
                 if (across && !down) down = _body.Height - hbar < _min.Height;
                 var want = new Size(Math.Max(_min.Width, _body.Width - (down ? bar : 0)), Math.Max(_min.Height, _body.Height - (across ? hbar : 0)));
@@ -291,7 +292,7 @@ namespace TimeTracker
             _app = app; _noun = noun;
             // a scrolling panel with the content docked to its top: as wide as the panel, as tall as it needs
             Dock = DockStyle.Fill; AutoScroll = true; Margin = new Padding(0);
-            HandleCreated += delegate { Theme.DarkControl(this); };   // a dark scrollbar in dark mode
+            HandleCreated += delegate { Theme.DarkControl(this); }; SlimScroll.Attach(this);   // a dark scrollbar in dark mode
             var p = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, Margin = new Padding(0), Padding = new Padding(0, 0, Theme.Px(4), 0) };
             p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));

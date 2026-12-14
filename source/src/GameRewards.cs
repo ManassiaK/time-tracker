@@ -497,7 +497,7 @@ namespace TimeTracker
 
         void FitPickers()
         {
-            int w = _grid.ClientSize.Width - _grid.Padding.Horizontal - (_grid.VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth : 0);
+            int w = _grid.ClientSize.Width - _grid.Padding.Horizontal - (_grid.VerticalScroll.Visible ? SlimLook.Gutter : 0);
             if (w <= 0) return;
             foreach (RewardPicker p in _pickers)
             {

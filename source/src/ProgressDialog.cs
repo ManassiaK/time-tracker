@@ -265,7 +265,7 @@ namespace TimeTracker
             add(note, SizeType.AutoSize, 0);
             Controls.Add(g);
             AutoScroll = true;
-            HandleCreated += delegate { Theme.DarkControl(this); };
+            HandleCreated += delegate { Theme.DarkControl(this); }; SlimScroll.Attach(this);
             Resize += delegate { FitPage(); };
 
             // fresh numbers while the page is up, nothing while it isn't
@@ -287,7 +287,7 @@ namespace TimeTracker
             try
             {
                 // measure the rows at the width they will have, not the one from before a resize
-                if (_grid.Width > Width || _grid.Width < Width - SystemInformation.VerticalScrollBarWidth) _grid.Width = Width;
+                if (_grid.Width > Width || _grid.Width < Width - SlimLook.Gutter) _grid.Width = Width;
                 _grid.PerformLayout();
                 int[] h = _grid.GetRowHeights();
                 int th = RewardTrack.PreferredHeight();
@@ -296,7 +296,7 @@ namespace TimeTracker
                 if (TrackShown) need -= th;
                 _trackRow.Height = Height >= need + th ? th : 0;
                 // the width is worked out here, not read back: the scrollbar only comes or goes on the next layout
-                var want = new Size(Width - (Height < need ? SystemInformation.VerticalScrollBarWidth : 0), Math.Max(Height, need));
+                var want = new Size(Width - (Height < need ? SlimLook.Gutter : 0), Math.Max(Height, need));
                 if (_grid.Size != want) _grid.Size = want;
             }
             finally { _fitting = false; }

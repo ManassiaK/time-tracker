@@ -324,7 +324,7 @@ namespace TimeTracker
         string _first = "App";
         int _months, _offset;
         bool _syncing;
-        readonly VScrollBar _bar = new VScrollBar { Dock = DockStyle.Right, Visible = false, TabStop = false };
+        readonly SlimBar _bar = new SlimBar { Dock = DockStyle.Right, Visible = false };
         const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine |
                                       TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter;
 
@@ -334,7 +334,6 @@ namespace TimeTracker
             BackColor = Theme.Bg;
             Controls.Add(_bar);
             _bar.ValueChanged += delegate { if (!_syncing && _bar.Value != _offset) { _offset = _bar.Value; Invalidate(); } };
-            _bar.HandleCreated += delegate { Theme.DarkControl(_bar); };
         }
 
         /// <summary>For tests: whether the last paint had room for the year column and the sparklines.</summary>
