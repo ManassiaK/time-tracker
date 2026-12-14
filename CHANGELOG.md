@@ -3,6 +3,17 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.13.2
+- Look: slim scrollbars everywhere, a thin thumb with no track, in place of the wide Windows ones. The wheel and the
+  keys scroll as before; the thumb can be dragged, and a click above or below it jumps there.
+- Look: one arrow shape on Back, the Insights and Tools buttons, the day, year and report arrows, combo boxes, list
+  rows, badge groups and the switch that folds the chart. The day arrows of the main window look like every other button.
+- Focus: the page no longer has a second margin and a Close button next to Back.
+- Badges: a long level name no longer runs under the level dots of a badge.
+- Pages: the note at the top of every page wraps at the same width.
+- Keyboard and mouse: the click map sits under its heading and fills only your real screens.
+- Categories view: the first column of the list is headed "Category".
+
 ## 2026.12.13
 - Starting up: with years of history the app starts several times faster and takes much less memory. In a test with ten
   made-up years of heavy use, reading the data went from 2.3 seconds to about 0.4, and the memory for it from about
