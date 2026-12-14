@@ -1,8 +1,10 @@
-- Starting up: with years of history the app starts several times faster and takes much less memory. In a test with ten made-up years of heavy use, reading the data went from 2.3 seconds to about 0.4, and the memory for it from about 370 MB to about 110 MB.
-- Starting up: the window no longer waits for the level, quests and streak to be counted. With a long history they appear in the header a moment after the window.
-- Window titles older than 13 months now stay in their files instead of in memory. Nothing is deleted: an app's Window titles list and Search still show them.
-- Updates: "Update available" now opens Settings on the tab with "Update now"; before, it could look as if nothing happened.
-- tracker.log gets a line at every start: how many days were read, how long it took and how much memory they take.
+- Look: slim scrollbars everywhere, a thin thumb with no track, in place of the wide Windows ones. The wheel and the keys scroll as before; the thumb can be dragged, and a click above or below it jumps there.
+- Look: one arrow shape on Back, the Insights and Tools buttons, the day, year and report arrows, combo boxes, list rows, badge groups and the switch that folds the chart. The day arrows of the main window look like every other button.
+- Focus: the page no longer has a second margin and a Close button next to Back.
+- Badges: a long level name no longer runs under the level dots of a badge.
+- Pages: the note at the top of every page wraps at the same width.
+- Keyboard and mouse: the click map sits under its heading and fills only your real screens.
+- Categories view: the first column of the list is headed "Category".
 
 Already installed? Open Settings > General and click "Update now" (it appears within a day), or download the setup file below and run it. Your tracked time and settings are kept.
 
