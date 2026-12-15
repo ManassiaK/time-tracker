@@ -1241,7 +1241,8 @@ static partial class UiTests
                 rp.ShowPeriod("week", today.AddYears(5)); Application.DoEvents();
                 Check(rp.Data.Start.CompareTo(d) <= 0 && rp.Data.End.CompareTo(d) >= 0, "never past today");
                 form.ShowDay(Fmt.ParseDay(rp.Data.BusiestDay.Day)); Application.DoEvents();
-                Check(!form.PageShowing && form.Mode == "day", "the busiest day opens in the main window");
+                // on a Monday the week is only today, so its busiest day is today
+                Check(!form.PageShowing && form.Mode == (rp.Data.BusiestDay.Day == d ? "today" : "day"), "the busiest day opens in the main window");
                 Eq(null, form.RootLayoutProblem(), "the main view is back after Reports");
                 form.PickRange("today"); Application.DoEvents();
                 form.Open("records"); Application.DoEvents();
