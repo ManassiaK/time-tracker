@@ -1,10 +1,8 @@
-- Look: slim scrollbars everywhere, a thin thumb with no track, in place of the wide Windows ones. The wheel and the keys scroll as before; the thumb can be dragged, and a click above or below it jumps there.
-- Look: one arrow shape on Back, the Insights and Tools buttons, the day, year and report arrows, combo boxes, list rows, badge groups and the switch that folds the chart. The day arrows of the main window look like every other button.
-- Focus: the page no longer has a second margin and a Close button next to Back.
-- Badges: a long level name no longer runs under the level dots of a badge.
-- Pages: the note at the top of every page wraps at the same width.
-- Keyboard and mouse: the click map sits under its heading and fills only your real screens.
-- Categories view: the first column of the list is headed "Category".
+- Main window: the total sits on a coloured card. It takes its colours from the two categories with the most time, so a work day looks blue and a gaming day orange.
+- Chart and Trends: the bars have round tops and are a little lighter at the top. In the main window they grow in when you pick another period, unless animation effects are turned off in Windows.
+- App list: every icon sits on a tile in its app's colour, in place of the small dot next to it. An app without an icon shows its first letter there.
+- Switches: the selected choice (Today, 7 days, Apps...) is in the accent colour, on every page.
+- Timeline and tray pop-up: the coloured blocks and bars have round corners.
 
 Already installed? Open Settings > General and click "Update now" (it appears within a day), or download the setup file below and run it. Your tracked time and settings are kept.
 
