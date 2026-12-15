@@ -42,7 +42,8 @@ static class Video
         string data = Path.Combine(Path.GetTempPath(), "tt-video-" + Guid.NewGuid().ToString("N"));
         try
         {
-            DateTime now = DateTime.Now, today = Tracker.LogicalDay(now, 4);
+            // always last evening, so the day is full whenever the video is made (at 9 AM "today" is a few minutes long)
+            DateTime now = DateTime.Today.AddDays(-1).AddHours(21).AddMinutes(40), today = now.Date;
             var store = new UsageStore(data);
             DemoData(store, today, now);
             var tracker = new Tracker(store, () => new Sample("code.exe", null, "Program.cs - TimeTracker - Visual Studio Code", 0), p => "Visual Studio Code", 1.0);
@@ -377,7 +378,7 @@ static class Video
             {
                 int start = 8 + rnd.Next(2);
                 for (int h = start; h < start + 8; h++)
-                    plan.Add(new KeyValuePair<int, string>(h, h == start ? "outlook.exe" : h == start + 4 ? "teams.exe" : h % 3 == 0 ? "excel.exe" : rnd.Next(5) == 0 ? "notion.exe" : "code.exe"));
+                    if (h != 12) plan.Add(new KeyValuePair<int, string>(h, h == start ? "outlook.exe" : h == start + 4 ? "teams.exe" : h % 3 == 0 ? "excel.exe" : rnd.Next(5) == 0 ? "notion.exe" : "code.exe"));
                 plan.Add(new KeyValuePair<int, string>(12, "chrome.exe"));
             }
             else for (int h = 11; h < 15; h++) plan.Add(new KeyValuePair<int, string>(h, rnd.Next(3) == 0 ? "chrome.exe" : "vlc.exe"));
@@ -394,7 +395,7 @@ static class Video
                 st.AddUsage(d, h, kv.Value, "", secs);
                 double s0 = (h < 4 ? h + 24 : h) * 3600 + rnd.Next(300);
                 st.AddSegment(d, kv.Value, s0, s0 + secs);
-                if (h >= 9 && h < 17 && kv.Value == "code.exe") st.AddUsage(d, h, "explorer.exe", "", 60 + rnd.Next(240));
+                if (h >= 9 && h < 17 && kv.Value == "code.exe") st.AddUsage(d, h, "explorer.exe", "", Math.Min(3600 - secs, 60 + rnd.Next(240)));
             }
             for (int i = 0; i < sites.Length; i++) if (rnd.Next(3) > 0) st.AddStat(d, "site" + sep + "chrome.exe" + sep + sites[i], 120 + rnd.Next(900) * (sites.Length - i) / sites.Length);
             if (!weekend) for (int i = 0; i < 3; i++) st.AddStat(d, "doc" + sep + "code.exe" + sep + docs[i], 600 + rnd.Next(3000));
