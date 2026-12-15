@@ -123,7 +123,7 @@ namespace TimeTracker
                 float x0 = X(s.Start), x1 = Math.Max(X(s.End), x0 + 1);
                 Color c = ColorFor != null ? ColorFor(s) : Theme.Other;
                 if (i == _hover) c = Theme.Blend(c, Theme.Fg, 0.75);
-                using (var br = new SolidBrush(c)) g.FillRectangle(br, x0, top, x1 - x0, h);
+                UI.FillRound(g, x0, top, x1 - x0, h, 3, c);
             }
             if (_gap != null && _hover < 0 && _dragFrom < 0)   // the gap under the mouse: a faint band, so it reads as one stretch
             {

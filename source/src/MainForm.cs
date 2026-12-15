@@ -46,6 +46,7 @@ namespace TimeTracker
         Button _prev, _next;
         HeroPanel _hero;
         public HeroPanel Hero { get { return _hero; } }   // for tests
+        public ChartControl Chart { get { return _chart; } }   // for tests
         Comparison _cmp;                                   // this period vs the one before (null for All time)
         Label _listHint;
         TimelineControl _timeline;
@@ -341,13 +342,11 @@ namespace TimeTracker
             root.Controls.Add(rng); row(SizeType.AutoSize, 0);
 
             // hero: the total in large type, "vs before" chip, facts on the right, the day split by category
-            _hero = new HeroPanel { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(12), 0, Theme.Px(2)) };
+            _hero = new HeroPanel { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(12), 0, Theme.Px(12)) };
             _hero.HoverChanged += OnHeroHover;
             _hero.PartClicked += i => ClickCategory(i);
             _hero.FactHover += tip => { if (!_timeline.IsDragging && !_timeline.HasSelection) _info.Text = tip ?? HoverHint; };
-            root.Controls.Add(_hero); row(SizeType.Absolute, HeroPanel.PreferredHeightNow() + Theme.Px(14));
-
-            root.Controls.Add(Line()); row(SizeType.Absolute, Theme.Px(21));
+            root.Controls.Add(_hero); row(SizeType.Absolute, HeroPanel.PreferredHeightNow() + Theme.Px(24));   // plus its margins; the card needs no line under it
 
             // chart
             // chart header: a fold switch, then the legend. Folding hides the chart (the timeline stays) so the list gets the room.
@@ -720,6 +719,7 @@ namespace TimeTracker
                     g.FillPath(br, path);
                 string letter = (name ?? "?").Trim();
                 letter = letter.Length > 0 ? letter.Substring(0, 1).ToUpperInvariant() : "?";
+                bmp.Tag = letter;   // the app list writes it on the app's coloured tile instead
                 using (var f = new Font(Theme.Base.FontFamily, 21f, FontStyle.Bold, GraphicsUnit.Pixel))
                 using (var br = new SolidBrush(Theme.Fg))
                 {

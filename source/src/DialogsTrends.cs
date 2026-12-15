@@ -288,6 +288,8 @@ namespace TimeTracker
                 float x = plot.Left + i * slot + (slot - bw) / 2;
                 float y = plot.Bottom;
                 bool current = i == n - 1;
+                float tall = 0;
+                foreach (double[] v in _values) if (i < v.Length) tall += (float)(Math.Max(0, v[i]) / top * plot.Height);
                 for (int j = 0; j < _values.Count; j++)
                 {
                     double v = i < _values[j].Length ? _values[j][i] : 0;
@@ -295,7 +297,7 @@ namespace TimeTracker
                     float h = (float)(v / top * plot.Height);
                     Color c = j < _colors.Count ? _colors[j] : Theme.Other;
                     if (current) c = Theme.Blend(c, Theme.Bg, 0.55);
-                    using (var br = new SolidBrush(c)) g.FillRectangle(br, x, y - h, bw, h);
+                    UI.FillBar(g, x, y - h, bw, h, c, plot.Bottom - tall, tall);
                     y -= h;
                 }
             }

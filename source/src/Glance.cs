@@ -150,27 +150,17 @@ namespace TimeTracker
             int bh = Theme.Px(8);
             double total = 0;
             foreach (SplitPart p in Parts) total += p.Seconds;
-            var track = new RectangleF(0, y, W - 1, bh);
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (GraphicsPath tp = HeroPanel.Rounded(track, bh / 2f))
+            if (total <= 0) UI.FillRound(g, 0, y, W, bh, 3, Theme.Hover);
+            else
             {
-                using (var br = new SolidBrush(Theme.Hover)) g.FillPath(br, tp);
-                if (total > 0)
+                float x = 0, gap = Math.Max(1f, 2 * Theme.S);
+                for (int i = 0; i < Parts.Count; i++)
                 {
-                    Region old = g.Clip;
-                    g.SetClip(tp, CombineMode.Intersect);
-                    float x = 0, gap = Math.Max(1f, 2 * Theme.S);
-                    for (int i = 0; i < Parts.Count; i++)
-                    {
-                        float w = (float)(Parts[i].Seconds / total * track.Width);
-                        using (var br = new SolidBrush(Parts[i].Color))
-                            g.FillRectangle(br, x, y, Math.Max(0, w - (i < Parts.Count - 1 ? gap : 0)), bh);
-                        x += w;
-                    }
-                    g.Clip = old;
+                    float w = (float)(Parts[i].Seconds / total * W);
+                    UI.FillRound(g, x, y, w - (i < Parts.Count - 1 ? gap : 0), bh, 3, Parts[i].Color);
+                    x += w;
                 }
             }
-            g.SmoothingMode = SmoothingMode.Default;
             y += bh;
             if (Game != null) y = PaintGame(g, y, W);
 
@@ -194,8 +184,8 @@ namespace TimeTracker
                 TextRenderer.DrawText(g, r.Name, Theme.Base, new Rectangle(tx, y, Math.Max(0, W - tw - Theme.Px(12) - tx), nameH),
                                       Theme.Fg, Flags | TextFormatFlags.EndEllipsis);
                 int by = y + nameH + Theme.Px(4), bw = W - tx, bht = Theme.Px(4);
-                using (var br = new SolidBrush(Theme.Hover)) g.FillRectangle(br, tx, by, bw, bht);
-                using (var br = new SolidBrush(r.Color)) g.FillRectangle(br, tx, by, (float)Math.Max(bht, Math.Min(1, r.Share) * bw), bht);
+                UI.FillRound(g, tx, by, bw, bht, 2, Theme.Hover);
+                UI.FillRound(g, tx, by, (float)Math.Max(bht, Math.Min(1, r.Share) * bw), bht, 2, r.Color);
                 y += rh;
             }
             if (More > 0)

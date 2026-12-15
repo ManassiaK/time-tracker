@@ -360,6 +360,27 @@ static partial class UiTests
         {
             Check(HasColour(b, Color.FromArgb(10, 120, 200)) && HasColour(b, Color.FromArgb(220, 90, 20)), "hero draws the split bar");
             Check(HasColour(b, Theme.Blend(Theme.Good, Theme.Bg, Theme.Dark ? 0.22 : 0.12)), "hero draws a green chip");
+            // the card takes the colour of the biggest part, strongest at the top left, and its corners are round
+            Color card = b.GetPixel(Theme.Px(30), Theme.Px(6)), end = b.GetPixel(b.Width - Theme.Px(30), b.Height - Theme.Px(6));
+            Check(card.B > card.R + 8, "the card is tinted by the biggest part (blue here): " + card);
+            Check(end.R > end.B + 4, "and runs into the second one's colour (orange here): " + end);
+            Check(b.GetPixel(0, 0).ToArgb() == Theme.Bg.ToArgb(), "the card's corners are round");
+        }
+        using (Bitmap b = Render(new HeroPanel { Total = "0m" }, Theme.Px(700), HeroPanel.PreferredHeightNow()))
+            Check(Colours(b) > 3, "a day with no time yet still has its card");
+
+        // a chart bar: the plain colour in its lower half, lighter on top, a round top only when asked for
+        using (var b = new Bitmap(60, 80))
+        using (Graphics g = Graphics.FromImage(b))
+        {
+            Color c = Color.FromArgb(10, 120, 200);
+            g.Clear(Theme.Bg);
+            UI.FillBar(g, 5, 10, 20, 60, c, 10, 60);
+            UI.FillBar(g, 35, 30, 20, 40, c, 10, 60);   // the lower part of a stacked bar
+            UI.FillBar(g, 35, 75, 20, 0, c, 75, 0);     // nothing to draw
+            Check(b.GetPixel(15, 60).ToArgb() == c.ToArgb() && b.GetPixel(5, 60).ToArgb() == c.ToArgb(), "a bar's lower half is the plain colour, to its edge");
+            Check(b.GetPixel(15, 13).GetBrightness() > c.GetBrightness(), "a bar is lighter on top");
+            Check(b.GetPixel(5, 10).ToArgb() == Theme.Bg.ToArgb() && b.GetPixel(35, 30).ToArgb() != Theme.Bg.ToArgb(), "only the bar's own top is round");
         }
 
         var simple = new SimpleList("Day", "Time");

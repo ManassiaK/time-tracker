@@ -39,7 +39,46 @@ namespace TimeTracker
         {
             Data = data; Slots = slots ?? new Dictionary<string, int>();
             _hover = -1;
+            Grow();
             Invalidate();
+        }
+
+        // ---- the bars grow in when another period is shown (not on the refresh every few seconds)
+        const double GrowMs = 280;
+        string _shown;
+        double _grown = 1;
+        int _growFrom;
+        Timer _growing;
+
+        public bool Growing { get { return _grown < 1; } }   // for tests
+
+        void Grow()
+        {
+            Summary d = Data;
+            string key = d == null || d.Buckets.Count == 0 ? "" : d.Kind + d.Buckets[0].Key + d.Buckets[d.Buckets.Count - 1].Key + d.Start;
+            bool other = _shown != null && key != _shown;
+            _shown = key;
+            if (!other || !Theme.Animate || !Visible || !IsHandleCreated) return;
+            if (_growing == null)
+            {
+                _growing = new Timer { Interval = 15 };
+                _growing.Tick += delegate
+                {
+                    double t = Math.Min(1, unchecked(Environment.TickCount - _growFrom) / GrowMs);
+                    _grown = 1 - Math.Pow(1 - t, 3);   // fast, then settling
+                    if (t >= 1) { _grown = 1; _growing.Stop(); }
+                    Invalidate();
+                };
+            }
+            _growFrom = Environment.TickCount;
+            _grown = 0;
+            _growing.Start();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && _growing != null) _growing.Dispose();
+            base.Dispose(disposing);
         }
 
         const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
@@ -151,20 +190,17 @@ namespace TimeTracker
                     bySlot.TryGetValue(k, out cur);
                     bySlot[k] = cur + kv.Value;
                 }
-                double acc = 0;
-                foreach (var kv in bySlot)
+                // bottom up, with a thin gap between the parts
+                double acc = 0, all = 0;
+                var parts = new List<KeyValuePair<int, double>>();
+                foreach (var kv in bySlot) if (y(0) - y(kv.Value) >= 0.5f) { parts.Add(kv); all += kv.Value; }
+                float barTop = y(all * _grown), tall = y(0) - barTop;
+                for (int k = 0; k < parts.Count; k++)
                 {
-                    float y0 = y(acc), y1 = y(acc + kv.Value);
-                    acc += kv.Value;
-                    if (y0 - y1 < 0.5f) continue;
-                    Color color = Theme.SlotColor(kv.Key);
-                    using (var br = new SolidBrush(color))
-                        g.FillRectangle(br, cx - bw / 2, y1, bw, y0 - y1);
-                    if (bw > 4)
-                    {
-                        using (var pen = new Pen(Theme.Bg, 1f))
-                            g.DrawRectangle(pen, cx - bw / 2, y1, bw, y0 - y1);
-                    }
+                    float y0 = y(acc * _grown), y1 = y((acc + parts[k].Value) * _grown);
+                    acc += parts[k].Value;
+                    float gap = k < parts.Count - 1 && bw > 4 && y0 - y1 > 2 * S ? Math.Max(1f, S / 2) : 0;
+                    UI.FillBar(g, cx - bw / 2, y1 + gap, bw, y0 - y1 - gap, Theme.SlotColor(parts[k].Key), barTop, tall);
                 }
             }
 
@@ -302,7 +338,7 @@ namespace TimeTracker
                     TextRenderer.DrawText(g, "…", Theme.Small, new Point((int)x, (int)(mid - ts.Height / 2f)), Theme.Muted, f);
                     break;
                 }
-                using (var br = new SolidBrush(en.Key)) g.FillRectangle(br, x, mid - sw / 2, sw, sw);
+                UI.FillRound(g, x, mid - sw / 2, sw, sw, 3, en.Key);
                 TextRenderer.DrawText(g, en.Value, Theme.Small, new Point((int)(x + sw + 5 * S), (int)(mid - ts.Height / 2f)), Theme.Fg, f);
                 x += sw + 5 * S + ts.Width + 14 * S;
             }

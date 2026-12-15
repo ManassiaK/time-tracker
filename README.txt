@@ -21,6 +21,7 @@ GETTING STARTED
 
 THE WINDOW
   Top           Today's total, how it compares with the day before, and a bar split by category.
+                The card takes the colour of what you spent most of the time on.
                 Click the busiest hour (or day) to see just that, and the most used app for its details.
   Chart         Time per hour; a single day shows quarter hours (where in the hour each app was in front,
                 from the timeline). Click a bar to see just that hour; click a category in the top bar to

@@ -22,6 +22,14 @@ namespace TimeTracker
         [StructLayout(LayoutKind.Sequential)]
         struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
 
+        [DllImport("user32.dll")] static extern bool SystemParametersInfo(int action, int param, out int value, int flags);
+        /// <summary>Windows Settings > Accessibility > Visual effects > Animation effects.</summary>
+        public static bool AnimationsOn()
+        {
+            int on;
+            try { return SystemParametersInfo(0x1042, 0, out on, 0) && on != 0; }   // SPI_GETCLIENTAREAANIMATION
+            catch { return false; }
+        }
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
 

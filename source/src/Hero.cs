@@ -59,10 +59,42 @@ namespace TimeTracker
             int big = TextRenderer.MeasureText("0h", Theme.Hero, Size.Empty, Flags).Height;
             int small = TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, Flags).Height;
             int facts = 4 * (cap + Theme.Px(3));
-            return Math.Max(cap + big, facts) + BarGap() + BarH() + Theme.Px(8) + small + Theme.Px(4);
+            return 2 * PadY() + Math.Max(cap + big, facts) + BarGap() + BarH() + Theme.Px(8) + small + Theme.Px(2);
         }
 
-        static int BarH() { return Theme.Px(10); }
+        static int PadX() { return Theme.Px(18); }
+        static int PadY() { return Theme.Px(14); }
+
+        /// <summary>The card behind the summary: the colour of what most of the time went to, running into the second
+        /// one's, so the window looks different on a work day and on a gaming day. The accent colour with no time yet.</summary>
+        static void PaintCard(Graphics g, Rectangle box, List<SplitPart> parts)
+        {
+            SplitPart first = null, second = null;
+            foreach (SplitPart p in parts)
+            {
+                if (p.Seconds <= 0) continue;
+                if (first == null || p.Seconds > first.Seconds) { second = first; first = p; }
+                else if (second == null || p.Seconds > second.Seconds) second = p;
+            }
+            Color a = first != null ? first.Color : Theme.Accent, b = second != null ? second.Color : a;
+            Color c1 = Theme.Blend(a, Theme.Bg, Theme.Dark ? 0.36 : 0.24), c2 = Theme.Blend(b, Theme.Bg, Theme.Dark ? 0.20 : 0.13);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var lg = new LinearGradientBrush(box, c1, c2, LinearGradientMode.ForwardDiagonal))
+            using (GraphicsPath p = Rounded(new RectangleF(box.X + 0.5f, box.Y + 0.5f, box.Width - 1, box.Height - 1), Theme.Px(14)))
+            {
+                // in between, the two meet in the window's own colour a little, so blue into orange doesn't turn muddy
+                lg.InterpolationColors = new ColorBlend
+                {
+                    Colors = new[] { c1, Theme.Blend(Theme.Blend(c1, c2, 0.5), Theme.Bg, 0.72), c2 },
+                    Positions = new[] { 0f, 0.6f, 1f }
+                };
+                g.FillPath(lg, p);
+                using (var pen = new Pen(Theme.Blend(a, Theme.Bg, Theme.Dark ? 0.45 : 0.35), Math.Max(1f, Theme.S))) g.DrawPath(pen, p);
+            }
+            g.SmoothingMode = SmoothingMode.Default;
+        }
+
+        static int BarH() { return Theme.Px(12); }
         static int BarGap() { return Theme.Px(12); }
 
         public void Changed()
@@ -80,15 +112,17 @@ namespace TimeTracker
         {
             Graphics g = e.Graphics;
             g.Clear(Theme.Bg);
-            int W = ClientSize.Width;
-            if (W < 80) return;
+            if (ClientSize.Width < 80 + 2 * PadX()) return;
+            PaintCard(g, ClientRectangle, Parts);
+            int L = PadX(), T = PadY(), W = ClientSize.Width - PadX();   // the card's inside: left, top and right edge
+            Color quiet = Theme.Blend(Theme.Fg, Theme.Bg, 0.68);         // the muted grey is too faint on the tint
 
             // left: caption over the big total, chip beside it
             Size cap = TextRenderer.MeasureText(g, Caption, Theme.Base, Size.Empty, Flags);
-            TextRenderer.DrawText(g, Caption, Theme.Base, new Point(0, 0), Theme.Muted, Flags);
+            TextRenderer.DrawText(g, Caption, Theme.Base, new Point(L, T), quiet, Flags);
             Size big = TextRenderer.MeasureText(g, Total, Theme.Hero, Size.Empty, Flags);
-            int ty = cap.Height - Theme.Px(2);
-            TextRenderer.DrawText(g, Total, Theme.Hero, new Point(-Theme.Px(2), ty), Theme.Fg, Flags);
+            int ty = T + cap.Height - Theme.Px(2);
+            TextRenderer.DrawText(g, Total, Theme.Hero, new Point(L - Theme.Px(2), ty), Theme.Fg, Flags);
             int leftBottom = ty + big.Height;
 
             // right: facts as two aligned columns
@@ -102,24 +136,24 @@ namespace TimeTracker
             if (Facts.Count > 0)
             {
                 factsW = keyW + Theme.Px(16) + valW;
-                int fx = W - factsW, fy = Theme.Px(2);
+                int fx = W - factsW, fy = T + Theme.Px(2);
                 for (int i = 0; i < Facts.Count; i++)
                 {
                     var f = Facts[i];
                     // a clickable value turns the accent colour under the mouse, like a link
-                    TextRenderer.DrawText(g, f.Key, Theme.Base, new Point(fx, fy), Theme.Muted, Flags);
+                    TextRenderer.DrawText(g, f.Key, Theme.Base, new Point(fx, fy), quiet, Flags);
                     TextRenderer.DrawText(g, f.Value, Theme.BaseBold, new Point(fx + keyW + Theme.Px(16), fy), i == _hoverFact ? Theme.Accent : Theme.Fg, Flags);
                     _factRects.Add(new Rectangle(fx, fy, factsW, rowH));
                     fy += rowH;
                 }
             }
-            int rightBottom = Facts.Count * rowH;
+            int rightBottom = T + Facts.Count * rowH;
 
             if (!string.IsNullOrEmpty(Chip))
             {
                 Size cs = TextRenderer.MeasureText(g, Chip, Theme.Small, Size.Empty, Flags);
                 int ph = cs.Height + Theme.Px(8), pw = cs.Width + Theme.Px(20);
-                int px = big.Width + Theme.Px(14), py = ty + (big.Height - ph) / 2 + Theme.Px(2);
+                int px = L + big.Width + Theme.Px(14), py = ty + (big.Height - ph) / 2 + Theme.Px(2);
                 int limit = W - factsW - Theme.Px(16);
                 if (px + pw <= limit)
                 {
@@ -133,42 +167,33 @@ namespace TimeTracker
                 }
             }
 
-            // the split bar: one rounded track, parts separated by thin gaps
+            // the split bar: one rounded block per part, with thin gaps
             int by = Math.Max(leftBottom, rightBottom) + BarGap(), bh = BarH();
-            var track = new RectangleF(0, by, W - 1, bh);
+            var track = new RectangleF(L, by, W - L - 1, bh);
             double total = 0;
             foreach (SplitPart p in Parts) total += p.Seconds;
             _partRects.Clear();
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (GraphicsPath tp = Rounded(track, bh / 2f))
+            if (total <= 0) UI.FillRound(g, track.X, track.Y, track.Width, track.Height, 4, Theme.Blend(Theme.Fg, Theme.Bg, 0.12));
+            else
             {
-                using (var br = new SolidBrush(Theme.Hover)) g.FillPath(br, tp);
-                if (total > 0)
+                float x = L, gap = Math.Max(1f, 2 * Theme.S);
+                for (int i = 0; i < Parts.Count; i++)
                 {
-                    Region old = g.Clip;
-                    g.SetClip(tp, CombineMode.Intersect);
-                    float x = 0, gap = Math.Max(1f, 2 * Theme.S);
-                    for (int i = 0; i < Parts.Count; i++)
-                    {
-                        float w = (float)(Parts[i].Seconds / total * track.Width);
-                        var r = new RectangleF(x, by, w, bh);
-                        _partRects.Add(r);
-                        Color c = Parts[i].Color;
-                        int focus = _hover >= 0 ? _hover : Selected;
-                        if (focus >= 0 && focus != i) c = Theme.Blend(c, Theme.Bg, 0.45);
-                        using (var br = new SolidBrush(c)) g.FillRectangle(br, x, by, Math.Max(0, w - (i < Parts.Count - 1 ? gap : 0)), bh);
-                        x += w;
-                    }
-                    g.Clip = old;
+                    float w = (float)(Parts[i].Seconds / total * track.Width);
+                    _partRects.Add(new RectangleF(x, by, w, bh));
+                    Color c = Parts[i].Color;
+                    int focus = _hover >= 0 ? _hover : Selected;
+                    if (focus >= 0 && focus != i) c = Theme.Blend(c, Theme.Bg, 0.45);
+                    UI.FillRound(g, x, by, w - (i < Parts.Count - 1 ? gap : 0), bh, 4, c);
+                    x += w;
                 }
             }
-            g.SmoothingMode = SmoothingMode.Default;
 
             // legend: "● Work 2h 21m", as many as fit
-            int ly = by + bh + Theme.Px(8), lx = 0, dot = Theme.Px(8);
+            int ly = by + bh + Theme.Px(8), lx = L, dot = Theme.Px(8);
             if (total <= 0)
             {
-                TextRenderer.DrawText(g, "No usage recorded for this period yet", Theme.Small, new Point(0, ly), Theme.Muted, Flags);
+                TextRenderer.DrawText(g, "No usage recorded for this period yet", Theme.Small, new Point(L, ly), quiet, Flags);
                 return;
             }
             for (int i = 0; i < Parts.Count; i++)
@@ -180,7 +205,7 @@ namespace TimeTracker
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 using (var br = new SolidBrush(Parts[i].Color)) g.FillEllipse(br, lx, ly + (ts.Height - dot) / 2, dot, dot);
                 g.SmoothingMode = SmoothingMode.Default;
-                TextRenderer.DrawText(g, t, Theme.Small, new Point(lx + dot + Theme.Px(6), ly), i == _hover || i == Selected ? Theme.Fg : Theme.Muted, Flags);
+                TextRenderer.DrawText(g, t, Theme.Small, new Point(lx + dot + Theme.Px(6), ly), i == _hover || i == Selected ? Theme.Fg : quiet, Flags);
                 lx += need + Theme.Px(18);
             }
         }
@@ -328,11 +353,11 @@ namespace TimeTracker
                 Rectangle r = _rects[i];
                 if (i == _selected)
                 {
-                    Color pill = Theme.Dark ? Theme.Blend(Theme.Fg, Theme.Bg, 0.20) : Color.White;
+                    Color pill = Theme.Blend(Theme.Accent, Theme.Dark ? Theme.Bg : Color.White, Theme.Dark ? 0.30 : 0.14);
                     using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(r.X, r.Y, r.Width, r.Height - 1), Theme.Px(7)))
                     {
                         using (var br = new SolidBrush(pill)) g.FillPath(br, p);
-                        using (var pen = new Pen(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.25 : 0.14))) g.DrawPath(pen, p);
+                        using (var pen = new Pen(Theme.Blend(Theme.Accent, Theme.Bg, Theme.Dark ? 0.45 : 0.35))) g.DrawPath(pen, p);
                     }
                 }
                 else if (i == _hot)
@@ -341,7 +366,7 @@ namespace TimeTracker
                     using (var br = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.14 : 0.10))) g.FillPath(br, p);
                 }
                 TextRenderer.DrawText(g, _items[i], i == _selected ? Theme.BaseBold : Theme.Base, r,
-                    i == _selected ? Theme.Fg : Theme.Muted, Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    i == _selected ? Theme.Blend(Theme.Accent, Theme.Fg, Theme.Dark ? 0.35 : 0.75) : Theme.Muted, Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
             g.SmoothingMode = SmoothingMode.Default;
             if (Focused && ShowFocusCues && _selected >= 0 && _selected < _rects.Count)

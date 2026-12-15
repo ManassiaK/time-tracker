@@ -340,6 +340,53 @@ namespace TimeTracker
             return b;
         }
 
+        /// <summary>One chart bar, or one part of a stacked one: a little lighter at the top. The bar as a whole, from
+        /// <paramref name="top"/> and <paramref name="height"/> tall, has a round top, however thin its topmost part is.
+        /// Set on whole pixels sideways, so its sides stay sharp.</summary>
+        public static void FillBar(Graphics g, float x, float y, float w, float h, Color c, float top, float height)
+        {
+            if (h <= 0 || w <= 0) return;
+            float x0 = (float)Math.Round(x), w0 = Math.Max(1f, (float)Math.Round(w));
+            SmoothingMode sm = g.SmoothingMode; PixelOffsetMode po = g.PixelOffsetMode;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (var br = new LinearGradientBrush(new RectangleF(x0, y - 1, w0, h + 2), Theme.Blend(c, Color.White, Theme.Dark ? 0.84 : 0.76), c, LinearGradientMode.Vertical))
+            {
+                // the lower half is the plain colour, the one the legend and the timeline show
+                br.Blend = new Blend { Positions = new[] { 0f, 0.5f, 1f }, Factors = new[] { 0f, 1f, 1f } };
+                float r = Math.Min(Math.Min(w0 / 2f, 4f * Theme.S), height);
+                if (r < 1.5f || y - top >= r) g.FillRectangle(br, x0, y, w0, h);
+                else
+                {
+                    // this part's slice of the round top, half a pixel at a time, then straight down
+                    var left = new List<PointF>(); var right = new List<PointF>();
+                    for (float at = y; ; at += 0.5f)
+                    {
+                        float yy = Math.Min(at, y + h), up = Math.Max(0, r - (yy - top));
+                        float inset = r - (float)Math.Sqrt(Math.Max(0, r * r - up * up));
+                        left.Add(new PointF(x0 + inset, yy)); right.Add(new PointF(x0 + w0 - inset, yy));
+                        if (yy >= y + h) break;
+                        if (up <= 0) at = y + h;
+                    }
+                    right.Reverse();
+                    left.AddRange(right);
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.FillPolygon(br, left.ToArray());
+                }
+            }
+            g.SmoothingMode = sm; g.PixelOffsetMode = po;
+        }
+
+        /// <summary>A filled box with rounded corners (the radius in 96-DPI pixels).</summary>
+        public static void FillRound(Graphics g, float x, float y, float w, float h, float radius, Color c)
+        {
+            if (w <= 0 || h <= 0) return;
+            SmoothingMode sm = g.SmoothingMode; PixelOffsetMode po = g.PixelOffsetMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(x, y, w, h), radius * Theme.S))
+            using (var br = new SolidBrush(c)) g.FillPath(br, p);
+            g.SmoothingMode = sm; g.PixelOffsetMode = po;
+        }
+
         /// <summary>A chevron centred on (cx, cy): <paramref name="r"/> to each side across its open end, half that
         /// deep. Every arrow in the app is this one (buttons, drop-downs, the fold switch, list rows, badge groups).</summary>
         public static void DrawChevron(Graphics g, float cx, float cy, float r, Arrow dir, Color c)

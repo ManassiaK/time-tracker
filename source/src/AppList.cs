@@ -312,10 +312,10 @@ namespace TimeTracker
             if (e.ColumnIndex == 0 && row.IsDetail)
             {
                 // a website / document under its app: indented to the app's icon, with a guide line on the left
-                int x = b.Left + Theme.Px(8) + Theme.Px(8) + Theme.Px(8);
+                int x = b.Left + Theme.Px(8) + Theme.Px(15) - Theme.Px(8);   // under the middle of the app's tile
                 using (var pen = new Pen(Theme.Border, Math.Max(1f, Theme.S)))
                     g.DrawLine(pen, x + Theme.Px(8), b.Top, x + Theme.Px(8), b.Bottom);
-                x += Theme.Px(18) + Theme.Px(8);
+                x = b.Left + Theme.Px(8) + Theme.Px(30) + Theme.Px(12);
                 int right = Math.Min(b.Right, b.Left + Columns[0].Width);
                 var tr = new Rectangle(x, b.Top, Math.Max(0, right - x - Theme.Px(6)), b.Height - (row.MoreRow ? 0 : BarSpace));
                 TextRenderer.DrawText(g, e.SubItem.Text, Theme.Base, tr, row.MoreRow ? Theme.Accent : fore, flags | TextFormatFlags.Left);
@@ -327,21 +327,24 @@ namespace TimeTracker
             }
             else if (e.ColumnIndex == 0)
             {
-                int dot = Theme.Px(8), icon = Theme.Px(18), gap = Theme.Px(8);
+                int tile = Theme.Px(30), icon = Theme.Px(18);
                 int x = b.Left + Theme.Px(8);
-                int cy = b.Top + (b.Height - BarSpace) / 2;   // dot, icon, name, hint and chevron share the line above the share bar
+                int cy = b.Top + (b.Height - BarSpace) / 2;   // name, hint and chevron share the line above the share bar
                 Color c = ColorFor != null ? ColorFor(row.Exe) : Theme.Other;
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var br = new SolidBrush(c)) g.FillEllipse(br, x, cy - dot / 2, dot, dot);
-                g.SmoothingMode = SmoothingMode.Default;
-                x += dot + gap;
+                // the icon sits on a tile in the app's colour, as tall as the name and the bar together
+                int ty = b.Top + (b.Height - tile) / 2;
+                UI.FillRound(g, x, ty, tile, tile, 8, Theme.Blend(row.Ignored ? Theme.Other : c, back, Theme.Dark ? 0.34 : 0.22));
                 Bitmap bmp = IconFor != null ? IconFor(row.Exe, row.Name) : null;
-                if (bmp != null)
+                string letter = bmp != null ? bmp.Tag as string : null;
+                if (letter != null)   // no icon of its own: its first letter, in the tile's colour
+                    TextRenderer.DrawText(g, letter, Theme.Head, new Rectangle(x, ty, tile, tile), Theme.Blend(c, Theme.Fg, Theme.Dark ? 0.35 : 0.5),
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                else if (bmp != null)
                 {
                     g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                    g.DrawImage(bmp, new Rectangle(x, cy - icon / 2, icon, icon));
+                    g.DrawImage(bmp, new Rectangle(x + (tile - icon) / 2, ty + (tile - icon) / 2, icon, icon));
                 }
-                x += icon + gap;
+                x += tile + Theme.Px(12);
                 int right = Math.Min(b.Right, b.Left + Columns[0].Width);   // never paint over the Time column
                 int nameRight = right;
                 if (row.HasLimit || row.MilestoneClose)   // a limit takes the milestone's place: today matters more than the all-time total
@@ -453,7 +456,7 @@ namespace TimeTracker
             float fw = (float)(Math.Max(0, Math.Min(1, share)) * w);
             if (fw >= 1)
                 using (GraphicsPath fp = HeroPanel.Rounded(new RectangleF(x0, y, Math.Max(fw, h), h), h / 2f))
-                using (var br = new SolidBrush(c)) g.FillPath(br, fp);
+                using (var br = new LinearGradientBrush(new RectangleF(x0 - 1, y, Math.Max(fw, h) + 2, h), Theme.Blend(c, Theme.Bg, 0.6), c, LinearGradientMode.Horizontal)) g.FillPath(br, fp);
             g.SmoothingMode = SmoothingMode.Default;
         }
 

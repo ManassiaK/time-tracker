@@ -87,12 +87,12 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 | `MainFormRender.cs` | `RefreshAll` → `RenderGame`/`RenderHero`/`RenderList`/..., news and `Celebrate`, `FitHeader` |
 | `MainFormMenus.cs` | List actions, `BuildCategoryMenu`, `Open(id)` and the few `Open*` shortcuts, `ExportCsv` |
 | `DialogCatalog.cs` | Every single-open dialog and footer menu item, in order: a new dialog is one row (menus, UI tests and pictures read it) |
-| `Hero.cs` | `HeroPanel` (total, "vs before" chip, facts, category bar) and `Segmented` (pill switch) |
-| `ChartControl.cs`, `TimelineControl.cs`, `AppList.cs`, `Controls.cs` | The hourly chart (+ `LegendControl`), the timeline strip, the app list (+`AppRow`); `Controls.cs`: `Toggle`, `SimpleList` (`EmptyText` says why a list is empty), `ListTail` (paints under the last row of a ListView: Windows draws column lines there), `ThemedCheckList`, the `UI` factory |
+| `Hero.cs` | `HeroPanel` (total, "vs before" chip, facts, category bar, on a card tinted by the two biggest categories) and `Segmented` (pill switch) |
+| `ChartControl.cs`, `TimelineControl.cs`, `AppList.cs`, `Controls.cs` | The hourly chart (+ `LegendControl`), the timeline strip, the app list (+`AppRow`); `Controls.cs`: `Toggle`, `SimpleList` (`EmptyText` says why a list is empty), `ListTail` (paints under the last row of a ListView: Windows draws column lines there), `ThemedCheckList`, the `UI` factory and its drawing helpers (`UI.FillBar`: chart bars, `UI.FillRound`: rounded blocks; use them instead of `FillRectangle`) |
 | `SlimScroll.cs` | The app's scrollbars, a thin thumb and no track: `SlimLook` (the drawing, `Gutter` = the width taken from the content, use it instead of `SystemInformation.VerticalScrollBarWidth`), `SlimBar` (a control, for hand-painted lists), `SlimScroll.Attach(control)` (replaces the native vertical scrollbar of a ListView or an `AutoScroll` panel; horizontal ones stay native) |
 | `Calendar.cs` | Insights > Calendar: `CalendarStrip` (a column per week, a year always fits), `CalendarDialog` |
 | `Dialogs*.cs` | By topic: `Dialogs.cs` (`DialogBase`, `ListDialog` (note, period switch, list: the small Insights lists), `DialogUi`, `RangePicker`, `Ui3`, `AppDialog`: the app hub, Overview / Time per day / Window titles; `OverviewPanel`, the Overview both hubs share; `CategoryDialog`: a category's hub, from the Categories view), `DialogsSettings.cs`, `DialogsRecords.cs` (Limits, Records, Backups), `DialogsInsights.cs` (Games, Sites, Input + heatmaps, Search), `DialogsTools.cs` (Focus, Rules, `ReportDialog`: Day/Week/Month/Year with ‹ ›, opened by `MainForm.OpenReport` from the summary and recap notices), `DialogsTrends.cs` (`TrendChart`, `TrendList`, `TrendNotesView`; `RhythmGrid`, `RhythmDialog`), `DialogsBreaks.cs` (Breaks, Other screens), `DialogsWelcome.cs` (the first-run welcome: `Service.WelcomeDueAtStart`, shown once from `Program.ShowWelcome`) |
-| `Theme.cs` | Colours (`Good`/`Bad`/`Warn`), fonts (`Base`, `BaseBold`, `Hero`...), `Px`/`Pt` scaling |
+| `Theme.cs` | Colours (`Good`/`Bad`/`Warn`), fonts (`Base`, `BaseBold`, `Hero`...), `Px`/`Pt` scaling, `Animate` (Windows' "Animation effects" switch; off in tests and pictures: check it before moving anything) |
 
 Data flow: `SampleForeground` → `Tracker.Tick` → `Commit` → `UsageStore` → `Save()`, through `FlushInBackground` (a worker
 thread): the tracker must never wait on the disk, because `Tick` drops gaps over 5 s as sleep. Every `Service` read calls
@@ -114,7 +114,7 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
   pink, System/Other grey). In the Apps view an app takes its category's colour: its slot is the category slot plus
   `Theme.ShadeStep` × 0–2 (the 2nd and 3rd app of a category are fainter); always go through `Theme.SlotColor(slot)`. `Categories.Tone` (Work +1; Social, Entertainment −1; Games neutral, the user's choice) makes
   arrows and the chip green for good news, red for bad.
-- `AppList`: 38 px rows (name line + share bar); columns App, Time, Share, Change (`Comparison.PreviousOf`, null for All time; blank for
+- `AppList`: 38 px rows (the icon, or the first letter, on a tile in the app's colour; name line + share bar); columns App, Time, Share, Change (`Comparison.PreviousOf`, null for All time; blank for
   an app with nothing earlier). A row shows its hours milestone only from 90% of the next one (`AppRow.MilestoneClose`).
   Browsers and editors expand into site/doc rows whose `Exe` is a key (`parent␟kind␟name`): guard app actions with
   `row.IsDetail`. A click toggles the row; a double-click undoes that and opens the app's details.

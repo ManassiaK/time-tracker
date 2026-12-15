@@ -1126,6 +1126,26 @@ static partial class UiTests
                 form.PickRange("today"); Application.DoEvents();
             }, "pages follow the main window's period");
 
+            // another period's bars grow in, where Windows' animations are on; the refresh every few seconds moves nothing
+            NoThrow(() =>
+            {
+                form.PickRange("today"); Application.DoEvents();
+                Check(!form.Chart.Growing, "no animation unless it is turned on");
+                Theme.Animate = true;
+                try
+                {
+                    form.RefreshAll(true, false);
+                    Check(!form.Chart.Growing, "a refresh of the same day doesn't animate");
+                    form.PickRange("7");
+                    Check(form.Chart.Growing, "another period's bars grow in");
+                    DateTime until = DateTime.Now.AddSeconds(5);
+                    while (form.Chart.Growing && DateTime.Now < until) { Application.DoEvents(); System.Threading.Thread.Sleep(5); }
+                    Check(!form.Chart.Growing, "and settle");
+                }
+                finally { Theme.Animate = false; }
+                form.PickRange("today"); Application.DoEvents();
+            }, "chart animation");
+
             // numbers that have somewhere to go take you there with a click
             NoThrow(() =>
             {

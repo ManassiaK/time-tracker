@@ -36,6 +36,10 @@ namespace TimeTracker
 
         public static Font Base, Title, Big, Mid, Small, Head, Hero, BaseBold;
 
+        /// <summary>Whether things may move (Windows' own "Animation effects" switch). Off until Program turns it on, so tests
+        /// and pictures always see the finished drawing.</summary>
+        public static bool Animate;
+
         public static int Slots { get { return SeriesLight.Length; } }
         /// <summary>Slots at or above this carry a shade: slot = colour + ShadeStep * shade (1, 2: the 2nd and 3rd app of a
         /// category in the Apps view, each a step fainter, so apps keep their category's colour and still differ).</summary>
