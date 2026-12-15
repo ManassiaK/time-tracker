@@ -3,6 +3,16 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.15
+- Main window: the total sits on a coloured card. It takes its colours from the two categories with the most time, so a
+  work day looks blue and a gaming day orange.
+- Chart and Trends: the bars have round tops and are a little lighter at the top. In the main window they grow in when
+  you pick another period, unless animation effects are turned off in Windows.
+- App list: every icon sits on a tile in its app's colour, in place of the small dot next to it. An app without an icon
+  shows its first letter there.
+- Switches: the selected choice (Today, 7 days, Apps...) is in the accent colour, on every page.
+- Timeline and tray pop-up: the coloured blocks and bars have round corners.
+
 ## 2026.12.13.2
 - Look: slim scrollbars everywhere, a thin thumb with no track, in place of the wide Windows ones. The wheel and the
   keys scroll as before; the thumb can be dragged, and a click above or below it jumps there.

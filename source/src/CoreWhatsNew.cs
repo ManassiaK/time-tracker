@@ -24,6 +24,7 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
+            E("2026.12.15", "A livelier look: the day's total on a card in the colours of what you spent most time on, rounder chart bars, and app icons on coloured tiles."),
             E("2026.12.13.2", "A tidier look: slim scrollbars in place of the wide Windows ones, and the same arrow on every button, list and menu."),
             E("2026.12.13", "\"Update available\" now opens Settings on the tab with \"Update now\". With years of history the app starts several times faster and uses much less memory."),
             E("2026.12.12.2", "Limits for weekdays, weekends and websites, shown in the app list; a page for each category; a day's chart in quarter hours; time per project on Sites & docs."),
