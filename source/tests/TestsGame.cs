@@ -504,6 +504,70 @@ static partial class T
     }
 
     // ------------------------------------------------------------------ level rewards (CoreRewards.cs)
+    static Badge MadeBadge(string family, int index, int tier, string section, string earned)
+    {
+        return new Badge { Id = family + "|" + index, Family = family, Name = Fmt.TitleCase(family), Text = family + " goal " + index, Glyph = "star", Section = section, Tier = tier, Target = index, Xp = Game.TierXp[tier], EarnedDay = earned };
+    }
+
+    static void TestBadgeNews()
+    {
+        // what the notification and the card say about a badge, and the badges earned last (CoreGameNews.cs)
+        DateTime today = new DateTime(2026, 12, 15);
+        Eq("Today", Game.WhenText("2026-12-15", today), "a badge from today");
+        Eq("Yesterday", Game.WhenText("2026-12-14", today), "from yesterday");
+        Eq("6 days ago", Game.WhenText("2026-12-09", today), "from this week");
+        Eq(Fmt.ShortDay(new DateTime(2026, 12, 8)), Game.WhenText("2026-12-08", today), "older: the day");
+        Check(Game.WhenText("2025-12-08", today).Contains("2025") && Game.WhenText(null, today) == "", "another year says so; no day, no text");
+
+        var all = new List<Badge>
+        {
+            MadeBadge("runner", 1, 1, "Time", "2026-11-01"), MadeBadge("runner", 2, 2, "Time", "2026-11-22"), MadeBadge("runner", 3, 3, "Time", "2026-12-15"), MadeBadge("runner", 4, 4, "Time", null),
+            MadeBadge("reader", 1, 1, "Apps & web", "2026-12-14"), MadeBadge("reader", 2, 2, "Apps & web", "2026-12-14"),
+            MadeBadge("oneoff", 1, Game.SpecialTier, "Time", "2026-12-14"),
+            MadeBadge("hush", 1, Game.SpecialTier, "Secret", "2026-12-02"), MadeBadge("hush2", 1, Game.SpecialTier, "Secret", null),
+            MadeBadge("setup", 1, Game.SpecialTier, "Setup", "2026-12-15"), MadeBadge("locked", 1, 1, "Time", null),
+        };
+        all[7].Secret = all[8].Secret = true;
+        all[9].NoDate = true;
+        Func<List<Badge>, string> ids = l => string.Join(" ", l.ConvertAll(b => b.Id).ToArray());
+        Eq("runner|3 oneoff|1 reader|2 hush|1", ids(Game.RecentBadges(all, 8)), "recent: newest first, then the better tier, one per family, none from the setup");
+        Eq("runner|3 oneoff|1", ids(Game.RecentBadges(all, 2)), "recent: no more than asked for");
+        Eq(0, Game.RecentBadges(new List<Badge>(), 5).Count, "recent: nothing earned yet");
+        Eq(4, Game.EarnedInLast(all, 7, today), "every tier of the last 7 days counts");
+        Eq(1, Game.EarnedInLast(all, 1, today), "one day = today");
+
+        Func<Badge, string> story = b => string.Join(" | ", Game.BadgeEvent(b, all).Details.ToArray());
+        GameEvent ev = Game.BadgeEvent(all[2], all);
+        Check(ev.Kind == "badge" && ev.Title == "Badge unlocked: Runner (Gold)" && ev.Name == "Runner (Gold)" && ev.Text == "runner goal 3. +100 XP" && ev.Glyph == "star" && ev.Tier == 3, "a badge's news: " + ev.Title + " / " + ev.Text);
+        Eq("Tier 3 of 4 · 23 days after Silver · your first Gold badge! | Next, Platinum: runner goal 4 | 8 of 11 badges · 4 of 6 in Time", story(all[2]), "its story: the tier, the wait, the next goal, the collection");
+        Eq("Tier 2 of 2 | That was the last tier: Reader is complete! | 8 of 11 badges · 2 of 2 in Apps & web", story(all[5]), "the last tier, on the day of the one before");
+        Eq("One-off badge: 2 of 2 earned | 8 of 11 badges · 4 of 6 in Time", story(all[6]), "a one-off has no next tier");
+        Eq("Secret badge: 1 of 2 found | 8 of 11 badges", story(all[7]), "a secret one counts the secrets");
+        all[3].IsTime = true; all[3].Target = 1000 * 3600;
+        Check(story(all[3]).Contains("That's 41 days around the clock") && story(all[3]).Contains("9 of 11 badges"), "a long time in days; a badge not marked earned yet counts: " + story(all[3]));
+
+        // the notification: the first event, the badge that came with a level-up, the others by name, then the details
+        var level = new GameEvent { Kind = "level", Level = 5, Title = "Level up! You're level 5", Text = "90 XP to level 6." };
+        Eq("runner goal 3. +100 XP\n" + string.Join("\n", ev.Details.ToArray()), Service.GameText(new List<GameEvent> { ev }), "one badge: its text and story");
+        string both = Service.GameText(new List<GameEvent> { level, ev, Game.BadgeEvent(all[6], all) });
+        Check(both.StartsWith("90 XP to level 6.\nBadge unlocked: Runner (Gold)\nrunner goal 3. +100 XP\nAlso: Oneoff\nTier 3 of 4"), "a level-up with badges: " + both);
+        Eq("90 XP to level 6.", Service.GameText(new List<GameEvent> { level }), "a level-up alone");
+        GameEvent many = Game.BadgesEvent(all.GetRange(0, 5).ConvertAll(b => Game.BadgeEvent(b, all)), all);
+        Check(many.Title == "5 badges unlocked!" && many.Text == "Runner (Bronze), Runner (Silver), Runner (Gold) and 2 more" && many.Tier == 4, "a big day in one: " + many.Text);
+        Eq("+450 XP in all | 8 of 11 badges", string.Join(" | ", many.Details.ToArray()), "with its XP added up");
+
+        // every real badge fits a notification (Windows cuts a title at 63 characters), in whole lines
+        List<Badge> real = Svc(new UsageStore(NewDir()), today).GetGame().Badges;
+        var tooLong = new List<string>();
+        foreach (Badge b in real)
+        {
+            GameEvent e = Game.BadgeEvent(b, real);
+            string text = Service.GameText(new List<GameEvent> { e });
+            if (e.Title.Length > 63 || text.Length > Notice.MaxText || !text.Contains("\n" + e.Details[0])) tooLong.Add(b.Id);
+        }
+        Eq("", string.Join(", ", tooLong.ToArray()), "every badge's news fits a notification");
+    }
+
     static void TestRewards()
     {
         // the table: sorted, unique, known kinds, one default per look
@@ -900,6 +964,7 @@ static partial class T
         Check(evs.Count > 0 && evs[0].Kind == "level", "a level-up is announced, first");
         Check(evs.Exists(e => e.Kind == "badge" && (e.Title + e.Text).Contains("Marathon") && e.Tier >= 3), "a new badge is announced (8 hours unbroken: gold Marathon)");
         Check(evs.Count <= 4, "several badges at once make one notification, not a pile");
+        Check(evs.TrueForAll(e => e.Kind == "level" || e.Details.Count >= 2 && e.Glyph != null), "each badge's news has its story and its icon");
         Eq(0, svc7.NewGameEvents().Count, "and only once");
         svc7.ClearAll();
         Eq(0, st7.GetSettings().GameLevel, "clearing all data starts the game over, quietly");

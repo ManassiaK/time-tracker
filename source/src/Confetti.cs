@@ -25,46 +25,103 @@ namespace TimeTracker
         public static readonly string[] Styles = { "classic", "stars", "yours", "fireworks", "goldshower", "snow" };
 
         /// <summary>How long the card naming what you earned stays up (the pieces are gone after Seconds).</summary>
-        public const double NewsSeconds = 6;
-        readonly List<string> _lines = new List<string>();
+        public const double NewsSeconds = 10;
+        /// <summary>One piece of news on the card: its medal (or level pill) and the lines next to it.</summary>
+        sealed class NewsBlock { public GameEvent Event; public List<string> Lines = new List<string>(); public bool Lead; }
+        readonly List<NewsBlock> _news = new List<NewsBlock>();
+        string _more;                    // "+2 more", or null
         Color _newsColor = Theme.Accent;
+        bool _falling = true;            // a piece was still in the window at the last step
 
         public int Pieces { get { return _pieces.Count; } }
         public string Style { get { return _style; } }
-        /// <summary>The card's lines: the top event's title and text, then up to two more titles and "+N more".</summary>
-        public List<string> NewsLines { get { return new List<string>(_lines); } }
+        /// <summary>The card's lines from top to bottom: each event's title and text, the best badge's details, and "+N more".</summary>
+        public List<string> NewsLines
+        {
+            get
+            {
+                var l = new List<string>();
+                foreach (NewsBlock b in _news) l.AddRange(b.Lines);
+                if (_more != null) l.Add(_more);
+                return l;
+            }
+        }
         /// <summary>Where the card is drawn (empty when there's no news).</summary>
-        public Rectangle NewsRect { get { return _lines.Count == 0 ? Rectangle.Empty : CardRect(); } }
+        public Rectangle NewsRect { get { return _news.Count == 0 ? Rectangle.Empty : CardRect(); } }
 
-        /// <summary>Name what was earned in a small card that stays a few seconds after the burst.</summary>
+        /// <summary>Name what was earned in a card that stays a few seconds after the burst: up to three events, the first
+        /// badge large, with its story (GameEvent.Details). A window too short for all of it gets fewer lines.</summary>
         public void SetNews(List<GameEvent> news)
         {
-            _lines.Clear();
+            _news.Clear();
+            _more = null;
             if (news == null || news.Count == 0) { Invalidate(); return; }
-            GameEvent top = news[0];
-            _lines.Add(top.Title ?? "");
-            _lines.Add(top.Text ?? "");
-            for (int i = 1; i < news.Count && i < 3; i++) _lines.Add(news[i].Title ?? "");
-            if (news.Count > 3) _lines.Add("+" + (news.Count - 3) + " more");
-            _newsColor = top.Kind == "badge" && top.Tier > 0 ? GamePaint.TierColor(top.Tier) : GamePaint.Xp;
+            GameEvent lead = news.Find(e => e.Kind == "badge") ?? news[0];
+            int shown = Math.Min(3, news.Count);
+            if (news.IndexOf(lead) >= shown) lead = news[0];
+            for (int i = 0; i < shown; i++)
+            {
+                var b = new NewsBlock { Event = news[i], Lead = news[i] == lead };
+                b.Lines.Add(news[i].Title ?? "");
+                if (!string.IsNullOrEmpty(news[i].Text)) b.Lines.Add(news[i].Text);
+                if (b.Lead) b.Lines.AddRange(news[i].Details);
+                _news.Add(b);
+            }
+            if (news.Count > shown) _more = "+" + (news.Count - shown) + " more";
+            NewsBlock big = _news.Find(b => b.Lead);
+            while (CardRect().Height > Height - Theme.Px(16))
+            {
+                if (big.Lines.Count > 2) big.Lines.RemoveAt(big.Lines.Count - 1);
+                else if (_news.Count > 1)
+                {
+                    _news.RemoveAt(_news[_news.Count - 1] == big ? _news.Count - 2 : _news.Count - 1);
+                    _more = "+" + (news.Count - _news.Count) + " more";
+                }
+                else break;
+            }
+            _newsColor = lead.Kind == "badge" && lead.Tier > 0 ? GamePaint.TierColor(lead.Tier) : GamePaint.Xp;
             if (_newsColor.ToArgb() == Key.ToArgb()) _newsColor = Color.FromArgb(254, 0, 254);
             Invalidate();
         }
 
-        Font LineFont(int i) { return i == 0 ? Theme.BaseBold : i == 1 ? Theme.Small : Theme.Base; }
+        static int CardPad() { return Theme.Px(16); }
+        static int LineGap() { return Theme.Px(3); }
+        static int BlockGap() { return Theme.Px(12); }
+        static int MedalSize(NewsBlock b) { return Theme.Px(b.Lead ? 56 : 32); }
+        static Font LineFont(NewsBlock b, int i) { return i == 0 ? (b.Lead ? Theme.Mid : Theme.BaseBold) : i == 1 && b.Lead ? Theme.Base : Theme.Small; }
+        static Size Measure(string s, Font f) { return TextRenderer.MeasureText(s, f, Size.Empty, GamePaint.Flags); }
+
+        /// <summary>The width kept for the medals and level pills, with room for the big medal's glow.</summary>
+        int IconWidth()
+        {
+            int w = 0;
+            foreach (NewsBlock b in _news)
+                w = Math.Max(w, b.Event.Kind == "badge" ? MedalSize(b) + 2 * (int)Math.Ceiling(GamePaint.GlowPad(MedalSize(b)))
+                                                        : Measure("Lv " + b.Event.Level, Theme.BaseBold).Width + Theme.Px(14));
+            return w;
+        }
+
+        static int TextHeight(NewsBlock b)
+        {
+            int h = 0;
+            for (int i = 0; i < b.Lines.Count; i++) h += Measure(b.Lines[i], LineFont(b, i)).Height + (i > 0 ? LineGap() : 0);
+            return h;
+        }
+
+        static int BlockHeight(NewsBlock b) { return Math.Max(TextHeight(b), b.Event.Kind == "badge" ? MedalSize(b) : 0); }
 
         Rectangle CardRect()
         {
-            int pad = Theme.Px(14), bar = Theme.Px(5), gap = Theme.Px(3), w = 0, h = 0;
-            int maxText = Math.Max(Theme.Px(80), (int)(Width * 0.9) - 2 * pad - bar);
-            for (int i = 0; i < _lines.Count; i++)
+            int pad = CardPad(), side = IconWidth() + Theme.Px(12), w = 0, h = 0;
+            int maxText = Math.Max(Theme.Px(80), (int)(Width * 0.9) - 2 * pad - side);
+            foreach (NewsBlock b in _news)
             {
-                Size s = TextRenderer.MeasureText(_lines[i], LineFont(i), Size.Empty, GamePaint.Flags);
-                w = Math.Max(w, Math.Min(s.Width, maxText));
-                h += s.Height + (i > 0 ? gap : 0);
+                for (int i = 0; i < b.Lines.Count; i++) w = Math.Max(w, Math.Min(Measure(b.Lines[i], LineFont(b, i)).Width, maxText));
+                h += BlockHeight(b) + (h > 0 ? BlockGap() : 0);
             }
-            int cw = w + 2 * pad + bar, ch = h + 2 * pad;
-            return new Rectangle((Width - cw) / 2, Math.Max(Theme.Px(8), (int)(Height * 0.22) - ch / 2), cw, ch);
+            if (_more != null) h += BlockGap() + Measure(_more, Theme.Small).Height;
+            int cw = w + 2 * pad + side, ch = h + 2 * pad;
+            return new Rectangle((Width - cw) / 2, Math.Max(Theme.Px(8), (int)(Height * 0.28) - ch / 2), cw, ch);
         }
 
         void PaintNews(Graphics g)
@@ -76,16 +133,28 @@ namespace TimeTracker
                 using (var b = new SolidBrush(bg)) g.FillPath(b, path);
                 using (var p = new Pen(_newsColor, Math.Max(1, Theme.Px(2)))) g.DrawPath(p, path);
             }
-            int pad = Theme.Px(14), bar = Theme.Px(5), gap = Theme.Px(3);
-            using (var b = new SolidBrush(_newsColor)) g.FillRectangle(b, r.Left + pad - Theme.Px(2), r.Top + pad, bar - Theme.Px(2), r.Height - 2 * pad);
-            int x = r.Left + pad + bar + Theme.Px(4), y = r.Top + pad, tw = r.Right - pad - x + Theme.Px(4);
-            for (int i = 0; i < _lines.Count; i++)
+            int pad = CardPad(), icon = IconWidth(), x = r.Left + pad + icon + Theme.Px(12), tw = r.Right - pad - x, y = r.Top + pad;
+            foreach (NewsBlock b in _news)
             {
-                Font f = LineFont(i);
-                int lh = TextRenderer.MeasureText(_lines[i], f, Size.Empty, GamePaint.Flags).Height;
-                TextRenderer.DrawText(g, _lines[i], f, new Rectangle(x, y, tw, lh), i == 1 ? Theme.Muted : Theme.Fg, bg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
-                y += lh + gap;
+                int bh = BlockHeight(b), ms = MedalSize(b), mid = r.Left + pad + icon / 2;
+                if (b.Event.Kind == "badge")
+                    GamePaint.DrawMedal(g, new RectangleF(mid - ms / 2f, y + (bh - ms) / 2f, ms, ms), b.Event.Glyph ?? "ribbon", b.Event.Tier, b.Lead);
+                else
+                {
+                    Size ps = GamePaint.PillSize(g, b.Event.Level);
+                    GamePaint.Pill(g, new Rectangle(mid - ps.Width / 2, y + (bh - ps.Height) / 2, ps.Width, ps.Height), b.Event.Level, 0);
+                }
+                int ty = y + (bh - TextHeight(b)) / 2;
+                for (int i = 0; i < b.Lines.Count; i++)
+                {
+                    Font f = LineFont(b, i);
+                    int lh = Measure(b.Lines[i], f).Height;
+                    TextRenderer.DrawText(g, b.Lines[i], f, new Rectangle(x, ty, tw, lh), i == 0 || i == 1 && b.Lead ? Theme.Fg : Theme.Muted, bg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+                    ty += lh + LineGap();
+                }
+                y += bh + BlockGap();
             }
+            if (_more != null) TextRenderer.DrawText(g, _more, Theme.Small, new Point(x, y), Theme.Muted, bg, GamePaint.Flags);
         }
         /// <summary>Every piece's colour (for tests: none may be the transparency key).</summary>
         public List<Color> Colors { get { var l = new List<Color>(); foreach (Piece p in _pieces) l.Add(p.Color); return l; } }
@@ -193,6 +262,7 @@ namespace TimeTracker
             float dt = (float)Math.Min(0.05, Math.Max(0, now - _last));
             _last = now;
             float gravity = 1300 * Theme.S;
+            bool falling = false;
             foreach (Piece p in _pieces)
             {
                 p.Vy += gravity * p.Gravity * dt;
@@ -200,9 +270,11 @@ namespace TimeTracker
                 p.Vy = Math.Min(p.Vy, 600 * Theme.S);   // flutter down rather than drop
                 p.X += p.Vx * dt; p.Y += p.Vy * dt;
                 p.Angle += p.Spin * dt;
+                if (p.Y <= Height + 20) falling = true;
             }
-            Invalidate();
-            if (now >= (_lines.Count > 0 ? NewsSeconds : Seconds)) { _timer.Stop(); if (Visible) Close(); return false; }
+            if (falling || _falling) Invalidate();   // the card alone doesn't need painting again
+            _falling = falling;
+            if (now >= (_news.Count > 0 ? NewsSeconds : Seconds)) { _timer.Stop(); if (Visible) Close(); return false; }
             return true;
         }
 
@@ -234,7 +306,7 @@ namespace TimeTracker
                 for (int k = 0; k < 4; k++) pts[k] = new PointF(p.X + c[k, 0] * cos - c[k, 1] * sin, p.Y + c[k, 0] * sin + c[k, 1] * cos);
                 using (var b = new SolidBrush(p.Color)) g.FillPolygon(b, pts);
             }
-            if (_lines.Count > 0) PaintNews(g);
+            if (_news.Count > 0) PaintNews(g);
         }
 
         protected override void Dispose(bool disposing)

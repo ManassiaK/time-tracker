@@ -93,7 +93,14 @@ namespace TimeTracker
         public List<Badge> Showcase = new List<Badge>();   // up to 3: best tier first, then newest
     }
 
-    public sealed class GameEvent { public string Kind, Title, Text; public int Level, Tier; }   // Kind: level | badge
+    /// <summary>A level-up or a new badge, for the notification and the card in the window.</summary>
+    public sealed class GameEvent
+    {
+        public string Kind, Title, Text;                     // Kind: level | badge
+        public int Level, Tier, Xp;
+        public string Name, Glyph;                           // a badge: "Marathon (Gold)" and its icon
+        public List<string> Details = new List<string>();    // more about a badge, most telling first (Game.BadgeEvent)
+    }
 
     /// <summary>What one day looked like, as far as quests and achievements care.</summary>
     public sealed class DayFacts
@@ -325,18 +332,10 @@ namespace TimeTracker
                 _store.AddMilestone(key);
                 // only today's are news: badges your history already earned (e.g. ones added in an update) unlock quietly
                 if (seeded && b.EarnedDay == today)
-                    events.Add(new GameEvent { Kind = "badge", Tier = b.Tier, Title = "Badge unlocked: " + b.Name + (b.Tier == Game.SpecialTier ? "" : " (" + b.TierName + ")"), Text = b.Text + ". +" + Game.Num(b.Xp) + " XP" });
+                    events.Add(Game.BadgeEvent(b, g.Badges));
             }
             events.Sort((a, b) => Rank(b).CompareTo(Rank(a)));   // the biggest news first
-            if (events.Count > 3)
-            {
-                // several at once (a big day): one notification, not a pile of them
-                var names = new List<string>();
-                int best = 0;
-                foreach (GameEvent e in events) { names.Add(e.Title.Substring("Badge unlocked: ".Length)); best = Math.Max(best, Game.TierWeight(e.Tier)); }
-                string list = string.Join(", ", names.GetRange(0, 3).ToArray()) + " and " + (names.Count - 3) + " more";
-                events = new List<GameEvent> { new GameEvent { Kind = "badge", Tier = best, Title = names.Count + " badges unlocked!", Text = list } };
-            }
+            if (events.Count > 3) events = new List<GameEvent> { Game.BadgesEvent(events, g.Badges) };   // a big day: one notification, not a pile
             int seen = _store.GetSettings().GameLevel;
             if (g.Level > seen)
             {

@@ -317,7 +317,7 @@ namespace TimeTracker
                 _quests.SetQuests(s.Quests);
                 _questHead.Text = "Today's quests · " + s.QuestsDoneToday + " of " + s.MainQuestCount + " done"
                     + (s.BonusQuest != null && s.BonusQuest.Done ? " · bonus done" : "");
-                _badges.SetBadges(s.Badges);
+                _badges.SetBadges(s.Badges, App.Svc.Today);
                 _badgeHead.Text = "Badges · " + s.BadgesEarned + " of " + s.Badges.Count;
                 FitPage();
             }

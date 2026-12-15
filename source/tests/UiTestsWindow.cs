@@ -696,7 +696,20 @@ static partial class UiTests
                     Check(bg.Closest.Count > 0 && bg.Closest.Count <= 4, "a 'closest to unlocking' row");
                     if (bg.Closest.Count > 1)
                         Check(bg.Families[bg.Closest[0]].Next.Fraction >= bg.Families[bg.Closest[1]].Next.Fraction, "closest first");
-                    Eq(BadgeGrid.ClosestSection, bg.SectionAt(new Point(Theme.Px(30), Theme.Px(5))), "the first heading is the closest row");
+                    // the badges earned last come first, then the closest ones
+                    Eq(BadgeGrid.RecentSection, bg.SectionAt(new Point(Theme.Px(30), Theme.Px(5))), "the first heading is the recently earned row");
+                    Check(bg.SectionTop(BadgeGrid.ClosestSection) > bg.SectionTop(BadgeGrid.RecentSection) && bg.SectionTop(BadgeGrid.ClosestSection) < bg.SectionTop("Time"), "then the closest row, then the sections");
+                    Check(bg.Recent.Count > 0 && bg.RecentShown > 0 && bg.RecentShown <= bg.Recent.Count, "it has badges (" + bg.RecentShown + " of " + bg.Recent.Count + ")");
+                    for (int i = 0; i < bg.Recent.Count; i++)
+                    {
+                        Badge b = bg.Families[bg.Recent[i]].Best;
+                        Check(b != null && !b.NoDate && (i == 0 || string.CompareOrdinal(bg.Families[bg.Recent[i - 1]].Best.EarnedDay, b.EarnedDay) >= 0), "recently earned: newest first (" + i + ")");
+                    }
+                    Eq(bg.Recent[0], bg.CardAt(new Point(Theme.Px(30), bg.SectionTop(BadgeGrid.ClosestSection) - bg.ScrollOffset - Theme.Px(14) - (bg.RecentRows - 1) * Theme.Px(62) - Theme.Px(20))), "its cards answer the mouse");
+                    int unfolded = bg.HeightFor(bg.Width);
+                    bg.ToggleSection(BadgeGrid.RecentSection);
+                    Check(bg.HeightFor(bg.Width) < unfolded, "the row folds away");
+                    bg.ToggleSection(BadgeGrid.RecentSection);
                     int full = bg.HeightFor(bg.Width);
                     bg.ToggleSection("Time");
                     Check(bg.IsFolded("Time") && bg.HeightFor(bg.Width) < full, "folding a section makes the list shorter");
@@ -785,10 +798,10 @@ static partial class UiTests
                 {
                     cf.SetNews(news);
                     List<string> lines = cf.NewsLines;
-                    Eq(5, lines.Count, "news card: title, text, two more titles, and +N more");
-                    Check(lines[0].Contains("Night Owl") && lines[4] == "+2 more", "news card lines: " + string.Join(" | ", lines.ToArray()));
+                    Eq(7, lines.Count, "news card: title and text of three events, and +N more");
+                    Check(lines[0].Contains("Night Owl") && lines[6] == "+2 more", "news card lines: " + string.Join(" | ", lines.ToArray()));
                     Rectangle nr = cf.NewsRect;
-                    Check(nr.Left >= 0 && nr.Right <= cf.Width && nr.Top >= 0 && nr.Bottom < cf.Height / 2, "the news card fits in the top half (" + nr + ")");
+                    Check(nr.Left >= 0 && nr.Right <= cf.Width && nr.Top >= 0 && nr.Bottom < cf.Height, "the news card fits in the window (" + nr + ")");
                     cf.Show(); Application.DoEvents();
                     using (Bitmap b = new Bitmap(cf.Width, cf.Height))
                     {
@@ -797,6 +810,25 @@ static partial class UiTests
                     }
                     cf.SetNews(null);
                     Eq(0, cf.NewsLines.Count, "no news, no card");
+                }
+                // a real badge next to a level-up brings its story; a window too short for it all drops lines from the end
+                GameState gst = svc.GetGame();
+                GameEvent real = Game.BadgeEvent(gst.Badges.Find(b => b.Id == "marathon|2"), gst.Badges);
+                var withLevel = new List<GameEvent> { new GameEvent { Kind = "level", Level = 9, Title = "Level up! You're level 9", Text = "x" }, real };
+                using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, Theme.Px(700), Theme.Px(500)), 2))
+                {
+                    cf.SetNews(withLevel);
+                    Check(real.Details.Count >= 3 && cf.NewsLines.Count == 4 + real.Details.Count && cf.NewsLines.Contains(real.Details[0]), "the card tells the badge's story: " + string.Join(" | ", cf.NewsLines.ToArray()));
+                    using (Bitmap b = new Bitmap(cf.Width, cf.Height))
+                    {
+                        cf.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+                        Check(HasColour(b, GamePaint.TierColor(2)) && HasColour(b, GamePaint.Xp), "with the badge's medal and the level's pill");
+                    }
+                }
+                using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, Theme.Px(700), Theme.Px(150)), 2))
+                {
+                    cf.SetNews(withLevel);
+                    Check(cf.NewsRect.Height <= cf.Height && cf.NewsLines[0] != "" && cf.NewsLines.Exists(l => l == real.Title), "a short window keeps the badge's title: " + string.Join(" | ", cf.NewsLines.ToArray()));
                 }
                 var longNews = new List<GameEvent> { new GameEvent { Kind = "level", Level = 9, Title = "Level up! You're level 9", Text = new string('x', 400) } };
                 using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, Theme.Px(400), Theme.Px(300)), 3))

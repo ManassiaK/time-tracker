@@ -7,6 +7,7 @@ gives the steps for a new badge, and `release` for shipping a build.
 | File | What's in it |
 |---|---|
 | `CoreGame.cs` | DTOs, `Game` rules (XP, levels, quests: `QuestsFor`, `Hash`), `Service.NewGameEvents`/`GetPlayerCard`, milestones |
+| `CoreGameNews.cs` | What is said about an earned badge: `Game.BadgeEvent` (title, text and the story lines in `GameEvent.Details`), `BadgesEvent` (a big day in one), `RecentBadges`, `WhenText` |
 | `CoreGameRun.cs` | `GameRun.Apply` (one day) and `ToState`; `Service.GetGame` with the replay cache (`FullReplay`, `Resume`, monthly `_gameMarks`) |
 | `CoreGameFacts.cs` | `Service.Facts` builds a day's `DayFacts` from usage, input, names and focus |
 | `CoreKinds.cs` | App and site kinds (AI, mail, PDF, DAW, 3D, meetings, news, shops...): `AppKind2`, `SiteKind`, cached |
@@ -91,6 +92,11 @@ gives the steps for a new badge, and `release` for shipping a build.
   One-time facts with no daily data are milestones.tsv flags (`flag|paused`, `flag|card`, `flag|backupday`, `look|kind|key`),
   counted with `UsageStore.CountMilestones(prefix)` and passed in through `GameEnv`.
 - `NewGameEvents` announces only badges earned today, best first, and folds more than 3 into "N badges unlocked!".
+- A badge's news tells its story (`Game.BadgeEvent`): what it was for and its XP, then `Details`: the tier and how long
+  after the one before, "your first Gold badge!", long times in days, the next tier's goal, the collection. The tray
+  notification (`Service.GameText`) takes as many whole lines as fit `Notice.MaxText`; a test checks every badge fits.
+- The badge list starts with "Recently earned" (`BadgeGrid.RecentSection`): the best tier of each family, newest first,
+  two lines of slim cards. Setup badges (`NoDate`) have no day of their own, so they are never in it.
 - Glyphs: a Segoe MDL2 codepoint by name in `GamePaint.Glyphs` (a test checks every family has one); `tools.bat glyphs` shows
   the sheet (`used`, a range like `E700-E7FF`, or a list).
 
@@ -104,7 +110,8 @@ gives the steps for a new badge, and `release` for shipping a build.
 - `ConfettiForm`: magenta `TransparencyKey` (so no anti-aliasing), click-through and no-activate, shown with `Show(this)` over the
   main form; only when `Celebrate` is on. `MainForm.Celebrate(events)` holds the burst (`_pendingNews`) until the window is in
   front (`InFront`: active, or one of its dialogs is), checked on `OnActivated` (400 ms later) and in `Poll`; it never brings the
-  window forward. `SetNews` adds a card naming what was earned (up to 3 titles + "+N more"), up for `NewsSeconds`.
+  window forward. `SetNews` adds a card with what was earned (up to 3 events + "+N more", each with its medal or level pill; the first
+  badge large, with its `Details`), up for `NewsSeconds`; a window too short for it gets fewer lines.
 - `Program.Chores()`: `NewGameEvents` → `Notify("game")` + `_form.Celebrate()`; the "game" balloon opens Progress.
 - Progress is a page of the main window, not a window of its own (the user asked: one window to close, not two).
   `MainForm.ShowProgress`/`HideProgress`/`ToggleProgress` (`MainFormMenus.cs`, "pages"; CLAUDE.md, UI rules): the header

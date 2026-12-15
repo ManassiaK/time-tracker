@@ -118,13 +118,26 @@ static class Shots
                                                Location = new Point(-30000, -30000), Size = new Size(Theme.Px(640), Theme.Px(900)) })
                     {
                         var g = new BadgeGrid { Dock = DockStyle.Fill };
-                        gf.Controls.Add(g); gf.Show(); g.SetBadges(svc.GetGame().Badges); Application.DoEvents();
+                        gf.Controls.Add(g); gf.Show(); g.SetBadges(svc.GetGame().Badges, svc.Today); Application.DoEvents();
                         saved += Save("grid-top", gf);
                         g.ScrollOffset = g.SectionTop("Secret"); Application.DoEvents(); saved += Save("grid-secret", gf);
                         g.ScrollOffset = int.MaxValue; Application.DoEvents(); saved += Save("grid-bottom", gf);
                     }
                 if (Want("confetti"))
                     using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, f.ClientSize.Width, f.ClientSize.Height), 3)) { IntPtr h = cf.Handle; for (int k = 0; k < 30; k++) cf.Step(); saved += Save("confetti", cf); }   // not shown: shown, its clock runs and the frame depends on timing
+                if (Want("confetti"))
+                    using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, f.ClientSize.Width, f.ClientSize.Height), 3))
+                    {
+                        // the card for a level-up and the badges the data earned last, worded by the game
+                        GameState gs = svc.GetGame();
+                        var news = new List<GameEvent> { new GameEvent { Kind = "level", Level = gs.Level, Title = "Level up! You're level " + gs.Level, Text = Game.Num(gs.XpToNext) + " XP to level " + (gs.Level + 1) + "." } };
+                        List<Badge> last = Game.RecentBadges(gs.Badges, 8);
+                        Badge tiered = last.Find(b => b.Tier != Game.SpecialTier);   // first, for its lines about tiers
+                        if (tiered != null) { last.Remove(tiered); last.Insert(0, tiered); }
+                        foreach (Badge b in last.GetRange(0, Math.Min(3, last.Count))) news.Add(Game.BadgeEvent(b, gs.Badges));
+                        cf.SetNews(news);
+                        IntPtr h = cf.Handle; for (int k = 0; k < 60; k++) cf.Step(); saved += Save("confetti-news", cf);
+                    }
                 if (Want("main-7days")) { f.PickRange("7"); Application.DoEvents(); saved += Save("main-7days", f); f.PickRange("today"); Application.DoEvents(); }
                 if (Want("main-alltime")) { f.PickRange("all"); Application.DoEvents(); saved += Save("main-alltime", f); f.PickRange("today"); Application.DoEvents(); }
                 if (Want("main-update"))

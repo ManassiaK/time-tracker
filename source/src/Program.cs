@@ -333,7 +333,7 @@ namespace TimeTracker
         {
             if (_tray == null) return;
             _balloonKind = kind;
-            try { _tray.ShowBalloonTip(10000, title, Fmt.Clip(text, 250), icon); } catch { }
+            try { _tray.ShowBalloonTip(10000, title, Fmt.Clip(text, Notice.MaxText), icon); } catch { }
         }
 
         static void ApplyInputSetting()

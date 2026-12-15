@@ -123,7 +123,7 @@ static class Video
             if (!b.Earned && !b.Secret && !b.NoDate && !b.Input && (next == null || b.Fraction > next.Fraction)) next = b;
         List<GameEvent> news = new List<GameEvent> { new GameEvent { Kind = "level", Level = gs.Level, Title = "Level up! You're level " + gs.Level } };
         if (next != null)
-            news.Add(new GameEvent { Kind = "badge", Tier = next.Tier, Title = "Badge unlocked: " + next.Name + " (" + next.TierName + ")", Text = next.Text + ". +" + Game.Num(next.Xp) + " XP" });
+            news.Add(Game.BadgeEvent(next, gs.Badges));
         _confetti.SetNews(news);
         IntPtr h = _confetti.Handle;
         _cursor = new PointF(_base.Width * 0.86f, _base.Height * 0.9f);

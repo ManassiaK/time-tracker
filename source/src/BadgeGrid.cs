@@ -9,7 +9,8 @@ using System.Windows.Forms;
 namespace TimeTracker
 {
     /// <summary>Every achievement as a card (best tier earned, tier pips, progress toward the next tier), under
-    /// foldable section headings, with a "Closest to unlocking" row on top. Secret badges show as "???" until earned.</summary>
+    /// foldable section headings. On top: "Recently earned" (what it was for and when, in slimmer cards) and "Closest to
+    /// unlocking". Secret badges show as "???" until earned.</summary>
     public sealed class BadgeGrid : Control
     {
         public sealed class FamilyView
@@ -25,11 +26,14 @@ namespace TimeTracker
         /// <summary>One thing on the grid: a section heading or a card.</summary>
         sealed class Item { public string Section; public int Family = -1; public Rectangle Rect; }
 
-        public const string ClosestSection = "Closest to unlocking";
+        public const string ClosestSection = "Closest to unlocking", RecentSection = "Recently earned";
+        const int MaxRecent = 8;
         static readonly HashSet<string> Folded = new HashSet<string>();   // remembered while the app runs
 
         List<FamilyView> _families = new List<FamilyView>();
-        readonly List<int> _closest = new List<int>();
+        readonly List<int> _closest = new List<int>(), _recent = new List<int>();
+        int _thisWeek;         // badges earned in the last 7 days
+        DateTime _today;
         List<Item> _items = new List<Item>();
         int _layoutWidth = -1, _contentH = 1, _offset;
         bool _syncing;   // Items() is setting the bar up: its ValueChanged is not the user scrolling
@@ -92,6 +96,12 @@ namespace TimeTracker
         public List<FamilyView> Families { get { return _families; } }
         /// <summary>Indexes into Families of the cards in the "Closest to unlocking" row.</summary>
         public List<int> Closest { get { return _closest; } }
+        /// <summary>Indexes into Families of the badges earned last, newest first (the row shows the first few: RecentShown).</summary>
+        public List<int> Recent { get { return _recent; } }
+        /// <summary>How many of them fit the row: two full lines of cards, or four in a single column.</summary>
+        public int RecentShown { get { return RecentFor(Columns(CardsWidth)); } }
+        public int RecentRows { get { int c = Columns(CardsWidth); return (RecentShown + c - 1) / c; } }
+        int RecentFor(int cols) { return Math.Min(_recent.Count, cols == 1 ? 4 : cols * 2 <= MaxRecent ? cols * 2 : Math.Min(cols, MaxRecent)); }
 
         public static List<FamilyView> Group(List<Badge> badges)
         {
@@ -110,9 +120,14 @@ namespace TimeTracker
             return list;
         }
 
-        public void SetBadges(List<Badge> badges)
+        /// <summary>The badges to show; today is for "Today", "Yesterday"... on the recent ones.</summary>
+        public void SetBadges(List<Badge> badges, DateTime today)
         {
             _families = Group(badges);
+            _today = today;
+            _recent.Clear();
+            foreach (Badge b in Game.RecentBadges(badges, MaxRecent)) _recent.Add(_families.FindIndex(f => f.Family == b.Family));
+            _thisWeek = Game.EarnedInLast(badges, 7, today);
             _closest.Clear();
             var near = new List<int>();
             for (int i = 0; i < _families.Count; i++)
@@ -129,6 +144,7 @@ namespace TimeTracker
         }
 
         static int CardH() { return Theme.Px(82); }
+        static int RecentH() { return Theme.Px(52); }
         static int Gap() { return Theme.Px(10); }
         static int HeadH() { return TextRenderer.MeasureText("Ag", Theme.BaseBold, Size.Empty, GamePaint.Flags).Height + Theme.Px(14); }
         static int Columns(int width) { return Math.Max(1, (width + Gap()) / (Theme.Px(250) + Gap())); }
@@ -142,9 +158,10 @@ namespace TimeTracker
         }
 
         /// <summary>The sections in order, each with the indexes of its families.</summary>
-        List<KeyValuePair<string, List<int>>> Sections()
+        List<KeyValuePair<string, List<int>>> Sections(int cols)
         {
             var r = new List<KeyValuePair<string, List<int>>>();
+            if (_recent.Count > 0) r.Add(new KeyValuePair<string, List<int>>(RecentSection, _recent.GetRange(0, RecentFor(cols))));
             if (_closest.Count > 0) r.Add(new KeyValuePair<string, List<int>>(ClosestSection, new List<int>(_closest)));
             var order = new List<string>(Game.Sections);
             foreach (FamilyView f in _families) if (!order.Contains(f.Section)) order.Add(f.Section);
@@ -161,16 +178,17 @@ namespace TimeTracker
         {
             var items = new List<Item>();
             int cols = Columns(width), cw = (width - (cols - 1) * Gap()) / cols, y = 0;
-            foreach (var sec in Sections())
+            foreach (var sec in Sections(cols))
             {
+                int ch = sec.Key == RecentSection ? RecentH() : CardH();
                 items.Add(new Item { Section = sec.Key, Rect = new Rectangle(0, y, width, HeadH()) });
                 y += HeadH();
                 if (!Folded.Contains(sec.Key))
                 {
                     for (int k = 0; k < sec.Value.Count; k++)
-                        items.Add(new Item { Section = sec.Key, Family = sec.Value[k], Rect = new Rectangle(k % cols * (cw + Gap()), y + k / cols * (CardH() + Gap()), cw, CardH()) });
+                        items.Add(new Item { Section = sec.Key, Family = sec.Value[k], Rect = new Rectangle(k % cols * (cw + Gap()), y + k / cols * (ch + Gap()), cw, ch) });
                     int rows = (sec.Value.Count + cols - 1) / cols;
-                    y += rows * CardH() + Math.Max(0, rows - 1) * Gap() + Theme.Px(14);
+                    y += rows * ch + Math.Max(0, rows - 1) * Gap() + Theme.Px(14);
                 }
                 else y += Theme.Px(4);
             }
@@ -239,6 +257,7 @@ namespace TimeTracker
                 r.Offset(0, -_offset);
                 if (!r.IntersectsWith(e.ClipRectangle)) continue;
                 if (it.Family < 0) PaintHeading(g, it, r, bh, sh);
+                else if (it.Section == RecentSection) PaintRecent(g, r, _families[it.Family], bh, sh);
                 else PaintCard(g, r, _families[it.Family], bh, sh);
             }
         }
@@ -257,7 +276,7 @@ namespace TimeTracker
             int x = r.Left + Theme.Px(18);
             Size ns = TextRenderer.MeasureText(g, it.Section, Theme.BaseBold, Size.Empty, GamePaint.Flags);
             TextRenderer.DrawText(g, it.Section, Theme.BaseBold, new Point(x, cy - bh / 2), Theme.Fg, GamePaint.Flags);
-            string count = it.Section == ClosestSection ? "almost there" : earned + " of " + total;
+            string count = it.Section == ClosestSection ? "almost there" : it.Section == RecentSection ? _thisWeek + " in the last 7 days" : earned + " of " + total;
             TextRenderer.DrawText(g, count, Theme.Small, new Point(x + ns.Width + Theme.Px(8), cy - sh / 2 + Theme.Px(1)), Theme.Muted, GamePaint.Flags);
             using (var pen = new Pen(Theme.Grid, Math.Max(1f, Theme.S)))
             {
@@ -265,6 +284,35 @@ namespace TimeTracker
                 int lx = x + ns.Width + Theme.Px(8) + cs.Width + Theme.Px(10);
                 if (lx < r.Right) g.DrawLine(pen, lx, cy, r.Right, cy);
             }
+        }
+
+        /// <summary>A badge's name, with its tier's name after it only where that ends before the limit (a narrow card goes without).</summary>
+        static void PaintName(Graphics g, string name, Badge best, int x, int y, int limit, int bh, int sh)
+        {
+            Size ns = TextRenderer.MeasureText(g, name, Theme.BaseBold, Size.Empty, GamePaint.Flags);
+            TextRenderer.DrawText(g, name, Theme.BaseBold, new Rectangle(x, y, Math.Max(0, limit - x), bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+            if (best != null && best.Tier != Game.SpecialTier
+                && x + ns.Width + Theme.Px(6) + TextRenderer.MeasureText(g, best.TierName, Theme.Small, Size.Empty, GamePaint.Flags).Width <= limit)
+                TextRenderer.DrawText(g, best.TierName, Theme.Small, new Point(x + ns.Width + Theme.Px(6), y + (bh - sh) / 2 + Theme.Px(1)), GamePaint.TierColor(best.Tier), GamePaint.Flags);
+        }
+
+        /// <summary>A badge you earned: its medal, when, and what it was for, on a card tinted in its tier's colour.</summary>
+        void PaintRecent(Graphics g, Rectangle r, FamilyView f, int bh, int sh)
+        {
+            Badge b = f.Best;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var fill = new SolidBrush(Theme.Blend(GamePaint.TierColor(b.Tier), Theme.Bg, Theme.Dark ? 0.16 : 0.10)))
+            using (GraphicsPath p = HeroPanel.Rounded(r, Theme.Px(8)))
+                g.FillPath(fill, p);
+            g.SmoothingMode = SmoothingMode.None;
+            int ms = Theme.Px(32);
+            GamePaint.DrawMedal(g, new RectangleF(r.Left + Theme.Px(10), r.Top + (r.Height - ms) / 2f, ms, ms), f.Glyph, b.Tier);
+            int x = r.Left + Theme.Px(10) + ms + Theme.Px(10), right = r.Right - Theme.Px(10), y = r.Top + (r.Height - bh - Theme.Px(2) - sh) / 2;
+            string when = Game.WhenText(b.EarnedDay, _today);
+            Size ws = TextRenderer.MeasureText(g, when, Theme.Small, Size.Empty, GamePaint.Flags);
+            TextRenderer.DrawText(g, when, Theme.Small, new Point(right - ws.Width, y + (bh - sh) / 2 + Theme.Px(1)), Theme.Muted, GamePaint.Flags);
+            PaintName(g, b.Name, b, x, y, right - ws.Width - Theme.Px(8), bh, sh);
+            TextRenderer.DrawText(g, b.Text, Theme.Small, new Rectangle(x, y + bh + Theme.Px(2), Math.Max(0, right - x), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
         }
 
         void PaintCard(Graphics g, Rectangle r, FamilyView f, int bh, int sh)
@@ -292,13 +340,7 @@ namespace TimeTracker
                 else using (var p = new Pen(Theme.Border, Math.Max(1f, Theme.S))) g.DrawEllipse(p, pr.X + 0.5f, pr.Y + 0.5f, pr.Width - 1, pr.Height - 1);
             }
             g.SmoothingMode = SmoothingMode.None;
-            string name = hidden ? "???" : f.Name;
-            Size ns = TextRenderer.MeasureText(g, name, Theme.BaseBold, Size.Empty, GamePaint.Flags);
-            TextRenderer.DrawText(g, name, Theme.BaseBold, new Rectangle(x, y, Math.Max(0, right - pipsW - Theme.Px(8) - x), bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
-            // the tier's name after the badge's, only where it ends clear of the pips (a narrow card goes without)
-            if (best != null && best.Tier != Game.SpecialTier
-                && x + ns.Width + Theme.Px(6) + TextRenderer.MeasureText(g, best.TierName, Theme.Small, Size.Empty, GamePaint.Flags).Width + Theme.Px(8) <= right - pipsW)
-                TextRenderer.DrawText(g, best.TierName, Theme.Small, new Point(x + ns.Width + Theme.Px(6), y + (bh - sh) / 2 + Theme.Px(1)), GamePaint.TierColor(best.Tier), GamePaint.Flags);
+            PaintName(g, hidden ? "???" : f.Name, best, x, y, right - pipsW - Theme.Px(8), bh, sh);
 
             y += bh + Theme.Px(3);
             Badge shown = next ?? best;

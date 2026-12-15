@@ -130,6 +130,7 @@ static partial class T
         Run(TestGameResume);
         Run(TestDocs);
         Run(TestRewards);
+        Run(TestBadgeNews);
         CheckAllRan(typeof(T));
         Console.WriteLine(failed == 0 ? "ALL " + passed + " CHECKS PASSED" : failed + " FAILED, " + passed + " passed");
         Environment.Exit(failed == 0 ? 0 : 1);

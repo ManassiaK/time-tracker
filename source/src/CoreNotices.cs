@@ -8,6 +8,7 @@ namespace TimeTracker
     {
         public string Kind;              // limit | break | recap | summary | year | game | milestone | whatsnew | update: says what a click opens
         public string Title, Text;
+        public const int MaxText = 250;  // Windows holds 255 characters
         public bool Warning;             // a warning icon instead of info
         public Recap Recap;              // recap: the week a click opens
         public int Year;                 // year: the review a click opens
@@ -123,12 +124,26 @@ namespace TimeTracker
         {
             List<GameEvent> evs = NewGameEvents();
             if (evs.Count == 0) return null;
-            GameEvent ev = evs[0];
-            return new Notice
+            return new Notice { Kind = "game", Title = evs[0].Title, Events = evs, Text = GameText(evs) };
+        }
+
+        /// <summary>The notification's text: what the first event is about, the best badge when that came with a level-up,
+        /// the names of any others, then the badge's details, as many whole lines as a notification holds.</summary>
+        public static string GameText(List<GameEvent> evs)
+        {
+            string text = evs[0].Text;
+            GameEvent badge = evs.Find(e => e.Kind == "badge");
+            var lines = new List<string>();
+            if (badge != null && badge != evs[0]) { lines.Add(badge.Title); lines.Add(badge.Text); }
+            var others = evs.FindAll(e => e != evs[0] && e != badge).ConvertAll(e => e.Name ?? e.Title);
+            if (others.Count > 0) lines.Add("Also: " + string.Join(", ", others.ToArray()));
+            if (badge != null) lines.AddRange(badge.Details);
+            foreach (string line in lines)
             {
-                Kind = "game", Title = ev.Title, Events = evs,
-                Text = ev.Text + (evs.Count > 1 ? " (+" + (evs.Count - 1) + " more)" : "")
-            };
+                if (text.Length + 1 + line.Length > Notice.MaxText) break;
+                text += "\n" + line;
+            }
+            return text;
         }
 
         Notice MilestoneNotice(DateTime now)
