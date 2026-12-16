@@ -3,6 +3,15 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.15.2
+- Progress: the badge list starts with "Recently earned", the badges you got last, with their medal, what each was for
+  and when, and how many you earned in the last 7 days. Badges about your setup (renaming an app...) have no date, so
+  they are not in it.
+- New badges: the card in the window shows the badge's medal and tells more: which tier it is and how long it took since
+  the one before, your first badge of a tier, the next tier's goal, and how much of the collection you have. It stays up
+  for 10 seconds instead of 6. The Windows notification says the same in text.
+- A level-up that comes with a badge now says what the badge was for too, not only its name.
+
 ## 2026.12.15
 - Main window: the total sits on a coloured card. It takes its colours from the two categories with the most time, so a
   work day looks blue and a gaming day orange.
