@@ -78,6 +78,7 @@ namespace TimeTracker
             SettingsView s = app.Svc.GetSettings();
             _idleSaved = s.IdleMinutes;
             var g = Grid(2);
+            g.SuspendLayout();   // lay out once, when every row is in
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             int row = 0;
@@ -291,6 +292,7 @@ namespace TimeTracker
                 g.ResumeLayout(true);
                 _lastTab = tab;
             };
+            g.ResumeLayout(false);
             _show = show;
             Tabs.Picked += show;
             Tabs.Selected = Math.Max(0, Math.Min(_lastTab, Groups.Length - 1));
