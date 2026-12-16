@@ -33,9 +33,13 @@ static partial class T
         Console.WriteLine("FAIL: " + what + " did not throw");
     }
 
+    /// <summary>This run's temp folders, all in here: Main deletes it at the end.</summary>
+    static readonly string TempRoot = Path.Combine(Path.GetTempPath(), "tt-test-" + Guid.NewGuid().ToString("N"));
+    static int dirs;
+
     static string NewDir()
     {
-        string d = Path.Combine(Path.GetTempPath(), "tt-test-" + Guid.NewGuid().ToString("N"));
+        string d = Path.Combine(TempRoot, (++dirs).ToString());
         Directory.CreateDirectory(d);
         return d;
     }
@@ -133,6 +137,7 @@ static partial class T
         Run(TestBadgeNews);
         CheckAllRan(typeof(T));
         Console.WriteLine(failed == 0 ? "ALL " + passed + " CHECKS PASSED" : failed + " FAILED, " + passed + " passed");
+        try { Directory.Delete(TempRoot, true); } catch { }
         Environment.Exit(failed == 0 ? 0 : 1);
     }
 

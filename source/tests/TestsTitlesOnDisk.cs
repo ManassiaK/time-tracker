@@ -176,16 +176,9 @@ static partial class T
         s = SameAfter(data, "set a day's total lower", st => st.SetDayTotal("code.exe", dayOf(st, "code.exe", "2024-05"), 100));
         Eq(22, s.MonthsOnDisk, "an edit brings back its own month only");
         Eq(1, editReads, "an edit reads its month's file once");
-        SameAfter(data, "set a day's total higher", st => st.SetDayTotal("code.exe", dayOf(st, "code.exe", "2024-05"), 50000));
-        SameAfter(data, "set a day's total to nothing", st => st.SetDayTotal("code.exe", dayOf(st, "code.exe", "2024-05"), 0));
-        SameAfter(data, "a total for a new old day", st => st.SetDayTotal("code.exe", "2024-05-29", 900));
-        SameAfter(data, "delete an app's day", st => st.DeleteUsage("chrome.exe", dayOf(st, "chrome.exe", "2024-08")));
-        s = SameAfter(data, "delete an app everywhere", st => st.DeleteUsage("slack.exe", null));
-        Eq(0, s.MonthsOnDisk, "an app in every month: every month came back");
-        SameAfter(data, "time written to an old day", st => { st.AddUsage("2024-03-04", 11, "code.exe", "a late line", 77); st.AddUsage("2024-03-05", 11, "new.exe", "", 5); });
-        Action<UsageStore, bool> remove = (st, undo) =>
+        Action<UsageStore, string, bool> remove = (st, month, undo) =>
         {
-            string day = dayOf(st, "code.exe", "2025-02");
+            string day = dayOf(st, "code.exe", month);
             UsageRow r = st.Rows(day, day).Find(x => x.Exe == "code.exe");
             var rec = new UndoRecord();
             st.CutTimeline(day, 9 * 3600, 9.2 * 3600, rec);
@@ -193,8 +186,21 @@ static partial class T
             st.ScaleStats(day, k => 0.5, rec);
             if (undo) st.Undo(rec);
         };
-        SameAfter(data, "remove a stretch of time", st => remove(st, false));
-        SameAfter(data, "remove a stretch and undo", st => remove(st, true));
+        // the other edits at once, each in a month of its own (SameAfter copies and loads the data twice: that is the slow
+        // part). A file that differs names its month, and so the edit.
+        s = SameAfter(data, "the other edits", st =>
+        {
+            st.AddUsage("2024-03-04", 11, "code.exe", "a late line", 77); st.AddUsage("2024-03-05", 11, "new.exe", "", 5);   // time written to an old day
+            st.SetDayTotal("code.exe", dayOf(st, "code.exe", "2024-04"), 50000);     // a day's total higher
+            st.SetDayTotal("code.exe", dayOf(st, "code.exe", "2024-06"), 0);         // a day's total to nothing
+            st.SetDayTotal("code.exe", "2024-07-03", 900);                           // a total for a day without use
+            st.DeleteUsage("chrome.exe", dayOf(st, "chrome.exe", "2024-08"));        // an app's day deleted
+            remove(st, "2025-02", false);                                            // a stretch of time removed
+            remove(st, "2025-04", true);                                             // and one removed and undone
+        });
+        Eq(16, s.MonthsOnDisk, "seven edits bring back their seven months");
+        s = SameAfter(data, "delete an app everywhere", st => st.DeleteUsage("slack.exe", null));
+        Eq(0, s.MonthsOnDisk, "an app in every month: every month came back");
 
         s = SameAfter(data, "forget titles before a month", st => Eq(142, st.ForgetTitles("2025-03-01"), "forget: the days changed"));
         Eq(0, editReads, "forget: whole months need no reading");

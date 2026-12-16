@@ -2,9 +2,10 @@
 rem Developer tools (never shipped). Run from the source folder:
 rem   tools.bat shots [themes] [scales] [names]  PNGs of the main window, menus, glance, card, badge grid and every dialog
 rem                                              defaults: light,dark  90,200  all   e.g. tools.bat shots dark 200 progress,grid
-rem   tools.bat look [accept [names]]            compare those PNGs (light, dark, 90%, 200%, a fixed day) with the reference
+rem   tools.bat look [all] [accept [names]]      compare those PNGs (light at 90%, dark at 200%, a fixed day) with the reference
 rem                                              pictures in tools\out\look\base; diffs in tools\out\look\diff (test.bat runs it)
 rem                                              accept: the current pictures become the reference, all or e.g. main,dlg-app
+rem                                              all: light and dark, each at both sizes
 rem   tools.bat sim [years] [seeds] [families]   badge pacing: 5 simulated years per persona, a summary of what's off pace
 rem                                              e.g. tools.bat sim 5 2 ctrl,alt   (prints those families' tiers and days)
 rem   tools.bat glyphs [used ^| E700-E7FF ^| E715,E736]  a sheet of badge icons (default: every icon the badges use)

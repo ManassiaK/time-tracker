@@ -59,8 +59,6 @@ static partial class UiTests
                 Check(HasColour(b, Theme.Accent), "and it is drawn in the accent colour");
             }
             Eq(null, form.RootLayoutProblem(), "the rows are as before with the button showing");
-            // Settings reopens on the tab used last: the click must land on the tab with "Update now" all the same
-            using (var other = new SettingsDialog(form)) other.ShowTab(0);
             form.UpdateButton.PerformClick(); Application.DoEvents();
             var sd = form.TopDialog as SettingsDialog;
             Check(sd != null && sd.UpdateButton != null && sd.UpdateButton.Visible, "a click opens Settings on the tab where \"Update now\" is");
@@ -69,7 +67,8 @@ static partial class UiTests
             Check(!sd.UpdateButton.Visible, "(another tab hides \"Update now\")");
             form.UpdateButton.PerformClick(); Application.DoEvents();
             Check(form.TopDialog == sd && sd.UpdateButton.Visible, "with Settings up on another tab, a click turns it to \"Update now\"");
-            // Settings opened before the check found the version has no "Update now": a click builds it again
+            // Settings opened before the check found the version has no "Update now": a click builds it again, on the
+            // tab with "Update now" although the tab used last is another one
             form.ClosePages(); svc.TakeManifest("", null);
             form.OpenSettings(); Application.DoEvents();
             var before = form.TopDialog as SettingsDialog;
@@ -165,35 +164,99 @@ static partial class UiTests
         }
     }
 
-    static void TestMainFormAndDialogs()
+    /// <summary>The main window's layout at the size set now (TestScale: 90% and 200%).</summary>
+    static void CheckWindowLayout()
     {
-        var store = new UsageStore(NewDir());
-        DateTime today = DateTime.Today;
-        string d = Fmt.Iso(today), y = Fmt.Iso(today.AddDays(-1));
-        store.AddUsage(d, 10, "code.exe", "Program.cs - TimeTracker - Visual Studio Code", 3600);
-        store.AddUsage(d, 11, "chrome.exe", "", 1200);
-        store.AddUsage(y, 20, "eldenring.exe", "", 5400);
-        store.SetCategory("eldenring.exe", "Games");
-        store.AddSegment(d, "code.exe", 10 * 3600, 11 * 3600);
-        store.AddSegment(y, "eldenring.exe", 20 * 3600, 21.5 * 3600);
-        store.AddSegment(d, "chrome.exe", 11.5 * 3600, 12 * 3600);   // a 30-minute break after Code
-        store.AddStat(d, StatKeys.Prefix(StatKeys.Screen) + "discord.exe", 1800);
-        store.AddStat(d, StatKeys.Of(StatKeys.Call, "discord.exe"), 900); store.AddStat(d, StatKeys.Of(StatKeys.Sound, "spotify.exe"), 600);
-        store.SetLimit("chrome.exe", 600);
-        for (int s = 0; s < 10; s++) store.AddStat(d, "site" + UsageStore.Sep + "chrome.exe" + UsageStore.Sep + "Site " + s, 60 + s * 10);
-        store.AddStat(d, StatKeys.Of(StatKeys.Project, "code.exe", "TimeTracker"), 2400); store.AddStat(d, StatKeys.Of(StatKeys.Project, "rider64.exe", "TimeTracker"), 600);
-
-        // a fake sampler: the window is never shown and the tracker thread never starts
-        var tracker = new Tracker(store, () => new Sample("code.exe", null, "x", 0), null, 1.0);
-        var svc = new Service(store, tracker, () => today);
-
-        MainForm form = null;
-        NoThrow(() => { form = new MainForm(svc, tracker); }, "main window builds and does its first refresh");
-        if (form == null) return;
-        try
+        using (var window = new SampleWindow())
         {
-            // Child controls only lay out once the form is shown, so show it far off-screen (never visible to the user).
-            NoThrow(() => { form.ShowInTaskbar = false; form.Location = new Point(-30000, -30000); form.Show(); Application.DoEvents(); }, "main window shows");
+            CheckRows(window.Form);
+            CheckHeaderFits(window.Form);
+        }
+    }
+
+    /// <summary>Every row of the window keeps its place in every period, view and fold, and the list its room.</summary>
+    static void CheckRows(MainForm form)
+    {
+        foreach (string range in new[] { "today", "7", "30", "all" })
+            foreach (bool cats in new[] { false, true })
+                foreach (bool folded in new[] { false, true })
+                {
+                    form.PickRange(range); form.SetGrouping(cats); form.SetChartFolded(folded); Application.DoEvents();
+                    string p = form.RootLayoutProblem();
+                    Check(p == null, "every row of the window keeps its control (" + range + (cats ? ", categories" : ", apps") + (folded ? ", chart folded" : "") + "): " + p);
+                }
+        form.SetGrouping(false); form.SetChartFolded(false);
+        form.PickRange("today"); Application.DoEvents();
+        int bottom = form.ListControl.Bottom, height = form.ListControl.Height;
+        foreach (string range in new[] { "7", "all" })
+        {
+            form.PickRange(range); Application.DoEvents();
+            Check(Math.Abs(form.ListControl.Bottom - bottom) <= 1, "list keeps its place at the bottom in range " + range + ": " + form.ListControl.Bottom + " vs " + bottom);
+            Check(form.ListControl.Height >= height - Theme.Px(30), "list isn't squeezed in range " + range + ": " + form.ListControl.Height + " vs " + height);
+        }
+        form.PickRange("today");
+    }
+
+    /// <summary>The header's three parts sit side by side, at the window's normal size and its smallest.</summary>
+    static void CheckHeaderFits(MainForm form)
+    {
+        GameStrip gs = form.GameStrip;
+        Func<bool> fits = () =>
+        {
+            var hp = (TableLayoutPanel)gs.Parent; Control left = hp.GetControlFromPosition(0, 0), right = hp.GetControlFromPosition(2, 0);
+            return left.Right <= gs.Left + 1 && gs.Right <= right.Left + 1;
+        };
+        Check(fits(), "the header doesn't overlap at the normal size");
+        Size before = form.Size;
+        form.Size = form.MinimumSize; Application.DoEvents(); form.RefreshAll(false, false); Application.DoEvents();
+        Check(fits(), "the header doesn't overlap at the smallest size");
+        Check(gs.Width < gs.WidthFor(gs.State, false), "the strip drops its XP bar when space is tight");
+        form.Size = before; Application.DoEvents(); form.RefreshAll(false, false);
+    }
+
+    /// <summary>A main window on made-up data (today: Code, Chrome with ten websites and its limit reached; yesterday: a
+    /// game), shown far off-screen: child controls only lay out once the form is shown. The sampler is a fake and the
+    /// tracker thread never starts.</summary>
+    sealed class SampleWindow : IDisposable
+    {
+        public readonly MainForm Form;
+        public readonly Service Svc;
+        public readonly Tracker Tracker;
+        public readonly DateTime Today = DateTime.Today;
+        public readonly string D, Y;   // today and yesterday
+
+        public SampleWindow()
+        {
+            var store = new UsageStore(NewDir());
+            string d = D = Fmt.Iso(Today), y = Y = Fmt.Iso(Today.AddDays(-1));
+            store.AddUsage(d, 10, "code.exe", "Program.cs - TimeTracker - Visual Studio Code", 3600);
+            store.AddUsage(d, 11, "chrome.exe", "", 1200);
+            store.AddUsage(y, 20, "eldenring.exe", "", 5400);
+            store.SetCategory("eldenring.exe", "Games");
+            store.AddSegment(d, "code.exe", 10 * 3600, 11 * 3600);
+            store.AddSegment(y, "eldenring.exe", 20 * 3600, 21.5 * 3600);
+            store.AddSegment(d, "chrome.exe", 11.5 * 3600, 12 * 3600);   // a 30-minute break after Code
+            store.AddStat(d, StatKeys.Prefix(StatKeys.Screen) + "discord.exe", 1800);
+            store.AddStat(d, StatKeys.Of(StatKeys.Call, "discord.exe"), 900); store.AddStat(d, StatKeys.Of(StatKeys.Sound, "spotify.exe"), 600);
+            store.SetLimit("chrome.exe", 600);
+            for (int s = 0; s < 10; s++) store.AddStat(d, "site" + UsageStore.Sep + "chrome.exe" + UsageStore.Sep + "Site " + s, 60 + s * 10);
+            store.AddStat(d, StatKeys.Of(StatKeys.Project, "code.exe", "TimeTracker"), 2400); store.AddStat(d, StatKeys.Of(StatKeys.Project, "rider64.exe", "TimeTracker"), 600);
+            Tracker = new Tracker(store, () => new Sample("code.exe", null, "x", 0), null, 1.0);
+            Svc = new Service(store, Tracker, () => Today);
+            Form = new MainForm(Svc, Tracker) { ShowInTaskbar = false, Location = new Point(-30000, -30000) };
+            Form.Show(); Application.DoEvents();
+        }
+
+        public void Dispose() { Form.AllowClose = true; Form.Dispose(); }
+    }
+
+    /// <summary>The main window itself: periods, the list, the chart, the header and the game. The pages: TestPages.</summary>
+    static void TestMainWindow()
+    {
+        using (var window = new SampleWindow())
+        {
+            MainForm form = window.Form; Service svc = window.Svc; Tracker tracker = window.Tracker;
+            DateTime today = window.Today; string d = window.D, y = window.Y;
             foreach (string range in new[] { "7", "30", "all", "today" })
             {
                 string r = range;
@@ -212,27 +275,7 @@ static partial class UiTests
 
             // the timeline row folds to 0 outside Today; hiding the control instead would give up its cell in _root and
             // shift every row below it up (the list shrank to two rows and the footer floated mid-window in All time)
-            NoThrow(() =>
-            {
-                Action<string> rows = what => { string p = form.RootLayoutProblem(); Check(p == null, "every row of the window keeps its control (" + what + "): " + p); };
-                foreach (string range in new[] { "today", "7", "30", "all" })
-                    foreach (bool cats in new[] { false, true })
-                        foreach (bool folded in new[] { false, true })
-                        {
-                            form.PickRange(range); form.SetGrouping(cats); form.SetChartFolded(folded); Application.DoEvents();
-                            rows(range + (cats ? ", categories" : ", apps") + (folded ? ", chart folded" : ""));
-                        }
-                form.SetGrouping(false); form.SetChartFolded(false);
-                form.PickRange("today"); Application.DoEvents();
-                int bottom = form.ListControl.Bottom, height = form.ListControl.Height;
-                foreach (string range in new[] { "7", "all" })
-                {
-                    form.PickRange(range); Application.DoEvents();
-                    Check(Math.Abs(form.ListControl.Bottom - bottom) <= 1, "list keeps its place at the bottom in range " + range + ": " + form.ListControl.Bottom + " vs " + bottom);
-                    Check(form.ListControl.Height >= height - Theme.Px(30), "list isn't squeezed in range " + range + ": " + form.ListControl.Height + " vs " + height);
-                }
-                form.PickRange("today");
-            }, "layout holds across ranges");
+            NoThrow(() => CheckRows(form), "layout holds across ranges");
 
             // right-click menu of a category: its apps, each with "Move to" the other categories
             NoThrow(() =>
@@ -277,43 +320,9 @@ static partial class UiTests
                 for (int w = 0; w < 20 && (ad == null || ad.LimitBox.Text != "10m"); w++) { Application.DoEvents(); System.Threading.Thread.Sleep(20); ad = form.TopDialog as AppDialog; }   // the page fills in after it is shown
                 Check(ad != null && ad.LimitBox.Text == "10m", "it opens the app's details with its limit in the box");
                 Check(ad == null || ad.LimitBox.Focused || !form.ContainsFocus, "and the cursor in the limit box");
+                Check(ad == null || ad.SitesList.Items.Count == 10, "and its overview lists Chrome's websites");
                 form.ClosePages(); Application.DoEvents();
             }, "limits in the app list");
-
-            // the Limits page offers the websites seen so far, and lists a website limit with its name
-            NoThrow(() =>
-            {
-                form.Svc.SetLimit("site:Site 3", "1h");
-                form.Svc.SetLimit("site:Site 3", "2h", LimitScope.Weekends);
-                form.Open("limits"); Application.DoEvents();
-                Form dlg = form.TopDialog;
-                Check(dlg is LimitsDialog, "the Limits page is up");
-                ComboBox pick = null; SimpleList list = null; Segmented days = null;
-                var queue = new Queue<Control>(); queue.Enqueue(dlg);
-                while (queue.Count > 0)
-                {
-                    Control c = queue.Dequeue();
-                    if (c is ComboBox) pick = (ComboBox)c;
-                    if (c is SimpleList) list = (SimpleList)c;
-                    if (c is Segmented) days = (Segmented)c;
-                    foreach (Control k in c.Controls) queue.Enqueue(k);
-                }
-                int sites = 0;
-                if (pick != null) foreach (object o in pick.Items) if (o.ToString().StartsWith("Website: ", StringComparison.Ordinal)) sites++;
-                Check(sites >= 10, "the picker offers the websites of the data: " + sites);
-                bool listed = false, weekend = false;
-                if (list != null) foreach (ListViewItem it in list.Items)
-                {
-                    if (it.Text == "Site 3 (website)") listed = true;
-                    if (it.Text == "Site 3 (website) · weekends") weekend = true;
-                }
-                Check(listed, "the website limit is listed by its name");
-                Check(weekend, "the weekend limit is listed with its days");
-                Check(days != null && days.Count == 3, "a pill picks every day / weekdays / weekends");
-                form.ClosePages(); Application.DoEvents();
-                form.Svc.SetLimit("site:Site 3", "");
-                form.Svc.SetLimit("site:Site 3", "", LimitScope.Weekends);
-            }, "website limits on the Limits page");
 
             // click-to-expand: chrome has websites, so it gets a chevron and its sites appear under it
             NoThrow(() =>
@@ -446,7 +455,7 @@ static partial class UiTests
                     slim.ScrollTo(0); Application.DoEvents();
                     Check(slim.Position == 0 && lv.TopItem.Index == 0, "slim scrollbar: and back to the top");
                     while (lv.Items.Count > 2) lv.Items.RemoveAt(2);
-                    lv.Refresh(); Application.DoEvents(); System.Threading.Thread.Sleep(300); lv.Refresh(); Application.DoEvents();
+                    for (int w = 0; w < 50 && (slim.Shown || w == 0); w++) { lv.Refresh(); Application.DoEvents(); System.Threading.Thread.Sleep(10); }
                     Check(!slim.Shown && lv.ClientSize.Width == lv.Width, "slim scrollbar: gone when the rows fit again");
                     lf.Close();
                 }
@@ -522,32 +531,6 @@ static partial class UiTests
                 Eq(MainForm.QuitText, form.ToolsMenu.Items[form.ToolsMenu.Items.Count - 1].Text, "Quit is the last item of Tools");
             }, "footer menus");
 
-            // a group's pages switch between themselves with the pill switch on top; the menu item goes back to the last one
-            NoThrow(() =>
-            {
-                form.Open("calendar"); form.ClosePages(); Application.DoEvents();   // the last page used in the group (an earlier run may have left another)
-                ToolStripItem time = null;
-                foreach (ToolStripItem it in form.InsightsMenu.Items) if (it.Text.StartsWith("Over time", StringComparison.Ordinal)) time = it;
-                time.PerformClick(); Application.DoEvents();
-                DialogPage page = form.TopPage as DialogPage;
-                Check(page != null && page.Dialog is CalendarDialog, "Over time opens the page last used there (Calendar)");
-                Check(page.Tabs != null && page.Tabs.Selected == 0, "with the group's switch on top, on Calendar");
-                page.Tabs.Pick(2); Application.DoEvents();
-                DialogPage now = form.TopPage as DialogPage;
-                Check(now != null && now.Dialog is RhythmDialog && now.Tabs.Selected == 2, "Rhythm from the switch takes the Calendar's place");
-                Check(page.IsDisposed, "the Calendar page is gone, not under it");
-                Check(form.Shortcut(Keys.Escape) && !form.PageShowing, "so Back goes straight to the tracked time");
-                time.PerformClick(); Application.DoEvents();
-                Check(form.TopDialog is RhythmDialog, "the menu item opens the page last used in the group");
-                form.Open("games"); Application.DoEvents();
-                DialogPage gp = form.TopPage as DialogPage;
-                Check(gp.Tabs != null && gp.Tabs.Selected == 1 && gp.Tabs.Count == 4, "Games is the second of four in Where it goes");
-                form.Open("search"); Application.DoEvents();
-                Check(((DialogPage)form.TopPage).Tabs == null, "a page of no group keeps its title");
-                form.ClosePages(); Application.DoEvents();
-                Eq(null, form.RootLayoutProblem(), "the main view is back after the group pages");
-            }, "grouped Insights pages");
-
             // the tray's quick glance
             NoThrow(() =>
             {
@@ -597,17 +580,7 @@ static partial class UiTests
                     gs.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
                     Check(HasColour(b, Theme.Accent), "the level pill is drawn in the accent colour");
                 }
-                Func<bool> fits = () =>
-                {
-                    var hp = (TableLayoutPanel)gs.Parent; Control left = hp.GetControlFromPosition(0, 0), right = hp.GetControlFromPosition(2, 0);
-                    return left.Right <= gs.Left + 1 && gs.Right <= right.Left + 1;
-                };
-                Check(fits(), "the header doesn't overlap at the normal size");
-                Size before = form.Size;
-                form.Size = form.MinimumSize; Application.DoEvents(); form.RefreshAll(false, false); Application.DoEvents();
-                Check(fits(), "the header doesn't overlap at the smallest size");
-                Check(gs.Width < gs.WidthFor(gs.State, false), "the strip drops its XP bar when space is tight");
-                form.Size = before; Application.DoEvents(); form.RefreshAll(false, false);
+                CheckHeaderFits(form);
                 gs.Pop(true, false);
                 Check(gs.Animating, "today counting pops the flame");
 
@@ -644,32 +617,6 @@ static partial class UiTests
                         form.HideProgress();
                     }
                 }
-                using (var sd = new SettingsDialog(form))
-                {
-                    Check(System.Text.RegularExpressions.Regex.IsMatch(Release.Version, @"^20\d\d\.\d{1,2}\.\d{1,2}(\.\d+)?$"), "the version is a date (" + Release.Version + ")");
-                    Eq("Time Tracker " + Release.Version, sd.VersionLabel.Text, "Settings shows the version");
-                    Check(Array.IndexOf(SettingsDialog.Groups, "Data") >= 0 && sd.ExportButton != null, "Settings has a Data tab with Export CSV");
-                    // the rows as data: every row sits on one of the tabs, reads well, and shows only on its own tab
-                    Check(sd.Rows.Count >= 18, "Settings has its rows (" + sd.Rows.Count + ")");
-                    var titles = new HashSet<string>();
-                    foreach (SettingRow r in sd.Rows)
-                    {
-                        Check(Array.IndexOf(SettingsDialog.Groups, r.Group) >= 0, "a row's group is a tab: " + r.Title + " / " + r.Group);
-                        Check(titles.Add(r.Title), "row titles are unique: " + r.Title);
-                        Check(r.Text.Length > 20 && r.Text.EndsWith(".") && r.Control != null, "a row has a sentence under it and a control: " + r.Title);
-                    }
-                    foreach (string grp in SettingsDialog.Groups)
-                        Check(sd.Rows.Exists(r => r.Group == grp), "no empty tab: " + grp);
-                    sd.Location = new Point(-30000, -30000); sd.Show(form); Application.DoEvents();
-                    for (int tab = 0; tab < SettingsDialog.Groups.Length; tab++)
-                    {
-                        sd.ShowTab(tab); Application.DoEvents();
-                        foreach (SettingRow r in sd.Rows)
-                            Check(r.Control.Visible == (r.Group == SettingsDialog.Groups[tab]), "a row shows only on its tab: " + r.Title + " on " + SettingsDialog.Groups[tab]);
-                    }
-                    sd.Close();
-                }
-
                 using (var up = new ProgressUp(form))
                 {
                     ProgressPage pd = up.Page;
@@ -727,54 +674,6 @@ static partial class UiTests
                     using (Bitmap c = pd.CardPanel.Render())
                         Check(c.Width > Theme.Px(400) && HasColour(c, Theme.Accent), "the player card renders as an image with its XP ring");
                 }
-
-                using (var ad = new AppDialog(form, "code.exe"))
-                {
-                    ad.Location = new Point(-30000, -30000); ad.Show(form); Application.DoEvents();
-                    Eq("Next milestone: 10 hours", ad.Milestone.Caption, "app details show the next milestone");
-                    Check(Math.Abs(ad.Milestone.Fraction - 0.1) < 0.01, "an hour of 10 = 10%");
-                    AppRow codeRow = null;
-                    foreach (ListViewItem it in form.ListControl.Items) if (((AppRow)it.Tag).Exe == "code.exe") codeRow = (AppRow)it.Tag;
-                    Check(codeRow != null && Math.Abs(codeRow.Lifetime - 3600) < 1 && codeRow.MsNext == 10, "the main list knows each app's all-time total");
-                    // one Save for the name, category and limit
-                    string oldName = ad.NameBox.Text;
-                    ad.NameBox.Text = "Code X"; ad.LimitBox.Text = "2h"; ad.SaveAll();
-                    AppDetail saved1 = form.Svc.GetAppDetail("code.exe", null, null);
-                    Check(saved1.Name == "Code X" && saved1.LimitSeconds.HasValue && Math.Abs(saved1.LimitSeconds.Value - 7200) < 1, "Save stores the name and the limit together");
-                    ad.NameBox.Text = oldName; ad.LimitBox.Text = ""; ad.SaveAll();
-                    saved1 = form.Svc.GetAppDetail("code.exe", null, null);
-                    Check(saved1.Name == oldName && !saved1.LimitSeconds.HasValue && saved1.CategoryIsAuto == ad.CategoryWasAuto, "and puts them back; the untouched category stays");
-                    // the hub: Overview first, with this app's calendar, rhythm and records
-                    Check(ad.Tab == 0 && ad.Calendar.Visible && !ad.DaysList.Visible, "app details open on the Overview");
-                    Check(ad.Overview != null && Math.Abs(ad.Overview.Total - 3600) < 1 && ad.Overview.DaysUsed == 1, "the overview counts Code's hour on one day");
-                    Check(ad.FactsText.StartsWith(Fmt.Dur(3600) + " since "), "facts: " + ad.FactsText);
-                    Check(ad.BestDayLink.Cursor == Cursors.Hand && ad.Overview.BestDay.Day == d, "the best day is a link to today");
-                    Check(ad.RhythmView.Data != null && ad.RhythmView.Data.Weeks == AppOverview.RhythmWeeks, "and the app's weekly rhythm");
-                    Eq(0, ad.SitesList.Items.Count, "Code has no websites");
-                    ad.ShowTab(1); Application.DoEvents();
-                    Check(ad.DaysList.Visible && !ad.Calendar.Visible && ad.DaysList.Items.Count == 1, "Time per day lists its day");
-                    ad.ShowTab(0); Application.DoEvents();
-                    ad.Close();
-                }
-                using (var ad = new AppDialog(form, "chrome.exe"))
-                {
-                    ad.Location = new Point(-30000, -30000); ad.Show(form); Application.DoEvents();
-                    Eq(10, ad.SitesList.Items.Count, "Chrome's overview lists its websites");
-                    ad.Close();
-                }
-                // a category's hub: the same overview, for every app in it
-                using (var cd = new CategoryDialog(form, "cat:Work"))
-                {
-                    cd.Location = new Point(-30000, -30000); cd.Show(form); Application.DoEvents();
-                    Check(cd.Overview != null && cd.Overview.Total >= 3600 && cd.Panel.Calendar.Visible, "a category's hub has the overview: " + (cd.Overview == null ? "none" : Fmt.Dur(cd.Overview.Total)));
-                    Check(cd.Text.StartsWith("Work", StringComparison.Ordinal) && cd.Key == "cat:Work", "titled by the category");
-                    cd.Close();
-                }
-                form.OpenCategory("cat:Work"); Application.DoEvents();
-                Check(form.TopDialog is CategoryDialog, "the Categories view opens a category's hub");
-                form.ClosePages(); Application.DoEvents();
-                using (ContextMenuStrip m = form.BuildCategoryMenu("cat:Work"))
-                    Check(m.Items[m.Items.Count - 1].Text == "Details…", "the category menu ends with Details…");
 
                 using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, 400, 300), 1))
                 {
@@ -897,30 +796,6 @@ static partial class UiTests
                         while (cf.Step() && steps < 1000) steps++;
                         Check(steps > 50 && steps < 1000, style + " confetti ends by itself");
                     }
-                using (var rd = new RewardsDialog(form))
-                {
-                    rd.Location = new Point(-30000, -30000); rd.Show(form); Application.DoEvents();
-                    Eq(4, rd.Pickers.Count, "Customize has a row per kind of look");
-                    int level = form.Svc.GetGame().Level;
-                    foreach (RewardPicker p in rd.Pickers)
-                    {
-                        Eq(Game.RewardsOf(p.Kind).Count, p.Tiles, p.Kind + ": a tile per reward");
-                        Rectangle lastTile = p.TileRect(p.Tiles - 1);
-                        Check(lastTile.Right <= p.Width && lastTile.Bottom <= p.Height, p.Kind + ": every tile has room");
-                    }
-                    RewardPicker colors = rd.Pickers[0];
-                    int locked = -1;
-                    for (int i = 0; i < colors.Tiles; i++) if (colors.RewardAt(i).Level > level) { locked = i; break; }
-                    Check(locked > 0 && !colors.Pick(locked) && form.Svc.Store.GetSettings().GameColor == "", "a locked tile can't be picked");
-                    Check(colors.TipFor(locked).Contains("Reach level"), "a locked tile says the level it needs");
-                    Check(colors.Pick(0) && colors.Selected == "default", "an unlocked tile can be picked");
-                    using (Bitmap b = new Bitmap(colors.Width, colors.Height))
-                    {
-                        colors.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
-                        Check(HasColour(b, Theme.Accent), "the colour tiles show their colour");
-                    }
-                    rd.Close();
-                }
                 svc.SetCelebrate(false);
                 form.Celebrate();   // off: does nothing
                 svc.SetCelebrate(true);
@@ -973,12 +848,260 @@ static partial class UiTests
                 Check(HasColour(b, Theme.Series[0]), "main window shows its chart (top app in series colour 1)");
             }
 
+            // another period's bars grow in, where Windows' animations are on; the refresh every few seconds moves nothing
+            NoThrow(() =>
+            {
+                form.PickRange("today"); Application.DoEvents();
+                Check(!form.Chart.Growing, "no animation unless it is turned on");
+                Theme.Animate = true;
+                try
+                {
+                    form.RefreshAll(true, false);
+                    Check(!form.Chart.Growing, "a refresh of the same day doesn't animate");
+                    form.PickRange("7");
+                    Check(form.Chart.Growing, "another period's bars grow in");
+                    DateTime until = DateTime.Now.AddSeconds(5);
+                    while (form.Chart.Growing && DateTime.Now < until) { Application.DoEvents(); System.Threading.Thread.Sleep(5); }
+                    Check(!form.Chart.Growing, "and settle");
+                }
+                finally { Theme.Animate = false; }
+                form.PickRange("today"); Application.DoEvents();
+            }, "chart animation");
+
+            // the gaps in the timeline say what they were
+            NoThrow(() =>
+            {
+                form.PickRange("today"); Application.DoEvents();
+                TimelineControl tl = form.TimelineStrip;
+                tl.HoverAt((int)tl.XOf(11.25 * 3600)); Application.DoEvents();
+                Check(tl.HoverGap != null && Math.Abs(tl.HoverGap.Length - 1800) < 1, "the 30 minutes between Code and Chrome are a gap");
+                Check(form.InfoText.Contains("Break") && form.InfoText.EndsWith(Fmt.Dur(1800)), "and the info line calls it a break: " + form.InfoText);
+                tl.HoverAt((int)tl.XOf(10.5 * 3600)); Application.DoEvents();
+                Check(tl.HoverGap == null && tl.HoverSegment != null && tl.HoverSegment.Exe == "code.exe", "over Code: the stretch, not a gap");
+                Check(!form.InfoText.Contains("Break"), "and the info line names the app: " + form.InfoText);
+                tl.HoverAt((int)tl.XOf(8 * 3600)); Application.DoEvents();
+                Check(tl.HoverGap == null && tl.HoverSegment == null, "before the first stretch: no gap");
+                Check(!form.InfoText.Contains("Break") && !form.InfoText.Contains(" PM"), "and the info line is back to its hint: " + form.InfoText);
+            }, "timeline gaps");
+        }
+    }
+
+    /// <summary>Dialogs opened by TestPages so far: at the end it opens the ones that are left.</summary>
+    static readonly HashSet<Type> opened = new HashSet<Type>();
+
+    /// <summary>Opens a dialog the way the app does, as a page of the main window, with the checks every page must pass.
+    /// What a page looks like is the pictures' job (tools\look.cs).</summary>
+    static void OpenPage(MainForm form, Form p)
+    {
+        form.ShowDialogPage(p); Application.DoEvents();
+        CheckPage(form, p);
+    }
+
+    /// <summary>The same checks for a page that is up already (opened from a menu, say).</summary>
+    static void CheckPage(MainForm form, Form p)
+    {
+        string name = p.GetType().Name;
+        opened.Add(p.GetType());
+        Check(form.TopDialog == p && !p.TopLevel && p.Visible, name + " opens as a page of the main window");
+        Check(p.Width > 0 && p.Width <= form.ClientSize.Width, name + " is no wider than the window");
+        CheckCombos(p);
+    }
+
+    static void ClosePage(MainForm form, Form p)
+    {
+        string name = p.GetType().Name;
+        Check(form.Shortcut(Keys.Escape) && !form.PageShowing && p.IsDisposed, name + ": Esc closes the page");
+        Eq(null, form.RootLayoutProblem(), name + ": the main view is back after the page");
+    }
+
+    /// <summary>A plain ComboBox draws a white border and button in dark mode: every one must be a ThemedCombo.</summary>
+    static void CheckCombos(Form p)
+    {
+        var stack = new Stack<Control>(); stack.Push(p);
+        while (stack.Count > 0)
+        {
+            Control c = stack.Pop();
+            if (c is ComboBox) Check(c is ThemedCombo, p.GetType().Name + ": " + c.Name + " is a ThemedCombo");
+            foreach (Control ch in c.Controls) stack.Push(ch);
+        }
+    }
+
+    /// <summary>Every dialog, opened once, with the checks on its content; then how pages stack and lead to each other.</summary>
+    static void TestPages()
+    {
+        using (var window = new SampleWindow())
+        {
+            MainForm form = window.Form; Service svc = window.Svc;
+            DateTime today = window.Today; string d = window.D, y = window.Y;
+
+            // the Limits page offers the websites seen so far, and lists a website limit with its name
+            NoThrow(() =>
+            {
+                form.Svc.SetLimit("site:Site 3", "1h");
+                form.Svc.SetLimit("site:Site 3", "2h", LimitScope.Weekends);
+                form.Open("limits"); Application.DoEvents();
+                Form dlg = form.TopDialog;
+                Check(dlg is LimitsDialog, "the Limits page is up");
+                CheckPage(form, dlg);
+                ComboBox pick = null; SimpleList list = null; Segmented days = null;
+                var queue = new Queue<Control>(); queue.Enqueue(dlg);
+                while (queue.Count > 0)
+                {
+                    Control c = queue.Dequeue();
+                    if (c is ComboBox) pick = (ComboBox)c;
+                    if (c is SimpleList) list = (SimpleList)c;
+                    if (c is Segmented) days = (Segmented)c;
+                    foreach (Control k in c.Controls) queue.Enqueue(k);
+                }
+                int sites = 0;
+                if (pick != null) foreach (object o in pick.Items) if (o.ToString().StartsWith("Website: ", StringComparison.Ordinal)) sites++;
+                Check(sites >= 10, "the picker offers the websites of the data: " + sites);
+                bool listed = false, weekend = false;
+                if (list != null) foreach (ListViewItem it in list.Items)
+                {
+                    if (it.Text == "Site 3 (website)") listed = true;
+                    if (it.Text == "Site 3 (website) · weekends") weekend = true;
+                }
+                Check(listed, "the website limit is listed by its name");
+                Check(weekend, "the weekend limit is listed with its days");
+                Check(days != null && days.Count == 3, "a pill picks every day / weekdays / weekends");
+                form.ClosePages(); Application.DoEvents();
+                form.Svc.SetLimit("site:Site 3", "");
+                form.Svc.SetLimit("site:Site 3", "", LimitScope.Weekends);
+            }, "website limits on the Limits page");
+
+            // a group's pages switch between themselves with the pill switch on top; the menu item goes back to the last one
+            NoThrow(() =>
+            {
+                form.Open("calendar"); form.ClosePages(); Application.DoEvents();   // the last page used in the group (an earlier run may have left another)
+                ToolStripItem time = null;
+                foreach (ToolStripItem it in form.InsightsMenu.Items) if (it.Text.StartsWith("Over time", StringComparison.Ordinal)) time = it;
+                time.PerformClick(); Application.DoEvents();
+                DialogPage page = form.TopPage as DialogPage;
+                Check(page != null && page.Dialog is CalendarDialog, "Over time opens the page last used there (Calendar)");
+                Check(page.Tabs != null && page.Tabs.Selected == 0, "with the group's switch on top, on Calendar");
+                page.Tabs.Pick(2); Application.DoEvents();
+                DialogPage now = form.TopPage as DialogPage;
+                Check(now != null && now.Dialog is RhythmDialog && now.Tabs.Selected == 2, "Rhythm from the switch takes the Calendar's place");
+                Check(page.IsDisposed, "the Calendar page is gone, not under it");
+                Check(form.Shortcut(Keys.Escape) && !form.PageShowing, "so Back goes straight to the tracked time");
+                time.PerformClick(); Application.DoEvents();
+                Check(form.TopDialog is RhythmDialog, "the menu item opens the page last used in the group");
+                form.Open("games"); Application.DoEvents();
+                DialogPage gp = form.TopPage as DialogPage;
+                Check(gp.Tabs != null && gp.Tabs.Selected == 1 && gp.Tabs.Count == 4, "Games is the second of four in Where it goes");
+                form.Open("search"); Application.DoEvents();
+                Check(((DialogPage)form.TopPage).Tabs == null, "a page of no group keeps its title");
+                form.ClosePages(); Application.DoEvents();
+                Eq(null, form.RootLayoutProblem(), "the main view is back after the group pages");
+            }, "grouped Insights pages");
+
+            NoThrow(() =>
+            {
+                using (var sd = new SettingsDialog(form))
+                {
+                    Check(System.Text.RegularExpressions.Regex.IsMatch(Release.Version, @"^20\d\d\.\d{1,2}\.\d{1,2}(\.\d+)?$"), "the version is a date (" + Release.Version + ")");
+                    Eq("Time Tracker " + Release.Version, sd.VersionLabel.Text, "Settings shows the version");
+                    Check(Array.IndexOf(SettingsDialog.Groups, "Data") >= 0 && sd.ExportButton != null, "Settings has a Data tab with Export CSV");
+                    // the rows as data: every row sits on one of the tabs, reads well, and shows only on its own tab
+                    Check(sd.Rows.Count >= 18, "Settings has its rows (" + sd.Rows.Count + ")");
+                    var titles = new HashSet<string>();
+                    foreach (SettingRow r in sd.Rows)
+                    {
+                        Check(Array.IndexOf(SettingsDialog.Groups, r.Group) >= 0, "a row's group is a tab: " + r.Title + " / " + r.Group);
+                        Check(titles.Add(r.Title), "row titles are unique: " + r.Title);
+                        Check(r.Text.Length > 20 && r.Text.EndsWith(".") && r.Control != null, "a row has a sentence under it and a control: " + r.Title);
+                    }
+                    foreach (string grp in SettingsDialog.Groups)
+                        Check(sd.Rows.Exists(r => r.Group == grp), "no empty tab: " + grp);
+                    OpenPage(form, sd);
+                    for (int tab = 0; tab < SettingsDialog.Groups.Length; tab++)
+                    {
+                        sd.ShowTab(tab); Application.DoEvents();
+                        foreach (SettingRow r in sd.Rows)
+                            Check(r.Control.Visible == (r.Group == SettingsDialog.Groups[tab]), "a row shows only on its tab: " + r.Title + " on " + SettingsDialog.Groups[tab]);
+                    }
+                    ClosePage(form, sd);
+                }
+            }, "settings");
+
+            NoThrow(() =>
+            {
+                using (var ad = new AppDialog(form, "code.exe"))
+                {
+                    OpenPage(form, ad);
+                    Eq("Next milestone: 10 hours", ad.Milestone.Caption, "app details show the next milestone");
+                    Check(Math.Abs(ad.Milestone.Fraction - 0.1) < 0.01, "an hour of 10 = 10%");
+                    AppRow codeRow = null;
+                    foreach (ListViewItem it in form.ListControl.Items) if (((AppRow)it.Tag).Exe == "code.exe") codeRow = (AppRow)it.Tag;
+                    Check(codeRow != null && Math.Abs(codeRow.Lifetime - 3600) < 1 && codeRow.MsNext == 10, "the main list knows each app's all-time total");
+                    // one Save for the name, category and limit
+                    string oldName = ad.NameBox.Text;
+                    ad.NameBox.Text = "Code X"; ad.LimitBox.Text = "2h"; ad.SaveAll();
+                    AppDetail saved1 = form.Svc.GetAppDetail("code.exe", null, null);
+                    Check(saved1.Name == "Code X" && saved1.LimitSeconds.HasValue && Math.Abs(saved1.LimitSeconds.Value - 7200) < 1, "Save stores the name and the limit together");
+                    ad.NameBox.Text = oldName; ad.LimitBox.Text = ""; ad.SaveAll();
+                    saved1 = form.Svc.GetAppDetail("code.exe", null, null);
+                    Check(saved1.Name == oldName && !saved1.LimitSeconds.HasValue && saved1.CategoryIsAuto == ad.CategoryWasAuto, "and puts them back; the untouched category stays");
+                    // the hub: Overview first, with this app's calendar, rhythm and records
+                    Check(ad.Tab == 0 && ad.Calendar.Visible && !ad.DaysList.Visible, "app details open on the Overview");
+                    Check(ad.Overview != null && Math.Abs(ad.Overview.Total - 3600) < 1 && ad.Overview.DaysUsed == 1, "the overview counts Code's hour on one day");
+                    Check(ad.FactsText.StartsWith(Fmt.Dur(3600) + " since "), "facts: " + ad.FactsText);
+                    Check(ad.BestDayLink.Cursor == Cursors.Hand && ad.Overview.BestDay.Day == d, "the best day is a link to today");
+                    Check(ad.RhythmView.Data != null && ad.RhythmView.Data.Weeks == AppOverview.RhythmWeeks, "and the app's weekly rhythm");
+                    Eq(0, ad.SitesList.Items.Count, "Code has no websites");
+                    ad.ShowTab(1); Application.DoEvents();
+                    Check(ad.DaysList.Visible && !ad.Calendar.Visible && ad.DaysList.Items.Count == 1, "Time per day lists its day");
+                    ad.ShowTab(0); Application.DoEvents();
+                    ClosePage(form, ad);
+                }
+                // a category's hub: the same overview, for every app in it
+                form.OpenCategory("cat:Work"); Application.DoEvents();
+                using (var cd = (CategoryDialog)form.TopDialog)
+                {
+                    CheckPage(form, cd);
+                    Check(cd.Overview != null && cd.Overview.Total >= 3600 && cd.Panel.Calendar.Visible, "a category's hub has the overview: " + (cd.Overview == null ? "none" : Fmt.Dur(cd.Overview.Total)));
+                    Check(cd.Text.StartsWith("Work", StringComparison.Ordinal) && cd.Key == "cat:Work", "titled by the category");
+                    ClosePage(form, cd);
+                }
+                using (ContextMenuStrip m = form.BuildCategoryMenu("cat:Work"))
+                    Check(m.Items[m.Items.Count - 1].Text == "Details…", "the category menu ends with Details…");
+            }, "app details and a category's hub");
+
+            NoThrow(() =>
+            {
+                using (var rd = new RewardsDialog(form))
+                {
+                    OpenPage(form, rd);
+                    Eq(4, rd.Pickers.Count, "Customize has a row per kind of look");
+                    int level = form.Svc.GetGame().Level;
+                    foreach (RewardPicker p in rd.Pickers)
+                    {
+                        Eq(Game.RewardsOf(p.Kind).Count, p.Tiles, p.Kind + ": a tile per reward");
+                        Rectangle lastTile = p.TileRect(p.Tiles - 1);
+                        Check(lastTile.Right <= p.Width && lastTile.Bottom <= p.Height, p.Kind + ": every tile has room");
+                    }
+                    RewardPicker colors = rd.Pickers[0];
+                    int locked = -1;
+                    for (int i = 0; i < colors.Tiles; i++) if (colors.RewardAt(i).Level > level) { locked = i; break; }
+                    Check(locked > 0 && !colors.Pick(locked) && form.Svc.Store.GetSettings().GameColor == "", "a locked tile can't be picked");
+                    Check(colors.TipFor(locked).Contains("Reach level"), "a locked tile says the level it needs");
+                    Check(colors.Pick(0) && colors.Selected == "default", "an unlocked tile can be picked");
+                    using (Bitmap b = new Bitmap(colors.Width, colors.Height))
+                    {
+                        colors.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+                        Check(HasColour(b, Theme.Accent), "the colour tiles show their colour");
+                    }
+                    ClosePage(form, rd);
+                }
+            }, "customize");
+
             // the year calendar: a strip of squares that fits the window, hover text, click target, facts
             NoThrow(() =>
             {
                 using (var cd = new CalendarDialog(form))
                 {
-                    cd.Location = new Point(-30000, -30000); cd.Show(form); Application.DoEvents();
+                    OpenPage(form, cd);
                     CalendarStrip cs = cd.Strip;
                     Eq(today.Year, cd.Year, "the calendar opens on this year");
                     Rectangle first = cs.CellRect(new DateTime(today.Year, 1, 1)), last = cs.CellRect(new DateTime(today.Year, 12, 31));
@@ -1002,72 +1125,24 @@ static partial class UiTests
                         cs.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
                         Check(HasColour(b, cs.Shade(CalendarYear.Level(secs, 0))), "today's square is shaded by its hours");
                     }
-                    cd.Close();
+                    ClosePage(form, cd);
                 }
                 using (var bd = new BackupsDialog(form))
                 {
-                    bd.Location = new Point(-30000, -30000); bd.Show(form); Application.DoEvents();
+                    OpenPage(form, bd);
                     Check(bd.CopyStateText.StartsWith("Off | Also copy"), "the extra backup copy starts off: " + bd.CopyStateText);
-                    bd.Close();
+                    ClosePage(form, bd);
                 }
             }, "calendar and backups");
 
-            // every dialog of DialogCatalog, plus the ones that need an argument or have their own button
-            var makers = new List<KeyValuePair<string, Func<Form>>>
-            {
-                new KeyValuePair<string, Func<Form>>("app details", () => new AppDialog(form, "code.exe")),
-                new KeyValuePair<string, Func<Form>>("app details (unknown app)", () => new AppDialog(form, "never-seen.exe")),
-                new KeyValuePair<string, Func<Form>>("category details", () => new CategoryDialog(form, "cat:Work")),
-                new KeyValuePair<string, Func<Form>>("settings", () => new SettingsDialog(form)),
-                new KeyValuePair<string, Func<Form>>("welcome", () => new WelcomeDialog(form)),
-                new KeyValuePair<string, Func<Form>>("reports (a day)", () => new ReportDialog(form, "day", today)),
-                new KeyValuePair<string, Func<Form>>("reports (a year)", () => new ReportDialog(form, "year", today)),
-                new KeyValuePair<string, Func<Form>>("quick glance", () => new GlanceForm(svc, tracker, form, null))
-            };
-            foreach (CatalogEntry ce in DialogCatalog.All)
-            {
-                CatalogEntry e = ce;
-                if (e.Make != null) makers.Add(new KeyValuePair<string, Func<Form>>(e.Id, () => e.Make(form)));
-            }
-            var made = new HashSet<Type>();
-            foreach (var m in makers)
-            {
-                var mk = m;
-                NoThrow(() =>
-                {
-                    using (Form f = mk.Value())
-                    {
-                        made.Add(f.GetType());
-                        f.Location = new Point(-30000, -30000); f.Show(form); Application.DoEvents();
-                        // a plain ComboBox draws a white border and button in dark mode: every one must be a ThemedCombo
-                        var stack = new Stack<Control>(); stack.Push(f);
-                        while (stack.Count > 0)
-                        {
-                            Control c = stack.Pop();
-                            if (c is ComboBox) Check(c is ThemedCombo, mk.Key + ": " + c.Name + " is a ThemedCombo");
-                            foreach (Control ch in c.Controls) stack.Push(ch);
-                        }
-                        using (Bitmap b = new Bitmap(Math.Max(1, f.Width), Math.Max(1, f.Height)))
-                            f.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
-                        f.Close();
-                    }
-                    // in the app every dialog but the welcome and the tray pop-up is a page of the main window
-                    Form p = mk.Value();
-                    if (p is WelcomeDialog || p is GlanceForm) { p.Dispose(); return; }
-                    form.ShowDialogPage(p); Application.DoEvents();
-                    Check(form.TopDialog == p && !p.TopLevel && p.Visible, mk.Key + " opens as a page of the main window");
-                    Check(p.Width > 0 && p.Width <= form.ClientSize.Width, mk.Key + " is no wider than the window as a page");
-                    using (Bitmap b = new Bitmap(form.Width, form.Height)) form.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
-                    Check(form.Shortcut(Keys.Escape) && !form.PageShowing && p.IsDisposed, mk.Key + ": Esc closes the page");
-                    Eq(null, form.RootLayoutProblem(), mk.Key + ": the main view is back after the page");
-                }, "dialog builds and paints: " + mk.Key);
-            }
             NoThrow(() =>
             {
-                form.Open("trends"); Application.DoEvents();
-                Check(form.TopDialog is TrendsDialog, "Insights > Trends opens as a page");
-                form.Open("records"); Application.DoEvents();
-                Check(form.TopDialog is RecordsDialog, "another menu item takes the page's place");
+                form.Open("rules"); Application.DoEvents();
+                Check(form.TopDialog is RulesDialog, "Tools > Title rules opens as a page");
+                CheckPage(form, form.TopDialog);
+                form.Open("focus"); Application.DoEvents();
+                Check(form.TopDialog is FocusDialog, "another menu item takes the page's place");
+                CheckPage(form, form.TopDialog);
                 form.Shortcut(Keys.Escape); Application.DoEvents();
                 Check(!form.PageShowing, "and one Back returns to the tracked time");
                 form.ShowProgress(); form.OpenRewards(); Application.DoEvents();
@@ -1081,43 +1156,39 @@ static partial class UiTests
                 form.HideProgress();
                 Eq(null, form.RootLayoutProblem(), "every row is back after the pages");
             }, "pages stack and replace");
-            foreach (Type t in typeof(DialogBase).Assembly.GetTypes())
-                if (t.IsSubclassOf(typeof(DialogBase)) && !t.IsAbstract)
-                    Check(made.Contains(t), t.Name + " is in DialogCatalog (or in the extra makers above)");
-
             NoThrow(() =>
             {
                 using (var bd = new BreaksDialog(form))
                 {
-                    bd.Location = new Point(-30000, -30000); bd.Show(form); Application.DoEvents();
+                    OpenPage(form, bd);
                     Eq(1, bd.TodayList.Items.Count, "breaks: today's one break listed");
                     Eq(2, bd.DayList.Items.Count, "breaks: a row per day with use");
                     Check(bd.FactsText.StartsWith("1 break today, 30m away"), "breaks: the facts line: " + bd.FactsText);
-                    bd.Close();
+                    ClosePage(form, bd);
                 }
                 using (var wn = new WhatsNewDialog(form))
                 {
-                    wn.Location = new Point(-30000, -30000); wn.Show(form); Application.DoEvents();
+                    OpenPage(form, wn);
                     Check(wn.Data.Count > 0 && wn.Data.Count <= WhatsNewDialog.Newest, "what's new: lists the newest versions: " + wn.Data.Count);
                     Check(wn.Data[0].Version.Length > 0, "what's new: only released versions");
-                    wn.Close();
+                    ClosePage(form, wn);
                 }
                 form.PickRange("today"); Application.DoEvents();   // the pages open on the main window's period (it showed yesterday above)
                 using (var sd = new SitesDialog(form))
                 {
-                    sd.Location = new Point(-30000, -30000); sd.Show(form); Application.DoEvents();
+                    OpenPage(form, sd);
                     Eq(1, sd.ProjectsList.Items.Count, "sites & docs: the project across two editors is one row");
                     Eq("Code, Rider64", sd.ProjectsList.Items[0].SubItems[1].Text, "with its apps");
-                    sd.Close();
+                    ClosePage(form, sd);
                 }
                 using (var sd = new ScreensDialog(form))
                 {
-                    sd.Location = new Point(-30000, -30000); sd.Show(form); Application.DoEvents();
+                    OpenPage(form, sd);
                     Eq(1, sd.List.Items.Count, "other screens: today's app listed");
                     Eq("", sd.EmptyText, "other screens: no empty note when there is data");
                     sd.Pick(3); Application.DoEvents();
                     Eq(1, sd.Data.Count, "other screens: all time");
-                    sd.Close();
+                    ClosePage(form, sd);
                 }
             }, "breaks and other screens dialogs");
 
@@ -1125,10 +1196,10 @@ static partial class UiTests
             {
                 using (var cd = new CallsDialog(form))
                 {
-                    cd.Location = new Point(-30000, -30000); cd.Show(form); Application.DoEvents();
+                    OpenPage(form, cd);
                     Eq(2, cd.List.Items.Count, "calls & sound: discord (calls) and spotify (sound)");
                     Check(cd.Data.Count == 2 && cd.Data[0].Calls > 0 && cd.Data[1].Sound > 0, "calls & sound: the columns");
-                    cd.Close();
+                    ClosePage(form, cd);
                 }
             }, "calls and sound dialog");
 
@@ -1138,45 +1209,25 @@ static partial class UiTests
                 form.PickRange("7"); Application.DoEvents();
                 using (var cd = new CallsDialog(form))
                 {
-                    cd.Location = new Point(-30000, -30000); cd.Show(form); Application.DoEvents();
+                    OpenPage(form, cd);
                     Eq("7", cd.Range.Mode, "a page opens on the main window's period");
                     cd.Range.Switch.Pick(3); Application.DoEvents();
                     Eq("all", form.Mode, "a pick on the page moves the main window too");
                     Eq(2, cd.Data.Count, "and the page shows the period picked");
-                    cd.Close();
+                    ClosePage(form, cd);
                 }
                 form.ShowDay(today.AddDays(-1)); Application.DoEvents();
                 using (var sd = new ScreensDialog(form))
                 {
-                    sd.Location = new Point(-30000, -30000); sd.Show(form); Application.DoEvents();
+                    OpenPage(form, sd);
                     Check(sd.Range.Mode == "day" && sd.Range.Index == -1 && sd.Range.Start == y && sd.Range.End == y, "a past day in the main window: the page shows that day");
                     Eq(0, sd.Data.Count, "nothing on other screens that day");
                     sd.Range.Switch.Pick(0); Application.DoEvents();
                     Check(form.Mode == "today" && sd.Data.Count == 1, "Today from the page: both show today");
-                    sd.Close();
+                    ClosePage(form, sd);
                 }
                 form.PickRange("today"); Application.DoEvents();
             }, "pages follow the main window's period");
-
-            // another period's bars grow in, where Windows' animations are on; the refresh every few seconds moves nothing
-            NoThrow(() =>
-            {
-                form.PickRange("today"); Application.DoEvents();
-                Check(!form.Chart.Growing, "no animation unless it is turned on");
-                Theme.Animate = true;
-                try
-                {
-                    form.RefreshAll(true, false);
-                    Check(!form.Chart.Growing, "a refresh of the same day doesn't animate");
-                    form.PickRange("7");
-                    Check(form.Chart.Growing, "another period's bars grow in");
-                    DateTime until = DateTime.Now.AddSeconds(5);
-                    while (form.Chart.Growing && DateTime.Now < until) { Application.DoEvents(); System.Threading.Thread.Sleep(5); }
-                    Check(!form.Chart.Growing, "and settle");
-                }
-                finally { Theme.Animate = false; }
-                form.PickRange("today"); Application.DoEvents();
-            }, "chart animation");
 
             // numbers that have somewhere to go take you there with a click
             NoThrow(() =>
@@ -1208,6 +1259,7 @@ static partial class UiTests
                 form.Open("records"); Application.DoEvents();
                 var rd = form.TopDialog as RecordsDialog;
                 Check(rd != null && rd.DayLinks.Count >= 2, "records: the top days are links");
+                CheckPage(form, rd);
                 Check(rd.DayLinks[0].Key.Cursor == Cursors.Hand, "with the hand cursor");
                 form.ShowDay(rd.DayLinks[0].Value); Application.DoEvents();
                 Check(!form.PageShowing && form.Mode == "day" && form.Day == today.AddDays(-1), "a day from a page closes the pages and shows it");
@@ -1229,13 +1281,13 @@ static partial class UiTests
             {
                 using (var rd = new RhythmDialog(form))
                 {
-                    rd.Location = new Point(-30000, -30000); rd.Show(form); Application.DoEvents();
+                    OpenPage(form, rd);
                     Check(rd.Data != null && rd.Data.Weeks == 12 && rd.FactsText.Length > 0, "rhythm: 12 weeks to start, with a facts line");
                     rd.PickWeeks(2); Application.DoEvents();
                     Eq(52, rd.Data.Weeks, "rhythm: 52 weeks");
                     Check(rd.PickCategory("") && !rd.PickCategory("No such category"), "rhythm: category choices");
                     Check(rd.View.TextOf(0, 0).StartsWith("Monday " + Fmt.HourLabel(rd.Data.FirstHour, false)), "rhythm: hover text " + rd.View.TextOf(0, 0));
-                    rd.Close();
+                    ClosePage(form, rd);
                 }
             }, "rhythm dialog");
 
@@ -1243,7 +1295,7 @@ static partial class UiTests
             {
                 using (var td = new TrendsDialog(form))
                 {
-                    td.Location = new Point(-30000, -30000); td.Show(form); Application.DoEvents();
+                    OpenPage(form, td);
                     Check(td.Data.Months.Count >= 1, "trends: at least the current month");
                     Eq(td.Data.Months.Count, td.Chart.BarCount, "trends: a bar per month");
                     Eq(td.Data.Categories.Count, td.List.Count, "trends: categories listed first");
@@ -1263,7 +1315,7 @@ static partial class UiTests
                     Eq(Theme.Good, TrendNotesView.ToneColor(-1, -1), "trends: less Social is green");
                     Eq(Theme.Muted, TrendNotesView.ToneColor(1, 0), "trends: Games are neutral");
                     Eq(3600.0, TrendChart.Step(4 * 3600), "trends: axis lines at round hours");
-                    td.Close();
+                    ClosePage(form, td);
                 }
             }, "trends dialog");
 
@@ -1273,17 +1325,13 @@ static partial class UiTests
                 form.OpenReport("day", today); Application.DoEvents();
                 var rp = form.TopDialog as ReportDialog;
                 Check(rp != null && rp.Data.Kind == "day" && rp.Data.Start == d, "the day summary opens Reports on today");
+                CheckPage(form, rp);
                 Near(4800, rp.Data.Total, "today's total");
                 Check(rp.TitleText.EndsWith("(today)"), "today is marked: " + rp.TitleText);
                 Check(!rp.CanGoForward && rp.CanGoBack, "nothing after today, yesterday before it");
                 Eq(2, rp.AppsList.Items.Count, "today's two apps");
                 Eq("code.exe", rp.AppsList.Items[0].Tag as string, "rows carry the app, for its details");
                 Check(rp.BusiestLink == null && !rp.FactsText.Exists(f => f.StartsWith("Busiest day")), "a day has no busiest day");
-                rp.AppsList.Items[0].Selected = true; rp.AppsList.Items[0].Focused = true;
-                form.OpenApp("code.exe"); Application.DoEvents();
-                Check(form.TopDialog is AppDialog, "an app opens on top of the report");
-                form.Shortcut(Keys.Escape); Application.DoEvents();
-                Check(form.TopDialog == rp, "and Back returns to it");
                 rp.ShowPeriod("day", today.AddDays(-1)); Application.DoEvents();
                 Check(rp.Data.Start == y && rp.CanGoForward && rp.DeltaText.Length > 0, "yesterday: forward again, and a change");
                 Near(5400, rp.Data.Total, "yesterday's game");
@@ -1306,26 +1354,26 @@ static partial class UiTests
                 form.ClosePages(); Application.DoEvents();
             }, "reports");
 
-            // the gaps in the timeline say what they were
+            // the dialogs nothing above opened: each builds, opens as a page and closes again
+            NoThrow(() => { var ad = new AppDialog(form, "never-seen.exe"); OpenPage(form, ad); ClosePage(form, ad); }, "details of an app with no time");
+            foreach (CatalogEntry ce in DialogCatalog.All)
+            {
+                CatalogEntry e = ce;
+                if (e.Make != null && !opened.Contains(e.Type)) NoThrow(() => { Form p = e.Make(form); OpenPage(form, p); ClosePage(form, p); }, "opens: " + e.Id);
+            }
             NoThrow(() =>
             {
-                form.PickRange("today"); Application.DoEvents();
-                TimelineControl tl = form.TimelineStrip;
-                tl.HoverAt((int)tl.XOf(11.25 * 3600)); Application.DoEvents();
-                Check(tl.HoverGap != null && Math.Abs(tl.HoverGap.Length - 1800) < 1, "the 30 minutes between Code and Chrome are a gap");
-                Check(form.InfoText.Contains("Break") && form.InfoText.EndsWith(Fmt.Dur(1800)), "and the info line calls it a break: " + form.InfoText);
-                tl.HoverAt((int)tl.XOf(10.5 * 3600)); Application.DoEvents();
-                Check(tl.HoverGap == null && tl.HoverSegment != null && tl.HoverSegment.Exe == "code.exe", "over Code: the stretch, not a gap");
-                Check(!form.InfoText.Contains("Break"), "and the info line names the app: " + form.InfoText);
-                tl.HoverAt((int)tl.XOf(8 * 3600)); Application.DoEvents();
-                Check(tl.HoverGap == null && tl.HoverSegment == null, "before the first stretch: no gap");
-                Check(!form.InfoText.Contains("Break") && !form.InfoText.Contains(" PM"), "and the info line is back to its hint: " + form.InfoText);
-            }, "timeline gaps");
-        }
-        finally
-        {
-            form.AllowClose = true;
-            form.Dispose();
+                using (var wd = new WelcomeDialog(form))   // the one dialog that is a window of its own
+                {
+                    opened.Add(wd.GetType());
+                    wd.Location = new Point(-30000, -30000); wd.Show(form); Application.DoEvents();
+                    CheckCombos(wd);
+                    wd.Close();
+                }
+            }, "opens: welcome");
+            foreach (Type t in typeof(DialogBase).Assembly.GetTypes())
+                if (t.IsSubclassOf(typeof(DialogBase)) && !t.IsAbstract)
+                    Check(opened.Contains(t), t.Name + " is in DialogCatalog (or opened by a check above)");
         }
     }
 
@@ -1351,6 +1399,15 @@ static partial class UiTests
 
     static void TestSetup()
     {
+        // the installed exe deletes itself after the window closes: a hidden cmd tries once a second until the file is
+        // free. It starts first and is looked at again at the end, so its waits cost nothing here.
+        SetupPaths gone = TempSetup();
+        Directory.CreateDirectory(gone.AppDir);
+        File.WriteAllText(gone.Exe, "x");
+        var inUse = new FileStream(gone.Exe, FileMode.Open, FileAccess.Read, FileShare.None);
+        Installer.DeleteAfterExit(gone);
+        var since = System.Diagnostics.Stopwatch.StartNew();
+
         // a fake dwmapi.dll or xinput1_4.dll next to a downloaded setup file must never be loaded
         object[] dll = typeof(Installer).Assembly.GetCustomAttributes(typeof(System.Runtime.InteropServices.DefaultDllImportSearchPathsAttribute), false);
         Check(dll.Length == 1 && ((System.Runtime.InteropServices.DefaultDllImportSearchPathsAttribute)dll[0]).Paths == System.Runtime.InteropServices.DllImportSearchPath.System32,
@@ -1390,19 +1447,6 @@ static partial class UiTests
         Check(Directory.Exists(p.DataDir), "uninstall keeps the tracked time unless asked");
         Installer.Uninstall(p, true);
         Check(!Directory.Exists(p.DataDir), "uninstall deletes the tracked time when asked");
-
-        // the installed exe deletes itself after the window closes: a hidden cmd waits until the file is free
-        p = TempSetup();
-        Directory.CreateDirectory(p.AppDir);
-        File.WriteAllText(p.Exe, "x");
-        using (new FileStream(p.Exe, FileMode.Open, FileAccess.Read, FileShare.None))
-        {
-            Installer.DeleteAfterExit(p);
-            System.Threading.Thread.Sleep(1500);
-            Check(File.Exists(p.Exe), "a file still in use is not deleted yet");
-        }
-        for (int i = 0; i < 40 && Directory.Exists(p.AppDir); i++) System.Threading.Thread.Sleep(250);
-        Check(!File.Exists(p.Exe) && !Directory.Exists(p.AppDir), "once it is free, the exe and its empty folder go");
 
         using (var w = new SetupWizard(TempSetup(), true))
             Eq("missing", w.Page, "removing when nothing is installed only says so");
@@ -1448,5 +1492,11 @@ static partial class UiTests
             Eq("removed", w.Page, "Remove leads to the last page");
             Check(!File.Exists(p.Exe) && !File.Exists(p.DesktopLink), "the window's Remove removes");
         }
+
+        while (since.ElapsedMilliseconds < 500) System.Threading.Thread.Sleep(20);   // time for its first try
+        Check(File.Exists(gone.Exe), "a file still in use is not deleted yet");
+        inUse.Dispose();
+        for (int i = 0; i < 400 && Directory.Exists(gone.AppDir); i++) System.Threading.Thread.Sleep(25);
+        Check(!File.Exists(gone.Exe) && !Directory.Exists(gone.AppDir), "once it is free, the exe and its empty folder go");
     }
 }

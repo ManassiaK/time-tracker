@@ -12,7 +12,8 @@ The UI rule: every UI change is checked in **light and dark, at 90% and 200%**. 
    .\tools\tools.bat shots light,dark 90,200 main,dlg-settings
    ```
    PNGs land in `source\tools\out\shots\<theme>-<scale>\<name>.png`. Fake data in a temp folder, never the real data.
-   `test.bat` also compares all of these with the last accepted pictures (`tools\out\look`): when it reports changes, the
+   `test.bat` also compares all of these, at light-90 and dark-200, with the last accepted pictures (`tools\out\look`; all four
+   combinations: `.\tools\tools.bat look all`): when it reports changes, the
    diff PNGs in `tools\out\look\diff` show exactly what moved, often quicker than reading whole screenshots. Accept with
    `.\tools\tools.bat look accept` only once every change is intended.
 2. **Names**: `main`, `main-header`, `main-folded`, `main-hour`, `main-games`, `main-expanded`, `main-7days`, `main-alltime`, `main-categories`, `dlg-trends-apps`,

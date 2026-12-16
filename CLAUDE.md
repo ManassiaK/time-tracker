@@ -25,7 +25,8 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   no personal data or paths from `%APPDATA%`. Never force-push. Pushing a `v<version>` tag publishes a release: only with
   the user's yes for that release (the `release` skill). `.gitattributes` has `* -text`: files mix
   LF, CRLF and BOMs, so keep each file's line endings and BOM when writing it.
-- The public page is `site\` (one `index.html`, screenshots in `site\img` taken from `tools\out\look\base`, and `demo.mp4`,
+- The public page is `site\` (one `index.html`, screenshots in `site\img` taken from `tools\out\look\base`, `light-90` and
+  `dark-90`, after `.\tools\tools.bat look all accept`: `test.bat` refreshes only `light-90` and `dark-200`; and `demo.mp4`,
   the published release's demo video, replaced by the `release` skill when it publishes; made-up data only),
   live at https://manassiak.github.io/time-tracker/. After changing it: commit, push, then
   `git subtree push --prefix site origin gh-pages` (GitHub Pages serves that branch). Keep its claims true when features change.
@@ -38,14 +39,16 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 ```powershell
 .\test.bat
 ```
-- Builds `core.dll` + `tests.exe` and `app.dll` + `uitests.exe` with `/warnaserror+`, runs both; exit 0 only if both print
-  `ALL n CHECKS PASSED`. Checks that need a bigger screen print `SKIP:` (`Skip(what, why)`, never to hide a real failure).
+- About 13 s. Builds `core.dll` + `tests.exe` and `app.dll` + `uitests.exe` with `/warnaserror+`, then runs the core tests, the
+  window tests in two halves (`pages`, `rest`) and the pictures side by side (`tests\run.cs`, which prints each one's time);
+  exit 0 only if all of them pass (`ALL n CHECKS PASSED`). **Keep it fast** (the user asked): the rules are in `docs/TESTS.md`.
+  Checks that need a bigger screen print `SKIP:` (`Skip(what, why)`, never to hide a real failure).
   Delete `build\` afterwards. A CS0108 means a member named like a `Control` member (`Paint`, `Layout`): rename it.
 - GitHub runs `test.bat ci` on a Windows machine after every push (`.github/workflows/tests.yml`): everything must compile,
   the core tests must pass and `build.bat` must work; the window tests are only reported there (1024x720 screen). After a
   push, check it: `curl -s "https://api.github.com/repos/ManassiaK/time-tracker/actions/runs?head_sha=<sha>"` (status,
   conclusion), and for the reasons `.../actions/runs/<id>/jobs`, then `.../check-runs/<job id>/annotations`.
-- Then **pictures** (`tools\look.cs`, ~5 s): every view `shots` knows, light/dark at 90%/200%, on a fixed day, compared pixel
+- The **pictures** (`tools\look.cs`): every view `shots` knows, light at 90% and dark at 200%, on a fixed day, compared pixel
   for pixel with `tools\out\look\base` (local, not in git: ~10 MB and tied to this screen's DPI). It prints
   `ALL n PICTURES MATCH`, or `SKIP:` when there's no reference yet or the DPI changed (that run becomes the reference).
   A UI change makes it fail on purpose: Read the before | after | magenta PNGs in `tools\out\look\diff`, and only if every

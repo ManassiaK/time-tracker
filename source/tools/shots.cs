@@ -169,11 +169,6 @@ static class Shots
                 {
                     new KeyValuePair<string, Func<Form>>("dlg-app", () => new AppDialog(f, "code.exe")),
                     new KeyValuePair<string, Func<Form>>("dlg-category", () => new CategoryDialog(f, "cat:Work")),
-                    new KeyValuePair<string, Func<Form>>("dlg-settings", () => { var sd = new SettingsDialog(f); sd.ShowTab(0); return sd; }),
-                    new KeyValuePair<string, Func<Form>>("dlg-settings-display", () => { var sd = new SettingsDialog(f); sd.ShowTab(1); return sd; }),
-                    new KeyValuePair<string, Func<Form>>("dlg-settings-notifications", () => { var sd = new SettingsDialog(f); sd.ShowTab(2); return sd; }),
-                    new KeyValuePair<string, Func<Form>>("dlg-settings-general", () => { var sd = new SettingsDialog(f); sd.ShowTab(3); return sd; }),
-                    new KeyValuePair<string, Func<Form>>("dlg-settings-data", () => { var sd = new SettingsDialog(f); sd.ShowTab(4); return sd; }),
                     new KeyValuePair<string, Func<Form>>("dlg-welcome", () => new WelcomeDialog(f)),
                     new KeyValuePair<string, Func<Form>>("dlg-reports-day", () => new ReportDialog(f, "day", today)),
                 };
@@ -187,13 +182,21 @@ static class Shots
                     if (!Want(kv.Key)) continue;
                     using (Form dlg = kv.Value())
                     {
-                        if (fixedText && dlg is SettingsDialog) ((SettingsDialog)dlg).VersionLabel.Text = "Time Tracker 2000.1.1";
                         // dialogs are pages of the main window; only the first-run welcome is a window of its own
                         if (dlg is WelcomeDialog) { dlg.ShowInTaskbar = false; dlg.Location = new Point(-30000, -30000); dlg.Show(f); Application.DoEvents(); saved += Save(kv.Key, dlg); }
                         else { f.ShowDialogPage(dlg); Application.DoEvents(); saved += Save(kv.Key, f); }
                         dlg.Close(); Application.DoEvents();
                     }
                 }
+                string[] tabs = { "dlg-settings", "dlg-settings-display", "dlg-settings-notifications", "dlg-settings-general", "dlg-settings-data" };
+                if (Array.Exists(tabs, t => Want(t)))
+                    using (var sd = new SettingsDialog(f))   // one window, turned to each tab: Settings is the slowest page to build
+                    {
+                        if (fixedText) sd.VersionLabel.Text = "Time Tracker 2000.1.1";
+                        f.ShowDialogPage(sd);
+                        for (int i = 0; i < tabs.Length; i++) { sd.ShowTab(i); Application.DoEvents(); saved += Save(tabs[i], f); }
+                        sd.Close(); Application.DoEvents();
+                    }
                 if (Want("dlg-trends-apps"))
                     using (var td = new TrendsDialog(f))
                     {
@@ -235,7 +238,14 @@ static class Shots
         return 1;
     }
 
-    static void Write(string name, Bitmap b) { b.Save(Path.Combine(_out, name + ".png"), ImageFormat.Png); }
+    /// <summary>look.cs: asked before a picture is written; true = it is the same as the reference, so don't.</summary>
+    internal static Func<string, Bitmap, bool> Unchanged = null;
+
+    static void Write(string name, Bitmap b)
+    {
+        if (Unchanged != null && Unchanged(name, b)) return;
+        b.Save(Path.Combine(_out, name + ".png"), ImageFormat.Png);
+    }
 
     /// <summary>A few weeks of history (so the level, streak and badges show something) and a busy today.</summary>
     static void FakeData(UsageStore store, DateTime today)

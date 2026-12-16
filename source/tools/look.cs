@@ -9,43 +9,53 @@ using System.Windows.Forms;
 using TimeTracker;
 
 /// <summary>Picture comparison: renders every view shots.cs knows (main window states, menus, glance, Progress, badge
-/// grid, confetti, every dialog) in light and dark at 90% and 200%, on fake data and a fixed day, and compares each
-/// PNG with the reference picture from last time, pixel for pixel.
+/// grid, confetti, every dialog) in light at 90% and dark at 200%, on fake data and a fixed day, and compares each
+/// one with the reference picture from last time, pixel for pixel.
 /// Usage: look.exe outDir              compare (test.bat runs this); exit 1 if any picture changed
 ///        look.exe outDir accept [names]  make the current pictures the reference (all, or names by prefix: main,dlg-app)
+///        look.exe outDir all [accept [names]]   the same for all four: light and dark, each at 90% and 200%
 /// outDir\base\   the reference pictures, plus screen.txt (the DPI they were made at). Local only, never in git: about
-///                10 MB, rewritten by every UI change, and only valid for this screen's DPI.
-/// outDir\now\    this run's pictures.   outDir\diff\  for each change: before | after | the changed pixels in magenta.
+///                10 MB, rewritten by every UI change, and only valid for this screen's DPI. pixels.txt next to the
+///                pictures holds a hash of each one's pixels, so an unchanged picture is never read or written.
+/// outDir\now\    this run's pictures that aren't the same as their reference (changed or new), and same.txt: the names
+///                of the others.   outDir\diff\  for each change: before | after | the changed pixels in magenta.
 /// No reference yet, or one made at another DPI: this run's pictures become the reference and nothing fails.
 /// Compiled together with shots.cs (/main:Look).</summary>
 static class Look
 {
-    static readonly string[] Themes = { "light", "dark" };
-    static readonly int[] Scales = { 90, 200 };
+    // test.bat: each theme and each size once. All four take twice as long and seldom show anything these two don't.
+    static readonly string[] Usual = { "light-90", "dark-200" }, All = { "light-90", "dark-200", "light-200", "dark-90" };
     static readonly DateTime Day = new DateTime(2026, 11, 18);   // a Wednesday: fixed, so dates and "vs before" never move
 
     [STAThread]
     static int Main(string[] args)
     {
-        if (args.Length >= 4 && args[1] == "--one")   // a child process: one theme and size (the theme and fonts are static)
-            return Shots.Render(args[0], args[2], int.Parse(args[3]), args.Length > 4 ? args[4] : "", Day, true);
+        if (args.Length == 5 && args[1] == "--one")   // a child process: one theme and size (the theme and fonts are static)
+        {
+            var reference = new Reference(args[4]);
+            Shots.Unchanged = reference.Same;
+            int code = Shots.Render(args[0], args[2], int.Parse(args[3]), "", Day, true);
+            if (code == 0) reference.Save(Path.Combine(args[0], SameFile));
+            return code;
+        }
         string outDir = Path.GetFullPath(args[0]);
-        bool accept = args.Length > 1 && args[1] == "accept";
-        string[] only = accept && args.Length > 2 ? args[2].Split(',') : new string[0];
+        int at = 1;
+        string[] combos = Usual;
+        if (args.Length > at && args[at] == "all") { combos = All; at++; }
+        bool accept = args.Length > at && args[at] == "accept";
+        string[] only = accept && args.Length > at + 1 ? args[at + 1].Split(',') : new string[0];
         string baseDir = Path.Combine(outDir, "base"), nowDir = Path.Combine(outDir, "now"), diffDir = Path.Combine(outDir, "diff");
         foreach (string d in new[] { nowDir, diffDir }) { if (Directory.Exists(d)) Directory.Delete(d, true); Directory.CreateDirectory(d); }
 
         // render: one process per theme and size, in parallel
         string self = Process.GetCurrentProcess().MainModule.FileName;
         var procs = new List<KeyValuePair<string, Process>>();
-        foreach (string t in Themes)
-            foreach (int s in Scales)
-            {
-                string combo = t + "-" + s;
-                var psi = new ProcessStartInfo(self, "\"" + Path.Combine(nowDir, combo) + "\" --one " + t + " " + s)
-                { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
-                procs.Add(new KeyValuePair<string, Process>(combo, Process.Start(psi)));
-            }
+        foreach (string combo in combos)
+        {
+            var psi = new ProcessStartInfo(self, "\"" + Path.Combine(nowDir, combo) + "\" --one " + combo.Replace('-', ' ') + " \"" + Path.Combine(baseDir, combo) + "\"")
+            { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
+            procs.Add(new KeyValuePair<string, Process>(combo, Process.Start(psi)));
+        }
         bool renderFailed = false;
         foreach (var kv in procs)
         {
@@ -69,7 +79,10 @@ static class Look
             return 0;
         }
 
-        int same = 0;
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // pictures the child processes found unchanged
+        foreach (string f in Directory.GetFiles(nowDir, SameFile, SearchOption.AllDirectories))
+            foreach (string name in File.ReadAllLines(f)) known.Add(Path.Combine(Path.GetFileName(Path.GetDirectoryName(f)), name + ".png"));
+        int same = known.Count;
         var problems = new List<string>();
         foreach (string nowPng in Directory.GetFiles(nowDir, "*.png", SearchOption.AllDirectories))
         {
@@ -78,14 +91,77 @@ static class Look
             string what = Compare(basePng, nowPng, Path.Combine(diffDir, rel.Replace('\\', '-')));
             if (what == null) same++; else problems.Add("CHANGED: " + rel + ": " + what);
         }
-        foreach (string basePng in Directory.GetFiles(baseDir, "*.png", SearchOption.AllDirectories))
-            if (!File.Exists(Path.Combine(nowDir, basePng.Substring(baseDir.Length + 1)))) problems.Add("GONE: " + basePng.Substring(baseDir.Length + 1));
+        foreach (string combo in combos)
+        {
+            string dir = Path.Combine(baseDir, combo);
+            if (!Directory.Exists(dir)) continue;
+            foreach (string basePng in Directory.GetFiles(dir, "*.png"))
+            {
+                string rel = basePng.Substring(baseDir.Length + 1);
+                if (!known.Contains(rel) && !File.Exists(Path.Combine(nowDir, rel))) problems.Add("GONE: " + rel);
+            }
+        }
         if (problems.Count == 0) { Console.WriteLine("ALL " + same + " PICTURES MATCH"); return 0; }
         problems.Sort(StringComparer.Ordinal);
         foreach (string p in problems) Console.WriteLine(p);
         Console.WriteLine(problems.Count + " PICTURES DIFFER, " + same + " match. Before | after | changed pixels: " + diffDir);
         Console.WriteLine("If every change is intended: tools\\tools.bat look accept   (or accept only some: look accept main,dlg-app)");
         return 1;
+    }
+
+    const string SameFile = "same.txt";
+
+    /// <summary>The reference pictures of one theme and size, by a hash of their pixels. pixels.txt keeps each hash with
+    /// its PNG's size and time, so a picture accepted or edited since is read again.</summary>
+    sealed class Reference
+    {
+        readonly string _dir, _file;
+        readonly Dictionary<string, string[]> _kept = new Dictionary<string, string[]>(), _now = new Dictionary<string, string[]>();
+        readonly List<string> _same = new List<string>();
+
+        public Reference(string dir)
+        {
+            _dir = dir;
+            _file = Path.Combine(dir, "pixels.txt");
+            if (!File.Exists(_file)) return;
+            foreach (string line in File.ReadAllLines(_file))
+            {
+                string[] f = line.Split('\t');   // name, size and time of the PNG, hash
+                if (f.Length == 3) _kept[f[0]] = f;
+            }
+        }
+
+        public bool Same(string name, Bitmap b)
+        {
+            var png = new FileInfo(Path.Combine(_dir, name + ".png"));
+            if (!png.Exists) return false;
+            string stamp = png.Length + " " + png.LastWriteTimeUtc.Ticks;
+            string[] f;
+            if (!_kept.TryGetValue(name, out f) || f[1] != stamp)
+                using (var was = new Bitmap(png.FullName)) f = new[] { name, stamp, Hash(was) };
+            _now[name] = f;
+            if (Hash(b) != f[2]) return false;
+            _same.Add(name);
+            return true;
+        }
+
+        public void Save(string sameFile)
+        {
+            File.WriteAllLines(sameFile, _same.ToArray());
+            if (_now.Count == 0) return;
+            var lines = new List<string>();
+            foreach (string[] f in _now.Values) lines.Add(string.Join("\t", f));
+            File.WriteAllLines(_file, lines.ToArray());
+        }
+
+        /// <summary>FNV-1a over the pixels, with the size in front.</summary>
+        static string Hash(Bitmap b)
+        {
+            ulong h = 14695981039346656037;
+            foreach (int v in new[] { b.Width, b.Height }) h = (h ^ (uint)v) * 1099511628211;
+            foreach (int v in Pixels(b)) h = (h ^ (uint)v) * 1099511628211;
+            return h.ToString("x16");
+        }
     }
 
     static string ScreenText()

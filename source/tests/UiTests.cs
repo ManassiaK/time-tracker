@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using TimeTracker;
 
@@ -38,9 +40,13 @@ static partial class UiTests
         catch (Exception ex) { failed++; Console.WriteLine("FAIL: " + what + " threw " + ex.GetType().Name + ": " + ex.Message); }
     }
 
+    /// <summary>This run's temp folders, all in here: Main deletes it at the end.</summary>
+    static readonly string TempRoot = Path.Combine(Path.GetTempPath(), "tt-uitest-" + Guid.NewGuid().ToString("N"));
+    static int dirs;
+
     static string NewDir()
     {
-        string d = Path.Combine(Path.GetTempPath(), "tt-uitest-" + Guid.NewGuid().ToString("N"));
+        string d = Path.Combine(TempRoot, (++dirs).ToString());
         Directory.CreateDirectory(d);
         return d;
     }
@@ -48,17 +54,37 @@ static partial class UiTests
     /// <summary>Distinct colours in a bitmap (sampled), to tell "something was drawn" from a blank fill.</summary>
     static int Colours(Bitmap b)
     {
+        int[] px = Pixels(b);
         var seen = new HashSet<int>();
         for (int y = 0; y < b.Height; y += 2)
-            for (int x = 0; x < b.Width; x += 2) seen.Add(b.GetPixel(x, y).ToArgb());
+            for (int x = 0; x < b.Width; x += 2) seen.Add(px[y * b.Width + x]);
         return seen.Count;
     }
 
-    static bool HasColour(Bitmap b, Color c)
+    static bool HasColour(Bitmap b, Color c) { return Array.IndexOf(Pixels(b), c.ToArgb()) >= 0; }
+
+    /// <summary>How many pixel columns from x0 up to x1 have the colour somewhere in them: how wide its bars are.</summary>
+    static int ColumnsWith(Bitmap b, Color c, int x0, int x1)
     {
-        for (int y = 0; y < b.Height; y++)
-            for (int x = 0; x < b.Width; x++) if (b.GetPixel(x, y).ToArgb() == c.ToArgb()) return true;
-        return false;
+        int[] px = Pixels(b);
+        int n = 0, argb = c.ToArgb();
+        for (int x = x0; x < x1; x++)
+            for (int y = 0; y < b.Height; y++)
+                if (px[y * b.Width + x] == argb) { n++; break; }
+        return n;
+    }
+
+    /// <summary>Every pixel as ARGB, row by row, read in one go: GetPixel takes a third of a second on a whole window.</summary>
+    static int[] Pixels(Bitmap b)
+    {
+        var px = new int[b.Width * b.Height];
+        BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            for (int y = 0; y < b.Height; y++) Marshal.Copy(new IntPtr(d.Scan0.ToInt64() + (long)y * d.Stride), px, y * b.Width, b.Width);
+        }
+        finally { b.UnlockBits(d); }
+        return px;
     }
 
     static Bitmap Render(Control c, int w, int h)
@@ -71,7 +97,16 @@ static partial class UiTests
 
     static readonly HashSet<string> ran = new HashSet<string>();
 
-    static void Run(Action test) { ran.Add(test.Method.Name); test(); }
+    /// <summary>"pages" = only TestPages, "rest" = all the others (test.bat runs the two side by side), "" = everything.</summary>
+    static string part = "";
+
+    static void Run(Action test)
+    {
+        ran.Add(test.Method.Name);
+        if (part != "" && (part == "pages") != (test.Method.Name == "TestPages")) return;
+        try { test(); }
+        catch (Exception ex) { failed++; Console.WriteLine("FAIL: " + test.Method.Name + " threw " + ex); }
+    }
 
     /// <summary>Fails for every parameterless static Test* method that nothing ran through Run: a new test can't
     /// silently not run.</summary>
@@ -83,14 +118,17 @@ static partial class UiTests
     }
 
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
+        if (args.Length > 0) part = args[0];
+        if (part != "" && part != "pages" && part != "rest") { Console.WriteLine("uitests.exe [pages | rest]"); Environment.Exit(1); }
         Application.EnableVisualStyles();
         Theme.Init(false);
         Run(TestWin32);
         Run(TestListTail);
         Run(TestControls);
-        Run(TestMainFormAndDialogs);
+        Run(TestMainWindow);
+        Run(TestPages);
         Run(TestReadOnlyWindow);
         Run(TestUpdateButton);
         Run(TestRemoveTimeWindow);
@@ -102,6 +140,7 @@ static partial class UiTests
         Theme.Init(false, 100);
         CheckAllRan(typeof(UiTests));
         Console.WriteLine((failed == 0 ? "ALL " + passed + " UI CHECKS PASSED" : failed + " FAILED, " + passed + " passed") + (skipped > 0 ? " (" + skipped + " skipped: screen too small)" : ""));
+        try { Directory.Delete(TempRoot, true); } catch { }
         Environment.Exit(failed == 0 ? 0 : 1);
     }
 
@@ -211,14 +250,8 @@ static partial class UiTests
         {
             Check(HasColour(b, ChartControl.NightShade), "night hours are shaded");
             // columns that contain the code.exe colour: the 2 AM bar sits in the left (night) part, the 10 AM bar further right
-            int nightBar = 0, dayBar = 0;
-            for (int x = 0; x < b.Width; x++)
-            {
-                bool hit = false;
-                for (int yy = 0; yy < b.Height && !hit; yy++) hit = b.GetPixel(x, yy).ToArgb() == Theme.Series[0].ToArgb();
-                if (!hit) continue;
-                if (x < b.Width * 0.25) nightBar++; else dayBar++;
-            }
+            int quarter = (int)Math.Ceiling(b.Width * 0.25);
+            int nightBar = ColumnsWith(b, Theme.Series[0], 0, quarter), dayBar = ColumnsWith(b, Theme.Series[0], quarter, b.Width);
             Check(nightBar > 0 && dayBar > nightBar * 2, "night bar is narrower than a day bar (" + nightBar + " vs " + dayBar + " px)");
         }
         sum.Buckets[2].Apps.Remove("code.exe"); sum.Buckets[2].Total = 0;
@@ -239,13 +272,7 @@ static partial class UiTests
         chart.SetData(sum, new Dictionary<string, int> { { "code.exe", 0 }, { "chrome.exe", 1 } });
         using (Bitmap b = Render(chart, 700, 220))
         {
-            int quarterBar = 0;
-            for (int x = 0; x < b.Width; x++)
-            {
-                bool hit = false;
-                for (int yy = 0; yy < b.Height && !hit; yy++) hit = b.GetPixel(x, yy).ToArgb() == Theme.Series[0].ToArgb();
-                if (hit) quarterBar++;
-            }
+            int quarterBar = ColumnsWith(b, Theme.Series[0], 0, b.Width);
             Check(quarterBar > 0 && quarterBar < 12, "a quarter bar is a quarter of an hour wide (" + quarterBar + " px)");
             Check(HasColour(b, Theme.Series[1]), "chrome's two quarters draw");
         }
@@ -426,14 +453,15 @@ static partial class UiTests
         Theme.Init(false, 1000);
         Eq(300, Theme.ScalePercent, "size is clamped to 300%");
 
-        // everything still builds and paints at the smallest and largest offered sizes
+        // at the smallest and largest offered sizes: the controls, and the main window's layout. What every page looks
+        // like at these sizes is the pictures' job (tools\look.cs), so the long window test doesn't run again here.
         foreach (int p in new[] { Service.UiScales[0], Service.UiScales[Service.UiScales.Length - 1] })
         {
             Theme.Init(false, p);
             int before = failed;
             TestControls();
-            TestMainFormAndDialogs();
-            Check(failed == before, "all windows work at " + p + "%");
+            CheckWindowLayout();
+            Check(failed == before, "the controls and the main window work at " + p + "%");
         }
     }
 }

@@ -31,9 +31,9 @@ the UI test that builds and paints it, and the `dlg-<id>` picture. Nothing else 
    - An Insights page that belongs with others goes in their group: `In("where", "My thing", D(...))` (the pill
      label, a single `&` for &). The group's one menu item and the switch on each of its pages follow; a new group is
      a row in `DialogCatalog.Groups`. Keep a group to four pages or fewer (the switch must fit at 200%).
-4. **The UI test** in `tests\UiTestsWindow.cs`: the catalog test already builds and paints it. Add checks on its content
-   beside the breaks / other screens block (`using (var d = new MyDialog(form)) { ... }`). It needs data in the test
-   store, which the setup at the top of `TestMainFormAndDialogs` makes.
+4. **The UI test**: `TestPages` in `tests\UiTestsWindow.cs` already opens and closes it. Add checks on its content beside the
+   breaks / other screens block (`using (var d = new MyDialog(form)) { OpenPage(form, d); ... ClosePage(form, d); }`): then
+   it is opened there, and only there. The data comes from `SampleWindow`.
 5. **README**: a line under MORE FEATURES (`Insights > My thing   ...`). Then copy `README.txt` over `source\README.txt`.
 6. **Pictures**: `.\test.bat` reports the new `dlg-myid` (and the changed `menu-insights`) as differing. Look at them
    (the `screenshots` skill: dark-200 and light-90 first). Only once they're right, run `.\tools\tools.bat look accept`.

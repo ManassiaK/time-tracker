@@ -102,7 +102,7 @@ static partial class T
         int n = 0;
         var tr3 = new Tracker(st3, () => { n++; return S("t.exe"); }, null, 0.05);
         tr3.Start();
-        System.Threading.Thread.Sleep(400);
+        for (int i = 0; i < 500 && System.Threading.Thread.VolatileRead(ref n) < 5; i++) System.Threading.Thread.Sleep(10);
         tr3.Stop();
         Check(n >= 3, "sampler ran in thread");
         Check(Secs(st3, null, null) > 0.1, "thread credited time");
