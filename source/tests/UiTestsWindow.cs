@@ -44,6 +44,7 @@ static partial class UiTests
         {
             key.PersistKeyInCsp = false;
             Updates.PublicKey = key.ToXmlString(false);
+            StopPolling(form);
             form.ShowInTaskbar = false; form.Location = new Point(-30000, -30000); form.Show(); Application.DoEvents();
             form.RefreshAll(false, true); Application.DoEvents();
             Check(!form.UpdateShown && !form.UpdateButton.Visible, "no update: no button in the footer");
@@ -110,6 +111,7 @@ static partial class UiTests
         var svc = new Service(store, tracker, () => today) { ReplayInBackground = true, FirstReplayWaitMs = 0 };
         using (var form = new MainForm(svc, tracker))
         {
+            StopPolling(form);
             form.ShowInTaskbar = false; form.Location = new Point(-30000, -30000); form.Show(); Application.DoEvents();
             // (on a fast machine the worker may be done already: then the game is simply there)
             if (form.LastGame == null)
@@ -137,6 +139,7 @@ static partial class UiTests
         var svc = new Service(store, tracker, () => today);
         using (var form = new MainForm(svc, tracker))
         {
+            StopPolling(form);
             form.ShowInTaskbar = false; form.Location = new Point(-30000, -30000); form.Show(); Application.DoEvents();
             form.PickRange("today"); Application.DoEvents();
             TimelineControl tl = form.TimelineStrip;
@@ -244,10 +247,19 @@ static partial class UiTests
             Tracker = new Tracker(store, () => new Sample("code.exe", null, "x", 0), null, 1.0);
             Svc = new Service(store, Tracker, () => Today);
             Form = new MainForm(Svc, Tracker) { ShowInTaskbar = false, Location = new Point(-30000, -30000) };
+            StopPolling(Form);
             Form.Show(); Application.DoEvents();
         }
 
         public void Dispose() { Form.AllowClose = true; Form.Dispose(); }
+    }
+
+    /// <summary>Stops the window's own refresh every 2 seconds: it would land in the middle of a check on a busy PC, and put
+    /// the real rows back where a test had set its own. The tests refresh it themselves.</summary>
+    static void StopPolling(MainForm form)
+    {
+        var timer = (System.Windows.Forms.Timer)typeof(MainForm).GetField("_timer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(form);
+        timer.Stop();
     }
 
     /// <summary>The main window itself: periods, the list, the chart, the header and the game. The pages: TestPages.</summary>
