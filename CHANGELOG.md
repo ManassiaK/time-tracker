@@ -3,6 +3,10 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.17.2
+- Closing the window no longer shows the "Still tracking in the background" notification. Time Tracker goes on counting from
+  the tray as before, and the other notifications are unchanged.
+
 ## 2026.12.17
 - Progress: your player card shows the badges you earned last in a "Newest" row under your highest ones, with their tier
   and when you got them. The saved image of the card has them too. The card is also about 15% shorter.
