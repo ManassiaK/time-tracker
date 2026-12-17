@@ -1,8 +1,9 @@
-- Main window: the total sits on a coloured card. It takes its colours from the two categories with the most time, so a work day looks blue and a gaming day orange.
-- Chart and Trends: the bars have round tops and are a little lighter at the top. In the main window they grow in when you pick another period, unless animation effects are turned off in Windows.
-- App list: every icon sits on a tile in its app's colour, in place of the small dot next to it. An app without an icon shows its first letter there.
-- Switches: the selected choice (Today, 7 days, Apps...) is in the accent colour, on every page.
-- Timeline and tray pop-up: the coloured blocks and bars have round corners.
+- Private windows: pages you open in a Chrome Incognito window are left out again. Chrome's window title doesn't say that it is private, so they were recorded like any other page. Guest windows are left out the same way. Pages recorded before this update stay in your data.
+- Websites: in Chrome, Edge and similar browsers they are now read from the address bar instead of guessed from the tab title, so far fewer end up under "Other sites" and website limits miss less time. Only the site's name is kept, never the full address. Firefox still uses the tab title.
+- Progress: your player card shows your newest badges and is a little shorter. Today's quests are one small row, and the quests and rewards slide out of the way as you scroll down into the badges.
+- Progress: the badge list starts with "Recently earned", the badges you got last, with what each was for and when.
+- New badges: the card in the window tells more: the tier, how long it took, the next goal, and how much of the collection you have.
+- Settings opens in about half the time.
 
 Already installed? Open Settings > General and click "Update now" (it appears within a day), or download the setup file below and run it. Your tracked time and settings are kept.
 
