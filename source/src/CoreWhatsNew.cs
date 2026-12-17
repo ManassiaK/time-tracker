@@ -24,6 +24,7 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
+            E("2026.12.17", "Progress has more room for your badges: the quests are one small row, and they and the rewards slide away as you scroll. Your player card shows your newest badges."),
             E("2026.12.16", "Websites are now read from the address bar in Chrome and Edge, so far fewer end up under \"Other sites\". Pages in Chrome's Incognito windows are left out again."),
             E("2026.12.15.2", "A new badge now tells its story: its medal, what it was for, how long it took and what comes next. Progress lists the badges you earned last."),
             E("2026.12.15", "A livelier look: the day's total on a card in the colours of what you spent most time on, rounder chart bars, and app icons on coloured tiles."),

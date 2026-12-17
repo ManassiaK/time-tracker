@@ -3,6 +3,14 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.17
+- Progress: your player card shows the badges you earned last in a "Newest" row under your highest ones, with their tier
+  and when you got them. The saved image of the card has them too. The card is also about 15% shorter.
+- Progress: today's quests are one row of small boxes instead of a list, so the badges get more room. Hover over a quest
+  for its full text.
+- Progress: scrolling down into the badges slides the rewards and quests out of the way; scrolling back up to the first
+  badge brings them back. If you drag the scroll bar, they move when you let go. The page now always opens at the top.
+
 ## 2026.12.16
 - Private windows: pages you open in a Chrome Incognito window are left out again. Chrome's window title doesn't say that
   it is private, so they were recorded like any other page. The app now asks the browser itself, and a window that can't
