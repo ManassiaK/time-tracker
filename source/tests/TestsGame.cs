@@ -1001,6 +1001,19 @@ static partial class T
               && Game.TierWeight(card.Showcase[1].Tier) >= Game.TierWeight(card.Showcase[2].Tier), "three badges, best first (a one-off counts as gold)");
         Check(card.Showcase.Count == 3 && card.Showcase[0].Family != card.Showcase[1].Family && card.Showcase[1].Family != card.Showcase[2].Family
               && card.Showcase[0].Family != card.Showcase[2].Family, "one badge per family");
+        Func<List<Badge>, string> names = l => string.Join(" ", l.ConvertAll(b => b.Id).ToArray());
+        Eq(names(Game.RecentBadges(g.Badges, 3)), names(card.Recent), "the three newest badges too");
+        Eq(new DateTime(2026, 11, 23), card.Today, "told from today");
+        var few = new GameState { Level = 2 };
+        few.Badges.Add(MadeBadge("runner", 1, 1, "Time", "2026-11-20"));
+        few.Badges.Add(MadeBadge("reader", 1, 2, "Time", "2026-11-22"));
+        card = svc10.GetPlayerCard(few);
+        Eq("reader|1 runner|1", names(card.Showcase), "two badges: both are the highest");
+        Eq(0, card.Recent.Count, "and they are not listed twice");
+        for (int i = 0; i < 3; i++) few.Badges.Add(MadeBadge("abc".Substring(i, 1), 1, 3, "Time", "2026-11-0" + (i + 1)));
+        card = svc10.GetPlayerCard(few);
+        Eq("c|1 b|1 a|1", names(card.Showcase), "better badges take the first row");
+        Eq("reader|1 runner|1 c|1", names(card.Recent), "the newest row is by day, whatever the tier");
         st10.SetCategory("code.exe", "Games");
         Check(svc10.GetPlayerCard(svc10.GetGame()).Title.EndsWith(" Gamer"), "a gamer's title");
         Eq("Rookie Newcomer", Svc(new UsageStore(NewDir()), new DateTime(2026, 11, 23)).GetPlayerCard(new GameState { Level = 1 }).Title, "little data: a newcomer");

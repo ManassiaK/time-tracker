@@ -97,6 +97,8 @@ gives the steps for a new badge, and `release` for shipping a build.
   notification (`Service.GameText`) takes as many whole lines as fit `Notice.MaxText`; a test checks every badge fits.
 - The badge list starts with "Recently earned" (`BadgeGrid.RecentSection`): the best tier of each family, newest first,
   two lines of slim cards. Setup badges (`NoDate`) have no day of their own, so they are never in it.
+- The player card has two rows of three: "Highest" (`PlayerCard.Showcase`) and "Newest" (`PlayerCard.Recent`, from
+  `RecentBadges`, with when you earned each). The second is left out while all of them are already in the first.
 - Glyphs: a Segoe MDL2 codepoint by name in `GamePaint.Glyphs` (a test checks every family has one); `tools.bat glyphs` shows
   the sheet (`used`, a range like `E700-E7FF`, or a list).
 
@@ -117,7 +119,9 @@ gives the steps for a new badge, and `release` for shipping a build.
   `MainForm.ShowProgress`/`HideProgress`/`ToggleProgress` (`MainFormMenus.cs`, "pages"; CLAUDE.md, UI rules): the header
   and footer stay, the rows between them are hidden and the page takes their place; the level pill toggles it, Back and
   Esc leave, and while it is up the main view's keys do nothing. Customize opens as a page over it. It folds the reward track (row height 0) when the badges would
-  get under ~120 px, and in a window too short even for that it scrolls as a whole (`FitPage`). The `progress_size`
+  get under a heading and one line of cards (`BadgeGrid.LeastHeight`), and in a window too short even for that it scrolls as
+  a whole (`FitPage`, `ScrollsWhole`). At the normal window size (840 x 880) the page just fits with the bonus quest, with
+  2-3 px to spare: anything that makes it taller brings a second scrollbar next to the badge list's. The `progress_size`
   setting is from when it was a window: still read and written back, no longer used.
 
 ## Level rewards

@@ -91,6 +91,8 @@ namespace TimeTracker
         public int Streak, BestStreak, BadgesEarned, BadgesTotal;
         public string Since;              // first tracked day
         public List<Badge> Showcase = new List<Badge>();   // up to 3: best tier first, then newest
+        public List<Badge> Recent = new List<Badge>();     // up to 3, newest first; empty when the showcase already has them all
+        public DateTime Today;            // the day "Today" and "Yesterday" are told from
     }
 
     /// <summary>A level-up or a new badge, for the notification and the card in the window.</summary>
@@ -366,13 +368,14 @@ namespace TimeTracker
             "resolve.exe", "krita.exe", "clipstudiopaint.exe"
         };
 
-        /// <summary>The player card: level, a title from the last 30 days' habits, all-time hours, top app, best badges.</summary>
+        /// <summary>The player card: level, a title from the last 30 days' habits, all-time hours, top app, the best badges
+        /// and the newest.</summary>
         public PlayerCard GetPlayerCard(GameState g)
         {
             _tracker.Commit();
             var meta = _store.GetApps();
             DateTime today = Today;
-            var card = new PlayerCard { Level = g.Level, Xp = g.Xp, Streak = g.Streak, BestStreak = g.BestStreak, BadgesTotal = g.Badges.Count, Since = _store.FirstDay() };
+            var card = new PlayerCard { Level = g.Level, Xp = g.Xp, Streak = g.Streak, BestStreak = g.BestStreak, BadgesTotal = g.Badges.Count, Since = _store.FirstDay(), Today = today };
             var allApps = new Dictionary<string, double>(StringComparer.Ordinal);
             foreach (UsageRow r in _store.Rows(null, Fmt.Iso(today)))
             {
@@ -397,6 +400,8 @@ namespace TimeTracker
                 if (families.Add(b.Family)) card.Showcase.Add(b);   // one per family: the best tier
             }
             card.BadgesEarned = earned.Count;
+            List<Badge> recent = Game.RecentBadges(g.Badges, 3);
+            if (recent.Exists(b => !card.Showcase.Contains(b))) card.Recent = recent;   // the first few badges would only show twice
             return card;
         }
 

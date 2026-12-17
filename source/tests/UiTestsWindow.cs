@@ -685,6 +685,19 @@ static partial class UiTests
                     Check(pd.CardPanel.Card != null && pd.CardPanel.Card.TopApp == "Eldenring", "the player card knows the all-time top app");
                     using (Bitmap c = pd.CardPanel.Render())
                         Check(c.Width > Theme.Px(400) && HasColour(c, Theme.Accent), "the player card renders as an image with its XP ring");
+                    // the newest badges have a row of their own on the card, under the highest
+                    PlayerCard pcard = pd.CardPanel.Card;
+                    Func<int, Badge> made = tier => new Badge { Name = "Made", Text = "x", Glyph = "star", Tier = tier, EarnedDay = "2026-11-20" };
+                    var withNew = new PlayerCard { Title = "x", Today = new DateTime(2026, 11, 20) };
+                    for (int i = 0; i < 3; i++) withNew.Showcase.Add(made(3));
+                    pd.CardPanel.SetCard(withNew, svc.GetGame());
+                    using (Bitmap c = pd.CardPanel.Render()) Check(!HasColour(c, GamePaint.TierColor(Game.SpecialTier)), "a card without newest badges");
+                    withNew.Recent.Add(made(Game.SpecialTier));
+                    pd.CardPanel.SetCard(withNew, svc.GetGame());
+                    using (Bitmap c = pd.CardPanel.Render()) Check(HasColour(c, GamePaint.TierColor(Game.SpecialTier)), "the newest badge is on the card");
+                    pd.CardPanel.SetCard(pcard, svc.GetGame());
+                    if (form.ClientSize.Height < Theme.Px(870)) Skip("Progress fits the window", "the screen is too short for the window's normal size");
+                    else Check(!pd.ScrollsWhole && pd.BadgeControl.Height >= BadgeGrid.LeastHeight(), "Progress fits the window at its normal size, with a line of badges");
                 }
 
                 using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, 400, 300), 1))

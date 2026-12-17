@@ -8,7 +8,8 @@ using System.Windows.Forms;
 
 namespace TimeTracker
 {
-    /// <summary>The player card: level ring, title, XP, streak, hours, top app and three badges. Also saved as a PNG.</summary>
+    /// <summary>The player card: level ring, title, XP, streak, hours, top app, the three highest badges and the three
+    /// newest. Also saved as a PNG.</summary>
     public sealed class PlayerCardPanel : Control
     {
         PlayerCard _card;
@@ -32,9 +33,13 @@ namespace TimeTracker
             int mh = TextRenderer.MeasureText("Ag", Theme.Mid, Size.Empty, GamePaint.Flags).Height;
             int top = Theme.Px(18) + mh + Theme.Px(2) + sh + Theme.Px(8) + Theme.Px(8);
             int stats = Theme.Px(16) + bh + Theme.Px(2) + sh;
-            int show = Theme.Px(16) + Theme.Px(30);
+            int show = Theme.Px(16) + Medal + RowGap + Medal;
             return Math.Max(Theme.Px(150), top + stats + show + Theme.Px(18));
         }
+
+        // the badge rows: a medal's size, and the space between the two rows
+        static int Medal { get { return Theme.Px(30); } }
+        static int RowGap { get { return Theme.Px(10); } }
 
         public void SetCard(PlayerCard card, GameState state)
         {
@@ -140,30 +145,42 @@ namespace TimeTracker
                 TextRenderer.DrawText(g, labels[i], Theme.Small, new Rectangle(sx, y + bh + Theme.Px(2), cw - Theme.Px(6), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             }
 
-            // showcase badges along the bottom, under the ring
+            // the badges along the bottom: the highest, then the newest (one row alone sits in the middle of the space for two)
             int by = Math.Max(y + bh + sh + Theme.Px(16), box.Top + pad + D + Theme.Px(14));
-            int msz = Theme.Px(30), bx = box.Left + pad;
+            int msz = Medal, bx = box.Left + pad;
+            if (_card.Recent.Count == 0) by += (msz + RowGap) / 2;
             if (_card.Showcase.Count == 0)
             {
                 TextRenderer.DrawText(g, "Badges you earn show up here", Theme.Small, new Point(bx, by + (msz - sh) / 2), Theme.Muted, GamePaint.Flags);
             }
             else
             {
-                int slot = (right - bx) / 3;
-                for (int i = 0; i < _card.Showcase.Count; i++)
-                {
-                    Badge b = _card.Showcase[i];
-                    int sx = bx + i * slot;
-                    GamePaint.DrawMedal(g, new RectangleF(sx, by, msz, msz), b.Glyph, b.Tier);
-                    int tx = sx + msz + Theme.Px(8);
-                    TextRenderer.DrawText(g, b.Name, Theme.BaseBold, new Rectangle(tx, by + (msz - bh - sh) / 2, slot - msz - Theme.Px(14), bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
-                    TextRenderer.DrawText(g, b.TierName, Theme.Small, new Point(tx, by + (msz - bh - sh) / 2 + bh), GamePaint.TierColor(b.Tier), GamePaint.Flags);
-                }
+                PaintBadges(g, "Highest", _card.Showcase, false, bx, x0, right, by, bh, sh);
+                if (_card.Recent.Count > 0) PaintBadges(g, "Newest", _card.Recent, true, bx, x0, right, by + msz + RowGap, bh, sh);
             }
             string brand = "Time Tracker" + (_card.Since != null ? " · since " + Fmt.ShortDay(Fmt.ParseDay(_card.Since)) : "");
             Size brs = TextRenderer.MeasureText(g, brand, Theme.Small, Size.Empty, GamePaint.Flags);
             if (_card.Showcase.Count < 3)
                 TextRenderer.DrawText(g, brand, Theme.Small, new Point(right - brs.Width, by + (msz - sh) / 2), Theme.Blend(Theme.Fg, Theme.Bg, 0.40), GamePaint.Flags);
+        }
+
+        /// <summary>A row of up to three badges: what the row is, under the ring, then each medal with its name and tier, and
+        /// for the newest ones when you earned it.</summary>
+        void PaintBadges(Graphics g, string label, List<Badge> badges, bool when, int x, int x0, int right, int y, int bh, int sh)
+        {
+            TextRenderer.DrawText(g, label, Theme.Small, new Point(x, y + (Medal - sh) / 2), Theme.Muted, GamePaint.Flags);
+            int slot = (right - x0) / 3, ty = y + (Medal - bh - sh) / 2;
+            for (int i = 0; i < badges.Count; i++)
+            {
+                Badge b = badges[i];
+                int sx = x0 + i * slot, tx = sx + Medal + Theme.Px(8), w = slot - Medal - Theme.Px(14);
+                GamePaint.DrawMedal(g, new RectangleF(sx, y, Medal, Medal), b.Glyph, b.Tier);
+                TextRenderer.DrawText(g, b.Name, Theme.BaseBold, new Rectangle(tx, ty, w, bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(g, b.TierName, Theme.Small, new Point(tx, ty + bh), GamePaint.TierColor(b.Tier), GamePaint.Flags);
+                if (!when) continue;
+                int tw = TextRenderer.MeasureText(g, b.TierName, Theme.Small, Size.Empty, GamePaint.Flags).Width;
+                TextRenderer.DrawText(g, " · " + Game.WhenText(b.EarnedDay, _card.Today), Theme.Small, new Rectangle(tx + tw, ty + bh, w - tw, sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+            }
         }
     }
 
@@ -277,6 +294,9 @@ namespace TimeTracker
         /// too little room, as in a short window at a big window size (FitPage).</summary>
         public bool TrackShown { get { return _trackRow.Height > 0; } }
 
+        /// <summary>The window is too short for the page, so it scrolls as a whole (FitPage).</summary>
+        public bool ScrollsWhole { get { return _grid.Height > Height; } }
+
         bool _fitting;
         /// <summary>The page fills its place in the window. In a window too short for the card, the quests and a few
         /// badges (a small window at a big window size) it keeps that height and scrolls as a whole instead.</summary>
@@ -291,7 +311,7 @@ namespace TimeTracker
                 _grid.PerformLayout();
                 int[] h = _grid.GetRowHeights();
                 int th = RewardTrack.PreferredHeight();
-                int need = _grid.Padding.Vertical + Theme.Px(120);   // room for the badges
+                int need = _grid.Padding.Vertical + BadgeGrid.LeastHeight();   // room for the badges
                 for (int i = 0; i < h.Length; i++) if (i != _badgeRow) need += h[i];
                 if (TrackShown) need -= th;
                 _trackRow.Height = Height >= need + th ? th : 0;
