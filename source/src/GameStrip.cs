@@ -184,17 +184,25 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>Today's quests as rows: a check, the quest, a progress bar and its XP. Compact rows (the tray pop-up) skip the bar.</summary>
+    /// <summary>Today's quests on the Progress page, in one small row: a box for each, filled in as far as it is done, with
+    /// its name, how far you are and its XP. Hovering one tells it in full. The tray pop-up lists them in rows (PaintRows).</summary>
     public sealed class QuestList : Control
     {
         List<Quest> _quests = new List<Quest>();
-        readonly bool _compact;
+        readonly ToolTip _tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 15000, ShowAlways = true };
+        int _tipFor = -2;
 
-        public QuestList(bool compact)
+        public QuestList()
         {
-            _compact = compact;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             TabStop = false;
+            Height = PreferredHeight();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _tip.Dispose();
+            base.Dispose(disposing);
         }
 
         public List<Quest> Quests { get { return _quests; } }
@@ -202,33 +210,118 @@ namespace TimeTracker
         public void SetQuests(List<Quest> quests)
         {
             _quests = quests ?? new List<Quest>();
-            int h = PreferredHeightNow();
-            if (Height != h) Height = h;
+            _tipFor = -2;
             Invalidate();
         }
 
-        public static int RowHeight(bool compact)
+        static int SmallH() { return TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height; }
+
+        /// <summary>Two small lines and their margins.</summary>
+        public static int PreferredHeight() { return 2 * SmallH() + Theme.Px(14); }
+
+        /// <summary>The box of a quest; they share the width equally.</summary>
+        public Rectangle BoxRect(int i)
         {
-            int bh = TextRenderer.MeasureText("Ag", Theme.Base, Size.Empty, GamePaint.Flags).Height;
-            int sh = TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height;
-            return compact ? sh + Theme.Px(10) : bh + sh + Theme.Px(20);
+            int n = Math.Max(1, _quests.Count), gap = Theme.Px(10), w = (ClientSize.Width - (n - 1) * gap) / n;
+            return new Rectangle(i * (w + gap), 0, w, ClientSize.Height);
         }
 
-        public int PreferredHeightNow() { return Math.Max(1, _quests.Count) * RowHeight(_compact); }
+        public string TipFor(int i)
+        {
+            if (i < 0 || i >= _quests.Count) return null;
+            Quest q = _quests[i];
+            return (q.Bonus ? "Bonus quest: " : "") + q.Text + "\n" + q.ProgressText + " · +" + q.Xp + " XP"
+                + (q.Bonus ? "\nOptional: it keeps your streak, but all three don't need it" : "");
+        }
+
+        public string TipAt(Point p)
+        {
+            for (int i = 0; i < _quests.Count; i++) if (BoxRect(i).Contains(p)) return TipFor(i);
+            return null;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int at = -1;
+            for (int i = 0; i < _quests.Count; i++) if (BoxRect(i).Contains(e.Location)) at = i;
+            if (at == _tipFor) return;
+            _tipFor = at;
+            _tip.SetToolTip(this, TipFor(at));
+        }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            PaintRows(e.Graphics, new Rectangle(0, 0, ClientSize.Width, ClientSize.Height), _quests, _compact, Theme.Bg);
+            Graphics g = e.Graphics;
+            g.Clear(Theme.Bg);
+            int sh = SmallH(), y = (ClientSize.Height - 2 * sh) / 2;
+            if (_quests.Count == 0)
+            {
+                TextRenderer.DrawText(g, "No quests yet", Theme.Small, new Point(0, (ClientSize.Height - sh) / 2), Theme.Muted, GamePaint.Flags);
+                return;
+            }
+            int pad = Theme.Px(10), cs = Theme.Px(16), room = BoxRect(0).Width - 2 * pad - cs - Theme.Px(8);
+            // the whole sentences when the boxes are wide enough for all of them, else all in short
+            bool full = _quests.TrueForAll(q => q.Short == null || Width1(g, q.Text) <= room);
+            for (int i = 0; i < _quests.Count; i++)
+            {
+                Quest q = _quests[i];
+                Rectangle r = BoxRect(i);
+                PaintBox(g, r, q);
+                GamePaint.Check(g, new RectangleF(r.Left + pad, r.Top + (r.Height - cs) / 2f, cs, cs), q.Done);
+                int x = r.Left + pad + cs + Theme.Px(8), right = x + room;
+                TextRenderer.DrawText(g, full ? q.Text : q.Short, Theme.Small, new Rectangle(x, y, room, sh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+                string prog = q.ProgressText, xp = "+" + q.Xp + " XP";
+                if (q.Bonus && Width1(g, "Bonus · " + prog) <= room) prog = "Bonus · " + prog;
+                Color c = q.Done ? Theme.Good : Theme.Muted;
+                int xw = Width1(g, xp);
+                if (Width1(g, prog) + Theme.Px(8) + xw <= room)   // a narrow box keeps the progress; the hover text has it all
+                    TextRenderer.DrawText(g, xp, Theme.Small, new Point(right - xw, y + sh), c, GamePaint.Flags);
+                TextRenderer.DrawText(g, prog, Theme.Small, new Rectangle(x, y + sh, room, sh), c, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+            }
         }
 
-        /// <summary>Draw quest rows into r (shared with the tray pop-up, which paints them itself).</summary>
-        public static void PaintRows(Graphics g, Rectangle r, List<Quest> quests, bool compact, Color bg)
+        static int Width1(Graphics g, string s) { return TextRenderer.MeasureText(g, s, Theme.Small, Size.Empty, GamePaint.Flags).Width; }
+
+        /// <summary>A quest's box, its colour reaching as far across as the quest is done.</summary>
+        static void PaintBox(Graphics g, Rectangle box, Quest q)
+        {
+            var r = new RectangleF(box.X, box.Y, box.Width, box.Height);
+            float rad = Theme.Px(8), d = 2 * rad;
+            SmoothingMode old = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var back = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.06 : 0.04)))
+            using (GraphicsPath p = HeroPanel.Rounded(r, rad))
+                g.FillPath(back, p);
+            using (var fill = new SolidBrush(Theme.Blend(q.Done ? Theme.Good : Theme.Accent, Theme.Bg, Theme.Dark ? 0.24 : 0.16)))
+            {
+                if (q.Done)
+                    using (GraphicsPath p = HeroPanel.Rounded(r, rad)) g.FillPath(fill, p);
+                else if (q.Fraction > 0)
+                {
+                    // round on the left, straight where it stops, and never into the round corners on the right
+                    float w = Math.Max(rad, Math.Min(r.Width - rad, (float)(r.Width * q.Fraction)));
+                    using (var p = new GraphicsPath())
+                    {
+                        p.AddArc(r.X, r.Y, d, d, 180, 90);
+                        p.AddLine(r.X + w, r.Y, r.X + w, r.Bottom);
+                        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+                        p.CloseFigure();
+                        g.FillPath(fill, p);
+                    }
+                }
+            }
+            g.SmoothingMode = old;
+        }
+
+        // ---------------------------------------------------------------- the tray pop-up's rows
+        public static int RowHeight() { return SmallH() + Theme.Px(10); }
+
+        /// <summary>Draw quests as rows into r, for the tray pop-up: a check, the quest and how far it is.</summary>
+        public static void PaintRows(Graphics g, Rectangle r, List<Quest> quests, Color bg)
         {
             using (var b = new SolidBrush(bg)) g.FillRectangle(b, r);
-            int rh = RowHeight(compact);
-            Font main = compact ? Theme.Small : Theme.Base;
-            int mh = TextRenderer.MeasureText(g, "Ag", main, Size.Empty, GamePaint.Flags).Height;
-            int sh = TextRenderer.MeasureText(g, "Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height;
+            int rh = RowHeight(), sh = SmallH(), cs = Theme.Px(14);
             if (quests.Count == 0)
             {
                 TextRenderer.DrawText(g, "No quests yet", Theme.Small, new Point(r.Left, r.Top + (rh - sh) / 2), Theme.Muted, GamePaint.Flags);
@@ -237,50 +330,12 @@ namespace TimeTracker
             for (int i = 0; i < quests.Count; i++)
             {
                 Quest q = quests[i];
-                int y = r.Top + i * rh;
-                int cs = compact ? Theme.Px(14) : Theme.Px(22);
-                int cy = compact ? y + (rh - cs) / 2 : y + Theme.Px(8);
-                GamePaint.Check(g, new RectangleF(r.Left, cy, cs, cs), q.Done);
-                int x = r.Left + cs + Theme.Px(compact ? 8 : 12);
-                string xp = "+" + q.Xp + " XP";
-                Size xs = TextRenderer.MeasureText(g, xp, Theme.Small, Size.Empty, GamePaint.Flags);
-                if (compact)
-                {
-                    string right = q.Done ? "Done" : q.ProgressText;
-                    Size rs = TextRenderer.MeasureText(g, right, Theme.Small, Size.Empty, GamePaint.Flags);
-                    int ty = y + (rh - mh) / 2;
-                    TextRenderer.DrawText(g, right, Theme.Small, new Point(r.Right - rs.Width, ty), q.Done ? Theme.Good : Theme.Muted, GamePaint.Flags);
-                    TextRenderer.DrawText(g, q.Text, main, new Rectangle(x, ty, Math.Max(0, r.Right - rs.Width - Theme.Px(8) - x), mh),
-                                          q.Done ? Theme.Muted : Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
-                }
-                else
-                {
-                    int ty = y + Theme.Px(8) + (cs - mh) / 2;
-                    TextRenderer.DrawText(g, xp, Theme.Small, new Point(r.Right - xs.Width, ty + (mh - sh) / 2), q.Done ? Theme.Good : Theme.Muted, GamePaint.Flags);
-                    if (q.Bonus)
-                    {
-                        // a small muted tag: this one is optional (a level-30 perk)
-                        const string tag = "BONUS";
-                        Size ts = TextRenderer.MeasureText(g, tag, Theme.Small, Size.Empty, GamePaint.Flags);
-                        var tr = new Rectangle(x, ty + (mh - ts.Height) / 2 - Theme.Px(1), ts.Width + Theme.Px(10), ts.Height + Theme.Px(2));
-                        SmoothingMode old = g.SmoothingMode;
-                        g.SmoothingMode = SmoothingMode.AntiAlias;
-                        using (var tb = new SolidBrush(Theme.Hover))
-                        using (GraphicsPath tp = HeroPanel.Rounded(tr, tr.Height / 2f))
-                            g.FillPath(tb, tp);
-                        g.SmoothingMode = old;
-                        TextRenderer.DrawText(g, tag, Theme.Small, new Point(tr.X + Theme.Px(5), tr.Y + Theme.Px(1)), Theme.Muted, GamePaint.Flags);
-                        x = tr.Right + Theme.Px(8);
-                    }
-                    TextRenderer.DrawText(g, q.Text, main, new Rectangle(x, ty, Math.Max(0, r.Right - xs.Width - Theme.Px(12) - x), mh),
-                                          Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
-                    string prog = q.ProgressText;
-                    Size ps = TextRenderer.MeasureText(g, prog, Theme.Small, Size.Empty, GamePaint.Flags);
-                    int by = ty + mh + Theme.Px(6);
-                    int barRight = r.Right - Math.Max(ps.Width, Theme.Px(96)) - Theme.Px(12);
-                    GamePaint.Bar(g, new RectangleF(x, by + (sh - Theme.Px(5)) / 2f, Math.Max(Theme.Px(20), barRight - x), Theme.Px(5)), q.Fraction, q.Done ? Theme.Good : Theme.Accent);
-                    TextRenderer.DrawText(g, prog, Theme.Small, new Point(r.Right - ps.Width, by), q.Done ? Theme.Good : Theme.Muted, GamePaint.Flags);
-                }
+                int y = r.Top + i * rh, ty = y + (rh - sh) / 2, x = r.Left + cs + Theme.Px(8);
+                GamePaint.Check(g, new RectangleF(r.Left, y + (rh - cs) / 2, cs, cs), q.Done);
+                Size rs = TextRenderer.MeasureText(g, q.ProgressText, Theme.Small, Size.Empty, GamePaint.Flags);
+                TextRenderer.DrawText(g, q.ProgressText, Theme.Small, new Point(r.Right - rs.Width, ty), q.Done ? Theme.Good : Theme.Muted, GamePaint.Flags);
+                TextRenderer.DrawText(g, q.Text, Theme.Small, new Rectangle(x, ty, Math.Max(0, r.Right - rs.Width - Theme.Px(8) - x), sh),
+                                      q.Done ? Theme.Muted : Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             }
         }
     }

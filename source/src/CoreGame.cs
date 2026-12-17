@@ -8,6 +8,7 @@ namespace TimeTracker
     public sealed class Quest
     {
         public string Id, Text;
+        public string Short;              // the same in a few words, for the small row on Progress
         public double Progress, Target;   // seconds when IsTime, else a count (yes/no quests have Target 1)
         public bool IsTime;
         public int Xp;
@@ -241,32 +242,32 @@ namespace TimeTracker
         // ------------------------------------------------------------ quests
         sealed class QuestDef
         {
-            readonly string _id, _text; readonly double _target; readonly bool _time; readonly int _xp; readonly Func<DayFacts, double> _measure;
-            public QuestDef(string id, string text, double target, bool time, int xp, Func<DayFacts, double> measure)
+            readonly string _id, _text, _short; readonly double _target; readonly bool _time; readonly int _xp; readonly Func<DayFacts, double> _measure;
+            public QuestDef(string id, string text, string brief, double target, bool time, int xp, Func<DayFacts, double> measure)
             {
-                _id = id; _text = text; _target = target; _time = time; _xp = xp; _measure = measure;
+                _id = id; _text = text; _short = brief; _target = target; _time = time; _xp = xp; _measure = measure;
             }
             public string Id { get { return _id; } }
             public Quest Make(DayFacts f)
             {
-                return new Quest { Id = _id, Text = _text, Target = _target, IsTime = _time, Xp = _xp, Progress = Math.Max(0, _measure(f)) };
+                return new Quest { Id = _id, Text = _text, Short = _short, Target = _target, IsTime = _time, Xp = _xp, Progress = Math.Max(0, _measure(f)) };
             }
         }
 
         static readonly QuestDef[] WorkQuests =
         {
-            new QuestDef("work2h", "Work for 2 hours", 7200, true, 50, f => f.Work),
-            new QuestDef("deep45", "Work 45 minutes without a break", 2700, true, 50, f => f.WorkStretch),
-            new QuestDef("morning", "Do 1 hour of Work before noon", 3600, true, 50, f => f.MorningWork),
-            new QuestDef("work3h", "Work for 3 hours", 10800, true, 75, f => f.Work),
+            new QuestDef("work2h", "Work for 2 hours", "2 hours of Work", 7200, true, 50, f => f.Work),
+            new QuestDef("deep45", "Work 45 minutes without a break", "45m Work, no break", 2700, true, 50, f => f.WorkStretch),
+            new QuestDef("morning", "Do 1 hour of Work before noon", "1h Work before noon", 3600, true, 50, f => f.MorningWork),
+            new QuestDef("work3h", "Work for 3 hours", "3 hours of Work", 10800, true, 75, f => f.Work),
         };
-        static readonly QuestDef GamesQuest = new QuestDef("games1h", "Play games for over an hour", 3600, true, 50, f => f.Games);
-        static readonly QuestDef AppsQuest = new QuestDef("apps5", "Use 5 different apps", 5, false, 50, f => f.AppsUsed);
-        static readonly QuestDef SitesQuest = new QuestDef("sites5", "Visit 5 different websites", 5, false, 50, f => f.Sites);
-        static readonly QuestDef FocusQuest = new QuestDef("focus", "Finish a focus session", 1, false, 75, f => f.FocusDone);
-        static readonly QuestDef EarlyQuest = new QuestDef("early", "Get going before 10 AM", 1, false, 50, f => f.FirstStart >= 0 && f.FirstStart < 10 * 3600 ? 1 : 0);
-        static readonly QuestDef BreakQuest = new QuestDef("break", "Take a 15-minute break", 1, false, 50, f => f.HadBreak ? 1 : 0);
-        static readonly QuestDef KeysQuest = new QuestDef("keys", "Type 2,000 keys", 2000, false, 50, f => f.Keys);
+        static readonly QuestDef GamesQuest = new QuestDef("games1h", "Play games for over an hour", "1 hour of games", 3600, true, 50, f => f.Games);
+        static readonly QuestDef AppsQuest = new QuestDef("apps5", "Use 5 different apps", "5 different apps", 5, false, 50, f => f.AppsUsed);
+        static readonly QuestDef SitesQuest = new QuestDef("sites5", "Visit 5 different websites", "5 different websites", 5, false, 50, f => f.Sites);
+        static readonly QuestDef FocusQuest = new QuestDef("focus", "Finish a focus session", "1 focus session", 1, false, 75, f => f.FocusDone);
+        static readonly QuestDef EarlyQuest = new QuestDef("early", "Get going before 10 AM", "Start before 10 AM", 1, false, 50, f => f.FirstStart >= 0 && f.FirstStart < 10 * 3600 ? 1 : 0);
+        static readonly QuestDef BreakQuest = new QuestDef("break", "Take a 15-minute break", "15-minute break", 1, false, 50, f => f.HadBreak ? 1 : 0);
+        static readonly QuestDef KeysQuest = new QuestDef("keys", "Type 2,000 keys", "Type 2,000 keys", 2000, false, 50, f => f.Keys);
 
         /// <summary>A day's three quests: one Work quest, one for play or variety (games for gamers on most days),
         /// and one habit. Picked from the date, so they stay put all day and past days can be checked.</summary>

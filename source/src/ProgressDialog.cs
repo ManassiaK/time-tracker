@@ -260,7 +260,7 @@ namespace TimeTracker
             _questHead = UI.MakeLabel("Today's quests", Theme.Head, Theme.Fg);
             _questHead.Margin = new Padding(0, Theme.Px(16), 0, Theme.Px(6));
             add(_questHead, SizeType.AutoSize, 0);
-            _quests = new QuestList(false) { Dock = DockStyle.Top, Margin = new Padding(0) };
+            _quests = new QuestList { Dock = DockStyle.Top, Margin = new Padding(0) };
             add(_quests, SizeType.AutoSize, 0);
 
             _badgeHead = UI.MakeLabel("Badges", Theme.Head, Theme.Fg);
@@ -314,7 +314,8 @@ namespace TimeTracker
                 int need = _grid.Padding.Vertical + BadgeGrid.LeastHeight();   // room for the badges
                 for (int i = 0; i < h.Length; i++) if (i != _badgeRow) need += h[i];
                 if (TrackShown) need -= th;
-                _trackRow.Height = Height >= need + th ? th : 0;
+                int more = Math.Max(0, Theme.Px(200) - BadgeGrid.LeastHeight());   // the track waits until the badges have a few lines
+                _trackRow.Height = Height >= need + th + more ? th : 0;
                 // the width is worked out here, not read back: the scrollbar only comes or goes on the next layout
                 var want = new Size(Width - (Height < need ? SlimLook.Gutter : 0), Math.Max(Height, need));
                 if (_grid.Size != want) _grid.Size = want;

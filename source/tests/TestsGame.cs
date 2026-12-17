@@ -721,7 +721,7 @@ static partial class T
         var expect = new Dictionary<string, double> { { "work2h", 7300 }, { "work3h", 7300 }, { "deep45", 2800 }, { "morning", 3700 }, { "games1h", 3700 },
             { "apps5", 2 }, { "sites5", 6 }, { "focus", 1 }, { "early", 1 }, { "break", 1 }, { "keys", 2500 } };
         var seen = new HashSet<string>();
-        int gamesDays = 0; bool same = true, shape = true, measured = true, nonGamer = true, optional = true;
+        int gamesDays = 0; bool same = true, shape = true, measured = true, nonGamer = true, optional = true, brief = true;
         for (int i = 0; i < 120; i++)
         {
             facts.Day = Fmt.Iso(new DateTime(2026, 1, 1).AddDays(i));
@@ -729,7 +729,7 @@ static partial class T
             var again = Game.QuestsFor(facts, true, true, true);
             for (int k = 0; k < q.Count; k++) if (q[k].Id != again[k].Id) same = false;
             if (q.Count != 3 || !(q[0].Id.StartsWith("work") || q[0].Id == "deep45" || q[0].Id == "morning")) shape = false;
-            foreach (Quest x in q) { seen.Add(x.Id); if (!expect.ContainsKey(x.Id) || Math.Abs(expect[x.Id] - x.Progress) > 1e-6) measured = false; }
+            foreach (Quest x in q) { seen.Add(x.Id); if (string.IsNullOrEmpty(x.Short) || x.Short.Length > 20) brief = false; if (!expect.ContainsKey(x.Id) || Math.Abs(expect[x.Id] - x.Progress) > 1e-6) measured = false; }
             if (q[1].Id == "games1h") gamesDays++;
             foreach (Quest x in Game.QuestsFor(facts, false, true, true)) if (x.Id == "games1h") nonGamer = false;
             foreach (Quest x in Game.QuestsFor(facts, true, false, false)) if (x.Id == "sites5" || x.Id == "keys") optional = false;
@@ -737,6 +737,7 @@ static partial class T
         Check(same, "the same day always gets the same quests");
         Check(shape, "three quests, the first a Work quest");
         Check(measured, "each quest measures the right thing");
+        Check(brief, "each has a short name that fits its box on Progress");
         Eq(expect.Count, seen.Count, "every quest comes up in 120 days");
         Check(gamesDays >= 60 && gamesDays <= 100, "gamers get the games quest on most days (" + gamesDays + " of 120)");
         Check(nonGamer, "no games quest without recent games");

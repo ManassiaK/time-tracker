@@ -633,6 +633,27 @@ static partial class UiTests
                 {
                     ProgressPage pd = up.Page;
                     Eq(3, pd.QuestControl.Quests.Count, "Progress lists today's three quests");
+                    QuestList ql = pd.QuestControl;
+                    Rectangle q0 = ql.BoxRect(0), q1 = ql.BoxRect(1), q2 = ql.BoxRect(2);
+                    Check(ql.Height == QuestList.PreferredHeight() && ql.Height < Theme.Px(60), "the quests are one small row");
+                    Check(q0.Left == 0 && q0.Right < q1.Left && q1.Right < q2.Left && q2.Right <= ql.Width && q2.Right > ql.Width - 5 && q0.Width == q2.Width, "a box each, side by side, across the page");
+                    string qt = ql.TipAt(new Point(q1.Left + 3, 3));
+                    Check(qt != null && qt.StartsWith(ql.Quests[1].Text) && qt.Contains(ql.Quests[1].ProgressText) && qt.Contains(" XP"), "a box's hover text has the whole quest: " + qt);
+                    Eq(null, ql.TipAt(new Point(q0.Right + 2, 3)), "nothing between the boxes");
+                    if (form.ClientSize.Height >= Theme.Px(870)) Check(pd.BadgeControl.Height >= Theme.Px(200), "the badges have room for a few lines (" + pd.BadgeControl.Height + ")");
+                    // a box fills in as the quest gets done, and is green once it is
+                    using (var lone = new QuestList { Width = Theme.Px(700) })
+                    {
+                        Func<double, Quest> half = p => new Quest { Text = "Type 2,000 keys", Short = "Type 2,000 keys", Target = 2000, Progress = p, Xp = 50 };
+                        lone.SetQuests(new List<Quest> { half(0), half(1000), half(2000) });
+                        using (Bitmap b = new Bitmap(lone.Width, lone.Height))
+                        {
+                            lone.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+                            Func<int, double, Color> at = (i, part) => b.GetPixel(lone.BoxRect(i).Left + (int)(lone.BoxRect(i).Width * part), Theme.Px(3));
+                            Check(at(0, 0.2) == at(0, 0.8) && at(1, 0.8) == at(0, 0.8) && at(1, 0.2) != at(1, 0.8), "half done: filled up to the middle");
+                            Check(at(2, 0.2) == at(2, 0.8) && at(2, 0.2) != at(1, 0.2) && at(2, 0.2) != at(0, 0.2), "done: filled, in another colour");
+                        }
+                    }
                     Check(pd.XpDetails.Contains("a minute") && pd.XpDetails.Contains("Badges"), "the XP note keeps its numbers in the hover text");
                     BadgeGrid bg = pd.BadgeControl;
                     Check(bg.Families.Count > 100, "Progress has a card per achievement (" + bg.Families.Count + ")");

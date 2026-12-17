@@ -62,7 +62,7 @@ namespace TimeTracker
         {
             int h = Theme.Px(18) + GameLineH() + Theme.Px(8);
             if (!string.IsNullOrEmpty(Nudge)) h += H(Theme.Small) + Theme.Px(6);
-            return h + Math.Max(1, Game.MainQuestCount) * QuestList.RowHeight(true);
+            return h + Math.Max(1, Game.MainQuestCount) * QuestList.RowHeight();
         }
 
         /// <summary>The quests the pop-up lists: the main three (the bonus quest stays in Progress, to keep this small).</summary>
@@ -93,8 +93,8 @@ namespace TimeTracker
                 y += sh + Theme.Px(6);
             }
             List<Quest> main = MainQuests(s);
-            int qh = Math.Max(1, main.Count) * QuestList.RowHeight(true);
-            QuestList.PaintRows(g, new Rectangle(0, y, W, qh), main, true, Theme.Bg);
+            int qh = Math.Max(1, main.Count) * QuestList.RowHeight();
+            QuestList.PaintRows(g, new Rectangle(0, y, W, qh), main, Theme.Bg);
             return y + qh;
         }
 

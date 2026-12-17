@@ -17,7 +17,7 @@ gives the steps for a new badge, and `release` for shipping a build.
 | `CoreCalendar.cs` | Easter, Lunar New Year, DST changes, the Epoch moment |
 | `CoreRewards.cs`, `GameRewards.cs` | Level rewards: the table, perks, `GetLook`/`SetLook` (core); game colour, frames, `RewardTrack`, `RewardPicker`, `RewardsDialog` (UI) |
 | `GameUi.cs` | `GamePaint`: flame, medals, bars, `Glyphs`, `TierColor`, the game colour (`ColorKey`, `Xp`...) |
-| `GameStrip.cs` | Header `GameStrip` (flame, level, quests; `FlameZone`/`LevelZone`/`QuestZone` + `TipAt`) and `QuestList` |
+| `GameStrip.cs` | Header `GameStrip` (flame, level, quests; `FlameZone`/`LevelZone`/`QuestZone` + `TipAt`) and `QuestList` (Progress: one row of boxes; `PaintRows` = the tray pop-up's list) |
 | `BadgeGrid.cs` | `BadgeGrid` (scrolls itself: all cards at 200% pass the 64K px a window can be) |
 | `ProgressDialog.cs`, `Confetti.cs` | `PlayerCardPanel`, `ProgressPage`, `MilestoneBar`; `ConfettiForm` |
 | `docs/BADGE-IDEAS.md` | Badge ideas dropped or changed on the way in (check before proposing one), and new ideas |
@@ -55,7 +55,8 @@ gives the steps for a new badge, and `release` for shipping a build.
 - Quests are picked from the date (`Game.Hash`), never random, so a day's quests are stable and checkable later. The user wants
   games treated as neutral: the games quest rewards playing over an hour; don't add "play less" quests.
 - Adding a quest: a `QuestDef` in the right slot pool in `QuestsFor` (Work / play-variety / habit), plus any new `DayFacts`
-  field filled in `Service.Facts`.
+  field filled in `Service.Facts`. Its short name (`Quest.Short`, up to ~20 letters) is for the row on Progress: four boxes
+  side by side at the smallest window.
 
 ## Badges
 - Badges live in `CoreBadges.cs` (282 families, 864 badges, 42 secret, 12 `Sections`). `TestDocs` fails until that line and
@@ -118,10 +119,11 @@ gives the steps for a new badge, and `release` for shipping a build.
 - Progress is a page of the main window, not a window of its own (the user asked: one window to close, not two).
   `MainForm.ShowProgress`/`HideProgress`/`ToggleProgress` (`MainFormMenus.cs`, "pages"; CLAUDE.md, UI rules): the header
   and footer stay, the rows between them are hidden and the page takes their place; the level pill toggles it, Back and
-  Esc leave, and while it is up the main view's keys do nothing. Customize opens as a page over it. It folds the reward track (row height 0) when the badges would
-  get under a heading and one line of cards (`BadgeGrid.LeastHeight`), and in a window too short even for that it scrolls as
-  a whole (`FitPage`, `ScrollsWhole`). At the normal window size (840 x 880) the page just fits with the bonus quest, with
-  2-3 px to spare: anything that makes it taller brings a second scrollbar next to the badge list's. The `progress_size`
+  Esc leave, and while it is up the main view's keys do nothing. Customize opens as a page over it. The badges get the room (the user asked: the
+  quests are one small row for it): the reward track shows only when they keep 200 px (else its row is 0 high), and only a
+  window too short for a heading and one line of cards (`BadgeGrid.LeastHeight`) scrolls as a whole (`FitPage`,
+  `ScrollsWhole`), which puts a second scrollbar next to the badge list's: keep that from happening at the normal window
+  size (840 x 880). The `progress_size`
   setting is from when it was a window: still read and written back, no longer used.
 
 ## Level rewards
@@ -133,7 +135,7 @@ gives the steps for a new badge, and `release` for shipping a build.
   ("" = default). `Service.GetLook(state)` checks them against the level (`Game.Equipped`: locked = default, choice kept);
   `SetLook` throws `UserException` for a locked one. They're not in the `GetGame` cache key.
 - The colour is for game visuals only (pill, XP bars, level ring, card tint, track), via `GamePaint.ColorKey`/`Xp`/`XpText`/
-  `BarXp`/`XpPen` (set in `MainForm.RenderGame`). Quest bars and `MilestoneBar` stay on `Theme.Accent`. No orange or green colours.
+  `BarXp`/`XpPen` (set in `MainForm.RenderGame`). Quest boxes and `MilestoneBar` stay on `Theme.Accent`. No orange or green colours.
 - A new look needs: a row in `Game.Rewards` plus its drawing (`GamePaint.Palette`, `ConfettiForm.Styles`, `GamePaint.FrameTier`,
   or `Game.TitleWords`); a UI test checks every key has one. Update the reward count in `TestRewards` and the README.
 - Pacing: rewards run to level 170, about 2 years for a Regular user (`tools.bat sim` prints the level at the end of each year:
