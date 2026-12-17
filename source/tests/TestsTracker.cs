@@ -195,6 +195,17 @@ static partial class T
         Check(!Extract.IsPrivateWindow("chrome.exe", "Incognito - Wikipedia - Google Chrome"), "an article called Incognito isn't private");
         Check(!Extract.IsPrivateWindow("chrome.exe", "Cat video - YouTube - Google Chrome"), "a normal window");
         Check(!Extract.IsPrivateWindow("code.exe", "notes - Private"), "not a browser");
+        // Chrome's title doesn't say it, its accessible name does (WinBrowser asks for it)
+        Check(Extract.IsPrivateName("Secret page - Google Chrome (Incognito)"), "name: chrome incognito");
+        Check(Extract.IsPrivateName("Secret page - Google Chrome (Inkognito)"), "name: the word is translated");
+        Check(Extract.IsPrivateName("Secret page - Google Chrome\uff08\u65e0\u75d5\u6a21\u5f0f\uff09"), "name: wide brackets");
+        Check(Extract.IsPrivateName("Secret page - Google Chrome Beta (Incognito)"), "name: a beta browser");
+        Check(Extract.IsPrivateName("Secret page - Microsoft Edge (InPrivate)"), "name: edge inprivate");
+        Check(Extract.IsPrivateName("Secret page - Brave (Private)"), "name: brave private");
+        Check(!Extract.IsPrivateName("Example - Google Chrome"), "name: a normal window");
+        Check(!Extract.IsPrivateName("Example - Google Chrome - Work"), "name: a profile");
+        Check(!Extract.IsPrivateName("Google Chrome (browser) - Wikipedia - Google Chrome"), "name: a page about Chrome");
+        Check(!Extract.IsPrivateName("Example (draft)") && !Extract.IsPrivateName(null), "name: no browser in it");
 
         var st = new UsageStore(NewDir());
         st.EditSettings(x => { x.DayStartHour = 0; x.TrackTitles = true; });
@@ -219,6 +230,17 @@ static partial class T
         bool redditSite = false, githubSite = false;
         foreach (var e in sites) { if (e.Value.Key.EndsWith("Reddit")) redditSite = true; if (e.Value.Key.EndsWith("GitHub")) githubSite = true; }
         Check(!redditSite && githubSite, "no site is recorded for a private window");
+
+        // the same when only the browser itself said so (Sample.Private): no title, site or title flag of that page
+        var st2 = new UsageStore(NewDir());
+        st2.EditSettings(x => { x.DayStartHour = 0; x.TrackTitles = true; });
+        var tr2 = MakeTracker(st2);
+        for (int i = 0; i <= 10; i++) tr2.Tick(i, t0.AddSeconds(i), new Sample("chrome.exe", null, "Secret 404 - Reddit - Google Chrome", 0, null, true));
+        tr2.Tick(11, t0.AddSeconds(11), null);
+        tr2.Commit();
+        List<TitleTotal> kept = st2.Titles("chrome.exe", null, null, 50);
+        Check(kept.Count == 1 && kept[0].Title == Tracker.PrivateTitle && Math.Abs(kept[0].Seconds - 11) < 0.5, "incognito without a word in the title: the time, not the page");
+        Eq(0, st2.StatSums(null, null, StatKeys.Prefix(StatKeys.Site)).Count + st2.StatSums(null, null, StatKeys.Prefix(StatKeys.TitleFlag)).Count, "and no site or title flag");
     }
 
     static void TestRulesShift()

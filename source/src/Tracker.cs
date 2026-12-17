@@ -275,7 +275,7 @@ namespace TimeTracker
                 state = "active";
                 exe = sample.Exe;
                 // a private / incognito browser window: its time counts for the browser, but its pages are never written down
-                bool hidden = Extract.IsPrivateWindow(sample.Exe, sample.Title);
+                bool hidden = sample.Hidden;
                 title = !_trackTitles ? "" : hidden ? CapTitle(day, sample.Exe, PrivateTitle)
                       : CapTitle(day, sample.Exe, (sample.Title.Length > 200 ? sample.Title.Substring(0, 200) : sample.Title));
                 foreach (TitleRule r in _rules) if (r.Matches(sample.Exe, sample.Title)) { cat = r.Category; break; }
@@ -333,7 +333,7 @@ namespace TimeTracker
                 catch (Exception ex) { Log.Error("describe failed for " + sample.Path, ex); }
             }
             // a generic exe nothing on disk names ("Game" in a cryptic folder): the window's title is the last resort
-            if (AppNames.IsGeneric(name) && AppNames.IsGeneric(Fmt.Stem(AppNames.FileOf(sample.Exe))) && !Extract.IsPrivateWindow(sample.Exe, sample.Title))
+            if (AppNames.IsGeneric(name) && AppNames.IsGeneric(Fmt.Stem(AppNames.FileOf(sample.Exe))) && !sample.Hidden)
                 name = AppNames.FromTitle(sample.Title) ?? name;
             _store.UpsertApp(sample.Exe, sample.Path, name);
         }

@@ -43,7 +43,7 @@ namespace TimeTracker
 
         public static bool IsBrowser(string exe) { return exe != null && Browsers.Contains(exe); }
 
-        // How browsers mark a private window in its title. Only the browser's own parts at the end are looked at, so a page
+        // How browsers mark a private window in its title (Chrome doesn't: IsPrivateName). Only the browser's own parts at the end are looked at, so a page
         // titled "What is Private Browsing" in a normal window doesn't count.
         static readonly string[] PrivateEnds = { "Private Browsing", "(Incognito)", "(Private)", "(InPrivate)" };
         static readonly string[] PrivateParts = { "[InPrivate]", "InPrivate", "Incognito", "Private", "Private Browsing" };
@@ -74,6 +74,27 @@ namespace TimeTracker
                 t = t.Substring(0, cut).TrimEnd();
             }
             return false;
+        }
+
+        static readonly string[] Channels = { "Beta", "Dev", "Canary", "Nightly" };
+
+        /// <summary>True when a browser window's accessible name (WinBrowser) marks it as private: "Page - Google Chrome (Incognito)".
+        /// The word is translated, so any bracket right after the browser's name counts. A guest window has one too, and its pages
+        /// are left out the same way. A profile's name comes after a dash: "Page - Google Chrome - Work".</summary>
+        public static bool IsPrivateName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            int end = -1;   // where the last browser name in it ends: a page may be about one
+            foreach (string b in BrowserSuffixes)
+            {
+                int i = name.LastIndexOf(b, StringComparison.OrdinalIgnoreCase);
+                if (i >= 0) end = Math.Max(end, i + b.Length);
+            }
+            if (end < 0) return false;
+            string rest = name.Substring(end).TrimStart();
+            foreach (string c in Channels)
+                if (rest.StartsWith(c + " ", StringComparison.OrdinalIgnoreCase)) rest = rest.Substring(c.Length).TrimStart();
+            return rest.Length > 0 && (rest[0] == '(' || rest[0] == '[' || rest[0] == '\uff08');
         }
 
         /// <summary>Title with the trailing browser name (and Edge's "and N more pages" / profile parts) removed.</summary>

@@ -253,7 +253,17 @@ namespace TimeTracker
                 }
                 catch (Exception ex) { Log.Error("media check failed", ex); }
             }
-            return new Sample(exe, path, WindowTitle(hwnd), idle, others);
+            string title = WindowTitle(hwnd);
+            return new Sample(exe, path, title, idle, others, IsPrivate(hwnd, exe, title));
+        }
+
+        /// <summary>Asks the browser itself where the title doesn't say (Chrome never does): Chrome and the browsers made from it.</summary>
+        static bool IsPrivate(IntPtr hwnd, string exe, string title)
+        {
+            if (!Extract.IsBrowser(exe) || Extract.IsPrivateWindow(exe, title)) return false;   // Sample.Hidden reads the title itself
+            var cls = new StringBuilder(64);
+            GetClassNameW(hwnd, cls, cls.Capacity);
+            return cls.ToString().StartsWith("Chrome_WidgetWin", StringComparison.Ordinal) && WinBrowser.IsPrivate(hwnd);
         }
 
         // ------------------------------------------------------------ idle detection

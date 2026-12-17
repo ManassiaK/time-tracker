@@ -176,6 +176,16 @@ static partial class UiTests
 
         Sample s = null;
         NoThrow(() => { s = WinPlatform.SampleForeground(); }, "sample the foreground window");
+        // a window that can't say whether it is private counts as private, until it turns out not to be a browser's
+        using (var plain = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000) })
+        {
+            IntPtr h = plain.Handle;
+            Check(WinBrowser.IsPrivate(h), "browser window: private until known");
+            bool secret = true;
+            for (int i = 0; i < 40 && secret; i++) { Application.DoEvents(); secret = WinBrowser.IsPrivate(h); }
+            Check(!secret, "browser window: one without a browser's frame is left to its title");
+        }
+        NoThrow(() => WinBrowser.IsPrivate(IntPtr.Zero), "browser window: no window");
         if (s != null)
         {
             Check(s.Exe.Length > 0 && s.Exe == s.Exe.ToLowerInvariant(), "foreground exe is lower-case: " + s.Exe);

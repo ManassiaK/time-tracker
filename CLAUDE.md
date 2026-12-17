@@ -14,7 +14,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   pattern matching, auto-property initializers. Lambdas and default parameters are fine.
 - References: `System`, `System.Core`, `System.Drawing`, `System.Windows.Forms`. No NuGet.
 - Core files (Model, Store, Tracker, Service, Extract and every `Core*.cs`) stay free of WinForms and Win32; Win32 goes only in
-  `WinPlatform.cs` and `WinInput.cs`. Name a new core file `Core*.cs` and the build scripts pick it up.
+  `WinPlatform.cs`, `WinInput.cs` and `WinBrowser.cs`. Name a new core file `Core*.cs` and the build scripts pick it up.
 - Big classes are `partial` across files (`Service`, `GameRun`, `Game`, `MainForm`, the test class `T`). Keep static
   initializers that read each other in one file: the order across files isn't defined.
 - Git: repo at the top level, branch `main`, remote `origin` = https://github.com/ManassiaK/time-tracker (**public**: source,
@@ -86,6 +86,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 | `Service.cs`, `CoreFeatures.cs`, `CoreFocus.cs`, `CoreReport.cs`, `CoreTrends.cs`, `CoreBreaks.cs`, `CoreScreens.cs`, `CoreStatKeys.cs`, `CorePeriod.cs`, `CoreNotices.cs`, `CoreRhythm.cs`, `CoreEdits.cs`, `CoreApps.cs`, `CoreQuarters.cs`, `CoreProjects.cs` | The UI-free API: notifications (`NextNotice`: one rule per kind, first wins), `Period` (Today / 7 / 30 / All time, read by every period switch), summaries, comparison, limits, records, sites, games, calendar, focus, reports (`GetRecap(kind, day)`: a day, week, month or year, for the Reports page), one app at a glance (`GetAppOverview`), a day's quarter-hour bars (`Summary.Quarters`: the hours spread by the timeline's segments), trends (months as averages a day, past cached by Epoch), rhythm (weekday × hour averages, cached by Epoch), edits (`RemoveTime`, the session-long `Undo`), breaks (read from the timeline, no data of their own; `GapAt`/`GapText` for the timeline's hover), other screens (`scr` stats), projects (`prj` stats: an editor's workspace or a file's folder from the title, `Extract.ProjectOf`), settings setters |
 | `CoreGame*.cs`, `CoreBadge*.cs`, `CoreKinds.cs`, `CoreCalendar.cs`, `CoreRewards.cs`, `Game*.cs`, `BadgeGrid.cs`, `ProgressDialog.cs`, `Confetti.cs` | The game: see `docs/GAME.md` |
 | `WinPlatform.cs`, `WinInput.cs` | Foreground sampling, idle, icons, autostart, single instance; input hooks, media detection |
+| `WinBrowser.cs` | What a Chrome-like browser says about its window through UI Automation (COM declared by hand, on a worker thread: a hung browser must not stop the tracker): whether it is private, since Chrome's title doesn't say so (`Extract.IsPrivateName`, `Sample.Private`, `Sample.Hidden`; unknown counts as private). **Never read anything of the page itself** (the `Document` and the views around it): that switches on Chrome's accessibility support and slows every page down |
 | `MainForm.cs` | Main window: fields, `Build` (layout, footer menus), placement, drill down, period state, window state |
 | `MainFormRender.cs` | `RefreshAll` → `RenderGame`/`RenderHero`/`RenderList`/..., news and `Celebrate`, `FitHeader` |
 | `MainFormMenus.cs` | List actions, `BuildCategoryMenu`, `Open(id)` and the few `Open*` shortcuts, `ExportCsv` |
