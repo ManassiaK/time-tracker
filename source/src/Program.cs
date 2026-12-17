@@ -14,7 +14,6 @@ namespace TimeTracker
         static Tracker _tracker;
         static NotifyIcon _tray;
         static ToolStripMenuItem _trayPause, _trayResume;
-        static bool _hintShown;
         static bool _quitting;
         static string _lastTrayTitle;
         static string _balloonKind;      // what clicking the current tray notification should open
@@ -192,7 +191,6 @@ namespace TimeTracker
             var f = new MainForm(_svc, _tracker);
             f.Shown += delegate { try { f.BeginInvoke(new Action(() => ShowWelcome(f))); } catch { } };
             f.StatusChanged = UpdateTray;
-            f.HiddenToTray = OnHidden;
             f.QuitRequested = Quit;
             return f;
         }
@@ -444,15 +442,6 @@ namespace TimeTracker
                 else if (n.Kind == "game") _form.Celebrate(n.Events);   // confetti if the window is up
             }
             catch (Exception ex) { Log.Error("notice follow-up failed", ex); }
-        }
-
-        static void OnHidden()
-        {
-            if (_hintShown || _tray == null) return;
-            _hintShown = true;
-            _balloonKind = null;
-            try { _tray.ShowBalloonTip(4000, "Time Tracker", "Still tracking in the background. Right-click the tray icon to quit.", ToolTipIcon.Info); }
-            catch { }
         }
 
         // ------------------------------------------------------------ quit

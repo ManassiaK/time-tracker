@@ -146,8 +146,6 @@ namespace TimeTracker
         public bool AllowClose;
         /// <summary>Called after every status read (the tray uses it for its tooltip).</summary>
         public Action<Status> StatusChanged;
-        /// <summary>Called when the window is closed to the tray.</summary>
-        public Action HiddenToTray;
         public Action QuitRequested;
         public const string QuitText = "Quit Time Tracker";
 
@@ -851,8 +849,6 @@ namespace TimeTracker
                 SavePlacement();
                 HideProgress();   // opened again from the tray, the window shows the tracked time
                 Hide();
-                var h = HiddenToTray;
-                if (h != null) h();
                 return;
             }
             base.OnFormClosing(e);
