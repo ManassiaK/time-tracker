@@ -123,7 +123,11 @@ gives the steps for a new badge, and `release` for shipping a build.
   quests are one small row for it): the reward track shows only when they keep 200 px (else its row is 0 high), and only a
   window too short for a heading and one line of cards (`BadgeGrid.LeastHeight`) scrolls as a whole (`FitPage`,
   `ScrollsWhole`), which puts a second scrollbar next to the badge list's: keep that from happening at the normal window
-  size (840 x 880). The `progress_size`
+  size (840 x 880). The rewards and quests sit in a panel (`_fold`) that slides away under the card as you scroll into the
+  badges, and back (the user asked). All wheel turns on the page go through `ProgressPage.ScrollPage`: down hides the panel, then
+  moves the page if it is still too tall, then scrolls the badges; up is the reverse. A dragged scroll bar moves only the
+  badges until it is let go (`Settle`), or the thumb would run from the mouse. `AutoScroll` is on only while the page
+  doesn't fit. `ShowProgress` opens it at the top. The card's measures are shared by `PreferredHeight` and `PaintCard`. The `progress_size`
   setting is from when it was a window: still read and written back, no longer used.
 
 ## Level rewards

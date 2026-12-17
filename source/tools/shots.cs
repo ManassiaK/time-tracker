@@ -111,6 +111,8 @@ static class Shots
                     f.ShowProgress(); Application.DoEvents(); f.ProgressView.Fill(); Application.DoEvents();
                     saved += Save("progress", f);
                     if (Want("card")) { saved++; using (Bitmap cb = f.ProgressView.CardPanel.Render()) Write("card", cb); }
+                    // scrolled into the badges: the rewards and quests are out of the way
+                    if (Want("progress-badges")) { f.ProgressView.ScrollPage(f.ProgressView.FoldHeight + Theme.Px(60)); Application.DoEvents(); saved += Save("progress-badges", f); }
                     f.HideProgress(); Application.DoEvents();
                 }
                 if (Want("grid"))

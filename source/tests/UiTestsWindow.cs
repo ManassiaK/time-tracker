@@ -721,6 +721,8 @@ static partial class UiTests
                     else Check(!pd.ScrollsWhole && pd.BadgeControl.Height >= BadgeGrid.LeastHeight(), "Progress fits the window at its normal size, with a line of badges");
                 }
 
+                TestProgressScroll(form);
+
                 using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, 400, 300), 1))
                 {
                     Eq(150, cf.Pieces, "confetti pieces");
@@ -1441,6 +1443,73 @@ static partial class UiTests
         readonly MainForm _form;
         public ProgressUp(MainForm form) { _form = form; form.ShowProgress(); Application.DoEvents(); Page = form.ProgressView; }
         public void Dispose() { _form.HideProgress(); Application.DoEvents(); }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SendMessageW")] static extern IntPtr SendTo(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
+
+    /// <summary>Progress: the rewards and quests slide away under the card as you scroll into the badges, and come back.</summary>
+    static void TestProgressScroll(MainForm form)
+    {
+        const int WHEEL = 0x20A, DOWN = 0x201, MOVE = 0x200, UP = 0x202;
+        using (var up = new ProgressUp(form))
+        {
+            ProgressPage pd = up.Page;
+            BadgeGrid bg = pd.BadgeControl;
+            Action<Control, int> wheel = (c, notches) => { SendTo(c.Handle, WHEEL, (IntPtr)(notches * 120 << 16), IntPtr.Zero); Application.DoEvents(); };
+            // where a heading of the list is on the page: a scroll moves it, the sections going away must not
+            Func<int> timeAt = () => bg.Parent.Top + bg.Top + bg.SectionTop("Time") - bg.ScrollOffset;
+            bool roomy = !pd.ScrollsWhole;
+            int full = pd.FoldHeight, tall = bg.Height, at = timeAt();
+            Check(full > Theme.Px(80) && pd.FoldHidden == 0 && bg.ScrollOffset == 0, "Progress opens with the rewards and quests (" + full + " px)");
+            Check(!pd.ScrollPage(-50) && pd.FoldHidden == 0, "nothing above the top");
+            int bit = Theme.Px(30);
+            Check(pd.ScrollPage(bit) && pd.FoldHidden == bit && bg.ScrollOffset == 0, "a little scroll slides them a little");
+            if (roomy) Check(bg.Height == tall + bit && timeAt() == at - bit, "the badges move up by as much and take the room");
+            pd.ScrollPage(full);
+            Check(pd.FoldHidden == full && (!roomy || bg.ScrollOffset == bit), "further down they are gone and the badges scroll (" + bg.ScrollOffset + ")");
+            if (roomy) Check(bg.Height == tall + full && timeAt() == at - bit - full, "all of their room is the badges'");
+            pd.Fill(); Application.DoEvents();
+            Check(pd.FoldHidden == full, "a refresh leaves them away");
+            pd.ScrollPage(-int.MaxValue / 2);
+            Check(pd.FoldHidden == 0 && bg.ScrollOffset == 0 && bg.Height == tall, "back at the top they are back");
+
+            // the real wheel: over the badges, and over the rest of the page
+            wheel(bg, -1);
+            Check(pd.FoldHidden > 0 && pd.FoldHidden < full && bg.ScrollOffset == 0, "one notch over the badges starts it (" + pd.FoldHidden + " of " + full + ")");
+            for (int i = 0; i < 12; i++) wheel(pd.CardPanel, -1);
+            Check(pd.FoldHidden == full && bg.ScrollOffset > 0, "the wheel over the card does the same");
+            for (int i = 0; i < 14; i++) wheel(pd.QuestControl, 1);
+            Check(pd.FoldHidden == 0 && bg.ScrollOffset == 0, "and up again");
+
+            // the scroll bar: nothing else moves while the thumb is held, and the cards stay put when it is let go
+            Control bar = bg.Controls[0];
+            Func<int, IntPtr> y = v => (IntPtr)((v << 16) | 3);
+            SendTo(bar.Handle, DOWN, (IntPtr)1, y(3)); SendTo(bar.Handle, MOVE, (IntPtr)1, y(bar.Height / 3));
+            int held = bg.ScrollOffset, was = timeAt();
+            Check(held > full && pd.FoldHidden == 0, "dragging the thumb scrolls only the badges");
+            SendTo(bar.Handle, UP, IntPtr.Zero, y(bar.Height / 3)); Application.DoEvents();
+            Check(pd.FoldHidden == full && bg.ScrollOffset == held - full && (!roomy || timeAt() == was), "let go: the sections are away, the cards where they were");
+            SendTo(bar.Handle, DOWN, (IntPtr)1, y(3)); SendTo(bar.Handle, MOVE, (IntPtr)1, y(-bar.Height)); SendTo(bar.Handle, UP, IntPtr.Zero, y(-bar.Height)); Application.DoEvents();
+            Check(pd.FoldHidden == 0 && bg.ScrollOffset == 0, "dragged to the top: they are back");
+
+            // too few badges to scroll: the sections come back into the empty space instead of staying lost
+            pd.ScrollPage(full);
+            var open = new List<string>();
+            foreach (string s in new List<string>(Game.Sections) { BadgeGrid.RecentSection, BadgeGrid.ClosestSection }) if (bg.SectionTop(s) >= 0 && !bg.IsFolded(s)) { open.Add(s); bg.ToggleSection(s); }
+            Check(pd.FoldHidden < full || bg.ContentHeight >= bg.Height, "with every section folded the quests don't stay away (" + pd.FoldHidden + ")");
+            foreach (string s in open) bg.ToggleSection(s);
+
+            // a window too short for the page scrolls as a whole until they are away, with no scroll bar left behind
+            Size size = form.Size;
+            pd.ToTop();
+            form.Height = form.Height - form.ClientSize.Height + Theme.Px(640); Application.DoEvents();
+            pd.ScrollPage(pd.FoldHeight); Application.DoEvents();
+            Check(!pd.HorizontalScroll.Visible && pd.VerticalScroll.Visible == pd.ScrollsWhole, "a short window: no stray scroll bars");
+            form.Size = size; Application.DoEvents();
+
+            pd.ScrollPage(full * 2);
+        }
+        using (var up = new ProgressUp(form)) Check(up.Page.FoldHidden == 0 && up.Page.BadgeControl.ScrollOffset == 0, "opened again, it starts at the top");
     }
 
     static void TestSetup()

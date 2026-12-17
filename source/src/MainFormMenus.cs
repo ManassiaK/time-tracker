@@ -389,9 +389,11 @@ namespace TimeTracker
         public void ShowProgress()
         {
             if (_progress == null) _progress = new ProgressPage(this) { Visible = false };
+            bool again = _pages.Contains(_progress);
             ClosePages(_progress);
             _progress.Fill();
             PushPage(_progress);
+            if (!again) _progress.ToTop();   // it opens on the quests, wherever the badges were left
             _progress.BackButton.Select();
         }
 

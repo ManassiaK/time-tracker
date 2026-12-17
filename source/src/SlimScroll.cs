@@ -65,6 +65,8 @@ namespace TimeTracker
         int _grab;
 
         public event EventHandler ValueChanged;
+        /// <summary>The user let go of the thumb (or of the track, after a click there).</summary>
+        public event EventHandler Released;
 
         public SlimBar()
         {
@@ -123,8 +125,10 @@ namespace TimeTracker
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
+            bool was = _drag;
             _drag = false;
             Invalidate();
+            if (was && Released != null) Released(this, EventArgs.Empty);
         }
     }
 

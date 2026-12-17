@@ -31,14 +31,15 @@ namespace TimeTracker
             int bh = TextRenderer.MeasureText("Ag", Theme.BaseBold, Size.Empty, GamePaint.Flags).Height;
             int sh = TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height;
             int mh = TextRenderer.MeasureText("Ag", Theme.Mid, Size.Empty, GamePaint.Flags).Height;
-            int top = Theme.Px(18) + mh + Theme.Px(2) + sh + Theme.Px(8) + Theme.Px(8);
-            int stats = Theme.Px(16) + bh + Theme.Px(2) + sh;
-            int show = Theme.Px(16) + Medal + RowGap + Medal;
-            return Math.Max(Theme.Px(150), top + stats + show + Theme.Px(18));
+            return VPad + mh + Theme.Px(1) + sh + Theme.Px(5) + BarH + Gap + bh + sh + Gap + Medal + RowGap + Medal + VPad;
         }
 
-        // the badge rows: a medal's size, and the space between the two rows
-        static int Medal { get { return Theme.Px(30); } }
+        // the card's measures down the page, for PreferredHeight and PaintCard: the margin, the XP bar, the space around the stats,
+        // and the badge rows (a medal and the space between two rows; the two lines of text are a little taller than a medal)
+        static int VPad { get { return Theme.Px(12); } }
+        static int BarH { get { return Theme.Px(7); } }
+        static int Gap { get { return Theme.Px(10); } }
+        static int Medal { get { return Theme.Px(28); } }
         static int RowGap { get { return Theme.Px(10); } }
 
         public void SetCard(PlayerCard card, GameState state)
@@ -87,8 +88,8 @@ namespace TimeTracker
             int mh = TextRenderer.MeasureText(g, "Ag", Theme.Mid, Size.Empty, GamePaint.Flags).Height;
 
             // level ring
-            int D = Theme.Px(92), th = Theme.Px(8);
-            var ring = new RectangleF(box.Left + pad + th / 2f, box.Top + pad + th / 2f, D - th, D - th);
+            int D = Theme.Px(88), th = Theme.Px(8);
+            var ring = new RectangleF(box.Left + pad + th / 2f, box.Top + VPad + th / 2f, D - th, D - th);
             using (var track = new Pen(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.16 : 0.10), th)) g.DrawEllipse(track, ring);
             float sweep = (float)(360 * _state.LevelFraction);
             if (sweep > 0.5f)
@@ -101,24 +102,24 @@ namespace TimeTracker
             string lv = _state.Level.ToString();
             Size ls = TextRenderer.MeasureText(g, lv, Theme.Big, Size.Empty, GamePaint.Flags);
             Size cap = TextRenderer.MeasureText(g, "LEVEL", Theme.Small, Size.Empty, GamePaint.Flags);
-            int cx = box.Left + pad + D / 2, cy = box.Top + pad + D / 2;
+            int cx = box.Left + pad + D / 2, cy = box.Top + VPad + D / 2;
             int stack = cap.Height + ls.Height - Theme.Px(4);
             TextRenderer.DrawText(g, "LEVEL", Theme.Small, new Point(cx - cap.Width / 2, cy - stack / 2), Theme.Muted, GamePaint.Flags);
             TextRenderer.DrawText(g, lv, Theme.Big, new Point(cx - ls.Width / 2, cy - stack / 2 + cap.Height - Theme.Px(4)), Theme.Fg, GamePaint.Flags);
 
             // title, XP line and bar
             int x0 = box.Left + pad + D + Theme.Px(20), right = box.Right - pad;
-            int y = box.Top + pad;
+            int y = box.Top + VPad;
             TextRenderer.DrawText(g, _card.Title, Theme.Mid, new Rectangle(x0, y, right - x0, mh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
-            y += mh + Theme.Px(2);
+            y += mh + Theme.Px(1);
             string xp = Game.Num(_state.Xp - _state.LevelStart) + " / " + Game.Num(_state.NextLevel - _state.LevelStart) + " XP to level " + (_state.Level + 1);
             string today = "+" + Game.Num(_state.TodayXp) + " XP today";
             Size tsz = TextRenderer.MeasureText(g, today, Theme.Small, Size.Empty, GamePaint.Flags);
             TextRenderer.DrawText(g, xp, Theme.Small, new Rectangle(x0, y, right - x0 - tsz.Width - Theme.Px(8), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             TextRenderer.DrawText(g, today, Theme.Small, new Point(right - tsz.Width, y), Theme.Good, GamePaint.Flags);
-            y += sh + Theme.Px(8);
-            GamePaint.BarXp(g, new RectangleF(x0, y, right - x0, Theme.Px(8)), _state.LevelFraction);
-            y += Theme.Px(8) + Theme.Px(16);
+            y += sh + Theme.Px(5);
+            GamePaint.BarXp(g, new RectangleF(x0, y, right - x0, BarH), _state.LevelFraction);
+            y += BarH + Gap;
 
             // stats: streak, hours, top app, badges
             string[] vals =
@@ -142,11 +143,11 @@ namespace TimeTracker
                     tx += Theme.Px(19);
                 }
                 TextRenderer.DrawText(g, vals[i], Theme.BaseBold, new Rectangle(tx, y, cw - (tx - sx) - Theme.Px(6), bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
-                TextRenderer.DrawText(g, labels[i], Theme.Small, new Rectangle(sx, y + bh + Theme.Px(2), cw - Theme.Px(6), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(g, labels[i], Theme.Small, new Rectangle(sx, y + bh, cw - Theme.Px(6), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             }
 
             // the badges along the bottom: the highest, then the newest (one row alone sits in the middle of the space for two)
-            int by = Math.Max(y + bh + sh + Theme.Px(16), box.Top + pad + D + Theme.Px(14));
+            int by = y + bh + sh + Gap;
             int msz = Medal, bx = box.Left + pad;
             if (_card.Recent.Count == 0) by += (msz + RowGap) / 2;
             if (_card.Showcase.Count == 0)
@@ -169,17 +170,17 @@ namespace TimeTracker
         void PaintBadges(Graphics g, string label, List<Badge> badges, bool when, int x, int x0, int right, int y, int bh, int sh)
         {
             TextRenderer.DrawText(g, label, Theme.Small, new Point(x, y + (Medal - sh) / 2), Theme.Muted, GamePaint.Flags);
-            int slot = (right - x0) / 3, ty = y + (Medal - bh - sh) / 2;
+            int slot = (right - x0) / 3, line = bh - Theme.Px(1), ty = y + (Medal - line - sh) / 2;   // the two lines close together, so the rows stand apart
             for (int i = 0; i < badges.Count; i++)
             {
                 Badge b = badges[i];
                 int sx = x0 + i * slot, tx = sx + Medal + Theme.Px(8), w = slot - Medal - Theme.Px(14);
                 GamePaint.DrawMedal(g, new RectangleF(sx, y, Medal, Medal), b.Glyph, b.Tier);
                 TextRenderer.DrawText(g, b.Name, Theme.BaseBold, new Rectangle(tx, ty, w, bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
-                TextRenderer.DrawText(g, b.TierName, Theme.Small, new Point(tx, ty + bh), GamePaint.TierColor(b.Tier), GamePaint.Flags);
+                TextRenderer.DrawText(g, b.TierName, Theme.Small, new Point(tx, ty + line), GamePaint.TierColor(b.Tier), GamePaint.Flags);
                 if (!when) continue;
                 int tw = TextRenderer.MeasureText(g, b.TierName, Theme.Small, Size.Empty, GamePaint.Flags).Width;
-                TextRenderer.DrawText(g, " · " + Game.WhenText(b.EarnedDay, _card.Today), Theme.Small, new Rectangle(tx + tw, ty + bh, w - tw, sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(g, " · " + Game.WhenText(b.EarnedDay, _card.Today), Theme.Small, new Rectangle(tx + tw, ty + line, w - tw, sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             }
         }
     }
@@ -202,7 +203,9 @@ namespace TimeTracker
         readonly Button _customize, _back;
         readonly Timer _timer = new Timer { Interval = 5000 };
         readonly TableLayoutPanel _grid;
-        int _badgeRow;
+        readonly Panel _fold;                // the rewards and the quests: they slide away under the card (ScrollPage)
+        readonly TableLayoutPanel _foldIn;
+        int _badgeRow, _foldRow, _foldH, _hidden;
 
         public PlayerCardPanel CardPanel { get { return _card; } }
         public QuestList QuestControl { get { return _quests; } }
@@ -240,6 +243,16 @@ namespace TimeTracker
             _card = new PlayerCardPanel { Dock = DockStyle.Fill, Margin = new Padding(0) };
             add(_card, SizeType.Absolute, PlayerCardPanel.PreferredHeight());
 
+            // the rewards and quests have a panel of their own, which the badges push out of the way as you scroll down
+            _fold = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), BackColor = Theme.Bg };
+            _foldIn = new TableLayoutPanel { Location = Point.Empty, ColumnCount = 1, BackColor = Theme.Bg };
+            _foldIn.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _fold.Controls.Add(_foldIn);
+            _foldRow = row;
+            add(_fold, SizeType.Absolute, 0);
+            int inner = 0;
+            Action<Control, SizeType, float> addIn = (c, t, v) => { _foldIn.Controls.Add(c, 0, inner++); _foldIn.RowStyles.Add(new RowStyle(t, v)); };
+
             // rewards: the next few things a level unlocks, and the way to the Customize dialog (GameRewards.cs)
             var rh = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Margin = new Padding(0, Theme.Px(14), 0, Theme.Px(4)), BackColor = Theme.Bg };
             rh.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -252,22 +265,25 @@ namespace TimeTracker
             _customize.Margin = new Padding(Theme.Px(8), 0, 0, 0);
             rh.Controls.Add(_rewardHead, 0, 0);
             rh.Controls.Add(_customize, 1, 0);
-            add(rh, SizeType.AutoSize, 0);
+            addIn(rh, SizeType.AutoSize, 0);
             _track = new RewardTrack { Dock = DockStyle.Top, Margin = new Padding(0) };
-            add(_track, SizeType.Absolute, RewardTrack.PreferredHeight());
-            _trackRow = g.RowStyles[g.RowStyles.Count - 1];
+            addIn(_track, SizeType.Absolute, RewardTrack.PreferredHeight());
+            _trackRow = _foldIn.RowStyles[_foldIn.RowStyles.Count - 1];
 
             _questHead = UI.MakeLabel("Today's quests", Theme.Head, Theme.Fg);
             _questHead.Margin = new Padding(0, Theme.Px(16), 0, Theme.Px(6));
-            add(_questHead, SizeType.AutoSize, 0);
+            addIn(_questHead, SizeType.AutoSize, 0);
             _quests = new QuestList { Dock = DockStyle.Top, Margin = new Padding(0) };
-            add(_quests, SizeType.AutoSize, 0);
+            addIn(_quests, SizeType.AutoSize, 0);
 
             _badgeHead = UI.MakeLabel("Badges", Theme.Head, Theme.Fg);
             _badgeHead.Margin = new Padding(0, Theme.Px(14), 0, Theme.Px(8));
             add(_badgeHead, SizeType.AutoSize, 0);
             // the grid scrolls itself: at big sizes all the cards together are taller than a window can be (64K px)
             _badges = new BadgeGrid { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            _badges.Wheel = ScrollPage;
+            _badges.Dragged = Settle;
+            _badges.Toggled = FitPage;
             _badgeRow = row;
             add(_badges, SizeType.Percent, 100);
 
@@ -311,16 +327,111 @@ namespace TimeTracker
                 _grid.PerformLayout();
                 int[] h = _grid.GetRowHeights();
                 int th = RewardTrack.PreferredHeight();
-                int need = _grid.Padding.Vertical + BadgeGrid.LeastHeight();   // room for the badges
-                for (int i = 0; i < h.Length; i++) if (i != _badgeRow) need += h[i];
-                if (TrackShown) need -= th;
+                int rest = _grid.Padding.Vertical + BadgeGrid.LeastHeight();   // room for the badges
+                for (int i = 0; i < h.Length; i++) if (i != _badgeRow && i != _foldRow) rest += h[i];
+                int fold = _foldIn.GetPreferredSize(new Size(_grid.Width, 0)).Height - (int)_trackRow.Height;
                 int more = Math.Max(0, Theme.Px(200) - BadgeGrid.LeastHeight());   // the track waits until the badges have a few lines
-                _trackRow.Height = Height >= need + th + more ? th : 0;
-                // the width is worked out here, not read back: the scrollbar only comes or goes on the next layout
-                var want = new Size(Width - (Height < need ? SlimLook.Gutter : 0), Math.Max(Height, need));
-                if (_grid.Size != want) _grid.Size = want;
+                int track = Height >= rest + fold + th + more ? th : 0;
+                if (_trackRow.Height != track) _trackRow.Height = track;
+                _foldH = fold + track;
+                PlaceFold(rest, _hidden);
+                // more room than badges (a taller window, sections folded away): the rewards and quests come back into it
+                int spare = _badges.Height - _badges.ContentHeight;
+                if (_hidden > 0 && spare > 0) PlaceFold(rest, _hidden - spare);
             }
             finally { _fitting = false; }
+        }
+
+        /// <summary>Puts the rewards and quests as far under the card as asked, and the badges in the space that leaves.</summary>
+        void PlaceFold(int rest, int hidden)
+        {
+            _hidden = Math.Max(0, Math.Min(hidden, _foldH));
+            int shown = _foldH - _hidden, need = rest + shown;
+            // the width is worked out here, not read back: the scrollbar only comes or goes on the next layout
+            bool whole = Height < need;
+            var want = new Size(Width - (whole ? SlimLook.Gutter : 0), Math.Max(Height, need));
+            // turned off by hand: Windows counts with its own scrollbar's width, not the slim one's, and would keep both bars
+            if (!whole && AutoScroll) AutoScroll = false;
+            _grid.SuspendLayout();
+            _grid.RowStyles[_foldRow].Height = shown;
+            if (_grid.Size != want) _grid.Size = want;
+            _foldIn.SetBounds(0, -_hidden, want.Width, _foldH);
+            _customize.TabStop = shown > 0;   // the keyboard doesn't go where nothing shows
+            _grid.ResumeLayout(true);
+            if (whole && !AutoScroll) AutoScroll = true;
+        }
+
+        /// <summary>How much of the rewards and quests has slid away under the card, and how much there is.</summary>
+        public int FoldHidden { get { return _hidden; } }
+        public int FoldHeight { get { return _foldH; } }
+
+        void Slide(int by) { _hidden += by; FitPage(); }
+
+        /// <summary>The wheel anywhere on the page, in pixels (down is positive). Down: the rewards and quests slide away, then
+        /// the page itself moves if the window is too short for it, then the badges scroll. Up: the same backwards.
+        /// False when there was nothing to move.</summary>
+        public bool ScrollPage(int by)
+        {
+            int left = by;
+            if (by > 0)
+            {
+                // no further than there are badges to show in its place
+                int hide = Math.Min(left, Math.Min(_foldH - _hidden, Math.Max(0, _grid.Height - Height) + _badges.MaxScroll));
+                if (hide > 0) { Slide(hide); left -= hide; }
+                left -= MoveWhole(left);
+                left -= MoveBadges(left);
+            }
+            else
+            {
+                left -= MoveBadges(left);
+                left -= MoveWhole(left);
+                int show = Math.Min(-left, _hidden);
+                if (show > 0) { Slide(-show); left += show; }
+            }
+            return left != by;
+        }
+
+        int MoveBadges(int by)
+        {
+            int was = _badges.ScrollOffset;
+            if (by != 0) _badges.ScrollOffset = was + by;
+            return _badges.ScrollOffset - was;
+        }
+
+        int MoveWhole(int by)
+        {
+            if (by == 0 || !ScrollsWhole) return 0;
+            int was = -AutoScrollPosition.Y;
+            AutoScrollPosition = new Point(0, Math.Max(0, was + by));
+            return -AutoScrollPosition.Y - was;
+        }
+
+        /// <summary>After the badges' scroll bar was dragged (during it nothing else moves, or the thumb would run away from
+        /// the mouse): below the top, the rewards and quests go while the cards stay where they are; at the top they are back.</summary>
+        void Settle()
+        {
+            int at = _badges.ScrollOffset;
+            if (at == 0) { if (_hidden > 0) Slide(-_hidden); return; }
+            int hide = Math.Min(at, _foldH - _hidden);
+            if (hide <= 0) return;
+            Slide(hide);
+            _badges.ScrollOffset = at - hide;
+        }
+
+        /// <summary>Back to the top, as the page opens.</summary>
+        public void ToTop()
+        {
+            _badges.ScrollOffset = 0;
+            if (_hidden > 0) Slide(-_hidden);
+            AutoScrollPosition = Point.Empty;
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            // over the card, a heading...: the same as over the badges
+            if (!ScrollPage(_badges.WheelPixels(e))) { base.OnMouseWheel(e); return; }
+            var he = e as HandledMouseEventArgs;
+            if (he != null) he.Handled = true;
         }
 
         public void Fill()

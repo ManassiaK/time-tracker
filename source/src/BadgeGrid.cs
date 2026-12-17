@@ -50,7 +50,14 @@ namespace TimeTracker
             BackColor = Theme.Bg;
             Controls.Add(_bar);
             _bar.ValueChanged += delegate { if (!_syncing && _bar.Value != _offset) { _offset = _bar.Value; Scrolled(); } };
+            _bar.Released += delegate { if (Dragged != null) Dragged(); };
         }
+
+        /// <summary>Takes a turn of the wheel, in pixels (down is positive), in place of the grid: the page around it moves
+        /// first (ProgressPage.ScrollPage). False: nothing left to scroll.</summary>
+        public Func<int, bool> Wheel;
+        /// <summary>The scroll bar was let go of / a section was folded or unfolded.</summary>
+        public Action Dragged, Toggled;
 
         /// <summary>The height of all the headings and cards at the current width.</summary>
         public int ContentHeight { get { Items(); return _contentH; } }
@@ -82,9 +89,18 @@ namespace TimeTracker
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
+            int by = WheelPixels(e);
+            if (Wheel == null) { ScrollOffset = _offset + by; return; }
+            var he = e as HandledMouseEventArgs;
+            if (Wheel(by) && he != null) he.Handled = true;   // else Windows hands it on to the page as well
+        }
+
+        /// <summary>How far a turn of the wheel scrolls, in pixels: down is positive.</summary>
+        public int WheelPixels(MouseEventArgs e)
+        {
             int lines = SystemInformation.MouseWheelScrollLines;
             int step = lines < 0 ? ClientSize.Height : Math.Max(1, lines) * Theme.Px(20);   // -1 = a page per notch
-            ScrollOffset = _offset - e.Delta * step / 120;
+            return -e.Delta * step / 120;
         }
 
         protected override void Dispose(bool disposing)
@@ -157,6 +173,7 @@ namespace TimeTracker
         {
             if (!Folded.Remove(section)) Folded.Add(section);
             Relayout();
+            if (Toggled != null) Toggled();
         }
 
         /// <summary>The sections in order, each with the indexes of its families.</summary>

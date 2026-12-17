@@ -17,7 +17,7 @@ The UI rule: every UI change is checked in **light and dark, at 90% and 200%**. 
    diff PNGs in `tools\out\look\diff` show exactly what moved, often quicker than reading whole screenshots. Accept with
    `.\tools\tools.bat look accept` only once every change is intended.
 2. **Names**: `main`, `main-header`, `main-folded`, `main-hour`, `main-games`, `main-expanded`, `main-7days`, `main-alltime`, `main-categories`, `dlg-trends-apps`,
-   `menu-*`, `glance`, `progress`, `card`, `grid-top`, `grid-secret`, `grid-bottom`, `confetti`, `confetti-news`, and `dlg-<id>` for every
+   `menu-*`, `glance`, `progress`, `progress-badges` (scrolled), `card`, `grid-top`, `grid-secret`, `grid-bottom`, `confetti`, `confetti-news`, and `dlg-<id>` for every
    dialog row in `src\DialogCatalog.cs` (`dlg-games`, `dlg-breaks`, `dlg-screens`...), plus `dlg-app`, `dlg-settings` and
    `dlg-recap`.
 3. **Read only the PNGs you need** (each costs tokens): usually the changed view at dark-200 and light-90, then the other
