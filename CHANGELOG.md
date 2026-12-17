@@ -3,6 +3,18 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.16
+- Private windows: pages you open in a Chrome Incognito window are left out again. Chrome's window title doesn't say that
+  it is private, so they were recorded like any other page. The app now asks the browser itself, and a window that can't
+  answer yet counts as private. Guest windows are left out the same way. Pages recorded before this update stay in your
+  data.
+- Websites: in Chrome, Edge and similar browsers they are now read from the address bar instead of guessed from the tab
+  title, so far fewer end up under "Other sites" and website limits miss less time. Only the site's name is kept, never
+  the full address. No browser extension is needed. Firefox still uses the tab title.
+- Websites: well-known sites have their usual name, any other its domain (arxiv.org). A site keeps the name it already has
+  in your data where the two match, and a limit you set on a website goes on counting.
+- Settings opens in about half the time.
+
 ## 2026.12.15.2
 - Progress: the badge list starts with "Recently earned", the badges you got last, with their medal, what each was for
   and when, and how many you earned in the last 7 days. Badges about your setup (renaming an app...) have no date, so

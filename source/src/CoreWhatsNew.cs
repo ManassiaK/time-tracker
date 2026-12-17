@@ -24,7 +24,7 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
-            E("", "Websites are now read from the address bar in Chrome and Edge, so far fewer end up under \"Other sites\". Pages in Chrome's Incognito windows are left out again."),
+            E("2026.12.16", "Websites are now read from the address bar in Chrome and Edge, so far fewer end up under \"Other sites\". Pages in Chrome's Incognito windows are left out again."),
             E("2026.12.15.2", "A new badge now tells its story: its medal, what it was for, how long it took and what comes next. Progress lists the badges you earned last."),
             E("2026.12.15", "A livelier look: the day's total on a card in the colours of what you spent most time on, rounder chart bars, and app icons on coloured tiles."),
             E("2026.12.13.2", "A tidier look: slim scrollbars in place of the wide Windows ones, and the same arrow on every button, list and menu."),
