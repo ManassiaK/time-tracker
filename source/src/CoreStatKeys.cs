@@ -12,7 +12,7 @@ namespace TimeTracker
     public static class StatKeys
     {
         public const string On = "on";              // seconds the PC was on with the tracker running, whatever you did
-        public const string Site = "site";          // site|exe|name: seconds on a website, from tab titles
+        public const string Site = "site";          // site|exe|name: seconds on a website, from the address bar or the tab title (CoreSites.cs)
         public const string Doc = "doc";            // doc|exe|name: seconds on a document, from window titles
         public const string TitleFlag = "tf";       // tf|exe|flag: seconds with a title flag (Extract.TitleFlags), for badges
         public const string Screen = "scr";         // scr|exe: seconds the app showed on another screen (2026.12.3.6)

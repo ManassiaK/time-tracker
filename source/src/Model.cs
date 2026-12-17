@@ -20,10 +20,11 @@ namespace TimeTracker
         public readonly double IdleSeconds;  // since last keyboard / mouse / controller input
         public readonly string[] Others;     // apps showing on the other screens (exe names), or null: Insights > Other screens
         public readonly bool Private;        // a private / incognito window although its title doesn't say so (WinBrowser)
+        public readonly string Host;         // the website's host from the address bar, "" = no website, null = can't tell (Sites)
 
-        public Sample(string exe, string path, string title, double idleSeconds, string[] others = null, bool isPrivate = false)
+        public Sample(string exe, string path, string title, double idleSeconds, string[] others = null, bool isPrivate = false, string host = null)
         {
-            Exe = exe; Path = path; Title = title ?? ""; IdleSeconds = idleSeconds; Others = others; Private = isPrivate;
+            Exe = exe; Path = path; Title = title ?? ""; IdleSeconds = idleSeconds; Others = others; Private = isPrivate; Host = host;
         }
 
         /// <summary>Nothing about this window's page may be written down: not its title, its site or a name made from them.</summary>

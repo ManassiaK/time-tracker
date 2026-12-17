@@ -119,8 +119,8 @@ namespace TimeTracker
             foreach (ProjectTime p in App.Svc.GetProjects(_range.Start, _range.End)) rows.Add(new[] { p.Name, Fmt.Clip(string.Join(", ", p.Apps.ToArray()), 40), Fmt.Dur(p.Seconds) });
             _projects.SetRows(rows, null);
             Settings s = App.Svc.Store.GetSettings();
-            _note.Text = "Read from window titles, so it's a best guess (no browser extension needed). A project is the workspace " +
-                         "or folder an editor shows in its title." +
+            _note.Text = "Websites come from the address bar in Chrome, Edge and similar browsers. In others, and for documents and " +
+                         "projects, the window title is a best guess. A project is the workspace or folder an editor shows there." +
                          (!s.TrackSites ? " Website tracking is off in Settings." : "") + (!s.TrackDocs ? " Document tracking is off in Settings." : "");
         }
     }

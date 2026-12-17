@@ -5,7 +5,7 @@ namespace TimeTracker
 {
     /// <summary>
     /// Pulls a website name out of a browser tab title, or a document name out of an editor title.
-    /// Titles only (no browser extension), so this is a best guess.
+    /// Titles only, so this is a best guess: for websites only where the address bar can't be read (Sites, CoreSites.cs).
     /// </summary>
     public static class Extract
     {
@@ -21,6 +21,8 @@ namespace TimeTracker
             "Mozilla Firefox Private Browsing", "Mozilla Firefox", "Google Chrome", "Microsoft\u200b Edge", "Microsoft Edge",
             "Brave", "Opera", "Vivaldi", "Firefox", "Chromium", "Arc", "Zen Browser", "LibreWolf", "Waterfox", "Floorp", "Thorium"
         };
+
+        public const string OtherSites = "Other sites";   // a title that names no site
 
         static readonly string[] Seps = { " - ", " \u2014 ", " \u2013 ", " | ", " \u00b7 ", " : " };
 
@@ -137,7 +139,7 @@ namespace TimeTracker
                 }
             }
             if (t.Contains(".") && !t.Contains(" ") && t.Length <= 60) return Clean(t);   // "example.com/page" style titles
-            return "Other sites";
+            return OtherSites;
         }
 
         static readonly Dictionary<string, string[]> DocApps = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)

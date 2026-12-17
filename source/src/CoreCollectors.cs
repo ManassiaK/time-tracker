@@ -9,6 +9,7 @@ namespace TimeTracker
         public bool Private;                 // a private / incognito window: no page or document names
         public bool TrackSites, TrackDocs;   // the Settings switches
         public HashSet<string> Ignored;      // apps you chose not to track
+        public SiteNames Names;              // the site names already in your data
     }
 
     /// <summary>
@@ -36,14 +37,14 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>Websites, from browser titles (Settings: track websites).</summary>
+    /// <summary>Websites (Settings: track websites), from the address bar, or the tab title where that can't be read.</summary>
     public sealed class SiteCollector : Collector
     {
         public SiteCollector() : base("sites") { }
         public override void Capture(Sample s, CollectInfo info, List<string> keys)
         {
             if (!info.TrackSites || info.Private) return;
-            string site = Extract.SiteOf(s.Exe, s.Title);
+            string site = s.Host != null ? Sites.NameOf(s.Host, s.Exe, s.Title, info.Names) : Extract.SiteOf(s.Exe, s.Title);
             if (site != null) keys.Add(StatKeys.Of(StatKeys.Site, s.Exe, site));
         }
     }

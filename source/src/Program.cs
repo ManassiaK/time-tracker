@@ -109,6 +109,7 @@ namespace TimeTracker
             svc.SetAutostart = WinPlatform.SetAutostart;
             if (preview == null) WinPlatform.RefreshAutostart();   // a run on a copy of the data never touches the real startup entry
             WinPlatform.MediaKeepsActive = () => store.GetSettings().MediaActive;
+            WinPlatform.ReadAddresses = () => store.GetSettings().TrackSites;
 
             _welcomeDue = svc.WelcomeDueAtStart();   // before the tracker starts: it asks whether anything was tracked before
             _svc = svc;

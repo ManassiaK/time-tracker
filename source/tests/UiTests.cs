@@ -180,12 +180,12 @@ static partial class UiTests
         using (var plain = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000) })
         {
             IntPtr h = plain.Handle;
-            Check(WinBrowser.IsPrivate(h), "browser window: private until known");
+            Check(WinBrowser.Read(h, "", true).Private, "browser window: private until known");
             bool secret = true;
-            for (int i = 0; i < 40 && secret; i++) { Application.DoEvents(); secret = WinBrowser.IsPrivate(h); }
+            for (int i = 0; i < 40 && secret; i++) { Application.DoEvents(); secret = WinBrowser.Read(h, "", true).Private; }
             Check(!secret, "browser window: one without a browser's frame is left to its title");
         }
-        NoThrow(() => WinBrowser.IsPrivate(IntPtr.Zero), "browser window: no window");
+        NoThrow(() => WinBrowser.Read(IntPtr.Zero, null, true), "browser window: no window");
         if (s != null)
         {
             Check(s.Exe.Length > 0 && s.Exe == s.Exe.ToLowerInvariant(), "foreground exe is lower-case: " + s.Exe);

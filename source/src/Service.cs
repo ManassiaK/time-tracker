@@ -522,6 +522,7 @@ namespace TimeTracker
             if (secs > 24 * 3600) throw new UserException("A day only has 24 hours.");
             if (secs > 0 && secs < 60) throw new UserException("Limits must be at least 1 minute.");
             _store.SetLimit(key, secs, scope);
+            _tracker.Reload();   // a website with a limit keeps its name (SiteNames)
             _store.Save();
         }
 

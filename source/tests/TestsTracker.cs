@@ -243,6 +243,91 @@ static partial class T
         Eq(0, st2.StatSums(null, null, StatKeys.Prefix(StatKeys.Site)).Count + st2.StatSums(null, null, StatKeys.Prefix(StatKeys.TitleFlag)).Count, "and no site or title flag");
     }
 
+    static string Site(string address, string title = "", SiteNames names = null) { return Sites.NameOf(Sites.HostOf(address), "chrome.exe", title + " - Google Chrome", names); }
+
+    static void TestSites()
+    {
+        // the host in an address bar's text
+        Eq("en.wikipedia.org", Sites.HostOf("en.wikipedia.org/wiki/Clock"), "host: as Chrome shows it");
+        Eq("www.theverge.com", Sites.HostOf("https://www.theverge.com"), "host: as Edge shows it");
+        Eq("example.com", Sites.HostOf("http://me:secret@Example.com:8080/a?b=c#d"), "host: without name, port and the rest");
+        Eq("localhost", Sites.HostOf("localhost:3000/x") + "", "host: this PC");
+        Eq("localhost", Sites.HostOf("http://[::1]:8080/"), "host: this PC, IPv6");
+        Eq("192.168.1.1", Sites.HostOf("192.168.1.1/login"), "host: an address in numbers");
+        foreach (string none in new[] { "", "chrome://settings", "edge://newtab/", "about:blank", "data:text/html,x", "file:///C:/a.html", "C:/Users/me/a.html", "chrome-extension://abc/p.html" })
+            Eq("", Sites.HostOf(none), "no website: " + none);
+        foreach (string typed in new[] { null, "how to cook rice", "netfl", "3.14", "what is c: drive", "a..b", "time: now" })
+            Check(Sites.HostOf(typed) == null, "no address: " + typed);
+        // the website it is part of
+        Eq("python.org", Sites.DomainOf("docs.python.org"), "domain");
+        Eq("example.co.uk", Sites.DomainOf("www.shop.example.co.uk"), "domain: two parts before it");
+        Eq("gov.uk", Sites.DomainOf("www.gov.uk"), "domain: gov.uk");
+        Eq("me.github.io", Sites.DomainOf("me.github.io"), "domain: everyone's own");
+        Eq("192.168.1.1", Sites.DomainOf("192.168.1.1"), "domain: numbers");
+        // its name
+        Eq("YouTube", Site("youtube.com/watch?v=1", "Cats"), "name: whatever the title says");
+        Eq("kottke.org", Site("kottke.org/x", "Why YouTube won"), "name: a title that only mentions a site");
+        Eq("Reddit", Site("old.reddit.com/r/x"), "name: a subdomain");
+        Eq("Hacker News", Site("news.ycombinator.com"), "name: a site on a subdomain");
+        Eq("Amazon", Site("https://www.amazon.de/dp/1"), "name: a shop in any country");
+        Eq("Google Sheets", Site("docs.google.com/spreadsheets/d/1", "YouTube plan - Google Sheets"), "name: Google's apps by title");
+        Eq("Google Search", Site("google.com/search?q=cats", "cats - Google Search"), "name: a search");
+        Eq("Google", Site("google.com", "Google"), "name: Google itself");
+        Eq("paper.pdf", Site("arxiv.org/paper.pdf", "paper.pdf"), "name: a PDF keeps its file name");
+        Check(Site("chrome://settings", "Settings") == null, "name: none for the browser's own pages");
+        // names already in the data, and limits
+        var mine = new SiteNames(new Dictionary<string, double> { { "The Kottke", 50 }, { "Kottke", 900 }, { "kottke.org", 60 }, { "Daring Fireball", 10 }, { "Other sites", 5000 } });
+        Eq("Kottke", Site("kottke.org/x", "Links", mine), "name: the one you have");
+        Eq("daringfireball.net", new string[] { Site("daringfireball.net", "", null) }[0], "name: the domain without one");
+        Eq("Daring Fireball", Site("daringfireball.net", "", mine), "name: spelt with a space");
+        mine.SetLimited(new[] { "BBC News", "YouTube" });
+        Eq("BBC News", Site("bbc.com/news", "Rain - BBC News", mine), "name: one with a limit goes on counting");
+        Eq("BBC", Site("bbc.com/sport", "Football", mine), "name: and only where the title gave it");
+        Eq("kottke.org", Site("kottke.org", "Why YouTube won", new SiteNames(new Dictionary<string, double>())), "name: a limit on YouTube doesn't catch a mention");
+
+        // typing in the address bar
+        var g = new AddressGuard();
+        Eq("a.com", g.Host("A", "a.com", false), "guard: a page");
+        Eq("a.com", g.Host("A", null, true), "guard: typing");
+        Eq("a.com", g.Host("A", "netflix.com", true), "guard: typing an address");
+        Eq("a.com", g.Host("A", "netflix.com", false), "guard: left there, back on the page");
+        Eq("b.com", g.Host("B", "b.com", false), "guard: the next page");
+        Eq("b.com", g.Host("B2", "b.com", true), "guard: the same site goes on with the cursor up there");
+        Check(g.Host("C", "c.com", true) == null, "guard: another page, not sure yet");
+        Eq("c.com", g.Host("C", "c.com", false), "guard: sure");
+        Eq("", g.Host("New Tab", "", false), "guard: no website");
+
+        // the tracker: the address first, the title without one, nothing from a private window, your names and limits
+        var st = new UsageStore(NewDir());
+        st.EditSettings(x => x.DayStartHour = 0);
+        st.AddStat("2026-11-01", StatKeys.Of(StatKeys.Site, "firefox.exe", "Kottke"), 500);
+        Tracker tr = MakeTracker(st);
+        var svc = new Service(st, tr, () => new DateTime(2026, 12, 2));
+        svc.SetLimit("site:Weblog", "1h");
+        DateTime t0 = new DateTime(2026, 12, 2, 20, 0, 0);
+        double now = 0;
+        Action<int, string, string, bool> stay = (n, host, title, secret) =>
+        {
+            for (int i = 0; i < n; i++) { tr.Tick(now, t0.AddSeconds(now), new Sample("chrome.exe", null, title + " - Google Chrome", 0, null, secret, host)); now++; }
+        };
+        stay(10, "arxiv.org", "[1706.03762] Attention", false);
+        stay(10, null, "Cats - YouTube", false);
+        stay(10, "kottke.org", "Links", false);
+        stay(10, "example.net", "Home - Weblog", false);
+        stay(10, "reddit.com", "Secret", true);
+        stay(10, "", "Settings", false);
+        tr.Tick(now, t0.AddSeconds(now), null);
+        tr.Commit();
+        Dictionary<string, double> got = st.StatSums("2026-12-02", "2026-12-02", StatKeys.Prefix(StatKeys.Site));
+        Eq(4, got.Count, "sites: four, none for the private window and the settings page");
+        foreach (string n in new[] { "arxiv.org", "YouTube", "Kottke", "Weblog" })
+        {
+            double secs;
+            got.TryGetValue(StatKeys.Of(StatKeys.Site, "chrome.exe", n), out secs);
+            Near(10, secs, "sites: " + n);
+        }
+    }
+
     static void TestRulesShift()
     {
         // title rules move matching time into another category without changing the app's total

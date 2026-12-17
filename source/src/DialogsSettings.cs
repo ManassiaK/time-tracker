@@ -155,7 +155,7 @@ namespace TimeTracker
 
             var sites = new Toggle { Checked = s2.TrackSites, BackColor = Theme.Bg };
             sites.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, sites.Checked, null, null, null); }); };
-            add("Tracking", "Track websites", "Time per site (YouTube, Reddit…), read from browser tab titles.", sites);
+            add("Tracking", "Track websites", "Time per site (YouTube, Reddit…). Full addresses are not kept.", sites);
 
             var docs = new Toggle { Checked = s2.TrackDocs, BackColor = Theme.Bg };
             docs.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, null, docs.Checked, null, null); }); };

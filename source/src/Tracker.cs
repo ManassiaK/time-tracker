@@ -220,6 +220,33 @@ namespace TimeTracker
             _trackSites = s.TrackSites;
             _trackDocs = s.TrackDocs;
             _rules = _store.GetRules();
+            var limited = new List<string>();
+            foreach (LimitRule l in _store.GetLimitRules()) if (SiteKey.Is(l.Key)) limited.Add(SiteKey.NameOf(l.Key));
+            _limitedSites = limited;
+        }
+
+        volatile List<string> _limitedSites = new List<string>();
+        List<string> _limitedUsed;   // the list _siteNames has (tracker thread)
+        SiteNames _siteNames;
+
+        /// <summary>The site names in the data, read once, when the first address comes in.</summary>
+        SiteNames NamesOfSites()
+        {
+            if (_siteNames == null)
+            {
+                var sums = new Dictionary<string, double>(StringComparer.Ordinal);
+                foreach (var e in _store.StatSums(null, null, StatKeys.Prefix(StatKeys.Site)))
+                {
+                    string name = e.Key.Substring(e.Key.LastIndexOf(UsageStore.Sep) + 1);
+                    double cur;
+                    sums.TryGetValue(name, out cur);
+                    sums[name] = cur + e.Value;
+                }
+                _siteNames = new SiteNames(sums);
+            }
+            List<string> limited = _limitedSites;
+            if (limited != _limitedUsed) { _siteNames.SetLimited(limited); _limitedUsed = limited; }
+            return _siteNames;
         }
 
         public void Tick(double now, DateTime when, Sample sample)
@@ -309,6 +336,7 @@ namespace TimeTracker
         /// <summary>Ask every collector for the keys of the coming interval; one that throws is logged (once) and skipped.</summary>
         void Collect(Sample sample, bool hidden, List<string> keys)
         {
+            if (!hidden && _trackSites && !string.IsNullOrEmpty(sample.Host)) _info.Names = NamesOfSites();
             _info.Private = hidden; _info.TrackSites = _trackSites; _info.TrackDocs = _trackDocs; _info.Ignored = _ignored;
             foreach (Collector c in Collectors)
             {

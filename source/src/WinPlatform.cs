@@ -254,16 +254,23 @@ namespace TimeTracker
                 catch (Exception ex) { Log.Error("media check failed", ex); }
             }
             string title = WindowTitle(hwnd);
-            return new Sample(exe, path, title, idle, others, IsPrivate(hwnd, exe, title));
+            WinBrowser.Look look = AskBrowser(hwnd, exe, title);
+            return new Sample(exe, path, title, idle, others, look.Private, look.Host);
         }
 
-        /// <summary>Asks the browser itself where the title doesn't say (Chrome never does): Chrome and the browsers made from it.</summary>
-        static bool IsPrivate(IntPtr hwnd, string exe, string title)
+        /// <summary>Set by the app: whether websites are tracked (no address bar is read when they aren't).</summary>
+        public static Func<bool> ReadAddresses;
+
+        /// <summary>Asks the browser itself, for Chrome and the browsers made from it: is the window private (Chrome's title doesn't
+        /// say), and which website is it on.</summary>
+        static WinBrowser.Look AskBrowser(IntPtr hwnd, string exe, string title)
         {
-            if (!Extract.IsBrowser(exe) || Extract.IsPrivateWindow(exe, title)) return false;   // Sample.Hidden reads the title itself
+            if (!Extract.IsBrowser(exe) || Extract.IsPrivateWindow(exe, title)) return new WinBrowser.Look();   // Sample.Hidden reads the title itself
             var cls = new StringBuilder(64);
             GetClassNameW(hwnd, cls, cls.Capacity);
-            return cls.ToString().StartsWith("Chrome_WidgetWin", StringComparison.Ordinal) && WinBrowser.IsPrivate(hwnd);
+            if (!cls.ToString().StartsWith("Chrome_WidgetWin", StringComparison.Ordinal)) return new WinBrowser.Look();
+            Func<bool> address = ReadAddresses;
+            return WinBrowser.Read(hwnd, title, address != null && address());
         }
 
         // ------------------------------------------------------------ idle detection

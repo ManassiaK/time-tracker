@@ -88,6 +88,7 @@ static partial class T
         Run(TestRecapRecords);
         Run(TestBackups);
         Run(TestExtract);
+        Run(TestSites);
         Run(TestCalendar);
         Run(TestRulesShift);
         Run(TestFocusInput);

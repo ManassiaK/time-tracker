@@ -87,8 +87,11 @@ LEVELS, QUESTS AND BADGES (OPTIONAL)
 
 WHAT IT RECORDS, AND YOUR PRIVACY
   - Which program is in front, once a second. Background programs are not counted.
-  - Window titles, used for time per website and document. Turn this off in Settings.
-    Private / incognito browser windows are counted as the browser only; nothing about the page is saved.
+  - Window titles, used for time per document. Turn this off in Settings.
+  - The website in front. Chrome, Edge and similar browsers tell the app what is in their address bar, and
+    only the site's name is kept, never the full address. In other browsers it is a guess from the tab
+    title. No browser extension is needed. Turn this off in Settings.
+  - Private / incognito browser windows are counted as the browser only; nothing about the page is saved.
   - Counts of keys, clicks and mouse distance. Never what you type. Turn this off in Settings.
   - Nothing is uploaded. Once a day it reads one small file from its downloads page to see whether a
     newer version exists, and sends nothing about you. Turn this off in Settings > General.
