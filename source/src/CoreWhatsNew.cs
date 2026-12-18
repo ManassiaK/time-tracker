@@ -24,6 +24,7 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
+            E("2026.12.17.3", "Hover over anything on your player card in Progress: a badge shows its tiers and progress, the level ring your XP, the streak your freezes."),
             E("2026.12.17.2", "Closing the window no longer shows a notification that Time Tracker is still running. It goes on counting from the tray as before."),
             E("2026.12.17", "Progress has more room for your badges: the quests are one small row, and they and the rewards slide away as you scroll. Your player card shows your newest badges."),
             E("2026.12.16", "Websites are now read from the address bar in Chrome and Edge, so far fewer end up under \"Other sites\". Pages in Chrome's Incognito windows are left out again."),

@@ -3,6 +3,12 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.17.3
+- Progress: hover over anything on your player card for more about it. A badge in the Highest or Newest row shows the
+  same tiers and progress as its card in the badge list; the level ring shows your XP and next reward; the streak its
+  best and your freezes; the hours when tracking started; the top app its hours and share; the title where its words
+  come from.
+
 ## 2026.12.17.2
 - Closing the window no longer shows the "Still tracking in the background" notification. Time Tracker goes on counting from
   the tray as before, and the other notifications are unchanged.
