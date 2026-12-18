@@ -706,6 +706,28 @@ static partial class UiTests
                     Check(pd.CardPanel.Card != null && pd.CardPanel.Card.TopApp == "Eldenring", "the player card knows the all-time top app");
                     using (Bitmap c = pd.CardPanel.Render())
                         Check(c.Width > Theme.Px(400) && HasColour(c, Theme.Accent), "the player card renders as an image with its XP ring");
+                    // hovering a part of the card tells about it; a medal says what its card in the badge list says
+                    using (Bitmap cb = new Bitmap(pd.CardPanel.Width, pd.CardPanel.Height)) pd.CardPanel.DrawToBitmap(cb, new Rectangle(0, 0, cb.Width, cb.Height));
+                    var zones = pd.CardPanel.Zones;
+                    Func<string, string> tipOf = key =>
+                    {
+                        foreach (var z in zones) if (z.Value == key) return pd.CardPanel.TipAt(new Point(z.Key.Left + 2, z.Key.Top + 2)) ?? "";
+                        return "(no " + key + ")";
+                    };
+                    Check(tipOf("level").StartsWith("Level "), "the card's level ring has the level's hover text");
+                    Check(tipOf("streak").Contains("Freezes"), "the card's streak has the streak's hover text");
+                    Check(tipOf("top").Contains("Eldenring"), "the card's top app has hover text: " + tipOf("top"));
+                    Check(tipOf("tracked").Contains(" tracked in all"), "the card's hours have hover text");
+                    Check(tipOf("badges").Contains(" badges earned"), "the card's badge count has hover text");
+                    Check(tipOf("title").StartsWith("Your title: "), "the card's title has hover text");
+                    var medal = zones.Find(z => z.Value.StartsWith("badge|"));
+                    Check(medal.Value != null, "the card's medals have hover zones");
+                    if (medal.Value != null)
+                    {
+                        int fi = bg.Families.FindIndex(f => "badge|" + f.Family == medal.Value);
+                        Eq(bg.TipFor(fi), pd.CardPanel.TipAt(new Point(medal.Key.Left + 2, medal.Key.Top + 2)), "a medal on the card says what its card below says");
+                    }
+                    Eq(null, pd.CardPanel.TipAt(new Point(1, 1)), "no hover text in the card's corner");
                     // the newest badges have a row of their own on the card, under the highest
                     PlayerCard pcard = pd.CardPanel.Card;
                     Func<int, Badge> made = tier => new Badge { Name = "Made", Text = "x", Glyph = "star", Tier = tier, EarnedDay = "2026-11-20" };

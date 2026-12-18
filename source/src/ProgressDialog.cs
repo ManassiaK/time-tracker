@@ -45,12 +45,89 @@ namespace TimeTracker
         public void SetCard(PlayerCard card, GameState state)
         {
             _card = card; _state = state;
+            _tipKey = null; _tip.SetToolTip(this, null);
             Invalidate();
         }
 
+        // hover: where each part of the card was last painted on the control, with a key for its text (TipFor)
+        readonly List<KeyValuePair<Rectangle, string>> _zones = new List<KeyValuePair<Rectangle, string>>();
+        readonly ToolTip _tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 20000, ShowAlways = true };
+        string _tipKey;
+
         protected override void OnPaint(PaintEventArgs e)
         {
-            PaintCard(e.Graphics, new Rectangle(0, 0, ClientSize.Width, ClientSize.Height), Theme.Bg);
+            _zones.Clear();
+            PaintCard(e.Graphics, new Rectangle(0, 0, ClientSize.Width, ClientSize.Height), Theme.Bg, _zones);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            string key = KeyAt(e.Location);
+            if (key == _tipKey) return;
+            _tipKey = key;
+            _tip.SetToolTip(this, key == null ? null : TipFor(key));
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            _tipKey = null;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _tip.Dispose();
+            base.Dispose(disposing);
+        }
+
+        string KeyAt(Point p)
+        {
+            foreach (var z in _zones) if (z.Key.Contains(p)) return z.Value;
+            return null;
+        }
+
+        /// <summary>The hover text at a point on the control, or null (for tests: the card must have been painted).</summary>
+        public string TipAt(Point p) { string k = KeyAt(p); return k == null ? null : TipFor(k); }
+        /// <summary>The parts of the card that have hover text, where they were last painted (for tests).</summary>
+        public List<KeyValuePair<Rectangle, string>> Zones { get { return _zones; } }
+
+        /// <summary>What a part of the card says on hover: the level, title, streak, hours, top app, badge count, or a medal
+        /// (the same text as its card in the badge list).</summary>
+        public string TipFor(string key)
+        {
+            if (_card == null || _state == null) return null;
+            switch (key)
+            {
+                case "level": return GamePaint.LevelTip(_state);
+                case "title":
+                {
+                    string rank = Game.Rank(_state.Level);
+                    string word = _card.Title.StartsWith(rank + " ", StringComparison.Ordinal) ? _card.Title.Substring(rank.Length + 1) : null;
+                    string why = word == null ? "" : word == _card.HabitTitle ? "; \"" + word + "\" is from where your time went in the last 30 days"
+                               : "; \"" + word + "\" is the title you picked";
+                    return "Your title: " + _card.Title + "\n\"" + rank + "\" grows with your level" + why
+                         + ".\nTitles you unlock are under Customize…";
+                }
+                case "streak": return GamePaint.StreakTip(_state);
+                case "tracked":
+                    return Fmt.Dur(_card.TotalSeconds) + " tracked in all"
+                         + (_card.Since != null ? "\nSince " + Fmt.ShortDay(Fmt.ParseDay(_card.Since)) : "");
+                case "top":
+                    if (_card.TopApp == null) return "Your most used app shows here once something is tracked.";
+                    return "Your most used app: " + _card.TopApp + "\n" + Fmt.Dur(_card.TopAppSeconds) + " in all"
+                         + (_card.TotalSeconds > 0 ? ", " + Math.Round(100 * _card.TopAppSeconds / _card.TotalSeconds) + "% of everything tracked" : "");
+                case "badges":
+                    return _card.BadgesEarned + " of " + _card.BadgesTotal + " badges earned"
+                         + "\nEvery badge is in the list below: hover one for its tiers.";
+            }
+            if (key.StartsWith("badge|", StringComparison.Ordinal))
+            {
+                string family = key.Substring(6);
+                var tiers = _state.Badges.FindAll(b => b.Family == family);
+                if (tiers.Count > 0) return BadgeGrid.FamilyTip(BadgeGrid.Group(tiers)[0]);
+            }
+            return null;
         }
 
         /// <summary>The card as an image, for "Save card as image".</summary>
@@ -61,12 +138,13 @@ namespace TimeTracker
             using (Graphics g = Graphics.FromImage(bmp))
             {
                 g.Clear(Theme.Bg);
-                PaintCard(g, new Rectangle(Theme.Px(12), Theme.Px(12), w - Theme.Px(24), h - Theme.Px(24)), Theme.Bg);
+                PaintCard(g, new Rectangle(Theme.Px(12), Theme.Px(12), w - Theme.Px(24), h - Theme.Px(24)), Theme.Bg, null);
             }
             return bmp;
         }
 
-        void PaintCard(Graphics g, Rectangle r, Color bg)
+        /// <summary>Draws the card; zones, when given, gets where each part with hover text went.</summary>
+        void PaintCard(Graphics g, Rectangle r, Color bg, List<KeyValuePair<Rectangle, string>> zones)
         {
             using (var b = new SolidBrush(bg)) g.FillRectangle(b, r);
             if (_card == null || _state == null || r.Width < Theme.Px(200)) return;
@@ -106,12 +184,15 @@ namespace TimeTracker
             int stack = cap.Height + ls.Height - Theme.Px(4);
             TextRenderer.DrawText(g, "LEVEL", Theme.Small, new Point(cx - cap.Width / 2, cy - stack / 2), Theme.Muted, GamePaint.Flags);
             TextRenderer.DrawText(g, lv, Theme.Big, new Point(cx - ls.Width / 2, cy - stack / 2 + cap.Height - Theme.Px(4)), Theme.Fg, GamePaint.Flags);
+            Zone(zones, new Rectangle(box.Left + pad, box.Top + VPad, D, D), "level");
 
             // title, XP line and bar
             int x0 = box.Left + pad + D + Theme.Px(20), right = box.Right - pad;
             int y = box.Top + VPad;
             TextRenderer.DrawText(g, _card.Title, Theme.Mid, new Rectangle(x0, y, right - x0, mh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+            Zone(zones, new Rectangle(x0, y, right - x0, mh), "title");
             y += mh + Theme.Px(1);
+            Zone(zones, new Rectangle(x0, y, right - x0, sh + Theme.Px(5) + BarH), "level");
             string xp = Game.Num(_state.Xp - _state.LevelStart) + " / " + Game.Num(_state.NextLevel - _state.LevelStart) + " XP to level " + (_state.Level + 1);
             string today = "+" + Game.Num(_state.TodayXp) + " XP today";
             Size tsz = TextRenderer.MeasureText(g, today, Theme.Small, Size.Empty, GamePaint.Flags);
@@ -130,6 +211,7 @@ namespace TimeTracker
                 _card.BadgesEarned + " of " + _card.BadgesTotal
             };
             string[] labels = { "streak · best " + _state.BestStreak, "tracked", "top app", "badges" };
+            string[] keys = { "streak", "tracked", "top", "badges" };
             int cols = vals.Length, cw = (right - x0) / cols;
             for (int i = 0; i < cols; i++)
             {
@@ -144,6 +226,7 @@ namespace TimeTracker
                 }
                 TextRenderer.DrawText(g, vals[i], Theme.BaseBold, new Rectangle(tx, y, cw - (tx - sx) - Theme.Px(6), bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
                 TextRenderer.DrawText(g, labels[i], Theme.Small, new Rectangle(sx, y + bh, cw - Theme.Px(6), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+                Zone(zones, new Rectangle(sx, y, cw - Theme.Px(6), bh + sh), keys[i]);
             }
 
             // the badges along the bottom: the highest, then the newest (one row alone sits in the middle of the space for two)
@@ -156,8 +239,8 @@ namespace TimeTracker
             }
             else
             {
-                PaintBadges(g, "Highest", _card.Showcase, false, bx, x0, right, by, bh, sh);
-                if (_card.Recent.Count > 0) PaintBadges(g, "Newest", _card.Recent, true, bx, x0, right, by + msz + RowGap, bh, sh);
+                PaintBadges(g, "Highest", _card.Showcase, false, bx, x0, right, by, bh, sh, zones);
+                if (_card.Recent.Count > 0) PaintBadges(g, "Newest", _card.Recent, true, bx, x0, right, by + msz + RowGap, bh, sh, zones);
             }
             string brand = "Time Tracker" + (_card.Since != null ? " · since " + Fmt.ShortDay(Fmt.ParseDay(_card.Since)) : "");
             Size brs = TextRenderer.MeasureText(g, brand, Theme.Small, Size.Empty, GamePaint.Flags);
@@ -167,7 +250,7 @@ namespace TimeTracker
 
         /// <summary>A row of up to three badges: what the row is, under the ring, then each medal with its name and tier, and
         /// for the newest ones when you earned it.</summary>
-        void PaintBadges(Graphics g, string label, List<Badge> badges, bool when, int x, int x0, int right, int y, int bh, int sh)
+        void PaintBadges(Graphics g, string label, List<Badge> badges, bool when, int x, int x0, int right, int y, int bh, int sh, List<KeyValuePair<Rectangle, string>> zones)
         {
             TextRenderer.DrawText(g, label, Theme.Small, new Point(x, y + (Medal - sh) / 2), Theme.Muted, GamePaint.Flags);
             int slot = (right - x0) / 3, line = bh - Theme.Px(1), ty = y + (Medal - line - sh) / 2;   // the two lines close together, so the rows stand apart
@@ -176,12 +259,18 @@ namespace TimeTracker
                 Badge b = badges[i];
                 int sx = x0 + i * slot, tx = sx + Medal + Theme.Px(8), w = slot - Medal - Theme.Px(14);
                 GamePaint.DrawMedal(g, new RectangleF(sx, y, Medal, Medal), b.Glyph, b.Tier);
+                Zone(zones, new Rectangle(sx, y, slot - Theme.Px(6), Medal), "badge|" + b.Family);
                 TextRenderer.DrawText(g, b.Name, Theme.BaseBold, new Rectangle(tx, ty, w, bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
                 TextRenderer.DrawText(g, b.TierName, Theme.Small, new Point(tx, ty + line), GamePaint.TierColor(b.Tier), GamePaint.Flags);
                 if (!when) continue;
                 int tw = TextRenderer.MeasureText(g, b.TierName, Theme.Small, Size.Empty, GamePaint.Flags).Width;
                 TextRenderer.DrawText(g, " · " + Game.WhenText(b.EarnedDay, _card.Today), Theme.Small, new Rectangle(tx + tw, ty + line, w - tw, sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             }
+        }
+
+        static void Zone(List<KeyValuePair<Rectangle, string>> zones, Rectangle r, string key)
+        {
+            if (zones != null) zones.Add(new KeyValuePair<Rectangle, string>(r, key));
         }
     }
 

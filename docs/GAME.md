@@ -100,6 +100,8 @@ gives the steps for a new badge, and `release` for shipping a build.
   two lines of slim cards. Setup badges (`NoDate`) have no day of their own, so they are never in it.
 - The player card has two rows of three: "Highest" (`PlayerCard.Showcase`) and "Newest" (`PlayerCard.Recent`, from
   `RecentBadges`, with when you earned each). The second is left out while all of them are already in the first.
+  Every part of the card has hover text (`PlayerCardPanel.Zones`, recorded while painting, + `TipAt`): the ring and XP
+  line say `LevelTip`, the streak `StreakTip`, a medal what its card in the list says (`BadgeGrid.FamilyTip`).
 - Glyphs: a Segoe MDL2 codepoint by name in `GamePaint.Glyphs` (a test checks every family has one); `tools.bat glyphs` shows
   the sheet (`used`, a range like `E700-E7FF`, or a list).
 

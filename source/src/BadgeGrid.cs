@@ -388,7 +388,13 @@ namespace TimeTracker
         public string TipFor(int i)
         {
             if (i < 0 || i >= _families.Count) return null;
-            FamilyView f = _families[i];
+            return FamilyTip(_families[i]);
+        }
+
+        /// <summary>A family's hover text: its name, then every tier with what it takes, when it was earned or how far you
+        /// are, and its XP. The player card's medals say the same.</summary>
+        public static string FamilyTip(FamilyView f)
+        {
             if (f.Hidden) return "Secret badge\nIt shows itself when you earn it.";
             var sb = new System.Text.StringBuilder(f.Name);
             foreach (Badge b in f.Tiers)
