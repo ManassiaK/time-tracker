@@ -24,6 +24,7 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
+            E("2026.12.19", "Settings > Data > Summary for other apps saves your time per game, app, project and website to a file three times a day, for a program of your own to read. Nothing is sent."),
             E("2026.12.17.3", "Hover over anything on your player card in Progress: a badge shows its tiers and progress, the level ring your XP, the streak your freezes."),
             E("2026.12.17.2", "Closing the window no longer shows a notification that Time Tracker is still running. It goes on counting from the tray as before."),
             E("2026.12.17", "Progress has more room for your badges: the quests are one small row, and they and the rewards slide away as you scroll. Your player card shows your newest badges."),

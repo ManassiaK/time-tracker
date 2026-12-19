@@ -3,6 +3,14 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.19
+- Settings > Data: a new "Summary for other apps" switch, off unless you turn it on. While it is on, Time Tracker saves
+  summary.tsv in its data folder about three times a day: your time on each day for every game, app, coding project and
+  website, so a program of your own (a hobby log, a spreadsheet) can read it. It stays on your PC: nothing is sent. Turning
+  it off deletes the file.
+- Settings: the rows of a tab scroll properly when the window is too small for all of them, instead of running into
+  each other at large sizes.
+
 ## 2026.12.17.3
 - Progress: hover over anything on your player card for more about it. A badge in the Highest or Newest row shows the
   same tiers and progress as its card in the badge list; the level ring shows your XP and next reward; the streak its
