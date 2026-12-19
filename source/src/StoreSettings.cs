@@ -111,6 +111,7 @@ namespace TimeTracker
             Text("seen_version", 40, s => s.SeenVersion, (s, v) => s.SeenVersion = v),
             Bool("glance_hotkey", s => s.GlanceHotkey, (s, v) => s.GlanceHotkey = v),
             Int("title_months", 0, 120, s => s.TitleMonths, (s, v) => s.TitleMonths = v, v => v > 0),
+            Bool("share_summary", s => s.ShareSummary, (s, v) => s.ShareSummary = v),
         };
 
         // after SettingDefs, in this file: static fields are set in the order they are written

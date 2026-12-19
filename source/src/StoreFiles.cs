@@ -364,7 +364,7 @@ namespace TimeTracker
             return true;
         }
 
-        static void WriteAtomic(string path, string content)
+        internal static void WriteAtomic(string path, string content)
         {
             string tmp = path + ".tmp";
             File.WriteAllText(tmp, content, new UTF8Encoding(false));

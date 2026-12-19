@@ -511,6 +511,54 @@ static partial class T
         Check(svc.GetInput(null, null).PerAppKeys.Count == 0, "deleting an app removes its input stats");
     }
 
+    static void TestShareFile()
+    {
+        // the summary for other apps: off by default; per day and thing, games apart from launchers, under a minute left out
+        string dir = NewDir();
+        var st = new UsageStore(dir);
+        Service svc = Svc(st, new DateTime(2026, 12, 2));
+        Check(!svc.ShareSummary, "off by default");
+        Check(!svc.ShareDue(DateTime.Now), "not due while off");
+        st.SetCategory("eldenring.exe", "Games");
+        st.AddUsage("2026-12-01", 20, "eldenring.exe", "", 3000);
+        st.AddUsage("2026-12-01", 21, "eldenring.exe", "", 600);
+        st.AddUsage("2026-12-01", 20, "steam.exe", "", 600);
+        st.AddUsage("2026-12-02", 9, "code.exe", "", 7200);
+        st.AddUsage("2026-12-02", 10, "notepad.exe", "", 30);
+        st.AddUsage("2026-12-02", 10, "hidden.exe", "", 900);
+        st.SetIgnored("hidden.exe", true);
+        st.AddStat("2026-12-02", StatKeys.Of(StatKeys.Project, "code.exe", "TimeTracker"), 3600);
+        st.AddStat("2026-12-02", StatKeys.Of(StatKeys.Site, "chrome.exe", "YouTube"), 1200.4);
+        st.AddStat("2026-12-02", StatKeys.Of(StatKeys.Site, "chrome.exe", "GitHub"), 20);
+        string[] lines = svc.ShareText(new DateTime(2026, 12, 2, 10, 0, 0)).TrimEnd('\n').Split('\n');
+        Eq("# TimeTracker summary\tv1\twritten=2026-12-02T10:00:00\ttoday=2026-12-02\tday_start=4", lines[0], "first line");
+        Eq("day\tkind\tkey\tname\tcategory\tseconds", lines[1], "columns");
+        var meta = st.GetApps();
+        Func<string, string> name = exe => new AppInfo { Exe = exe }.DisplayName;
+        string code = Service.CategoryOf(meta, "code.exe"), chrome = Service.CategoryOf(meta, "chrome.exe");
+        Eq(7, lines.Length, "five rows: no notepad (under a minute), no ignored app, no GitHub");
+        Eq("2026-12-01\tgame\teldenring.exe\t" + name("eldenring.exe") + "\tGames\t3600", lines[2], "a game's hours added up");
+        Check(lines[3].StartsWith("2026-12-01\tapp\tsteam.exe\t"), "a launcher is an app, not a game: " + lines[3]);
+        Eq("2026-12-02\tapp\tcode.exe\t" + name("code.exe") + "\t" + code + "\t7200", lines[4], "an app");
+        Eq("2026-12-02\tproject\tcode.exe\tTimeTracker\t" + code + "\t3600", lines[5], "a project, with its editor");
+        Eq("2026-12-02\tsite\tchrome.exe\tYouTube\t" + chrome + "\t1200", lines[6], "a site, whole seconds");
+
+        // the file: written when due, three times a day, gone when switched off; the setting is kept
+        DateTime now = DateTime.Now;
+        svc.SetShareSummary(true);
+        Check(svc.ShareDue(now), "due once switched on");
+        svc.WriteShareFile(now);
+        Check(File.Exists(Path.Combine(dir, "summary.tsv")), "written in the data folder");
+        Check(!svc.ShareDue(now.AddHours(1)), "not again an hour later");
+        Check(svc.ShareDue(now.AddHours(8)), "again 8 hours later");
+        Service again = Svc(new UsageStore(dir), new DateTime(2026, 12, 2));
+        Check(again.ShareSummary, "the setting survives a restart");
+        Check(!again.ShareDue(DateTime.Now.AddHours(1)), "a restart goes by the file's age");
+        svc.SetShareSummary(false);
+        Check(!File.Exists(Path.Combine(dir, "summary.tsv")), "removed when switched off");
+        Check(!svc.ShareDue(now.AddHours(9)), "never due while off");
+    }
+
     static void TestSearchGamesDay()
     {
         var st = new UsageStore(NewDir());

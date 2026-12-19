@@ -272,6 +272,7 @@ namespace TimeTracker
         public string UpdateNotified = "";      // the newest version already announced in the tray: one notice per version
         public bool GlanceHotkey;               // Ctrl+Alt+T opens the tray's quick glance from any app (Program registers it); off by default
         public int TitleMonths;                 // window titles older than this many whole months are forgotten once a day (Service.TidyHistory); 0 = kept
+        public bool ShareSummary;               // write summary.tsv (time per day per game, app, project, site) for other apps, three times a day (CoreShare.cs)
 
         public Settings Clone() { return (Settings)MemberwiseClone(); }
     }

@@ -93,6 +93,7 @@ static partial class T
         Run(TestRulesShift);
         Run(TestFocusInput);
         Run(TestSearchGamesDay);
+        Run(TestShareFile);
         Run(TestMilestonesSummaryReport);
         Run(TestUiScale);
         Run(TestOnlyCategoryAndView);

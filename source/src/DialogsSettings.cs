@@ -196,6 +196,9 @@ namespace TimeTracker
             titles.SelectedIndex = Math.Max(0, Array.IndexOf(titleMonths, App.Svc.TitleMonths));
             titles.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.SetTitleMonths(titleMonths[titles.SelectedIndex]); }); };
             add("Data", "Keep window titles", "Forgets older titles once a day; the time per app stays.", titles);
+            var share = new Toggle { Checked = App.Svc.ShareSummary, BackColor = Theme.Bg };
+            share.CheckedChanged += delegate { Save2(delegate { App.Svc.SetShareSummary(share.Checked); }); };
+            add("Data", "Summary for other apps", "Saves your time per game, app, project and website to summary.tsv three times a day. Nothing is sent.", share);
             long backupBytes, dataBytes = App.Svc.DataBytes(out backupBytes);
             var sizeText = UI.MakeLabel(Fmt.Bytes(dataBytes) + (backupBytes > 0 ? ", backups " + Fmt.Bytes(backupBytes) : ""), Theme.Base, Theme.Fg);
             add("Data", "Data size", "Your time and settings on this PC, and the backups apart.", sizeText);
@@ -297,8 +300,17 @@ namespace TimeTracker
             Tabs.Picked += show;
             Tabs.Selected = Math.Max(0, Math.Min(_lastTab, Groups.Length - 1));
             show(Tabs.Selected);
-            Controls.Add(g);
-            g.AutoScroll = true;
+            // the rows scroll in a panel when the window is shorter than the tab (a scrolling TableLayoutPanel squeezes its
+            // rows over each other instead); at least as tall as the panel, so the spare height goes to the 100% row and the
+            // bottom rows stay at the bottom
+            var scroller = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = g.Padding, BackColor = Theme.Bg };
+            g.Padding = new Padding(0);
+            g.Dock = DockStyle.Top;
+            g.AutoSize = true;
+            g.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            scroller.Resize += delegate { g.MinimumSize = new Size(0, Math.Max(0, scroller.ClientSize.Height - scroller.Padding.Vertical)); };
+            scroller.Controls.Add(g);
+            Controls.Add(scroller);
             Rectangle wa = Screen.FromControl(app).WorkingArea;
             Shown += delegate { ActiveControl = null; };   // not the first box with its text selected
             Place(620, Math.Min((int)(wa.Height / Theme.S) - 40, 205 + Math.Max(63 * mostRows, 63 * trackRows + 34 * ignored.Count + (ignored.Count > 0 ? 50 : 0))));

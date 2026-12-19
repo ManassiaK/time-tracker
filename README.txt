@@ -112,6 +112,9 @@ YOUR DATA AND BACKUPS
   and can also keep a second copy in a folder you pick, such as OneDrive or a USB drive.
   Moving to a new PC: install Time Tracker there, close it, and copy the files of one backup folder
   into %APPDATA%\TimeTracker.
+  Settings > Data > Summary for other apps (off unless you switch it on) saves summary.tsv in that
+  folder three times a day: your time per day for each game, app, project and website, for a
+  program of your own to read. Nothing is sent anywhere.
 
 
 REMOVING IT

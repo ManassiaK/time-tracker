@@ -24,6 +24,7 @@ namespace TimeTracker
         static double _mmPerPx;
         static int _pendingYear;
         static int _backupRunning;   // 1 while the daily backup runs on a worker thread
+        static int _shareRunning;    // 1 while the summary file for other apps is written on a worker thread
         static DateTime _lastNudge;
         static bool _checkUpdates;   // off when run on a copy of the data (--data)
 
@@ -413,6 +414,15 @@ namespace TimeTracker
                     finally { System.Threading.Interlocked.Exchange(ref _backupRunning, 0); }
                 });
             }
+
+            // three times a day, when the setting is on: the summary file for other apps (CoreShare.cs), off the UI thread
+            if (_svc.ShareDue(now) && System.Threading.Interlocked.CompareExchange(ref _shareRunning, 1, 0) == 0)
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate
+                {
+                    try { _svc.WriteShareFile(now); }
+                    catch (Exception ex) { Log.Error("summary file failed", ex); }
+                    finally { System.Threading.Interlocked.Exchange(ref _shareRunning, 0); }
+                });
 
             // once a day, when titles are kept for a limited time: forget the old ones (in memory; the files follow with the next save)
             try { int tidied = _svc.TidyHistory(now); if (tidied > 0) Log.Info("forgot the window titles of " + tidied + " days"); }

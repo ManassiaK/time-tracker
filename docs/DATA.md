@@ -26,6 +26,10 @@ For Claude. Read this before touching `Store*.cs`, `StatKeys`, a file format, a 
   hour, app and rule category, the time stays, and the month's file is rewritten by the next save.
 - Also `apps.tsv`, `limits.tsv` (exe, `cat:Name` or `site:Name`: a website in any browser, from the `site` stats; an optional third column `weekdays` or `weekends` makes a limit for those days only, replacing the every-day one there: older builds ignore the column and hold it every day), `rules.tsv`, `focus.tsv`, `milestones.tsv`, `settings.ini`, `backups\`
   (plus an optional copy in `backup_copy`: `CopyBackupOut` never creates that folder and never throws).
+- `summary.tsv`: only while `share_summary` is on (Settings > Data > Summary for other apps). `CoreShare.cs` writes it three
+  times a day from `Program.Chores`, on a worker thread, for other programs of the user (the Side Quests artifact reads it);
+  TimeTracker never reads it back, and switching the setting off deletes it. The format is at the top of `CoreShare.cs`:
+  a change another program would misread raises the `v1` in its first line.
 - Changing a past day must `_merged.Remove(day)` **and** bump `_epoch` (or write through `Touch(day)`), or the game and
   the cached past part of long summaries (`Service.SummaryPast`, checked by `TestSummaryCache`) go stale.
 - A new setting is a `Settings` field plus one row in `SettingDefs` (`StoreSettings.cs`): the `add-setting` skill.
