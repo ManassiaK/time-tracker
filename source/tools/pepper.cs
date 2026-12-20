@@ -103,21 +103,40 @@ static class PepperTool
         public double R0;         // the shoulder's radius
         public double MinX, MinY, Span;
         public double MaskCap, Gap;   // the mask's cap and the gap round it (radians from the axis)
+        public const double LeafTurn = -Math.PI / 2;   // a leaf of the cap points straight at the eye, down the front
 
         /// <summary>How far the green cap reaches from the axis (radians) at an angle around it: five pointed leaves.</summary>
         public double Cap(double phi)
         {
-            double s = Math.Abs(Math.Sin(2.5 * (phi - 0.35)));
+            double s = Math.Abs(Math.Sin(2.5 * (phi - LeafTurn)));
             return 0.60 + 1.05 * Math.Pow(1 - s, 1.5);
         }
     }
 
-    /// <summary>The chili for an icon of <paramref name="size"/> pixels: stem top left, the body curling down to the right.</summary>
+    /// <summary>How far the pepper leans: the stem a little to the right, the tip to the left.</summary>
+    const double Lean = 20 * Math.PI / 180;
+
+    /// <summary>Turns the whole pepper in the picture's plane, round a point near its middle (the lights stay put).</summary>
+    static void Turn(Model m, double a)
+    {
+        double c = Math.Cos(a), s = Math.Sin(a);
+        var mid = new V(0.5, 0.6, 0);
+        Func<V, V> dir = v => new V(v.X * c - v.Y * s, v.X * s + v.Y * c, v.Z);
+        Func<V, V> pt = v => dir(v - mid) + mid;
+        foreach (Tube t in new[] { m.Body, m.Stem })
+            for (int i = 0; i < t.C.Length; i++) t.C[i] = pt(t.C[i]);
+        m.B0 = pt(m.B0); m.A = dir(m.A); m.E1 = dir(m.E1); m.E2 = dir(m.E2);
+    }
+
+    /// <summary>The chili for an icon of <paramref name="size"/> pixels: the stem on top curling right, the body hanging down,
+    /// its tip curling left, then all of it leaning by <see cref="Lean"/>. The shoulder tips toward the eye, so the cap shows
+    /// from above.</summary>
+
     static Model Build(int size)
     {
         double px = 1.0 / size;   // about a pixel, before fitting
         var m = new Model();
-        V b0 = new V(0.32, 0.34, 0.22), b1 = new V(0.58, 0.44, 0.04), b2 = new V(0.86, 0.66, -0.05), b3 = new V(0.68, 0.97, -0.10);
+        V b0 = new V(0.50, 0.30, 0.22), b1 = new V(0.50, 0.55, 0.04), b2 = new V(0.66, 0.78, -0.05), b3 = new V(0.42, 0.99, -0.10);
         double tipR = Math.Max(0.012, 0.75 * px);
         Func<double, double> bodyR = t =>
         {
@@ -136,8 +155,12 @@ static class PepperTool
         m.E2 = m.A.Cross(m.E1).Unit;
         V pole = b0 + m.A * m.R0;
         double stemR = Math.Max(0.044, 0.85 * px);
-        V s0 = pole - m.A * 0.06, s1 = pole + m.A * 0.06, s2 = pole + new V(-0.07, -0.15, 0.10), s3 = pole + new V(-0.01, -0.24, 0.10);
+        V s0 = pole - m.A * 0.06, s1 = pole + m.A * 0.07, s2 = pole + new V(0.01, -0.16, 0.10), s3 = pole + new V(0.08, -0.24, 0.08);
+
+
         m.Stem = Tube.Along(s0, s1, s2, s3, t => stemR * (1.45 - 0.45 * Math.Min(1, t * 2.2)));
+        Turn(m, Lean);
+
         // fit the whole outline into the square, a little in from its edges
         double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
         foreach (Tube tb in new[] { m.Body, m.Stem })
@@ -244,7 +267,8 @@ static class PepperTool
         if (h.Part == 1) return 1;
         V u = (h.P - m.B0).Unit;
         double th = Math.Acos(Math.Max(-1, Math.Min(1, u.Dot(m.A))));
-        double cap = m.MaskCap + 0.32 * Math.Pow(1 - Math.Abs(Math.Sin(2.5 * (Math.Atan2(u.Dot(m.E2), u.Dot(m.E1)) - 0.35))), 2.2);
+        double cap = m.MaskCap + 0.32 * Math.Pow(1 - Math.Abs(Math.Sin(2.5 * (Math.Atan2(u.Dot(m.E2), u.Dot(m.E1)) - Model.LeafTurn))), 2.2);
+
         return th < cap ? 1 : th < cap + m.Gap ? 2 : 0;
     }
 
