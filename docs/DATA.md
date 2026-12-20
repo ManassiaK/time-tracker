@@ -26,6 +26,10 @@ For Claude. Read this before touching `Store*.cs`, `StatKeys`, a file format, a 
   hour, app and rule category, the time stays, and the month's file is rewritten by the next save.
 - Also `apps.tsv`, `limits.tsv` (exe, `cat:Name` or `site:Name`: a website in any browser, from the `site` stats; an optional third column `weekdays` or `weekends` makes a limit for those days only, replacing the every-day one there: older builds ignore the column and hold it every day), `rules.tsv`, `focus.tsv`, `milestones.tsv`, `settings.ini`, `backups\`
   (plus an optional copy in `backup_copy`: `CopyBackupOut` never creates that folder and never throws).
+- `backups\`: a dated folder a day, pruned by `UsageStore.BackupsToKeep` (the last 14, then the last of each of 8 weeks and
+  of 12 months; the extra copy the same way), and two never pruned: `before-delete` (made by `Service.ClearAll` and by
+  deleting all of an app's time) and `before-restore`. Anything new that deletes data in bulk makes `before-delete` first.
+  Every data file is written by `WriteAtomic`: a `.tmp` flushed to the disk, then swapped in.
 - `summary.tsv`: only while `share_summary` is on (Settings > Data > Summary for other apps). `CoreShare.cs` writes it three
   times a day from `Program.Chores`, on a worker thread, for other programs of the user (the Side Quests artifact reads it);
   TimeTracker never reads it back, and switching the setting off deletes it. The format is at the top of `CoreShare.cs`:

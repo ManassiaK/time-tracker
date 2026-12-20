@@ -185,7 +185,7 @@ namespace TimeTracker
 
             // your data: everything you do with the files is on this tab, and only here (title rules are in Tools, with limits)
             var backups = UI.MakeButton("Backups…", delegate { App.Open("backups", true); }, false);
-            add("Data", "Backups", "Your data is copied automatically once a day; the last " + UsageStore.KeepBackups + " days are kept. Restore one, or keep a second copy in a folder you pick.", backups);
+            add("Data", "Backups", "Your data is copied automatically once a day: " + UsageStore.KeptText + ". Restore one, or keep a second copy in a folder you pick.", backups);
             ExportButton = UI.MakeButton("Export CSV…", delegate { App.ExportCsv(this); }, false);
             add("Data", "Export to CSV", "Every app's time per day, in a file a spreadsheet opens.", ExportButton);
             var folder = UI.MakeButton("Open folder", delegate { App.OpenDataFolder(); }, false);
@@ -203,7 +203,7 @@ namespace TimeTracker
             var sizeText = UI.MakeLabel(Fmt.Bytes(dataBytes) + (backupBytes > 0 ? ", backups " + Fmt.Bytes(backupBytes) : ""), Theme.Base, Theme.Fg);
             add("Data", "Data size", "Your time and settings on this PC, and the backups apart.", sizeText);
             var wipe = UI.MakeButton("Delete all data…", delegate { ClearAll(); }, false);
-            add("Data", "Delete all data", "Removes every recorded minute. It asks first, and it can't be undone.", wipe);
+            add("Data", "Delete all data", "Removes every recorded minute. It asks first and saves a \"before delete\" copy in Backups.", wipe);
 
             var upd = new Toggle { Checked = App.Svc.UpdateCheck, BackColor = Theme.Bg };
             upd.CheckedChanged += delegate { Save2(delegate { App.Svc.SetUpdateCheck(upd.Checked); }); };
@@ -385,7 +385,7 @@ namespace TimeTracker
 
         void ClearAll()
         {
-            if (MessageBox.Show(this, "Permanently delete ALL recorded usage? This cannot be undone.", "Delete all data",
+            if (MessageBox.Show(this, "Delete ALL recorded usage?\n\n" + DialogUi.BeforeDeleteNote, "Delete all data",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             try { App.Svc.ClearAll(); App.RefreshAll(true, false); }
             catch (Exception ex) { Fail(ex); }

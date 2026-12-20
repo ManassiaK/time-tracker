@@ -30,6 +30,7 @@ static class Look
     [STAThread]
     static int Main(string[] args)
     {
+        UsageStore.FlushToDisk = false;   // throwaway files
         if (args.Length == 5 && args[1] == "--one")   // a child process: one theme and size (the theme and fonts are static)
         {
             var reference = new Reference(args[4]);

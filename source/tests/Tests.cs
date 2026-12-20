@@ -70,6 +70,7 @@ static partial class T
 
     static void Main()
     {
+        UsageStore.FlushToDisk = false;   // throwaway files: TestBackups saves once with it on
         Run(TestParseDuration);
         Run(TestFmt);
         Run(TestAppNames);
@@ -87,6 +88,7 @@ static partial class T
         Run(TestQuarterBars);
         Run(TestRecapRecords);
         Run(TestBackups);
+        Run(TestBackupsKept);
         Run(TestExtract);
         Run(TestSites);
         Run(TestCalendar);

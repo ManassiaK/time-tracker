@@ -108,7 +108,9 @@ UPDATES
 
 YOUR DATA AND BACKUPS
   Your data is plain text files in %APPDATA%\TimeTracker (Settings > Data > Open folder).
-  A backup is made once a day and the last 14 days are kept. Settings > Data > Backups restores one,
+  A backup is made once a day: the last 14 days are kept, then one a week for 8 weeks and one a month
+  for a year. Deleting data (all of it, or an app's) saves a "before delete" copy first, and restoring
+  saves a "before restore" one: they are listed first. Settings > Data > Backups restores any of them,
   and can also keep a second copy in a folder you pick, such as OneDrive or a USB drive.
   Moving to a new PC: install Time Tracker there, close it, and copy the files of one backup folder
   into %APPDATA%\TimeTracker.

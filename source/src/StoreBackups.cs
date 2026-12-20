@@ -10,7 +10,15 @@ namespace TimeTracker
     public sealed partial class UsageStore
     {
         // ---------------------------------------------------------------- backups
-        public const int KeepBackups = 14;
+        /// <summary>The dated backups kept: the newest KeepBackups (one a day), and further back the last one of each of the
+        /// KeepWeeks newest weeks and of the KeepMonths newest months, so damage noticed late still has a good copy behind it.</summary>
+        public const int KeepBackups = 14, KeepWeeks = 8, KeepMonths = 12;
+        public const string KeptText = "the last 14 days are kept, then one a week for 8 weeks and one a month for a year";
+
+        /// <summary>The copies made just before deleting data (all of it, or an app's) and before a restore. Not dated, so
+        /// never pruned; each is replaced by the next one of its kind. Backups lists them above the dated ones.</summary>
+        public const string BeforeDelete = "before-delete", BeforeRestore = "before-restore";
+
         public string BackupRoot { get { return Path.Combine(_dir, "backups"); } }
 
         /// <summary>Bytes the data files take, and apart from them the backups folder (never throws: 0 when unreadable).</summary>
@@ -51,7 +59,7 @@ namespace TimeTracker
             }
         }
 
-        /// <summary>Daily automatic backup; keeps the newest KeepBackups. True if one was made.</summary>
+        /// <summary>Daily automatic backup; prunes the older ones (<see cref="BackupsToKeep"/>). True if one was made.</summary>
         public bool AutoBackup(DateTime today)
         {
             string day = Fmt.Iso(today);
@@ -59,13 +67,44 @@ namespace TimeTracker
             CreateBackup(day);
             lock (_lock) { _settings.LastBackup = day; _dirtySettings = true; }
             Save();
-            var dated = ListBackups();
-            for (int i = KeepBackups; i < dated.Count; i++)
-            {
-                try { Directory.Delete(Path.Combine(BackupRoot, dated[i]), true); } catch (Exception ex) { Log.Error("prune backup failed", ex); }
-            }
+            Prune(BackupRoot, ListBackups(), "prune backup failed");
             CopyBackupOut(day);
             return true;
+        }
+
+        /// <summary>Of the dated backups (newest first), the ones to keep: the newest KeepBackups, the last one of each of
+        /// the newest KeepWeeks weeks (Monday to Sunday) and the last one of each of the newest KeepMonths months. Counted
+        /// in backups, not in days from today, so a PC left off for a while still keeps as many.</summary>
+        public static HashSet<string> BackupsToKeep(List<string> newestFirst)
+        {
+            var keep = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < newestFirst.Count && i < KeepBackups; i++) keep.Add(newestFirst[i]);
+            KeepLastOf(newestFirst, keep, KeepWeeks, d => { DateTime t = Fmt.ParseDay(d); return Fmt.Iso(t.AddDays(-(((int)t.DayOfWeek + 6) % 7))); });
+            KeepLastOf(newestFirst, keep, KeepMonths, d => d.Substring(0, 7));
+            return keep;
+        }
+
+        /// <summary>The newest backup of each of the newest <paramref name="count"/> periods.</summary>
+        static void KeepLastOf(List<string> newestFirst, HashSet<string> keep, int count, Func<string, string> period)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string d in newestFirst)
+            {
+                if (!seen.Add(period(d))) continue;   // newest first: the first one met in a period is its last
+                keep.Add(d);
+                if (seen.Count == count) return;
+            }
+        }
+
+        /// <summary>Deletes the dated folders in root that <see cref="BackupsToKeep"/> leaves out (never throws).</summary>
+        static void Prune(string root, List<string> newestFirst, string what)
+        {
+            HashSet<string> keep = BackupsToKeep(newestFirst);
+            foreach (string n in newestFirst)
+            {
+                if (keep.Contains(n)) continue;
+                try { Directory.Delete(Path.Combine(root, n), true); } catch (Exception ex) { Log.Error(what, ex); }
+            }
         }
 
         // ---------------------------------------------------------------- the extra copy (Settings.BackupCopy)
@@ -87,7 +126,7 @@ namespace TimeTracker
         /// <summary>Why the last extra copy failed (e.g. the drive was unplugged), or null.</summary>
         public string CopyError { get { lock (_lock) return _copyError; } }
 
-        /// <summary>Copy backups/name into the extra folder and keep its newest KeepBackups. Never throws: returns the
+        /// <summary>Copy backups/name into the extra folder, pruned as the backups are. Never throws: returns the
         /// error message, or null when it worked or the extra copy is off.</summary>
         public string CopyBackupOut(string name)
         {
@@ -108,11 +147,7 @@ namespace TimeTracker
                     if (IsDataFile(Path.GetFileName(f))) File.Copy(f, Path.Combine(tmp, Path.GetFileName(f)), true);
                 if (Directory.Exists(dest)) Directory.Delete(dest, true);
                 Directory.Move(tmp, dest);
-                List<string> copies = ListCopies();
-                for (int i = KeepBackups; i < copies.Count; i++)
-                {
-                    try { Directory.Delete(Path.Combine(root, copies[i]), true); } catch (Exception ex) { Log.Error("prune backup copy failed", ex); }
-                }
+                Prune(root, ListCopies(), "prune backup copy failed");
             }
             catch (Exception ex)
             {
@@ -160,14 +195,33 @@ namespace TimeTracker
             return list;
         }
 
-        /// <summary>Replace all current data with a backup. The current data is first saved to backups/before-restore.</summary>
+        /// <summary>The safety copies there are (<see cref="BeforeDelete"/>, <see cref="BeforeRestore"/>), newest first.</summary>
+        public List<string> SafetyCopies()
+        {
+            var list = new List<string>();
+            foreach (string n in new[] { BeforeDelete, BeforeRestore })
+                if (Directory.Exists(Path.Combine(BackupRoot, n))) list.Add(n);
+            list.Sort((a, b) => SafetyCopyTime(b).CompareTo(SafetyCopyTime(a)));
+            return list;
+        }
+
+        /// <summary>When a backup folder was made (its last write), or DateTime.MinValue when that can't be read.</summary>
+        public DateTime SafetyCopyTime(string name)
+        {
+            try { return Directory.GetLastWriteTime(Path.Combine(BackupRoot, name)); }
+            catch { return DateTime.MinValue; }
+        }
+
+        /// <summary>Replace all current data with a backup. The current data is first saved to backups/before-restore, so
+        /// restoring that copy itself swaps the two: it is written under a passing name and takes its place at the end.</summary>
         public void RestoreBackup(string name)
         {
             string src = Path.Combine(BackupRoot, name ?? "");
             if (string.IsNullOrEmpty(name) || name.IndexOfAny(new[] { '/', '\\', ':' }) >= 0 || name.Contains("..") || !Directory.Exists(src))
                 throw new UserException("That backup no longer exists.");
             lock (_lock) { if (_readOnly) throw new UserException(ReadOnlyText); }
-            CreateBackup("before-restore");
+            string fresh = BeforeRestore + ".new";
+            CreateBackup(fresh);
             lock (_saveLock)
             {
                 lock (_lock)
@@ -181,6 +235,9 @@ namespace TimeTracker
                     _settings.LastBackup = keepBackupDay ?? _settings.LastBackup;
                     _dirtySettings = true;
                 }
+                string dest = Path.Combine(BackupRoot, BeforeRestore);
+                if (Directory.Exists(dest)) Directory.Delete(dest, true);
+                Directory.Move(Path.Combine(BackupRoot, fresh), dest);
             }
             Save();
         }

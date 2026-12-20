@@ -761,7 +761,7 @@ namespace TimeTracker
 
         void DeleteAll()
         {
-            if (MessageBox.Show(this, "Permanently delete ALL recorded time for " + _detail.Name + "?", "Delete data",
+            if (MessageBox.Show(this, "Delete ALL recorded time for " + _detail.Name + "?\n\n" + DialogUi.BeforeDeleteNote, "Delete data",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             try { App.Svc.DeleteUsage(_exe, null); App.RefreshAll(true, false); Close(); }
             catch (Exception ex) { Fail(ex); }
@@ -770,6 +770,9 @@ namespace TimeTracker
 
     static class DialogUi
     {
+        /// <summary>Said before deleting data: the copy <see cref="Service.ClearAll"/> and deleting an app make first.</summary>
+        public const string BeforeDeleteNote = "A \"before delete\" copy is saved first: Settings > Data > Backups can bring it back.";
+
         /// <summary>How wide the note at the top of a page runs before it wraps: the same on every page, and it fits
         /// the narrowest the main window goes.</summary>
         public static int PageWidth { get { return Theme.Px(640); } }

@@ -364,10 +364,23 @@ namespace TimeTracker
             return true;
         }
 
+        /// <summary>Off only in the tests and dev tools: they write thousands of throwaway files, and the flush made a test
+        /// run about 2 s slower. The app saves a few files a minute, on a worker thread.</summary>
+        public static bool FlushToDisk = true;
+
+        /// <summary>Write to a .tmp file, make Windows put it on the disk, then swap it in. Without the flush a power cut or
+        /// a crash of Windows right after the swap can leave the file full of zero bytes (NTFS logs the rename, not the
+        /// data), and the next start would read that month as empty and save over it.</summary>
         internal static void WriteAtomic(string path, string content)
         {
             string tmp = path + ".tmp";
-            File.WriteAllText(tmp, content, new UTF8Encoding(false));
+            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
+            using (var w = new StreamWriter(fs, new UTF8Encoding(false), 1 << 16))
+            {
+                w.Write(content);
+                w.Flush();
+                if (FlushToDisk) fs.Flush(true);
+            }
             if (File.Exists(path)) File.Replace(tmp, path, null);
             else File.Move(tmp, path);
         }

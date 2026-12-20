@@ -124,6 +124,7 @@ static partial class UiTests
         if (part != "" && part != "pages" && part != "rest") { Console.WriteLine("uitests.exe [pages | rest]"); Environment.Exit(1); }
         Application.EnableVisualStyles();
         Theme.Init(false);
+        UsageStore.FlushToDisk = false;   // throwaway files
         Run(TestWin32);
         Run(TestListTail);
         Run(TestControls);

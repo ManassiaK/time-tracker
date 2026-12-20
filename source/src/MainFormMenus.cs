@@ -211,7 +211,7 @@ namespace TimeTracker
         {
             AppRow r = _list.SelectedRow;
             if (r == null || r.IsDetail) return;
-            if (MessageBox.Show(this, "Permanently delete ALL recorded time for " + r.Name + "?", "Delete data",
+            if (MessageBox.Show(this, "Delete ALL recorded time for " + r.Name + "?\n\n" + DialogUi.BeforeDeleteNote, "Delete data",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             Guard(delegate { _svc.DeleteUsage(r.Exe, null); RefreshAll(true, false); });
         }

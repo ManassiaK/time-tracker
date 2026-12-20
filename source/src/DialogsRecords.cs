@@ -227,9 +227,9 @@ namespace TimeTracker
         {
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            g.Controls.Add(DialogUi.Note("A copy of your data is saved automatically once a day. The last " + UsageStore.KeepBackups +
-                                         " days are kept. Restoring replaces everything with that day's copy; your current data is " +
-                                         "saved as a \"before restore\" copy first.", DialogUi.PageWidth), 0, 0);
+            g.Controls.Add(DialogUi.Note("A copy of your data is saved automatically once a day: " + UsageStore.KeptText +
+                                         ". Deleting data saves a \"before delete\" copy first. Restoring replaces everything with " +
+                                         "the copy you pick; your current data is saved as a \"before restore\" copy first.", DialogUi.PageWidth), 0, 0);
             _list = new SimpleList("Backup", "Size") { EmptyText = "No backups yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _list.ItemActivate += delegate { Restore(); };
             g.Controls.Add(_list, 0, 1);
@@ -298,7 +298,7 @@ namespace TimeTracker
             _copyText.ForeColor = Theme.Fg;
             _copyText.Text = "Every backup is also copied to:\n" + App.Svc.BackupCopyRoot + "\n" +
                              (err != null ? "The last copy failed: " + err + " It's tried again with the next backup."
-                                          : char.ToUpper(newest[0]) + newest.Substring(1) + ". The last " + UsageStore.KeepBackups + " are kept.");
+                                          : char.ToUpper(newest[0]) + newest.Substring(1) + ". They're kept like the ones here.");
             _copyButtons.Controls.Add(UI.MakeButton("Change folder…", delegate { ChooseCopy(); }, false));
             _copyButtons.Controls.Add(UI.MakeButton("Open it", delegate { OpenFolder(App.Svc.BackupCopyRoot); }, false));
             _copyButtons.Controls.Add(UI.MakeButton("Turn off", delegate
@@ -325,19 +325,36 @@ namespace TimeTracker
             Reload();
         }
 
+        /// <summary>A backup as the list and the question before restoring name it: its day, or what a safety copy is for.</summary>
+        string Label(string name)
+        {
+            if (name != UsageStore.BeforeDelete && name != UsageStore.BeforeRestore) return Fmt.DayLabel(Fmt.ParseDay(name), true);
+            DateTime when = App.Svc.SafetyCopyTime(name);
+            return (name == UsageStore.BeforeDelete ? "Before deleting data" : "Before the last restore") +
+                   (when > DateTime.MinValue ? ", " + Fmt.DayLabel(when, true) : "");
+        }
+
         void Reload()
         {
             var rows = new List<string[]>(); var keys = new List<string>();
-            foreach (string name in App.Svc.ListBackups())
+            var names = App.Svc.ListSafetyCopies();   // the copies from just before a delete or a restore come first
+            names.AddRange(App.Svc.ListBackups());
+            foreach (string name in names)
             {
                 long bytes = 0;
                 try { foreach (string f in Directory.GetFiles(Path.Combine(App.Svc.Store.BackupRoot, name))) bytes += new FileInfo(f).Length; }
                 catch { }
-                rows.Add(new[] { Fmt.DayLabel(Fmt.ParseDay(name), true), Math.Max(1, (bytes + 1023) / 1024).ToString(Fmt.Inv) + " KB" });
+                rows.Add(new[] { Label(name), Math.Max(1, (bytes + 1023) / 1024).ToString(Fmt.Inv) + " KB" });
                 keys.Add(name);
             }
             _list.SetRows(rows, keys);
             ReloadCopy();
+        }
+
+        /// <summary>The backups in the list, as shown (for tests).</summary>
+        public List<string> RowTexts
+        {
+            get { var l = new List<string>(); foreach (ListViewItem it in _list.Items) l.Add(it.Text); return l; }
         }
 
         void BackupNow()
@@ -350,7 +367,7 @@ namespace TimeTracker
         {
             if (_list.SelectedItems.Count == 0) { MessageBox.Show(this, "Pick a backup first.", "Time Tracker"); return; }
             string name = (string)_list.SelectedItems[0].Tag;
-            if (MessageBox.Show(this, "Replace ALL current data with the backup from " + Fmt.DayLabel(Fmt.ParseDay(name), true) + "?\n\n" +
+            if (MessageBox.Show(this, "Replace ALL current data with this backup?\n\n" + Label(name) + "\n\n" +
                                       "Your current data will be saved as a \"before restore\" copy first.", "Restore backup",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             try

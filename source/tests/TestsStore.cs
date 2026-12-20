@@ -302,7 +302,10 @@ static partial class T
         var svc = Svc(st, new DateTime(2026, 12, 2));
         st.AddUsage("2026-12-02", 9, "a.exe", "", 600);
         st.SetLimit("a.exe", 3600);
-        Check(svc.AutoBackup(new DateTime(2026, 12, 2)), "backup made");
+        UsageStore.FlushToDisk = true;   // saved as the app saves, flushed to the disk (the other tests skip that: it's slow)
+        try { Check(svc.AutoBackup(new DateTime(2026, 12, 2)), "backup made"); }
+        finally { UsageStore.FlushToDisk = false; }
+        Near(600, Secs(new UsageStore(dir), null, null), "saved with the flush to the disk, and read back");
         Check(!svc.AutoBackup(new DateTime(2026, 12, 2)), "once per day");
         Check(File.Exists(Path.Combine(dir, "backups", "2026-12-02", "usage-2026-12.tsv")), "backup has data");
 
@@ -314,12 +317,30 @@ static partial class T
         Near(600, Secs(st, null, null), "restored");
         Eq(1, st.GetLimits().Count, "limits restored");
         Check(Directory.Exists(Path.Combine(dir, "backups", "before-restore")), "pre-restore copy kept");
+        Check(!Directory.Exists(Path.Combine(dir, "backups", "before-restore.new")), "under its own name, nothing left beside it");
         Throws(() => svc.RestoreBackup("../etc"), "bad name rejected");
         Throws(() => svc.RestoreBackup("2020-01-01"), "missing backup");
+        svc.RestoreBackup(UsageStore.BeforeRestore);
+        Near(0, Secs(st, null, null), "restoring the before-restore copy undoes the restore");
+        svc.RestoreBackup(UsageStore.BeforeRestore);
+        Near(600, Secs(st, null, null), "and doing it again redoes it: the two swap");
+
+        // deleting data saves a way back first
+        svc.ClearAll();
+        Near(0, Secs(st, null, null), "all deleted");
+        Eq(2, svc.ListSafetyCopies().Count, "the before-delete copy is listed with the before-restore one");
+        svc.RestoreBackup(UsageStore.BeforeDelete);
+        Near(600, Secs(st, null, null), "the before-delete copy brings everything back");
+        svc.DeleteUsage("a.exe", null);
+        Near(0, Secs(st, null, null), "an app deleted");
+        svc.RestoreBackup(UsageStore.BeforeDelete);
+        Near(600, Secs(st, null, null), "deleting all of an app's time saves a copy first too");
 
         for (int i = 1; i <= 20; i++) st.AutoBackup(new DateTime(2026, 12, 2).AddDays(i));
         var list = svc.ListBackups();
-        Eq(UsageStore.KeepBackups, list.Count, "old backups pruned");
+        // Dec 2 to 22: the last 14 days (Dec 9 to 22), and before them Sunday Dec 6, the last of its week
+        Eq(UsageStore.KeepBackups + 1, list.Count, "old backups pruned");
+        Check(list.Contains("2026-12-06") && !list.Contains("2026-12-05") && !list.Contains("2026-12-08"), "the last of an older week stays: " + string.Join(",", list.ToArray()));
         Eq("2026-12-22", list[0], "newest first");
         Check(Directory.Exists(Path.Combine(dir, "backups", "before-restore")), "named backups are not pruned");
         Check(new UsageStore(dir).GetSettings().LastBackup == "2026-12-22", "last backup remembered");
@@ -337,7 +358,9 @@ static partial class T
         Eq(Path.GetFullPath(outer), new UsageStore(dir).GetSettings().BackupCopy, "the folder is remembered");
         for (int i = 21; i <= 40; i++) st.AutoBackup(new DateTime(2026, 12, 2).AddDays(i));
         var copies = svc.ListBackupCopies();
-        Eq(UsageStore.KeepBackups, copies.Count, "copies are pruned to " + UsageStore.KeepBackups);
+        // Dec 22 to Jan 11: the last 14 days (Dec 29 on), and Sunday Dec 27 before them
+        Eq(UsageStore.KeepBackups + 1, copies.Count, "copies are pruned like the backups");
+        Check(copies.Contains("2026-12-27") && !copies.Contains("2026-12-28"), "the copies keep the last of a week too");
         Eq("2027-01-11", copies[0], "each daily backup is copied");
         Check(Directory.Exists(mine), "nothing outside our own subfolder is touched");
         Check(svc.BackupCopyError == null, "no error");
@@ -349,6 +372,39 @@ static partial class T
         svc.SetBackupCopy("");
         Eq("", svc.BackupCopy, "turned off");
         Check(svc.BackupCopyRoot == null && svc.ListBackupCopies().Count == 0, "off: no copies");
+    }
+
+    /// <summary>Which backups stay: the last 14 days, the last of each of 8 weeks and of each of 12 months.</summary>
+    static void TestBackupsKept()
+    {
+        Eq(0, UsageStore.BackupsToKeep(new List<string>()).Count, "none");
+        var few = new List<string> { "2027-12-31", "2027-06-01", "2026-01-15" };
+        Eq(3, UsageStore.BackupsToKeep(few).Count, "a few backups far apart all stay");
+
+        // a backup every day for 400 days up to Friday Dec 31, 2027 (newest first)
+        var all = new List<string>();
+        for (int i = 0; i < 400; i++) all.Add(Fmt.Iso(new DateTime(2027, 12, 31).AddDays(-i)));
+        HashSet<string> keep = UsageStore.BackupsToKeep(all);
+        // 14 days (Dec 18-31); weeks ending Dec 12, 5, Nov 28, 21, 14 (Dec 31, 26, 19 are among the days); months ending
+        // Nov 30 back to Jan 31 (Dec 31 is among the days)
+        Eq(14 + 5 + 11, keep.Count, "kept: " + string.Join(",", new List<string>(keep).ToArray()));
+        for (int i = 0; i < UsageStore.KeepBackups; i++) Check(keep.Contains(all[i]), "the last 14 days stay: " + all[i]);
+        Check(!keep.Contains("2027-12-17"), "a Friday further back goes");
+        Check(keep.Contains("2027-11-14") && !keep.Contains("2027-11-07"), "8 weeks: the 9th goes");
+        Check(keep.Contains("2027-01-31") && !keep.Contains("2026-12-31"), "12 months: the 13th goes");
+        Check(keep.Contains("2027-02-28") && !keep.Contains("2027-02-27"), "a month keeps its last day");
+
+        // pruned a day at a time, as AutoBackup does, it ends the same
+        var have = new List<string>();
+        for (int i = all.Count - 1; i >= 0; i--)
+        {
+            have.Insert(0, all[i]);
+            HashSet<string> k = UsageStore.BackupsToKeep(have);
+            have.RemoveAll(n => !k.Contains(n));
+        }
+        Check(have.Count == keep.Count && have.TrueForAll(keep.Contains), "pruning every day keeps the same ones");
+        Check(UsageStore.KeptText.Contains(UsageStore.KeepBackups + " days") && UsageStore.KeptText.Contains(UsageStore.KeepWeeks + " weeks")
+              && UsageStore.KeepMonths == 12 && UsageStore.KeptText.Contains("a year"), "the text says what is kept");
     }
 
     // ------------------------------------------------------------------ data from other versions

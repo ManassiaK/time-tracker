@@ -340,6 +340,7 @@ namespace TimeTracker
             exe = CleanExe(exe);
             string d = string.IsNullOrEmpty(day) ? null : Fmt.Iso(Fmt.ParseDay(day));
             _tracker.Commit();
+            if (d == null) _store.CreateBackup(UsageStore.BeforeDelete);   // all of an app: a way back after the undo is gone
             var rec = new UndoRecord();
             _store.DeleteUsage(exe, d, rec);
             Keep(rec, "Deleted " + NameOf(exe) + (d == null ? "" : " on " + Fmt.ShortDay(Fmt.ParseDay(d))));
@@ -386,9 +387,12 @@ namespace TimeTracker
             });
         }
 
+        /// <summary>Delete all data. A "before delete" copy is made first (Settings > Data > Backups lists it), so even
+        /// this has a way back.</summary>
         public void ClearAll()
         {
             _tracker.Commit();
+            _store.CreateBackup(UsageStore.BeforeDelete);
             _store.ClearUsage();
             _store.EditSettings(s => s.GameLevel = 0);   // the badges and level earned again from new data are announced quietly
             _store.Save();
@@ -836,6 +840,9 @@ namespace TimeTracker
         // ---------------------------------------------------------------- backups
         public bool AutoBackup(DateTime today) { bool made = _store.AutoBackup(today); if (made) NoteBackup(today); return made; }
         public List<string> ListBackups() { return _store.ListBackups(); }
+        /// <summary>The copies made just before a delete or a restore, newest first, and when each was made.</summary>
+        public List<string> ListSafetyCopies() { return _store.SafetyCopies(); }
+        public DateTime SafetyCopyTime(string name) { return _store.SafetyCopyTime(name); }
         public void BackupNow(DateTime today) { string day = Fmt.Iso(today); _store.CreateBackup(day); _store.CopyBackupOut(day); NoteBackup(today); }
 
         /// <summary>A backup made on World Backup Day (31 March) is remembered for its badge.</summary>

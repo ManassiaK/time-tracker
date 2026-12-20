@@ -1197,10 +1197,13 @@ static partial class UiTests
                     }
                     ClosePage(form, cd);
                 }
+                svc.Store.CreateBackup(UsageStore.BeforeDelete);
                 using (var bd = new BackupsDialog(form))
                 {
                     OpenPage(form, bd);
                     Check(bd.CopyStateText.StartsWith("Off | Also copy"), "the extra backup copy starts off: " + bd.CopyStateText);
+                    Check(bd.RowTexts.Count > 0 && bd.RowTexts[0].StartsWith("Before deleting data, "),
+                          "the copy from before a delete is listed first, with its day: " + string.Join(" | ", bd.RowTexts.ToArray()));
                     ClosePage(form, bd);
                 }
             }, "calendar and backups");
