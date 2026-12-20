@@ -3,6 +3,10 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.20.2
+- Settings > Data: "Keep window titles" now says that websites are always kept. Forgetting old window titles never
+  takes away your time per website: it is kept for good, like your time per app.
+
 ## 2026.12.20
 - Your data: every save is now forced onto the disk before it replaces the old file, so a power cut or a crash of Windows
   right after a save can no longer leave a month's file blank.
