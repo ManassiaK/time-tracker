@@ -3,6 +3,14 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.20.4
+- Website icons: websites show their own icon, as in a browser tab: in the app list when you open a browser's sites,
+  on Sites & docs and in Limits. The icons are built in, nothing is downloaded; a site without one shows its letter.
+- Time Tracker knows 580 websites by name (from about 140). A site you already use keeps the name it has in your data.
+- Sharper app icons, and an app you uninstall keeps its icon instead of turning into a letter.
+- Over 1,200 programs are sorted into a category on their own (from about 600), and games that go by a code name
+  (TslGame, r5apex) get their real names.
+
 ## 2026.12.20.3
 - Lighter in the background: two minutes after you close the window, Time Tracker lets go of it and gives its memory
   back to Windows, and when it starts with Windows it builds no window until you open one. Task Manager shows less
