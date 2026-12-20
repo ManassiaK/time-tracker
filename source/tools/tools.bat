@@ -14,6 +14,8 @@ rem   tools.bat video [ffmpeg.exe] [dark^|light]  a ~20 s demo video on made-up 
 rem                                              ffmpeg: the path given, else TIMETRACKER_FFMPEG, else the one on PATH; none: PNG frames
 rem   tools.bat sign [key ^| backup file ^| restore file]  sign dist\version.txt as dist\version.sig with the release key (after
 rem                                              build.bat); key: make or show the key; backup/restore: its private half
+rem   tools.bat icons [all ^| A,B ^| drop A,B ^| sheet]  fetch the well-known sites' icons (online, on this PC only) into
+rem                                              assets\site-icons.bin, built into the exe; sheets to check in tools\out\icons
 rem Output goes to tools\out\<tool>\ (ignored by git). Fake data in temp folders only: never your real data.
 setlocal
 cd /d "%~dp0.."
@@ -35,22 +37,23 @@ if /i "%TOOL%"=="look"   goto :look
 if /i "%TOOL%"=="sim"    goto :core
 if /i "%TOOL%"=="counts" goto :core
 if /i "%TOOL%"=="sign"   goto :core
+if /i "%TOOL%"=="icons"  goto :core
 goto :usage
 
 :app
-"%CSC%" /nologo /target:library /out:%BIN%\app.dll %WF% src\*.cs || goto :fail
+"%CSC%" /nologo /target:library /out:%BIN%\app.dll /resource:assets\site-icons.bin,TimeTracker.site-icons.bin %WF% src\*.cs || goto :fail
 "%CSC%" /nologo /out:%BIN%\%TOOL%.exe /r:%BIN%\app.dll %WF% tools\%TOOL%.cs || goto :fail
 goto :go
 
 :look
 rem look.cs renders with shots.cs, so they build together
-"%CSC%" /nologo /target:library /out:%BIN%\app.dll %WF% src\*.cs || goto :fail
+"%CSC%" /nologo /target:library /out:%BIN%\app.dll /resource:assets\site-icons.bin,TimeTracker.site-icons.bin %WF% src\*.cs || goto :fail
 "%CSC%" /nologo /main:Look /out:%BIN%\look.exe /r:%BIN%\app.dll %WF% tools\look.cs tools\shots.cs || goto :fail
 goto :go
 
 :core
 "%CSC%" /nologo /target:library /out:%BIN%\core.dll src\Model.cs src\Store*.cs src\Tracker.cs src\Service.cs src\Extract.cs src\Core*.cs || goto :fail
-"%CSC%" /nologo /out:%BIN%\%TOOL%.exe /r:%BIN%\core.dll /r:System.Core.dll tools\%TOOL%.cs || goto :fail
+"%CSC%" /nologo /out:%BIN%\%TOOL%.exe /r:%BIN%\core.dll /r:System.Core.dll /r:System.Drawing.dll tools\%TOOL%.cs || goto :fail
 
 :go
 if not exist tools\out\%TOOL% mkdir tools\out\%TOOL%
@@ -67,7 +70,7 @@ if defined FF (set ARGS="%FF%" %ARGS%) else echo No ffmpeg.exe found: writing PN
 exit /b 0
 
 :usage
-echo Usage: tools.bat shots^|look^|sim^|glyphs^|counts^|video^|sign [args]   (see the top of tools\tools.bat)
+echo Usage: tools.bat shots^|look^|sim^|glyphs^|counts^|video^|sign^|icons [args]   (see the top of tools\tools.bat)
 exit /b 1
 
 :fail

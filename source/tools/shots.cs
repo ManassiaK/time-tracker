@@ -90,8 +90,16 @@ static class Shots
                 }
                 if (Want("main-expanded"))
                 {
-                    f.ToggleExpand("chrome.exe"); Application.DoEvents(); f.ListControl.EnsureVisible(f.ListControl.Items.Count - 1); Application.DoEvents();
+                    f.ToggleExpand("chrome.exe"); Application.DoEvents();
+                    int firstSite = -1, lastSite = 0;   // scroll to Chrome's websites (and their icons): all of them, else the first
+                    for (int i = 0; i < f.ListControl.Items.Count; i++)
+                    {
+                        var r = f.ListControl.Items[i].Tag as AppRow;
+                        if (r != null && r.Parent == "chrome.exe") { lastSite = i; if (firstSite < 0) firstSite = i; }
+                    }
+                    f.ListControl.EnsureVisible(lastSite); f.ListControl.EnsureVisible(Math.Max(0, firstSite)); Application.DoEvents();
                     saved += Save("main-expanded", f); f.ToggleExpand("chrome.exe"); Application.DoEvents();
+                    if (f.ListControl.Items.Count > 0) { f.ListControl.EnsureVisible(0); Application.DoEvents(); }   // the next shots start at the top
                 }
                 if (Want("menu"))
                 {

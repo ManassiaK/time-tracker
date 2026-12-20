@@ -16,6 +16,51 @@ namespace TimeTracker
     /// </summary>
     public static partial class AppNames
     {
+        /// <summary>The names of program files that call themselves by a code name ("TslGame") or by a part of the program
+        /// ("Steam Client WebHelper"): asked before the version info, when an app is first seen. Only exact file names, and
+        /// only files that are one program: a shared one (hl2.exe, javaw.exe) is named by its folder or its window.</summary>
+        static readonly Dictionary<string, string> Named = NamedTable(
+            "tslgame=PUBG: Battlegrounds", "r5apex=Apex Legends", "r5apex_dx12=Apex Legends", "fortniteclient-win64-shipping=Fortnite",
+            "cs2=Counter-Strike 2", "csgo=Counter-Strike: Global Offensive", "dota2=Dota 2", "tf_win64=Team Fortress 2",
+            "project8=Deadlock", "gmod=Garry's Mod", "leagueclient=League of Legends", "leagueclientux=League of Legends",
+            "riotclientservices=Riot Client", "riotclientux=Riot Client", "steamwebhelper=Steam", "galaxyclient=GOG Galaxy",
+            "upc=Ubisoft Connect", "eadesktop=EA app", "xboxpcapp=Xbox", "hd-player=BlueStacks", "dnplayer=LDPlayer",
+            "robloxplayerbeta=Roblox", "robloxstudiobeta=Roblox Studio", "minecraft.windows=Minecraft", "osclient=Old School RuneScape",
+            "rs2client=RuneScape", "sotgame=Sea of Thieves", "aces=War Thunder", "exefile=EVE Online", "ffxiv_dx11=Final Fantasy XIV",
+            "ffxiv=Final Fantasy XIV", "blackdesert64=Black Desert", "gw2-64=Guild Wars 2", "eso64=The Elder Scrolls Online",
+            "tesv=The Elder Scrolls V: Skyrim", "skyrimse=Skyrim Special Edition", "re2=Resident Evil 2", "re3=Resident Evil 3",
+            "re4=Resident Evil 4", "re7=Resident Evil 7", "re8=Resident Evil Village", "monsterhunterworld=Monster Hunter: World",
+            "monsterhunterrise=Monster Hunter Rise", "monsterhunterwilds=Monster Hunter Wilds", "helldivers2=Helldivers 2",
+            "witcher3=The Witcher 3", "cyberpunk2077=Cyberpunk 2077", "rdr2=Red Dead Redemption 2", "gta5=Grand Theft Auto V",
+            "gtav=Grand Theft Auto V", "bf2042=Battlefield 2042", "bg3=Baldur's Gate 3", "bg3_dx11=Baldur's Gate 3",
+            "eu4=Europa Universalis IV", "hoi4=Hearts of Iron IV", "ck3=Crusader Kings III", "ts4_x64=The Sims 4",
+            "aoe2de_s=Age of Empires II: Definitive Edition", "reliccardinal=Age of Empires IV", "flightsimulator=Microsoft Flight Simulator",
+            "flightsimulator2024=Microsoft Flight Simulator 2024", "forzahorizon5=Forza Horizon 5", "forzahorizon4=Forza Horizon 4",
+            "eurotrucks2=Euro Truck Simulator 2", "amtrucks=American Truck Simulator", "acs=Assetto Corsa",
+            "ac2-win64-shipping=Assetto Corsa Competizione", "factorygame-win64-shipping=Satisfactory", "isaac-ng=The Binding of Isaac",
+            "dspgame=Dyson Sphere Program", "ksp_x64=Kerbal Space Program", "ksp2_x64=Kerbal Space Program 2", "sc2_x64=StarCraft II",
+            "heroesofthestorm_x64=Heroes of the Storm", "genshinimpact=Genshin Impact", "yuanshen=Genshin Impact",
+            "starrail=Honkai: Star Rail", "zenlesszonezero=Zenless Zone Zero", "bh3=Honkai Impact 3rd", "fallguys_client=Fall Guys",
+            "pathofexile_x64steam=Path of Exile", "pathofexilesteam=Path of Exile", "pathofexile_x64=Path of Exile",
+            "deadbydaylight-win64-shipping=Dead by Daylight", "rainbowsix=Rainbow Six Siege", "rainbowsix_vulkan=Rainbow Six Siege",
+            "rainbowsix_be=Rainbow Six Siege", "warframe.x64=Warframe", "nms=No Man's Sky", "rimworldwin64=RimWorld",
+            "hollow_knight=Hollow Knight", "slaythespire=Slay the Spire", "vampiresurvivors=Vampire Survivors",
+            "sldworks=SOLIDWORKS", "acad=AutoCAD");
+
+        static Dictionary<string, string> NamedTable(params string[] rows)
+        {
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string r in rows) { int eq = r.IndexOf('='); d.Add(r.Substring(0, eq), r.Substring(eq + 1)); }
+            return d;
+        }
+
+        /// <summary>The name a program file is known by (<see cref="Named"/>), or null: from a path, a file name or an app key.</summary>
+        public static string KnownName(string pathOrExe)
+        {
+            string n;
+            return Named.TryGetValue(Fmt.Stem(pathOrExe ?? ""), out n) ? n : null;
+        }
+
         /// <summary>The game's name from Steam's own manifest, or null: the exe lies under <c>steamapps\common\&lt;installdir&gt;</c>
         /// and <c>steamapps\appmanifest_&lt;id&gt;.acf</c> names that installdir. Reads at most the manifests of that library.</summary>
         public static string FromSteam(string path)

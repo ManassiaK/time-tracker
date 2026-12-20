@@ -32,7 +32,8 @@ namespace TimeTracker
                                          "Each app's row in the main window shows how far along its limit it is: amber near it, red once reached.", DialogUi.PageWidth), 0, 0);
 
             _list = new SimpleList("Limit for", "Today") { EmptyText = "No limits yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
-            _list.IconFor = (k, t) => Categories.IsKey(k) || SiteKey.Is(k) ? null : app.IconFor(k, t);   // only an app's limit has an icon
+            // an app's limit has the app's icon, a website's the site's; a category's none
+            _list.IconFor = (k, t) => Categories.IsKey(k) ? null : SiteKey.Is(k) ? app.SiteIconFor(SiteKey.NameOf(k)) : app.IconFor(k, t);
             _list.Columns[1].Width = Theme.Px(230);
             _list.SelectedIndexChanged += delegate { PickRow(); };
             g.Controls.Add(_list, 0, 1);

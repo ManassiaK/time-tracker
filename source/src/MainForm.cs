@@ -18,6 +18,7 @@ namespace TimeTracker
         readonly Tracker _tracker;
         readonly Dictionary<string, Form> _dialogs = new Dictionary<string, Form>();
         readonly Dictionary<string, Bitmap> _icons = new Dictionary<string, Bitmap>();
+        readonly Dictionary<string, Bitmap> _siteIcons = new Dictionary<string, Bitmap>(StringComparer.Ordinal);
         readonly Stopwatch _clock = Stopwatch.StartNew();
 
         // view state
@@ -395,7 +396,7 @@ namespace TimeTracker
             root.Controls.Add(lh); row(SizeType.AutoSize, 0);
 
             // list
-            _list = new AppList { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(6), 0, 0), ColorFor = ColorOf, IconFor = IconOf };
+            _list = new AppList { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(6), 0, 0), ColorFor = ColorOf, IconFor = IconOf, SiteIconFor = SiteIconFor };
             _list.ItemActivate += delegate { OpenSelected(); };
             _list.MouseUp += OnListMouseUp;
             _list.MouseClick += OnListMouseClick;
@@ -701,6 +702,16 @@ namespace TimeTracker
             return _slots.TryGetValue(exe, out slot) ? Theme.SlotColor(slot) : Theme.Other;
         }
 
+        /// <summary>A website's icon (<see cref="SiteIcons"/>), or its first letter on a tile (Tag = the letter) for one not on the
+        /// list. Kept until the window goes.</summary>
+        public Bitmap SiteIconFor(string site)
+        {
+            if (string.IsNullOrEmpty(site)) return null;
+            Bitmap bmp;
+            if (!_siteIcons.TryGetValue(site, out bmp)) { bmp = SiteIcons.Load(site) ?? LetterBadge(site); _siteIcons[site] = bmp; }
+            return bmp;
+        }
+
         Bitmap IconOf(string exe, string name)
         {
             Bitmap bmp;
@@ -710,14 +721,63 @@ namespace TimeTracker
             return bmp;
         }
 
-        /// <summary>An app's icon from its exe, or its first letter on a tile (Tag = the letter). The caller owns it:
-        /// the window keeps one per app, the quick glance its own while there is no window.</summary>
+        /// <summary>An app's icon from its exe; once the exe is gone (uninstalled, moved), the copy kept in the data folder's
+        /// <c>icons</c>; else its first letter on a tile (Tag = the letter). The caller owns it: the window keeps one per app,
+        /// the quick glance its own while there is no window.</summary>
         public static Bitmap LoadAppIcon(Service svc, string exe, string name)
         {
             string path = null;
             AppInfo a;
             if (!Categories.IsKey(exe) && svc.Store.GetApps().TryGetValue(exe, out a)) path = a.Path;
-            return WinPlatform.LoadIcon(path) ?? LetterBadge(name ?? exe);
+            Bitmap bmp = WinPlatform.LoadIcon(path);
+            if (path != null) bmp = KeptIcon(svc.Store.Dir, exe, bmp);   // only apps: a category or a website has no file
+            return bmp ?? LetterBadge(name ?? exe);
+        }
+
+        /// <summary>The data folder's copy of an app's icon: written from the exe's (again once a month, for an app that
+        /// changed its icon), read back when the exe gives none. A cache: not in the backups, safe to delete.</summary>
+        public static Bitmap KeptIcon(string dir, string exe, Bitmap fromExe)
+        {
+            if (string.IsNullOrEmpty(dir)) return fromExe;
+            string file = Path.Combine(Path.Combine(dir, "icons"), IconFileName(exe));
+            try
+            {
+                if (fromExe != null)
+                {
+                    if (!File.Exists(file) || File.GetLastWriteTimeUtc(file) < DateTime.UtcNow.AddDays(-30))
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(file));
+                        string tmp = file + ".tmp";
+                        fromExe.Save(tmp, System.Drawing.Imaging.ImageFormat.Png);
+                        if (File.Exists(file)) File.Delete(file);
+                        File.Move(tmp, file);
+                    }
+                    return fromExe;
+                }
+                if (!File.Exists(file)) return null;
+                using (var ms = new MemoryStream(File.ReadAllBytes(file)))
+                using (var img = Image.FromStream(ms))
+                    return new Bitmap(img);
+            }
+            catch (Exception ex) { Log.Error("kept icon " + exe, ex); return fromExe; }
+        }
+
+        /// <summary>An app key as a file name: lower case, anything but letters, digits, '.', '-' and '_' made '_', and a
+        /// short hash of the key when that changed something (a game's <c>folder\game.exe</c>), so two keys never share one.</summary>
+        public static string IconFileName(string exe)
+        {
+            string k = exe.ToLowerInvariant();
+            var sb = new StringBuilder(k.Length);
+            foreach (char ch in k) sb.Append((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '.' || ch == '-' || ch == '_' ? ch : '_');
+            string s = sb.ToString();
+            if (s.Length > 80) s = s.Substring(0, 80);
+            if (s != k)
+            {
+                uint h = 2166136261;
+                foreach (char ch in k) { h ^= ch; h *= 16777619; }
+                s += "-" + h.ToString("x8");
+            }
+            return s + ".png";
         }
 
         static Bitmap LetterBadge(string name)
@@ -880,6 +940,8 @@ namespace TimeTracker
                 if (_newsDelay != null) { _newsDelay.Stop(); _newsDelay.Dispose(); }
                 foreach (Bitmap b in _icons.Values) if (b != null) b.Dispose();
                 _icons.Clear();
+                foreach (Bitmap b in _siteIcons.Values) if (b != null) b.Dispose();
+                _siteIcons.Clear();
                 // menus aren't children of the window: one that was shown stays hooked to Windows' settings events, and
                 // through its click handlers it would keep the whole freed window in memory (Program.FreeWindow)
                 foreach (ContextMenuStrip m in new[] { _menu, _detailMenu, _insights, _tools, _manyMenu, _catMenu, _pauseMenu })

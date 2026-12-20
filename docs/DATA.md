@@ -31,6 +31,9 @@ For Claude. Read this before touching `Store*.cs`, `StatKeys`, a file format, a 
   of 12 months; the extra copy the same way), and two never pruned: `before-delete` (made by `Service.ClearAll` and by
   deleting all of an app's time) and `before-restore`. Anything new that deletes data in bulk makes `before-delete` first.
   Every data file is written by `WriteAtomic`: a `.tmp` flushed to the disk, then swapped in.
+- `icons\`: a PNG per app (`MainForm.LoadAppIcon`, `KeptIcon`), its exe's icon, written when the window first shows the
+  app and again after a month; read only when the exe gives none (uninstalled, moved). A cache: not in the backups or the
+  extra copy (they take the top folder's files only), safe to delete, nothing else reads it.
 - `summary.tsv`: only while `share_summary` is on (Settings > Data > Summary for other apps). `CoreShare.cs` writes it three
   times a day from `Program.Chores`, on a worker thread, for other programs of the user (the Side Quests artifact reads it);
   TimeTracker never reads it back, and switching the setting off deletes it. The format is at the top of `CoreShare.cs`:

@@ -149,6 +149,22 @@ static partial class T
         Eq("Entertainment", named.CategoryName, "guess: an app's stored name is used");
         named.Category = "Work";
         Eq("Work", named.CategoryName, "guess: the user's own choice wins");
+        // the built-in list of programs (CategoryGuess.Known): long, and each file in one place only (Put throws otherwise)
+        Check(CategoryGuess.KnownCount >= 1200, "guess: the programs list knows many: " + CategoryGuess.KnownCount);
+        Eq("Social", Categories.Guess("Mattermost.exe", null), "guess: a newer chat app");
+        Eq("Games", Categories.Guess("TslGame.exe", @"C:\Program Files\PUBG\TslGame.exe"), "guess: a game outside a library, by its file");
+        Eq("Games", Categories.Guess("Lethal Company.exe", null), "guess: a game whose file has a space");
+        Eq("Work", Categories.Guess("Cubase14.exe", null), "guess: a version in the file name");
+        Eq("System", Categories.Guess("aida64.exe", null), "guess: a tool whose name ends in 64");
+        Eq("Entertainment", Categories.Guess("jellyfin.exe", null), "guess: a media player");
+        Eq("Browsing", Categories.Guess("qutebrowser.exe", null), "guess: a browser");
+        // names for program files that go by a code name
+        Eq("PUBG: Battlegrounds", AppNames.KnownName(@"C:\Program Files\PUBG\TslGame\Binaries\Win64\TslGame.exe"), "named: from a path");
+        Eq("Steam", AppNames.KnownName("steamwebhelper.exe"), "named: a part of a program is the program");
+        Eq("Fortnite", AppNames.KnownName("FortniteClient-Win64-Shipping.exe"), "named: in any case");
+        Eq(null, AppNames.KnownName("hl2.exe"), "named: a file many games share is not");
+        Eq(null, AppNames.KnownName("chrome.exe"), "named: one whose own name is good is not");
+        Eq(null, AppNames.KnownName(null), "named: nothing");
 
         string dir = NewDir();
         var st = new UsageStore(dir);

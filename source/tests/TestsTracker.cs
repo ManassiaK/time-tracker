@@ -285,6 +285,43 @@ static partial class T
         Eq("BBC", Site("bbc.com/sport", "Football", mine), "name: and only where the title gave it");
         Eq("kottke.org", Site("kottke.org", "Why YouTube won", new SiteNames(new Dictionary<string, double>())), "name: a limit on YouTube doesn't catch a mention");
 
+        // sites put on the list later keep what your data already calls them, so their time isn't split and a limit goes on
+        var empty = new SiteNames(new Dictionary<string, double>());
+        Eq("SoundCloud", Site("soundcloud.com/artist", "", empty), "later: a new site gets the list's name");
+        var had = new SiteNames(new Dictionary<string, double> { { "soundcloud.com", 500 }, { "YouTube", 900 }, { "nbcnews.com", 40 }, { "Bing", 30 } });
+        Eq("soundcloud.com", Site("https://soundcloud.com/artist", "", had), "later: the address your data has it under stays");
+        Eq("nbcnews.com", Site("www.nbcnews.com/politics", "", had), "later: and so a limit on it goes on counting");
+        Eq("YouTube", Site("music.youtube.com/watch?v=1", "", had), "later: YouTube Music stays YouTube where YouTube had it");
+        Eq("YouTube Music", Site("music.youtube.com/watch?v=1", "", empty), "later: YouTube Music on its own otherwise");
+        Eq("Bing", Site("bing.com/search?q=x", "", had), "later: a title's spelling that is the list's name");
+        Eq("CBS News", Site("cbsnews.com", "", had), "later: a site your data hasn't got");
+        var both = new SiteNames(new Dictionary<string, double> { { "soundcloud.com", 500 }, { "SoundCloud", 5 } });
+        Eq("SoundCloud", Site("soundcloud.com", "", both), "later: once the list's name is in your data, it is used");
+        Eq("Reddit", Site("old.reddit.com", "", new SiteNames(new Dictionary<string, double> { { "reddit.com", 50 } })), "later: sites on the list before are as they were");
+        Check(had.Has("YouTube") && !had.Has("Youtube") && !had.Has("SoundCloud"), "later: Has is the very name");
+
+        // which well-known site a name in the data is, for its icon
+        Eq("YouTube", Sites.KnownName("YouTube"), "icon: a name");
+        Eq("SoundCloud", Sites.KnownName("soundcloud.com"), "icon: an address");
+        Eq("Reddit", Sites.KnownName("old.reddit.com"), "icon: a subdomain");
+        Eq("Amazon", Sites.KnownName("amazon.de"), "icon: a shop in another country");
+        Eq("SoundCloud", Sites.KnownName("Soundcloud"), "icon: another spelling");
+        Eq("Hacker News", Sites.KnownName("ycombinator.com"), "icon: the site's own address");
+        Eq("Google Sheets", Sites.KnownName("Google Sheets"), "icon: one of Google's by title");
+        Check(Sites.KnownName("kottke.org") == null && Sites.KnownName("Kottke") == null, "icon: none for a site not on the list");
+        Check(Sites.KnownName("paper.pdf") == null && Sites.KnownName(Extract.OtherSites) == null && Sites.KnownName("") == null, "icon: none for a PDF or the rest");
+        // the list itself: every name has an address its icon comes from, which is that site
+        var known = Sites.Known();
+        Check(known.Count >= 400, "list: about 400 well-known sites (" + known.Count + ")");
+        var wrong = new List<string>();
+        foreach (var kv in known)
+        {
+            string host = Sites.HostOf(kv.Value);
+            if (string.IsNullOrEmpty(host)) { wrong.Add(kv.Key + ": " + kv.Value); continue; }
+            if (kv.Value.IndexOf('/') < 0 && Sites.KnownName(kv.Value) != kv.Key) wrong.Add(kv.Key + " is " + Sites.KnownName(kv.Value) + " at " + kv.Value);
+        }
+        Check(wrong.Count == 0, "list: every site's address is that site (" + string.Join("; ", wrong.ToArray()) + ")");
+
         // typing in the address bar
         var g = new AddressGuard();
         Eq("a.com", g.Host("A", "a.com", false), "guard: a page");
@@ -310,7 +347,7 @@ static partial class T
         {
             for (int i = 0; i < n; i++) { tr.Tick(now, t0.AddSeconds(now), new Sample("chrome.exe", null, title + " - Google Chrome", 0, null, secret, host)); now++; }
         };
-        stay(10, "arxiv.org", "[1706.03762] Attention", false);
+        stay(10, "example.org", "[1706.03762] Attention", false);
         stay(10, null, "Cats - YouTube", false);
         stay(10, "kottke.org", "Links", false);
         stay(10, "example.net", "Home - Weblog", false);
@@ -320,7 +357,7 @@ static partial class T
         tr.Commit();
         Dictionary<string, double> got = st.StatSums("2026-12-02", "2026-12-02", StatKeys.Prefix(StatKeys.Site));
         Eq(4, got.Count, "sites: four, none for the private window and the settings page");
-        foreach (string n in new[] { "arxiv.org", "YouTube", "Kottke", "Weblog" })
+        foreach (string n in new[] { "example.org", "YouTube", "Kottke", "Weblog" })
         {
             double secs;
             got.TryGetValue(StatKeys.Of(StatKeys.Site, "chrome.exe", n), out secs);

@@ -24,6 +24,7 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
+            E("", "Websites in your lists now show their own icons, and apps show sharper ones that stay after you uninstall them. Time Tracker also knows hundreds more programs and sites by name."),
             E("2026.12.20.3", "Time Tracker is lighter in the background: two minutes after you close the window, it gives the window's memory back to Windows. Task Manager shows less than half of what it did."),
             E("2026.12.20.2", "Settings > Data now says it plainly: forgetting old window titles never takes away your time per website, which is kept for good like your time per app."),
             E("2026.12.20", "Your data is safer: deleting data saves a copy first, and backups now go back a year (one a week, then one a month). Saves are flushed to the disk."),

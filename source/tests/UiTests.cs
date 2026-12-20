@@ -202,10 +202,21 @@ static partial class UiTests
             Check(name.IndexOf("notepad", StringComparison.OrdinalIgnoreCase) >= 0, "friendly name from version info: " + name);
             using (Bitmap icon = WinPlatform.LoadIcon(notepad))
             {
-                Check(icon != null && icon.Width == 32 && icon.Height == 32, "exe icon loads at 32x32");
+                Check(icon != null && icon.Width == 64 && icon.Height == 64, "exe icon loads at 64x64, sharp on a big screen");
                 if (icon != null) Check(Colours(icon) > 2, "exe icon is not blank");
+                // an app's icon is kept in the data folder, for when its exe is gone
+                string dir = Path.Combine(TempRoot, "kept-icons");
+                Check(MainForm.KeptIcon(dir, "notepad.exe", icon) == icon, "kept icon: the exe's own, while there is one");
+                Check(File.Exists(Path.Combine(dir, @"icons\notepad.exe.png")), "kept icon: written to the data folder");
+                using (Bitmap kept = MainForm.KeptIcon(dir, "notepad.exe", null))
+                    Check(kept != null && kept.Width == 64 && Colours(kept) > 2, "kept icon: read back once the exe gives none");
+                Check(MainForm.KeptIcon(dir, "gone.exe", null) == null, "kept icon: none for an app never seen");
             }
         }
+        Eq("code.exe.png", MainForm.IconFileName("Code.exe"), "kept icon: an exe's file name");
+        string game = MainForm.IconFileName(@"Elden Ring\game.exe");
+        Check(game.StartsWith("elden_ring_game.exe-") && game.EndsWith(".png") && game != MainForm.IconFileName(@"Elden_Ring\game.exe"),
+            "kept icon: a game's folder in the name, two keys never one file: " + game);
         Eq("My Tool", WinPlatform.Describe(@"C:\does-not-exist\my_tool.exe"), "missing exe falls back to its file name");
         Check(WinPlatform.LoadIcon(null) == null, "no path, no icon");
         Check(WinPlatform.LoadIcon(@"C:\does-not-exist\x.exe") == null, "missing exe, no icon");

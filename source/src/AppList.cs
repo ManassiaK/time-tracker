@@ -45,6 +45,7 @@ namespace TimeTracker
         public bool Expandable, Expanded;
         public string DetailHint;      // e.g. "12 sites", shown after the name of an expandable app
         public string Parent;          // set on a detail row: the exe of the app it belongs to
+        public string DetailKind;      // on a detail row: "site" or "doc" (a site shows its icon)
         public bool MoreRow;           // the "+N more" row at the end of an expanded app's details
         public bool IsDetail { get { return Parent != null; } }
 
@@ -84,6 +85,7 @@ namespace TimeTracker
     {
         public Func<string, Color> ColorFor;
         public Func<string, string, Bitmap> IconFor;       // exe, name -> icon or letter badge (cached by the owner)
+        public Func<string, Bitmap> SiteIconFor;           // a website's name -> its icon or letter badge (cached by the owner)
         readonly Label _empty = new Label();
         int _hot = -1;   // expandable row under the mouse (highlighted, hand cursor)
 
@@ -325,6 +327,8 @@ namespace TimeTracker
                     g.DrawLine(pen, x + Theme.Px(8), b.Top, x + Theme.Px(8), b.Bottom);
                 x = b.Left + Theme.Px(8) + Theme.Px(30) + Theme.Px(12);
                 int right = Math.Min(b.Right, b.Left + Columns[0].Width);
+                if (!row.MoreRow && row.DetailKind == StatKeys.Site && SiteIconFor != null)
+                    DrawSiteIcon(g, row, new Rectangle(x - Theme.Px(22), b.Top + (b.Height - BarSpace - Theme.Px(16)) / 2, Theme.Px(16), Theme.Px(16)), back);
                 var tr = new Rectangle(x, b.Top, Math.Max(0, right - x - Theme.Px(6) - PepperRoom(row)), b.Height - (row.MoreRow ? 0 : BarSpace));
                 TextRenderer.DrawText(g, e.SubItem.Text, Theme.Base, tr, row.MoreRow ? Theme.Accent : fore, flags | TextFormatFlags.Left);
                 DrawPepperAfter(g, row, e.SubItem.Text, tr);
@@ -473,6 +477,28 @@ namespace TimeTracker
         static int BarSpace { get { return Theme.Px(12); } }
 
         /// <summary>A rounded track from x0 to x1 with the share filled in the app's colour.</summary>
+        /// <summary>A website's icon left of its name, between the guide line and the text; one not on the list shows its first
+        /// letter on a small tile in its app's colour.</summary>
+        void DrawSiteIcon(Graphics g, AppRow row, Rectangle r, Color back)
+        {
+            Bitmap bmp = SiteIconFor(row.Name);
+            string letter = bmp != null ? bmp.Tag as string : null;
+            if (letter != null)
+            {
+                Color c = ColorFor != null ? ColorFor(row.Parent) : Theme.Other;
+                UI.FillRound(g, r.X, r.Y, r.Width, r.Height, 4, Theme.Blend(c, back, Theme.Dark ? 0.34 : 0.22));
+                TextRenderer.DrawText(g, letter, Theme.Small, r, Theme.Blend(c, Theme.Fg, Theme.Dark ? 0.35 : 0.5),
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            }
+            else if (bmp != null)
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.DrawImage(bmp, r);
+                g.PixelOffsetMode = PixelOffsetMode.Default;
+            }
+        }
+
         static void DrawShareBar(Graphics g, int x0, int x1, int y, int h, double share, Color c)
         {
             int w = x1 - x0;

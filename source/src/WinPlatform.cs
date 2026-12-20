@@ -374,6 +374,8 @@ namespace TimeTracker
         /// (<see cref="AppNames"/>). The tracker tries the window title when this is still generic.</summary>
         public static string Describe(string path)
         {
+            string known = AppNames.KnownName(path);
+            if (known != null) return known;
             try
             {
                 FileVersionInfo v = FileVersionInfo.GetVersionInfo(path);
@@ -429,26 +431,41 @@ namespace TimeTracker
             return best;
         }
 
-        /// <summary>The exe's icon at 32x32, or null when it can't be read. Caller owns the bitmap.</summary>
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        static extern int SHDefExtractIconW(string file, int index, uint flags, out IntPtr large, IntPtr small, uint size);
+        [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
+
+        /// <summary>The size app icons are taken at: sharp up to a 64 px tile (a big screen at a big window size).</summary>
+        public const int IconSize = 64;
+
+        /// <summary>An exe's own icon at <see cref="IconSize"/> (Windows picks the nearest of its sizes), or the icon Windows
+        /// shows for it when it has none; null when the file is gone. The caller owns the bitmap.</summary>
         public static Bitmap LoadIcon(string path)
         {
-            if (string.IsNullOrEmpty(path)) return null;
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
             try
             {
-                using (Icon ico = Icon.ExtractAssociatedIcon(path))
+                IntPtr h;
+                if (SHDefExtractIconW(path, 0, 0, out h, IntPtr.Zero, IconSize) == 0 && h != IntPtr.Zero)
                 {
-                    if (ico == null) return null;
-                    var bmp = new Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-                    using (Graphics g = Graphics.FromImage(bmp))
-                    {
-                        g.Clear(Color.Transparent);
-                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                        g.DrawIcon(ico, new Rectangle(0, 0, 32, 32));
-                    }
-                    return bmp;
+                    try { using (Icon ico = Icon.FromHandle(h)) return Draw(ico); }
+                    finally { DestroyIcon(h); }
                 }
+                using (Icon ico = Icon.ExtractAssociatedIcon(path)) return ico == null ? null : Draw(ico);
             }
             catch { return null; }
+        }
+
+        static Bitmap Draw(Icon ico)
+        {
+            var bmp = new Bitmap(IconSize, IconSize, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.Transparent);
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.DrawIcon(ico, new Rectangle(0, 0, IconSize, IconSize));
+            }
+            return bmp;
         }
 
         // ------------------------------------------------------------ start with Windows

@@ -23,6 +23,9 @@ namespace TimeTracker
         static readonly Dictionary<string, string> Cache = new Dictionary<string, string>(StringComparer.Ordinal);
         const int CacheMax = 5000;
 
+        /// <summary>How many program files the list knows (for the tests).</summary>
+        public static int KnownCount { get { return Known.Count; } }
+
         static readonly string[] GameFolders =
         {
             "\\steamapps\\common\\", "\\epic games\\", "\\gog galaxy\\games\\", "\\gog games\\", "\\xboxgames\\",
@@ -125,7 +128,11 @@ namespace TimeTracker
         static void Put(Dictionary<string, string> d, string cat, string list)
         {
             foreach (string e in list.Split(list.IndexOf('|') >= 0 ? '|' : ' '))
-                if (e.Length > 0) d[e] = cat;
+            {
+                if (e.Length == 0) continue;
+                if (d.ContainsKey(e)) throw new InvalidOperationException("CategoryGuess: \"" + e + "\" is listed twice");
+                d[e] = cat;
+            }
         }
 
         /// <summary>Program files by name, without ".exe" (names with a space are in the lists split by |).</summary>
@@ -204,6 +211,75 @@ namespace TimeTracker
                              "files totalcmd doublecmd directoryopus autohotkey autohotkeyu flux rainmeter " +
                              "nordvpn expressvpn protonvpn mullvad wireguard openvpn-gui tailscale-ipn msmpeng " +
                              "timetracker timetrackersetup");
+
+            // ---- more of the programs people use, by kind (a stem listed twice fails the tests: Put throws)
+            Put(d, "Browsing", "slimjet falkon qutebrowser ladybird mercury supermium catsxp ghostery safari avastbrowser avgbrowser " +
+                               "ccleanerbrowser 360chrome 360se sogouexplorer qqbrowser ucbrowser liebao 2345explorer kmeleon " +
+                               "otter-browser basilisk mypal netsurf lunascape sizzy polypane wavebox iridium");
+            Put(d, "Social", "ringcentral gotomeeting g2mlauncher bluejeans chime mattermost rocket.chat zulip wire keybase pidgin " +
+                             "hexchat mirc quassel facebook instagram tiktok twitter reddit linkedin lark feishu dingtalk wxwork " +
+                             "wecom zalo icq trillian webcord armcord legcord dorion ripcord abaddon nheko fluffychat schildichat " +
+                             "cinny ayugram 64gram kotatogram unigram ciscojabber ciscowebexstart whatsapp.root ventrilo " +
+                             "googlechat mastodon bluesky pumble flock chanty ryver");
+            Put(d, "Social", "ringcentral meetings|");
+            Put(d, "Entertainment", "jellyfin emby embytheater mpvnet mpc-qt celluloid haruna bsplayer realplay quicktimeplayer " +
+                                    "popcorntime freetube nuclear spotube ytmdesktop cider soundcloud audacious deadbeef dopamine " +
+                                    "roon amazonmusic pandora iheartradio tunein libby kobo digitaleditions comicrack cdisplayex " +
+                                    "yacreader mixxx virtualdj rekordbox traktor serato djay funimation hulu mpcstar daumpotplayer " +
+                                    "wallpaper lively");
+            Put(d, "Entertainment", "youtube music desktop app|amazon prime video|apple podcasts");
+            Put(d, "Games", "playnite.desktopapp playnite.fullscreenapp launchbox bigbox oculusclient jagexlauncher osclient rs2client " +
+                            "runelite fortniteclient-win64-shipping valorant-win64-shipping cod modernwarfare blackops6 bf2042 bf1 bfv " +
+                            "sekiro darksoulsiii darksoulsremastered ffxiv ffxiv_dx11 lostark newworld blackdesert gw2 eso swtor " +
+                            "lotroclient maplestory palworld-win64-shipping helldivers2 starfield re2 re3 re4 re7 re8 " +
+                            "monsterhunterworld monsterhunterrise monsterhunterwilds deadbydaylight-win64-shipping rainbowsix " +
+                            "rainbowsix_vulkan rainbowsix_be fallguys_client phasmophobia valheim factorygame-win64-shipping " +
+                            "subnautica nms eurotrucks2 amtrucks flightsimulator flightsimulator2024 acs ac2-win64-shipping " +
+                            "forzahorizon5 forzahorizon4 forzamotorsport iracingsim64dx11 sc2 heroesofthestorm smite paladins aces " +
+                            "worldoftanks worldofwarships exefile yuanshen bh3 nikke geometrydash hollow_knight cuphead deadcells " +
+                            "undertale deltarune vampiresurvivors balatro slaythespire hades2 noita isaac-ng oxygennotincluded " +
+                            "dspgame cities cities2 anno1800 aoe2de_s reliccardinal warhammer3 victoria3 planetcoaster planetzoo " +
+                            "ksp ksp2 beamng.drive gmod left4dead2 portal2 tf_win project8 fallout76 fallout3 falloutnv tesv " +
+                            "oblivion morrowind bannerlord sotgame pathofexile_x64steam pathofexilesteam pathofexile2 lastepoch " +
+                            "grimdawn rimworldwin repo schedulei hytale vintagestory " +
+                            "xemu flycast redream mame snes9x project64 desmume melonds citra citra-qt lime3ds azahar suyu sudachi " +
+                            "vita3k shadps4 xenia_canary bsnes ares mesen fceux nestopia visualboyadvance-m epsxe " +
+                            "duckstation-qt-x64-releaseltcg");
+            Put(d, "Games", "stardew valley|among us|lethal company|risk of rain 2|diablo iv|diablo iii");
+            Put(d, "Work", "trae kiro void positron lapce hx micro geany brackets komodo codeblocks devcpp qtcreator kdevelop lazarus " +
+                           "bds appcode aqua writerside toad dbvis mongodbcompass robo3t studio3t redisinsight sqlyog bruno " +
+                           "hoppscotch httpie soapui jmeter charles proxyman burpsuite ghidra ida x64dbg x32dbg ollydbg dnspy " +
+                           "ilspy dotpeek windbg microsoft.notes stickynotes freemind mindmanager draw.io lucidchart smartdraw " +
+                           "yed anytype affine appflowy simplenote trilium zettlr marktext ghostwriter remnote xournalpp " +
+                           "texmaker texstudio texworks lyx desktopeditors textmaker planmaker presentations hwp mailbird " +
+                           "postbox betterbird bluemail tutanota pdfgear nitropdf pdfelement pdf24 pdfsam drawboardpdf canva " +
+                           "framer penpot lunacy painter artrage rebelle medibangpaintpro firealpaca darktable rawtherapee digikam " +
+                           "captureone dxo.photolab modo rhino cnext xtop ugraf meshmixer cura ultimaker-cura prusa-slicer " +
+                           "prusaslicer bambustudio orcaslicer superslicer lychee chitubox vectorworks archicad lumion twinmotion " +
+                           "3dcoat marvelousdesigner magicavoxel vroidstudio spine protools ocenaudio wavelab musescore musescore4 " +
+                           "sibelius finale dorico guitarpro guitarpro7 guitarpro8 tuxguitar lmms ardour renoise openshot " +
+                           "openshot-qt olive-editor lightworks filmora powerdirector pdr clipchamp avidemux losslesscut fusion " +
+                           "nuke xsplit.core snagit snagiteditor loom bandicam screenpresso screentogif storageexplorer lens " +
+                           "rustdesk remotedesktopmanager royalts mremoteng termius xshell securecrt vncviewer tvnviewer basecamp " +
+                           "wrike smartsheet airtable projectlibre ganttproject clockify toggltrack jan gpt4all msty anythingllm " +
+                           "stabilitymatrix octave octave-gui wscilab maplew mathcad prism jmp minitab mtb eviews qgis qgis-bin " +
+                           "arcgispro arcmap googleearth geogebra labview multisim easyeda fritzing stm32cubeide gnucash qbw32 " +
+                           "tradingview thinkorswim ninjatrader deepl poedit omegat cubase12 cubase13 cubase14 mobaxterm_personal");
+            Put(d, "Work", "proton mail|tuta mail|beekeeper studio|another redis desktop manager|luminar neo|lm studio|" +
+                           "izotope rx 11 audio editor|notion calendar");
+            Put(d, "System", "msedgewebview2 searchui cortana quickassist securityhealthsystray sechealthui ctfmon fontview " +
+                             "windowscamera igcc arccontrol amdrsserv steelseriesgg steelseriesengine openrgb signalrgb wootility " +
+                             "listary wox flow.launcher keypirinha fluentsearch ditto clipboardfusion displayfusion translucenttb " +
+                             "startallback start11 twinkletray monitorian eartrumpet soundswitch voicemeeter voicemeeterpro " +
+                             "voicemeeter8 fxsound onecommander xyplorer q-dir explorer++ freecommander icloud icloudhome " +
+                             "nextcloud owncloud syncthing synctrayzor pcloud dashlane lastpass nordpass enpass roboform surfshark " +
+                             "windscribe cyberghost pia-client hotspotshield zerotier mbam avastui avgui avpui egui idman fdm " +
+                             "jdownloader2 motrix bleachbit bcuninstaller revouninpro aida occt furmark 3dmark cinebench prime95 " +
+                             "speccy openhardwaremonitor librehardwaremonitor fancontrol throttlestop samsungmagician reflect " +
+                             "partitionwizard diskgenius scrcpy 3utools nanazip tcpview vmmap rammap supportassist wisecare365 " +
+                             "driverbooster smartswitchpc");
+            Put(d, "System", "nvidia app|nvidia share|nvidia geforce experience|nvidia broadcast|core temp|amd ryzen master|" +
+                             "razer synapse|nzxt cam|proton pass");
             return d;
         }
 

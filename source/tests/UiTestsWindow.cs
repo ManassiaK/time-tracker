@@ -1312,7 +1312,25 @@ static partial class UiTests
                     OpenPage(form, sd);
                     Eq(1, sd.ProjectsList.Items.Count, "sites & docs: the project across two editors is one row");
                     Eq("Code, Rider64", sd.ProjectsList.Items[0].SubItems[1].Text, "with its apps");
+                    foreach (ListViewItem it in sd.SitesList.Items)
+                        Eq(it.Text, it.Tag as string, "sites & docs: a website's row carries its name, for its icon");
                     ClosePage(form, sd);
+                }
+                // site icons: built into the exe, found by any spelling, drawn on a tile where they would vanish
+                Check(SiteIcons.Count > 500, "site icons: the pack is built in: " + SiteIcons.Count);
+                using (Bitmap yt = SiteIcons.Load("youtube.com"))
+                    Check(yt != null && yt.Width >= 32 && yt.Tag == null, "site icons: YouTube's own, from its address");
+                Check(SiteIcons.Load("kottke.org") == null, "site icons: none for a site not on the list");
+                Bitmap letter = form.SiteIconFor("kottke.org");
+                Eq("K", letter.Tag as string, "site icons: a letter for a site not on the list");
+                Check(ReferenceEquals(letter, form.SiteIconFor("kottke.org")), "site icons: kept by the window");
+                using (var black = new Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                {
+                    using (Graphics bg = Graphics.FromImage(black)) bg.FillRectangle(Brushes.Black, 8, 8, 16, 16);
+                    Bitmap onDark = SiteIcons.Backed((Bitmap)black.Clone(), true), onLight = SiteIcons.Backed((Bitmap)black.Clone(), false);
+                    Check(onDark.GetPixel(2, 16).A == 255 && onDark.GetPixel(2, 16).R > 200, "site icons: a black logo on a pale tile in dark mode");
+                    Eq(0, (int)onLight.GetPixel(2, 16).A, "site icons: and as it is in light mode");
+                    onDark.Dispose(); onLight.Dispose();
                 }
                 using (var sd = new ScreensDialog(form))
                 {

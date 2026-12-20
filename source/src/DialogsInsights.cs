@@ -78,6 +78,7 @@ namespace TimeTracker
         readonly SimpleList _sites, _docs, _projects;
         readonly Label _note;
         public SimpleList ProjectsList { get { return _projects; } }   // for tests
+        public SimpleList SitesList { get { return _sites; } }         // for tests
 
         public SitesDialog(MainForm app) : base(app, "Websites, documents & projects")
         {
@@ -93,6 +94,7 @@ namespace TimeTracker
             g.Controls.Add(Ui3.Head("Websites"), 0, 2);
             g.Controls.Add(Ui3.Head("Documents"), 1, 2);
             _sites = new SimpleList(new[] { "Website", "Time" }, new[] { 80 }) { EmptyText = "No websites in this period.", Dock = DockStyle.Fill, Margin = new Padding(0, 0, Theme.Px(12), 0) };
+            _sites.IconFor = (key, name) => app.SiteIconFor(name);
             _docs = new SimpleList(new[] { "Document", "App", "Time" }, new[] { 110, 80 }) { EmptyText = "No documents in this period.", Dock = DockStyle.Fill, Margin = new Padding(0) };
             g.Controls.Add(_sites, 0, 3); g.Controls.Add(_docs, 1, 3);
             // projects: the workspace or folder an editor's title names, across apps
@@ -114,8 +116,9 @@ namespace TimeTracker
         void Reload()
         {
             var rows = new List<string[]>();
-            foreach (NameTime n in App.Svc.GetSites(_range.Start, _range.End)) rows.Add(new[] { n.Name, Fmt.Dur(n.Seconds) });
-            _sites.SetRows(rows, null);
+            var names = new List<string>();
+            foreach (NameTime n in App.Svc.GetSites(_range.Start, _range.End)) { rows.Add(new[] { n.Name, Fmt.Dur(n.Seconds) }); names.Add(n.Name); }
+            _sites.SetRows(rows, names);   // the keys: for the icons
             rows = new List<string[]>();
             foreach (NameTime n in App.Svc.GetDocuments(_range.Start, _range.End)) rows.Add(new[] { n.Name, n.Detail, Fmt.Dur(n.Seconds) });
             _docs.SetRows(rows, null);

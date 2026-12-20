@@ -87,7 +87,7 @@ window keeps nothing of its own.
 | Zoomable day | Drag across the timeline to zoom from 24 hours to minutes and see every app switch; scrub a day as a replay |
 | Attention | How long you stay in one app before switching, switches per hour, longest focused stretches, per app and day |
 | Every day in one picture | A row per day, a pixel per minute, coloured by category; also saved as a PNG card to send |
-| Site icons and a list of known programs | Icons for the sites `CoreSites.cs` names (site rows show a letter today: the app never goes online), thousands of programs with names and categories. Check the size first (below) |
+| ~~Site icons and a list of known programs~~ | Built 2026-12-20: 580 well-known sites (from about 140) with their own icons (`assets\site-icons.bin`, 1.2 MB, fetched once by `tools.bat icons`; the app never goes online), drawn in the app list's site rows, Sites & docs and Limits; app icons at 64 px and kept in the data folder's `icons\` for uninstalled apps; 1,211 program files with categories (from about 600) and names for code-named ones. The exe is about 2.2 MB |
 | Later | Patterns found for you (counted once on a worker, cached by Epoch), what leads to what, forecasts and what-ifs, compare two periods or apps, an all-time map, motion (one picture per chart, only the hover redrawn), badge and level art last |
 
 What the data can tell: the timeline is the app in front (and its category) to the second, short gaps joined, on days
@@ -96,8 +96,8 @@ and "attention" are between apps, not tabs ("after Discord, Chrome", not "after 
 
 The cost of a bigger exe: every release commits the setup exe to `release\` (24 releases, 5.7 MB of history so far).
 Images and compressed data don't compress again in git, so try two builds with the big part before committing to it,
-aim for about 3 to 5 MB, and keep bulky data in one compressed block that rarely changes. The web page says "Under 1 MB":
-change it when that stops being true. Dropped: a bundled font (Segoe UI is fine, and it would change every picture).
+aim for about 3 to 5 MB, and keep bulky data in one compressed block that rarely changes. The web page says "Under 1 MB": the
+site icons make the exe about 2.2 MB, so the publish that brings them changes it ("About 2 MB"). Dropped: a bundled font (Segoe UI is fine, and it would change every picture).
 
 ## Ten years of data: the plan (2026-12-13: all four steps built)
 

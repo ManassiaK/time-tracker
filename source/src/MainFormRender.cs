@@ -459,7 +459,7 @@ namespace TimeTracker
                 for (int k = 0; k < kids.Count && k < DetailRows; k++)
                 {
                     NameTime n = kids[k];
-                    rows.Add(new AppRow { Exe = a.Exe + UsageStore.Sep + n.Detail + UsageStore.Sep + n.Name, Parent = a.Exe,
+                    rows.Add(new AppRow { Exe = a.Exe + UsageStore.Sep + n.Detail + UsageStore.Sep + n.Name, Parent = a.Exe, DetailKind = n.Detail,
                                           Name = n.Name, Seconds = n.Seconds, Share = Math.Min(1, n.Seconds / appSecs) });
                 }
                 if (kids.Count > DetailRows)

@@ -16,14 +16,14 @@ set REFS=/noconfig /nostdlib+ /r:"%FW%\mscorlib.dll" /r:"%FW%\System.dll" /r:"%F
 if /i "%1"=="check" goto :check
 
 if not exist dist mkdir dist
-"%DOTNET%" "%ROSLYN%" /nologo /langversion:5 /target:winexe /optimize+ /out:dist\TimeTracker.exe /win32icon:assets\TimeTracker.ico /win32manifest:assets\app.manifest %REFS% src\*.cs
+"%DOTNET%" "%ROSLYN%" /nologo /langversion:5 /target:winexe /optimize+ /out:dist\TimeTracker.exe /win32icon:assets\TimeTracker.ico /win32manifest:assets\app.manifest /resource:assets\site-icons.bin,TimeTracker.site-icons.bin %REFS% src\*.cs
 if errorlevel 1 (echo Build failed. & exit /b 1)
 echo Built dist\TimeTracker.exe with the .NET SDK's compiler
 exit /b 0
 
 :check
 if not exist build mkdir build
-"%DOTNET%" "%ROSLYN%" /nologo /langversion:5 /warnaserror+ /target:library /out:build\roslyn-check.dll %REFS% src\*.cs || exit /b 1
+"%DOTNET%" "%ROSLYN%" /nologo /langversion:5 /warnaserror+ /target:library /out:build\roslyn-check.dll /resource:assets\site-icons.bin,TimeTracker.site-icons.bin %REFS% src\*.cs || exit /b 1
 exit /b 0
 
 :nosdk
