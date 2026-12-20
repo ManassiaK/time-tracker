@@ -362,7 +362,7 @@ static partial class UiTests
                 {
                     form.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
                     Check(HasColour(b, AppList.DetailBack), "expanded rows are painted");
-                    Check(!HasColour(b, GamePaint.PepperRed), "no pepper on rows that aren't spicy");
+                    Check(!HasPepper(b, AppList.PepperSize), "no pepper on rows that aren't spicy");
                 }
                 // spicy (CoreSpicy.cs): a mark puts the pepper on an app and on a website, and the row menus tick it
                 svc.MarkSpicy("code.exe", true);
@@ -378,8 +378,15 @@ static partial class UiTests
                 using (Bitmap b = new Bitmap(form.Width, form.Height))
                 {
                     form.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
-                    Check(HasColour(b, GamePaint.PepperRed), "the pepper is painted");
+                    Check(HasPepper(b, AppList.PepperSize), "the pepper is painted, pixel for pixel");
                 }
+                Check(PepperIcon.Built, "the pepper's picture is built into the exe");
+                using (Bitmap b = new Bitmap(40, 40))
+                {
+                    using (Graphics g = Graphics.FromImage(b)) PepperIcon.DrawMask(g, new RectangleF(0, 0, 40, 40), Color.FromArgb(255, 0, 0), Color.FromArgb(0, 0, 255));
+                    Check(HasColour(b, Color.FromArgb(255, 0, 0)) && HasColour(b, Color.FromArgb(0, 0, 255)), "a medal's pepper: its body and its cap tinted");
+                }
+
                 ToolStripMenuItem tick = null;
                 foreach (ToolStripItem it in form.RowMenu.Items) if (it.Text == "Spicy") tick = it as ToolStripMenuItem;
                 Check(tick != null && form.DetailMenu.Items[0].Text == "Spicy", "both row menus have the Spicy tick");

@@ -63,6 +63,31 @@ static partial class UiTests
 
     static bool HasColour(Bitmap b, Color c) { return Array.IndexOf(Pixels(b), c.ToArgb()) >= 0; }
 
+    /// <summary>Whether the pepper (PepperIcon.cs) is drawn somewhere in b at size s: all its solid pixels, in place.</summary>
+    static bool HasPepper(Bitmap b, int s)
+    {
+        var dots = new List<int[]>();   // x, y, colour
+        using (var icon = new Bitmap(s, s, PixelFormat.Format32bppArgb))
+        {
+            using (Graphics g = Graphics.FromImage(icon)) PepperIcon.Draw(g, new RectangleF(0, 0, s, s));
+            int[] ip = Pixels(icon);
+            for (int i = 0; i < ip.Length; i++) if (((ip[i] >> 24) & 255) == 255) dots.Add(new[] { i % s, i / s, ip[i] });
+        }
+        if (dots.Count < 10) return false;
+        int[] px = Pixels(b), first = dots[0];
+        int w = b.Width;
+        for (int y = 0; y + s <= b.Height; y++)
+            for (int x = 0; x + s <= w; x++)
+            {
+                if (px[(y + first[1]) * w + x + first[0]] != first[2]) continue;
+                bool all = true;
+                foreach (int[] d in dots) if (px[(y + d[1]) * w + x + d[0]] != d[2]) { all = false; break; }
+                if (all) return true;
+            }
+        return false;
+    }
+
+
     /// <summary>How many pixel columns from x0 up to x1 have the colour somewhere in them: how wide its bars are.</summary>
     static int ColumnsWith(Bitmap b, Color c, int x0, int x1)
     {

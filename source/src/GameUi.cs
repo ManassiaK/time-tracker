@@ -102,45 +102,8 @@ namespace TimeTracker
         /// <summary>A glyph drawn by hand in DrawMedal, not a font character: the flame and the pepper.</summary>
         public static bool IsPainted(string glyph) { return glyph == "flame" || glyph == "pepper"; }
 
-        /// <summary>The pepper on spicy rows (CoreSpicy.cs): red with a green stem, in light and dark.</summary>
-        public static void DrawPepper(Graphics g, RectangleF r)
-        {
-            Color stem = Theme.Dark ? Color.FromArgb(74, 200, 110) : Color.FromArgb(22, 150, 70);
-            DrawPepper(g, r, PepperRed, stem, Color.FromArgb(Theme.Dark ? 120 : 150, Color.White));
-        }
-
-        /// <summary>The pepper's red (tests look for it).</summary>
-        public static Color PepperRed { get { return Theme.Dark ? Color.FromArgb(244, 80, 72) : Color.FromArgb(220, 38, 38); } }
-
-        /// <summary>A chili pepper filling r (square): the stem top left, the tip curling down to the bottom right. A shine line
-        /// along its back when <paramref name="shine"/> isn't transparent.</summary>
-        public static void DrawPepper(Graphics g, RectangleF r, Color body, Color stem, Color shine)
-        {
-            SmoothingMode old = g.SmoothingMode;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            Func<float, float, PointF> P = (x, y) => new PointF(r.Left + x * r.Width, r.Top + y * r.Height);
-            using (var path = new GraphicsPath())
-            {
-                path.AddBezier(P(0.14f, 0.36f), P(0.22f, 0.24f), P(0.42f, 0.22f), P(0.55f, 0.27f));
-                path.AddBezier(P(0.55f, 0.27f), P(0.74f, 0.34f), P(0.84f, 0.62f), P(0.94f, 0.95f));
-                path.AddBezier(P(0.94f, 0.95f), P(0.60f, 0.88f), P(0.20f, 0.68f), P(0.14f, 0.36f));
-                path.CloseFigure();
-                using (var b = new SolidBrush(body)) g.FillPath(b, path);
-            }
-            if (shine.A > 0)
-                using (var p = new Pen(shine, Math.Max(1f, r.Width * 0.07f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                    g.DrawBezier(p, P(0.50f, 0.38f), P(0.62f, 0.42f), P(0.70f, 0.55f), P(0.75f, 0.68f));
-            using (var path = new GraphicsPath())
-            {
-                path.AddBezier(P(0.08f, 0.38f), P(0.12f, 0.20f), P(0.44f, 0.12f), P(0.58f, 0.26f));
-                path.AddBezier(P(0.58f, 0.26f), P(0.44f, 0.36f), P(0.24f, 0.44f), P(0.08f, 0.38f));
-                path.CloseFigure();
-                using (var b = new SolidBrush(stem)) g.FillPath(b, path);
-            }
-            using (var p = new Pen(stem, Math.Max(1.2f, r.Width * 0.10f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                g.DrawBezier(p, P(0.34f, 0.24f), P(0.32f, 0.14f), P(0.28f, 0.08f), P(0.20f, 0.04f));
-            g.SmoothingMode = old;
-        }
+        /// <summary>The pepper on spicy rows (CoreSpicy.cs): a picture built into the exe (PepperIcon.cs).</summary>
+        public static void DrawPepper(Graphics g, RectangleF r) { PepperIcon.Draw(g, r); }
 
         public static string GlyphChar(string glyph)
         {
@@ -188,9 +151,9 @@ namespace TimeTracker
             Color fg = tier > 0 ? Color.White : Theme.Blend(Theme.Fg, Theme.Bg, 0.42);
             if (glyph == "pepper")
             {
-                float pw = r.Width * 0.54f;
-                Color stem = tier > 0 ? Theme.Blend(Color.Black, c, 0.28) : Theme.Blend(Theme.Fg, Theme.Bg, 0.62);   // a darker cap, so it reads as a pepper
-                DrawPepper(g, new RectangleF(r.X + (r.Width - pw) / 2, r.Y + (r.Height - pw) / 2, pw, pw), fg, stem, Color.Transparent);
+                float pw = r.Width * 0.62f;
+                // one colour like the other glyphs: the mask's gap marks the cap off from the body
+                PepperIcon.DrawMask(g, new RectangleF(r.X + (r.Width - pw) / 2, r.Y + (r.Height - pw) / 2, pw, pw), fg, fg);
             }
             else if (glyph == "flame")
             {

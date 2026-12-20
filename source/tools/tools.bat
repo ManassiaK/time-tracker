@@ -16,6 +16,8 @@ rem   tools.bat sign [key ^| backup file ^| restore file]  sign dist\version.txt
 rem                                              build.bat); key: make or show the key; backup/restore: its private half
 rem   tools.bat icons [all ^| A,B ^| drop A,B ^| sheet]  fetch the well-known sites' icons (online, on this PC only) into
 rem                                              assets\site-icons.bin, built into the exe; sheets to check in tools\out\icons
+rem   tools.bat pepper [write]                   draw the spicy pepper (every size, in colour and as the medals' mask): sheets
+rem                                              in tools\out\pepper; write: also assets\pepper.png, built into the exe
 rem Output goes to tools\out\<tool>\ (ignored by git). Fake data in temp folders only: never your real data.
 setlocal
 cd /d "%~dp0.."
@@ -24,6 +26,8 @@ if not exist "%CSC%" set CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe
 set BIN=tools\out\bin
 if not exist %BIN% mkdir %BIN%
 set WF=/r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll
+set RES=/resource:assets\site-icons.bin,TimeTracker.site-icons.bin
+if exist assets\pepper.png set RES=%RES% /resource:assets\pepper.png,TimeTracker.pepper.png
 set TOOL=%1
 if "%TOOL%"=="" goto :usage
 rem the rest of the line as typed (cmd would split "ctrl,alt" at the comma)
@@ -33,6 +37,7 @@ call set "ARGS=%%ARGS:*%TOOL%=%%"
 if /i "%TOOL%"=="shots"  goto :app
 if /i "%TOOL%"=="glyphs" goto :app
 if /i "%TOOL%"=="video"  goto :app
+if /i "%TOOL%"=="pepper" goto :app
 if /i "%TOOL%"=="look"   goto :look
 if /i "%TOOL%"=="sim"    goto :core
 if /i "%TOOL%"=="counts" goto :core
@@ -41,13 +46,13 @@ if /i "%TOOL%"=="icons"  goto :core
 goto :usage
 
 :app
-"%CSC%" /nologo /target:library /out:%BIN%\app.dll /resource:assets\site-icons.bin,TimeTracker.site-icons.bin %WF% src\*.cs || goto :fail
+"%CSC%" /nologo /target:library /out:%BIN%\app.dll %RES% %WF% src\*.cs || goto :fail
 "%CSC%" /nologo /out:%BIN%\%TOOL%.exe /r:%BIN%\app.dll %WF% tools\%TOOL%.cs || goto :fail
 goto :go
 
 :look
 rem look.cs renders with shots.cs, so they build together
-"%CSC%" /nologo /target:library /out:%BIN%\app.dll /resource:assets\site-icons.bin,TimeTracker.site-icons.bin %WF% src\*.cs || goto :fail
+"%CSC%" /nologo /target:library /out:%BIN%\app.dll %RES% %WF% src\*.cs || goto :fail
 "%CSC%" /nologo /main:Look /out:%BIN%\look.exe /r:%BIN%\app.dll %WF% tools\look.cs tools\shots.cs || goto :fail
 goto :go
 

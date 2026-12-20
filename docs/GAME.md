@@ -83,7 +83,7 @@ gives the steps for a new badge, and `release` for shipping a build.
     day's total: `DayFacts.OtherScreen/Calls/BackSound`) are paced by estimate, the sim writes none of these stats. Same for Screensaver (`DayFacts.IdleOn`: the `on` stat minus the
     day's total). A fact capped by `f.Total` must be set after the usage loop in `Service.Facts`, where the total is added up.
 - Spicy badges (Scoville Scale, Spice Rack, Some Like It Hot, Fan Service, Three-Alarm Chili; `Game.Spice`, glyph `pepper`,
-  painted by `GamePaint.DrawPepper`) are `Hidden` until there is spicy content (`CoreSpicy.cs`), so they never count toward
+  drawn in `DrawMedal` from the pepper picture's mask, `PepperIcon.DrawMask`) are `Hidden` until there is spicy content (`CoreSpicy.cs`), so they never count toward
   sections and nobody without any sees them; `Game.SpicyBadgeCount`. They exist only while Settings > General > Spicy content
   is on (`spicy`, off by default and in the replay key); the README's badge count leaves them out on purpose. The user asked for them (2026-12-20). Paced by estimate:
   the sim has no spicy apps. Your marks are in the replay's key (`spicy_marks`): a mark replays everything. Title flags
