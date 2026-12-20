@@ -232,7 +232,7 @@ namespace TimeTracker
             DateTime today = Today;
             Settings s = _store.GetSettings();
             var meta = _store.GetApps();
-            string key = s.TrackSites + "|" + s.InputStats + "|" + s.DayStartHour;
+            string key = s.TrackSites + "|" + s.InputStats + "|" + s.DayStartHour + "|" + s.SpicyMarks;
             GameRun past;
             for (;;)
             {
@@ -420,15 +420,19 @@ namespace TimeTracker
             public Dictionary<string, double[]> Sides;   // day -> seconds on another screen, in calls, of background sound, with the PC on
             public Dictionary<string, List<FocusRecord>> Focus;
             public List<LimitRule> Limits;
+            public Dictionary<string, SpicyDay> Spicy;   // day -> spicy websites, documents and titles per app (CoreSpicy.cs)
+            public Dictionary<string, bool> SpicyMarks;   // your marks
         }
 
         DaySources Sources(string from, string to, Settings s)
         {
-            return new DaySources
+            var d = new DaySources
             {
                 Input = InputByDay(from, to), Sites = NamesByDay(from, to, StatKeys.Site), Docs = NamesByDay(from, to, StatKeys.Doc), Flags = NamesByDay(from, to, StatKeys.TitleFlag), Sides = SidesByDay(from, to),
-                Focus = FocusByDay(s.DayStartHour), Limits = _store.GetLimitRules()
+                Focus = FocusByDay(s.DayStartHour), Limits = _store.GetLimitRules(), SpicyMarks = SpicyMarksOf(s)
             };
+            d.Spicy = SpicyByDay(from, to, d.SpicyMarks);
+            return d;
         }
     }
 }

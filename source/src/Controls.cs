@@ -590,6 +590,9 @@ namespace TimeTracker
         /// up). The app list's cache: MainForm.IconFor.</summary>
         public Func<string, string, Bitmap> IconFor;
 
+        /// <summary>Whether a row gets the spicy pepper after its first column's text (null: none do).</summary>
+        public Func<ListViewItem, bool> Pepper;
+
         /// <summary>Columns after the first get fixed widths (px at 96 DPI); the first fills the rest. The last is right-aligned.</summary>
         public SimpleList(string col1, string col2) : this(new[] { col1, col2 }, new[] { 100 }) { }
 
@@ -668,7 +671,10 @@ namespace TimeTracker
                 }
                 tr = new Rectangle(tr.Left + icon + Theme.Px(8), tr.Top, tr.Width - icon - Theme.Px(8), tr.Height);
             }
+            bool pepper = e.ColumnIndex == 0 && Pepper != null && Pepper(e.Item);
+            if (pepper) tr.Width -= AppList.PepperRoom(true);
             TextRenderer.DrawText(e.Graphics, e.SubItem.Text, Theme.Base, tr, Theme.Fg, flags);
+            if (pepper) AppList.DrawPepperAfter(e.Graphics, true, e.SubItem.Text, tr);
         }
 
         public void SetRows(List<string[]> rows, List<string> keys)

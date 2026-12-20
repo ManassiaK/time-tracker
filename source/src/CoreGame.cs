@@ -159,6 +159,8 @@ namespace TimeTracker
         public Dictionary<string, double> SiteTime = NoNames, DocTime = NoNames;   // every website / document of the day, with seconds
         public List<string> Browsers = new List<string>();   // browsers used 5+ minutes
         public int Editors;                            // code editors used 5+ minutes
+        public double Spicy, SpicyGames;               // seconds of spicy content / of it in Games (CoreSpicy.cs, Service.AddSpicy)
+        public List<string> SpicyNames;                // spicy apps and names with a minute ("app:exe", "site:Name"); null = none
 
         static readonly Dictionary<string, double> NoNames = new Dictionary<string, double>();
         public double Kind(string k) { double v; Kinds.TryGetValue(k, out v); return v; }

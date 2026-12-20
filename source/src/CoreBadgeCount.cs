@@ -62,6 +62,7 @@ namespace TimeTracker
         {
             c.C = new Dictionary<string, double>(C, StringComparer.Ordinal);
             c.SiteSet = new HashSet<string>(SiteSet, StringComparer.OrdinalIgnoreCase);
+            c.SpicySet = new HashSet<string>(SpicySet, StringComparer.OrdinalIgnoreCase);
             c.DocDays = new Dictionary<string, int>(DocDays, StringComparer.OrdinalIgnoreCase);
             c._appDays = new Dictionary<string, int>(_appDays, StringComparer.Ordinal);
             c._gameSecs = new Dictionary<string, double>(_gameSecs, StringComparer.Ordinal);

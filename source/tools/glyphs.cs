@@ -16,16 +16,9 @@ static class Glyphs
         var cells = new List<KeyValuePair<string, string>>();   // label, character
         if (what.Equals("used", StringComparison.OrdinalIgnoreCase))
         {
-            string dir = Path.Combine(Path.GetTempPath(), "tt-glyphs-" + Guid.NewGuid().ToString("N"));
-            try
-            {
-                var st = new UsageStore(dir);
-                var svc = new Service(st, new Tracker(st, () => null, null, 1.0), () => DateTime.Today);
-                var seen = new HashSet<string>();
-                foreach (Badge b in svc.GetGame().Badges)
-                    if (seen.Add(b.Glyph)) cells.Add(new KeyValuePair<string, string>(b.Glyph, GamePaint.GlyphChar(b.Glyph)));
-            }
-            finally { try { Directory.Delete(dir, true); } catch { } }
+            var seen = new HashSet<string>();
+            foreach (string glyph in Game.FamilyGlyphs)   // hidden families too (the spicy ones)
+                if (seen.Add(glyph)) cells.Add(new KeyValuePair<string, string>(glyph, GamePaint.IsPainted(glyph) ? null : GamePaint.GlyphChar(glyph)));
             cells.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
         }
         else if (what.Contains("-"))
@@ -53,7 +46,8 @@ static class Glyphs
             {
                 int x = i % cols * cell, y = i / cols * cell;
                 g.DrawRectangle(Pens.LightGray, x, y, cell - 1, cell - 1);
-                g.DrawString(cells[i].Value, icon, Brushes.Black, new RectangleF(x, y + 12, cell, 50), center);
+                if (cells[i].Value == null) GamePaint.DrawMedal(g, new RectangleF(x + 22, y + 10, 52, 52), cells[i].Key, 3);   // drawn by hand: on a gold medal
+                else g.DrawString(cells[i].Value, icon, Brushes.Black, new RectangleF(x, y + 12, cell, 50), center);
                 g.DrawString(cells[i].Key, small, Brushes.Firebrick, new RectangleF(x + 2, y + cell - 18, cell - 4, 16), center);
             }
             bmp.Save(path, ImageFormat.Png);

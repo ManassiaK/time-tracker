@@ -21,6 +21,9 @@ namespace TimeTracker
             "skype.exe", "zoom.exe", "element.exe", "messenger.exe");
         static HashSet<string> Set(params string[] names) { return new HashSet<string>(names, StringComparer.OrdinalIgnoreCase); }
 
+        /// <summary>A code editor or a terminal: its titles are files and commands (Spicy.IsTitle leaves them out).</summary>
+        internal static bool IsCodeApp(string exe) { return EditorApps.Contains(exe) || TerminalApps.Contains(exe); }
+
         // more kinds of app, for the round 3 and 4 badges (an app can be in one of these and one of the kinds above)
         static readonly HashSet<string> StreamApps = Set("obs64.exe", "obs32.exe", "obs.exe", "streamlabs obs.exe", "streamlabs desktop.exe", "xsplit.core.exe", "meld studio.exe");
         static readonly HashSet<string> DawApps = Set("fl64.exe", "fl.exe", "reaper.exe", "studio one.exe", "lmms.exe", "audacity.exe", "bitwig studio.exe", "renoise.exe",

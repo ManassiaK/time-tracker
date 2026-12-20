@@ -419,6 +419,7 @@ namespace TimeTracker
                                           Seconds = kv.Value, Share = kv.Value / bt, Ignored = known && a.Ignored });
                 }
                 AddMilestones(rows);
+                AddPeppers(rows);
                 _list.SetRows(rows);
                 return;
             }
@@ -473,10 +474,32 @@ namespace TimeTracker
                                           Name = "+" + (kids.Count - DetailRows) + " more  ·  open Sites & docs" });
             }
             AddMilestones(rows);
+            AddPeppers(rows);
             _list.SetRows(rows);
         }
 
         /// <summary>Each app row gets its all-time total and the milestones around it (not category rows or details).</summary>
+        /// <summary>The pepper on spicy apps, websites and documents (CoreSpicy.cs: your marks over the guess), unless it is
+        /// switched off in Settings.</summary>
+        void AddPeppers(List<AppRow> rows)
+        {
+            if (_byCategory || !_svc.SpicyShown) return;
+            Dictionary<string, bool> marks = _svc.SpicyMarksNow();
+            foreach (AppRow r in rows)
+            {
+                if (r.MoreRow) continue;
+                if (!r.IsDetail)
+                {
+                    AppInfo a;
+                    _meta.TryGetValue(r.Exe, out a);
+                    r.Spicy = Service.IsSpicyApp(marks, r.Exe, a);
+                    continue;
+                }
+                string[] p = r.Exe.Split(UsageStore.Sep);   // parent, kind, name
+                if (p.Length >= 3) r.Spicy = Service.IsSpicyName(marks, p[1], p[2]);
+            }
+        }
+
         void AddMilestones(List<AppRow> rows)
         {
             if (_byCategory || _gameState == null) return;

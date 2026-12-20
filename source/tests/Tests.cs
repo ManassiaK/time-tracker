@@ -136,6 +136,7 @@ static partial class T
         Run(TestBadges);
         Run(TestBadges2);
         Run(TestGameResume);
+        Run(TestSpicy);
         Run(TestDocs);
         Run(TestRewards);
         Run(TestBadgeNews);

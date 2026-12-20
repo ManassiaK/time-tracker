@@ -135,7 +135,9 @@ namespace TimeTracker
         ContextMenuStrip _menu, _insights, _tools;
         public ContextMenuStrip InsightsMenu { get { return _insights; } }   // for tests
         public ContextMenuStrip ToolsMenu { get { return _tools; } }
-        ToolStripMenuItem _menuIgnore;
+        ToolStripMenuItem _menuIgnore, _menuSpicy, _detailSpicy;
+        ContextMenuStrip _detailMenu;   // a website or document row: only the spicy tick
+        public ContextMenuStrip DetailMenu { get { return _detailMenu; } }   // for tests
         Timer _timer;
         Control _hdr, _foot;       // the header and footer rows: the Progress page sits between them
         Button _updateBtn;         // footer: "Update available", shown while a newer version waits
@@ -465,7 +467,13 @@ namespace TimeTracker
             _menuIgnore.Click += delegate { ToggleIgnoreSelected(); };
             var del = new ToolStripMenuItem("Delete all its data…");
             del.Click += delegate { DeleteSelected(); };
-            _menu.Items.Add(open); _menu.Items.Add(limit); _menu.Items.Add(_menuIgnore); _menu.Items.Add(new ToolStripSeparator()); _menu.Items.Add(del);
+            _menuSpicy = new ToolStripMenuItem("Spicy");   // ticked while it is (CoreSpicy.cs): a click marks it the other way
+            _menuSpicy.Click += delegate { ToggleSpicySelected(); };
+            _menu.Items.Add(open); _menu.Items.Add(limit); _menu.Items.Add(_menuIgnore); _menu.Items.Add(_menuSpicy); _menu.Items.Add(new ToolStripSeparator()); _menu.Items.Add(del);
+            _detailMenu = new ContextMenuStrip { Font = Theme.Base };
+            _detailSpicy = new ToolStripMenuItem("Spicy");
+            _detailSpicy.Click += delegate { ToggleSpicySelected(); };
+            _detailMenu.Items.Add(_detailSpicy);
         }
 
         static ContextMenuStrip MakeMenu() { return new ContextMenuStrip { Font = Theme.Base, ShowImageMargin = false }; }

@@ -361,7 +361,31 @@ static partial class UiTests
                 {
                     form.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
                     Check(HasColour(b, AppList.DetailBack), "expanded rows are painted");
+                    Check(!HasColour(b, GamePaint.PepperRed), "no pepper on rows that aren't spicy");
                 }
+                // spicy (CoreSpicy.cs): a mark puts the pepper on an app and on a website, and the row menus tick it
+                svc.MarkSpicy("code.exe", true);
+                svc.MarkSpicy(SpicyMarks.NameKey(StatKeys.Site, "Site 9"), true);
+                form.RefreshAll(false, false);
+                ci = idx("chrome.exe");
+                Check(((AppRow)l.Items[idx("code.exe")].Tag).Spicy && ((AppRow)l.Items[ci + 1].Tag).Spicy && !((AppRow)l.Items[ci + 2].Tag).Spicy
+                      && !((AppRow)l.Items[ci].Tag).Spicy, "the pepper on the marked app and website only");
+                Check(l.Items[idx("code.exe")].ToolTipText.Contains("Spicy"), "its hover text says so");
+                using (Bitmap b = new Bitmap(form.Width, form.Height))
+                {
+                    form.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+                    Check(HasColour(b, GamePaint.PepperRed), "the pepper is painted");
+                }
+                ToolStripMenuItem tick = null;
+                foreach (ToolStripItem it in form.RowMenu.Items) if (it.Text == "Spicy") tick = it as ToolStripMenuItem;
+                Check(tick != null && form.DetailMenu.Items[0].Text == "Spicy", "both row menus have the Spicy tick");
+                l.SelectedItems.Clear(); l.Items[idx("code.exe")].Selected = true;
+                if (tick != null) tick.PerformClick();
+                l.SelectedItems.Clear(); l.Items[ci + 1].Selected = true;
+                form.DetailMenu.Items[0].PerformClick();
+                Eq("", svc.Store.GetSettings().SpicyMarks, "a click on the tick takes each mark away");
+                Check(!((AppRow)l.Items[idx("code.exe")].Tag).Spicy, "and the pepper with it");
+                l.SelectedItems.Clear();
                 form.ToggleExpand("chrome.exe");
                 Eq(n, l.Items.Count, "collapsing removes them");
                 form.SetGrouping(true);

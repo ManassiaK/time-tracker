@@ -23,6 +23,10 @@ namespace TimeTracker
             g.Controls.Add(note, 0, 0); g.SetColumnSpan(note, 2);
             _games = new SimpleList(new[] { "Game", "Played", "Sessions" }, new[] { 80, 70 }) { EmptyText = "No games yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), Theme.Px(12), 0) };
             _games.IconFor = app.IconFor;
+            Dictionary<string, AppInfo> meta = app.Svc.Store.GetApps();
+            Dictionary<string, bool> marks = app.Svc.SpicyMarksNow();
+            if (app.Svc.SpicyShown)
+                _games.Pepper = it => { AppInfo a; string exe = (string)it.Tag; meta.TryGetValue(exe, out a); return Service.IsSpicyApp(marks, exe, a); };
             _games.SelectedIndexChanged += delegate { Pick(); };
             g.Controls.Add(_games, 0, 1);
             var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Margin = new Padding(0, Theme.Px(10), 0, 0) };
@@ -115,6 +119,10 @@ namespace TimeTracker
             rows = new List<string[]>();
             foreach (NameTime n in App.Svc.GetDocuments(_range.Start, _range.End)) rows.Add(new[] { n.Name, n.Detail, Fmt.Dur(n.Seconds) });
             _docs.SetRows(rows, null);
+            Dictionary<string, bool> marks = App.Svc.SpicyMarksNow();   // the pepper (CoreSpicy.cs)
+            bool shown = App.Svc.SpicyShown;
+            _sites.Pepper = shown ? (Func<ListViewItem, bool>)(it => Service.IsSpicyName(marks, StatKeys.Site, it.Text)) : null;
+            _docs.Pepper = shown ? (Func<ListViewItem, bool>)(it => Service.IsSpicyName(marks, StatKeys.Doc, it.Text)) : null;
             rows = new List<string[]>();
             foreach (ProjectTime p in App.Svc.GetProjects(_range.Start, _range.End)) rows.Add(new[] { p.Name, Fmt.Clip(string.Join(", ", p.Apps.ToArray()), 40), Fmt.Dur(p.Seconds) });
             _projects.SetRows(rows, null);

@@ -26,6 +26,7 @@ namespace TimeTracker
             public bool Meta;                   // about other badges (Grand Slam...): checked after the rest each day
             public Func<GameRun, bool> Hidden;  // true = can't be earned here (no clock changes, a date gone by): not listed unless earned
             public string[] Decoy;              // a prank: name, glyph and text shown until it's earned
+            public bool Spicy;                  // about spicy content: hidden until you have some (Spice)
             /// <summary>The tier number for colours and XP: 1 bronze ... 5 diamond, 6 master, 7 legend, or SpecialTier for a one-off.</summary>
             public int TierOf(int index) { return Special ? SpecialTier : index + 1; }
         }
@@ -56,6 +57,8 @@ namespace TimeTracker
         static Family AboutBadges(Family f) { f.Meta = true; return f; }
         static Family HideWhen(Family f, Func<GameRun, bool> hidden) { f.Hidden = hidden; return f; }
         static Family Prank(Family f, string name, string glyph, string text) { f.Decoy = new[] { name, glyph, text }; return f; }
+        /// <summary>A spicy badge (CoreSpicy.cs): not listed until its counter has some spicy content.</summary>
+        static Family Spice(Family f, string counter = "spicy") { f.Spicy = true; f.Hidden = r => r.Get(counter) <= 0; return f; }
         /// <summary>The made-up goal on the prank badge's card: 25 hours in one day.</summary>
         public const double DecoyTarget = 25 * 3600;
 
@@ -92,6 +95,23 @@ namespace TimeTracker
             }
             return Num(keys) + " characters";
         }
+
+        /// <summary>The pepper as hot as this many hours of spicy content (Scoville Scale).</summary>
+        static string Pepper(double seconds)
+        {
+            switch ((int)(seconds / 3600))
+            {
+                case 1: return "a bell pepper";
+                case 10: return "a jalape\u00f1o";
+                case 25: return "a serrano";
+                case 50: return "a cayenne";
+                case 100: return "a habanero";
+                case 200: return "a ghost pepper";
+                case 400: return "a Carolina Reaper";
+            }
+            return "hot";
+        }
+
 
         static string Height(double notches)
         {
@@ -238,6 +258,10 @@ namespace TimeTracker
             One("Apps & web", "movienight", "Movie Night", "tv", "2 hours of Entertainment after 7 PM", M("movienight")),
             One("Apps & web", "browserwars", "Browser Wars", "globe", "3 different browsers in one week (5+ min each)", M("browserwars")),
             One("Apps & web", "untitled", "Untitled Masterpiece", "pencil", "An hour in a window still called \"Untitled\"", M("untitled")),
+            // spicy content (CoreSpicy.cs): listed only once you have some, and left out of the section counts (Grand Slam...)
+            Spice(T("Apps & web", "scoville", "Scoville Scale", "pepper", H(1, 10, 25, 50, 100, 200, 400), t => Hours(t) + " of spicy content: " + Pepper(t), M("spicy"))),
+            Spice(F("Apps & web", "spicerack", "Spice Rack", "pepper", C(3, 5, 10, 20, 40), t => "Try " + Num(t) + " different spicy sites and games", r => r.SpicySet.Count)),
+            Spice(F("Apps & web", "hotdays", "Some Like It Hot", "pepper", C(5, 25, 50, 100, 200), t => "15+ min of spicy content on " + Days(t), M("hotdays"))),
             F("Apps & web", "hunter404", "404 Hunter", "warn", C(1, 5, 10, 25, 50), t => "Land on a \"404 Not Found\" page on " + Days(t), M("404")),
             T("Apps & web", "purr", "Purr-crastinator", "heart", H(1, 3, 10, 25, 50), t => Hours(t) + " of cat videos", M("f.cat")),
             T("Apps & web", "localhost", "Localhost Hero", "code", H(1, 5, 10, 25, 50), t => Hours(t) + " on localhost pages", M("f.localhost")),
@@ -261,6 +285,7 @@ namespace TimeTracker
             One("Games", "lanparty", "LAN Party", "people", "Games and Discord in the same 3 hours", M("lanparty")),
             One("Games", "plottwist", "Plot Twist", "swap", "Games beat Work after 5 Work-heavy days in a row", M("plottwist")),
             One("Games", "quickmatch", "Quick Match", "bolt", "5 short game sessions (under 15 minutes) in one day", M("quickmatch")),
+            Spice(T("Games", "fanservice", "Fan Service", "pepper", H(1, 10, 25, 50, 100), t => Hours(t) + " in spicy games", M("spicygames")), "spicygames"),
 
             // ---------------------------------------------------------------- keyboard and mouse
             Input(F("Keyboard & mouse", "typist", "Typist", "keyboard", C(10000, 100000, 250000, 1000000, 10000000), t => "Type " + Num(t) + " keys", r => r.Keys)),
@@ -397,6 +422,7 @@ namespace TimeTracker
             Secret(One("Secret", "golden", "Golden Ratio", "chart", "Work is 1.618 times everything else (within 1%)", M("golden"))),
             Secret(One("Secret", "thanos", "Perfectly Balanced", "swap", "Work and games within 2 minutes of each other, an hour each", M("thanos"))),
             Secret(One("Secret", "midnightmonk", "Midnight Monk", "moon", "A focus session that runs past midnight", M("midnightmonk"))),
+            Secret(Spice(One("Secret", "threealarm", "Three-Alarm Chili", "pepper", "3 hours of spicy content in one day", M("threealarm")))),
             Secret(One("Secret", "easter", "Easter Egg", "sparkle", "Use your PC on Easter Sunday", M("d.easter"))),
             Secret(HideWhen(One("Secret", "dst", "Daylight Saver", "clock", "Use your PC on the day the clocks change", M("d.dst")),
                 r => !TimeZoneInfo.Local.SupportsDaylightSavingTime)),
@@ -455,5 +481,9 @@ namespace TimeTracker
         public static int BadgeCount { get { int n = 0; foreach (Family f in Families) n += f.Tiers.Length; return n; } }
         public static int FamilyCount { get { return Families.Length; } }
         public static int SecretFamilyCount { get { int n = 0; foreach (Family f in Families) if (f.Secret) n++; return n; } }
+        /// <summary>Every family's glyph, hidden families too (tools\glyphs.cs).</summary>
+        public static List<string> FamilyGlyphs { get { var l = new List<string>(); foreach (Family f in Families) l.Add(f.Glyph); return l; } }
+        /// <summary>The spicy badges, not listed until you have spicy content.</summary>
+        public static int SpicyBadgeCount { get { int n = 0; foreach (Family f in Families) if (f.Spicy) n += f.Tiers.Length; return n; } }
     }
 }

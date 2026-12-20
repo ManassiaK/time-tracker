@@ -51,6 +51,19 @@ namespace TimeTracker
         }
         string[] _guess;   // { path, name, category }, replaced as a whole (read from several threads)
 
+        /// <summary>Spicy by its names and folders (Spicy.AppGuess; your mark is in Service.IsSpicyApp), kept like the category.</summary>
+        public bool SpicyGuess
+        {
+            get
+            {
+                object[] m = _spicy;
+                if (m == null || !ReferenceEquals(m[0], Path) || !ReferenceEquals(m[1], Name) || !ReferenceEquals(m[2], CustomName) || !ReferenceEquals(m[3], Category))
+                    _spicy = m = new object[] { Path, Name, CustomName, Category, Spicy.AppGuess(this) };
+                return (bool)m[4];
+            }
+        }
+        object[] _spicy;   // { path, name, your name, category, spicy }
+
         public AppInfo Clone() { return (AppInfo)MemberwiseClone(); }
 
         public string DisplayName
@@ -273,6 +286,8 @@ namespace TimeTracker
         public bool GlanceHotkey;               // Ctrl+Alt+T opens the tray's quick glance from any app (Program registers it); off by default
         public int TitleMonths;                 // window titles older than this many whole months are forgotten once a day (Service.TidyHistory); 0 = kept
         public bool ShareSummary;               // write summary.tsv (time per day per game, app, project, site) for other apps, three times a day (CoreShare.cs)
+        public bool SpicyShow = true;           // a pepper on spicy rows (CoreSpicy.cs); the spicy badges count either way
+        public string SpicyMarks = "";          // your spicy / not spicy marks over the guess (SpicyMarks: "+key|-site:Name")
 
         public Settings Clone() { return (Settings)MemberwiseClone(); }
     }

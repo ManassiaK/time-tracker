@@ -23,9 +23,16 @@ namespace TimeTracker
             List<AppRow> apps = SelectedApps();
             if (apps.Count > 1) { ShowManyMenu(apps, e.Location); return; }
             var row = (AppRow)it.Tag;
-            if (row.IsDetail) return;   // a website / document row has no app menu
+            if (row.IsDetail)   // a website / document row has no app menu: only the spicy tick
+            {
+                if (row.MoreRow) return;
+                _detailSpicy.Checked = IsSpicyRow(row);
+                _detailMenu.Show(_list, e.Location);
+                return;
+            }
             if (Categories.IsKey(row.Exe)) { ShowCategoryMenu(row.Exe, e.Location); return; }
             _menuIgnore.Text = row.Ignored ? "Track again" : "Stop tracking";
+            _menuSpicy.Checked = IsSpicyRow(row);
             _menu.Show(_list, e.Location);
         }
 
@@ -205,6 +212,36 @@ namespace TimeTracker
             AppRow r = _list.SelectedRow;
             if (r == null || r.IsDetail) return;
             Guard(delegate { _svc.SetIgnored(r.Exe, !r.Ignored); RefreshAll(false, false); });
+        }
+
+        /// <summary>Your spicy mark's key for a row: the app's key, or "site:Name" / "doc:Name"; null for any other row.</summary>
+        static string SpicyKey(AppRow r)
+        {
+            if (r.MoreRow || Categories.IsKey(r.Exe)) return null;
+            if (!r.IsDetail) return r.Exe;
+            string[] p = r.Exe.Split(UsageStore.Sep);   // parent, kind, name
+            return p.Length >= 3 ? SpicyMarks.NameKey(p[1], p[2]) : null;
+        }
+
+        /// <summary>Whether a row is spicy now (your mark, else the guess), whether or not the pepper is shown.</summary>
+        bool IsSpicyRow(AppRow r)
+        {
+            string key = SpicyKey(r);
+            if (key == null) return false;
+            Dictionary<string, bool> marks = _svc.SpicyMarksNow();
+            if (!r.IsDetail) { AppInfo a; _meta.TryGetValue(r.Exe, out a); return Service.IsSpicyApp(marks, r.Exe, a); }
+            int colon = key.IndexOf(':');
+            return Service.IsSpicyName(marks, key.Substring(0, colon), key.Substring(colon + 1));
+        }
+
+        /// <summary>The "Spicy" tick on a row's menu: marks the app, website or document the other way (CoreSpicy.cs).</summary>
+        void ToggleSpicySelected()
+        {
+            AppRow r = _list.SelectedRow;
+            string key = r != null ? SpicyKey(r) : null;
+            if (key == null) return;
+            bool now = IsSpicyRow(r);
+            Guard(delegate { _svc.MarkSpicy(key, !now); RefreshAll(false, false); });
         }
 
         void DeleteSelected()

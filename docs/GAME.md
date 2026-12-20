@@ -11,6 +11,7 @@ gives the steps for a new badge, and `release` for shipping a build.
 | `CoreGameRun.cs` | `GameRun.Apply` (one day) and `ToState`; `Service.GetGame` with the replay cache (`FullReplay`, `Resume`, monthly `_gameMarks`) |
 | `CoreGameFacts.cs` | `Service.Facts` builds a day's `DayFacts` from usage, input, names and focus |
 | `CoreKinds.cs` | App and site kinds (AI, mail, PDF, DAW, 3D, meetings, news, shops...): `AppKind2`, `SiteKind`, cached |
+| `CoreSpicy.cs` | Spicy content: `Spicy` (the guess from names, folders and the `spicy` title flag), `SpicyMarks` (yours, settings.ini `spicy_marks`), `Service.AddSpicy` (`DayFacts.Spicy`/`SpicyGames`/`SpicyNames`), `GameRun.TrackSpicy` |
 | `CoreBadges.cs` | The badge table: `Game.Families` rows (`F()`/`T()`/`One()`), `Sections`, `BadgeCount`, `FamilyCount` |
 | `CoreBadgeCount.cs` | `GameRun` counter fields, `Get`/`Inc`/`Add`/`Hi`, `CloneBadgeState`, `BeginDay`, `Track`, `Counted` |
 | `CoreBadgeMore.cs` | `TrackMore` (rounds 3–4 counting, called at the end of `Track`) |
@@ -59,7 +60,7 @@ gives the steps for a new badge, and `release` for shipping a build.
   side by side at the smallest window.
 
 ## Badges
-- Badges live in `CoreBadges.cs` (282 families, 864 badges, 42 secret, 12 `Sections`). `TestDocs` fails until that line and
+- Badges live in `CoreBadges.cs` (287 families, 887 badges, 43 secret, 12 `Sections`). `TestDocs` fails until that line and
   the README match the code (`tools.bat counts` prints the numbers). Adding one: see the `add-badge` skill.
 - Ids are `family|index` (1-based). Tiers 1-7 = bronze, silver, gold, platinum, diamond, master (emerald), legend
   (crimson, gold inner ring; `Game.TopTier`); `Special` families are one-offs at `Game.SpecialTier` = 8 (pink). Rank tiers
@@ -81,6 +82,11 @@ gives the steps for a new badge, and `release` for shipping a build.
   - 2026-12-04: Dual Wielder, On Air and Background Music (`scr`, `call`, `aud` stats, summed over apps and capped at the
     day's total: `DayFacts.OtherScreen/Calls/BackSound`) are paced by estimate, the sim writes none of these stats. Same for Screensaver (`DayFacts.IdleOn`: the `on` stat minus the
     day's total). A fact capped by `f.Total` must be set after the usage loop in `Service.Facts`, where the total is added up.
+- Spicy badges (Scoville Scale, Spice Rack, Some Like It Hot, Fan Service, Three-Alarm Chili; `Game.Spice`, glyph `pepper`,
+  painted by `GamePaint.DrawPepper`) are `Hidden` until there is spicy content (`CoreSpicy.cs`), so they never count toward
+  sections and nobody without any sees them; `Game.SpicyBadgeCount`. The user asked for them (2026-12-20). Paced by estimate:
+  the sim has no spicy apps. Your marks are in the replay's key (`spicy_marks`): a mark replays everything. Title flags
+  (`tf|exe|spicy`) exist only from that build; older days count spicy apps, websites and documents.
 - `Secret` cards show "???" until earned. `Input` families are hidden when key counting is off and no keys were ever counted.
   `Env` families (your setup: renames, categories, rules, limits, from `GameEnv`) are checked on today only and have no date.
 - In `Track`, anything that can still change before the day ends (a clean finish, limits, the time of day) waits for `!today`.

@@ -269,6 +269,7 @@ namespace TimeTracker
                 Game.EpochMoment(ds, out eday, out emin);
                 If(d == eday && f.Minutes[emin], "d.epoch");
             }
+            TrackSpicy(f);   // CoreSpicy.cs
         }
 
         /// <summary>"v2", "v3.1", "(2)", "_3": a version number in a document name.</summary>

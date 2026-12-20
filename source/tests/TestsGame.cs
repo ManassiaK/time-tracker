@@ -896,7 +896,8 @@ static partial class T
         Check(g.Badges.Find(b => b.Id == "marathon|2").Earned, "Marathon silver: 4 hours unbroken");
         Check(!g.Badges.Find(b => b.Id == "marathon|3").Earned, "not Marathon gold (8 hours)");
         Check(g.Badges.Find(b => b.Id == "regular|1").EarnedDay == "2026-11-07", "Regular: 7 days");
-        int hiddenHere = TimeZoneInfo.Local.SupportsDaylightSavingTime ? 0 : 1;   // Daylight Saver is left out where the clocks never change
+        int hiddenHere = (TimeZoneInfo.Local.SupportsDaylightSavingTime ? 0 : 1)   // Daylight Saver is left out where the clocks never change
+                       + Game.SpicyBadgeCount;                                     // and the spicy badges until there is some (TestSpicy)
         Eq(Game.BadgeCount - hiddenHere, g.Badges.Count, "every badge is listed");
         long badgeXp = 0; foreach (Badge b in g.Badges) if (b.Earned) badgeXp += b.Xp;
         Eq(badgeXp, g.BadgeXp, "badge XP");
@@ -973,7 +974,7 @@ static partial class T
         var st8 = new UsageStore(NewDir());
         var svc8 = Svc(st8, new DateTime(2026, 11, 5));
         var allBadges = svc8.GetGame().Badges;
-        Eq(Game.BadgeCount - (TimeZoneInfo.Local.SupportsDaylightSavingTime ? 0 : 1), allBadges.Count, "every badge with key counting on");
+        Eq(Game.BadgeCount - (TimeZoneInfo.Local.SupportsDaylightSavingTime ? 0 : 1) - Game.SpicyBadgeCount, allBadges.Count, "every badge with key counting on");
         svc8.UpdateSettings2(null, null, null, null, false, null);
         var noKeys = svc8.GetGame().Badges;
         Eq(allBadges.FindAll(b => !b.Input).Count, noKeys.Count, "no keyboard and mouse badges with key counting off");

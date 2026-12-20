@@ -96,6 +96,9 @@ namespace TimeTracker
                 if (kv.Value > f.TopShare) { f.TopShare = kv.Value; f.TopApp = kv.Key; }
             }
             f.TopShare = f.Total > 0 ? f.TopShare / f.Total : 0;
+            SpicyDay spicy;
+            src.Spicy.TryGetValue(day, out spicy);
+            AddSpicy(f, meta, src.SpicyMarks, spicy);
             double[] sides;
             if (src.Sides.TryGetValue(day, out sides))   // several apps can show or play at once: a day never counts more than its own time
             {

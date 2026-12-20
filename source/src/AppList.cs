@@ -14,6 +14,7 @@ namespace TimeTracker
         public double Seconds, Share;
         public double Limit;     // daily limit in seconds, 0 = none
         public bool Ignored;
+        public bool Spicy;       // a pepper after the name (CoreSpicy.cs: Service.IsSpicyApp / IsSpicyName)
         public bool Over { get { return Limit > 0 && Seconds >= Limit; } }
         /// <summary>A limit shows on the row from the first minute, where the hours milestone sits otherwise.</summary>
         public bool HasLimit { get { return Limit > 0 && !IsDetail && !MoreRow; } }
@@ -31,7 +32,14 @@ namespace TimeTracker
             }
         }
         /// <summary>The row's hover text: the limit, then the milestone.</summary>
-        public string Tip { get { string a = LimitTip, b = MsTip; return a.Length > 0 && b.Length > 0 ? a + "\n" + b : a + b; } }
+        public string Tip
+        {
+            get
+            {
+                string a = LimitTip, b = MsTip, s = a.Length > 0 && b.Length > 0 ? a + "\n" + b : a + b;
+                return Spicy ? (s.Length > 0 ? s + "\n" : "") + "Spicy (right-click to change)" : s;
+            }
+        }
 
         // expandable apps (browsers -> websites, editors -> documents)
         public bool Expandable, Expanded;
@@ -317,8 +325,9 @@ namespace TimeTracker
                     g.DrawLine(pen, x + Theme.Px(8), b.Top, x + Theme.Px(8), b.Bottom);
                 x = b.Left + Theme.Px(8) + Theme.Px(30) + Theme.Px(12);
                 int right = Math.Min(b.Right, b.Left + Columns[0].Width);
-                var tr = new Rectangle(x, b.Top, Math.Max(0, right - x - Theme.Px(6)), b.Height - (row.MoreRow ? 0 : BarSpace));
+                var tr = new Rectangle(x, b.Top, Math.Max(0, right - x - Theme.Px(6) - PepperRoom(row)), b.Height - (row.MoreRow ? 0 : BarSpace));
                 TextRenderer.DrawText(g, e.SubItem.Text, Theme.Base, tr, row.MoreRow ? Theme.Accent : fore, flags | TextFormatFlags.Left);
+                DrawPepperAfter(g, row, e.SubItem.Text, tr);
                 if (!row.MoreRow)
                 {
                     Color pc = ColorFor != null ? ColorFor(row.Parent) : Theme.Other;
@@ -357,15 +366,16 @@ namespace TimeTracker
                         nameRight = right - Theme.Px(16) - w - Theme.Px(4);
                     }
                 }
-                var tr = new Rectangle(x, b.Top, Math.Max(0, nameRight - x - Theme.Px(6)), b.Height - BarSpace);
+                var tr = new Rectangle(x, b.Top, Math.Max(0, nameRight - x - Theme.Px(6) - PepperRoom(row)), b.Height - BarSpace);
                 TextRenderer.DrawText(g, e.SubItem.Text, Theme.Base, tr, fore, flags | TextFormatFlags.Left);
+                DrawPepperAfter(g, row, e.SubItem.Text, tr);
                 DrawShareBar(g, x, right - Theme.Px(16), b.Bottom - BarSpace, Theme.Px(4), row.Share, row.Ignored ? Theme.Muted : c);
                 right = nameRight;   // the hint and chevron stop before the milestone
                 if (row.Expandable)
                 {
                     // after the name: "12 sites" and a chevron (› closed, ⌄ open), so it reads as clickable
                     Size ns = TextRenderer.MeasureText(g, e.SubItem.Text, Theme.Base, new Size(int.MaxValue, b.Height), TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
-                    int hx = x + Math.Min(ns.Width, tr.Width) + Theme.Px(10);
+                    int hx = x + Math.Min(ns.Width, tr.Width) + Theme.Px(10) + PepperRoom(row);
                     Color hc = e.Item.Index == _hot ? Theme.Accent : Theme.Muted;
                     if (!string.IsNullOrEmpty(row.DetailHint) && hx < right - Theme.Px(60))
                     {
@@ -440,6 +450,23 @@ namespace TimeTracker
             bool close = r.MsNext > 0 && r.MsFraction >= 0.9;
             int th = TextRenderer.MeasureText(g, r.MsText, Theme.Small, Size.Empty, MsFlags).Height;
             TextRenderer.DrawText(g, r.MsText, Theme.Small, new Point(x + d + Theme.Px(5), cy - th / 2), close ? Theme.Accent : Theme.Muted, MsFlags);
+        }
+
+        static int PepperSize { get { return Theme.Px(14); } }
+
+        /// <summary>Room the pepper takes after a spicy row's name (none on other rows).</summary>
+        public static int PepperRoom(AppRow r) { return PepperRoom(r.Spicy); }
+        public static int PepperRoom(bool spicy) { return spicy ? PepperSize + Theme.Px(5) : 0; }
+
+        static void DrawPepperAfter(Graphics g, AppRow row, string name, Rectangle tr) { DrawPepperAfter(g, row.Spicy, name, tr); }
+
+        /// <summary>The pepper right after the name, which was drawn in tr (cut short there to leave the room). SimpleList uses it too.</summary>
+        public static void DrawPepperAfter(Graphics g, bool spicy, string name, Rectangle tr)
+        {
+            if (!spicy || tr.Width <= 0) return;
+            Size ns = TextRenderer.MeasureText(g, name, Theme.Base, new Size(int.MaxValue, tr.Height), TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            int s = PepperSize;
+            GamePaint.DrawPepper(g, new RectangleF(tr.Left + Math.Min(ns.Width, tr.Width) + Theme.Px(5), tr.Top + (tr.Height - s) / 2f, s, s));
         }
 
         /// <summary>Space under the name for the share bar (the bar sits at the top of it).</summary>

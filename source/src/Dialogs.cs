@@ -393,16 +393,18 @@ namespace TimeTracker
             _rhythm.Invalidate();
             _rhythmText.Text = RhythmFacts();
 
-            FillNames(_sites, o.Sites, "No websites recorded for this " + _noun + ".");
-            FillNames(_docs, o.Docs, "No documents recorded for this " + _noun + ".");
+            FillNames(_sites, o.Sites, "No websites recorded for this " + _noun + ".", StatKeys.Site);
+            FillNames(_docs, o.Docs, "No documents recorded for this " + _noun + ".", StatKeys.Doc);
         }
 
-        static void FillNames(SimpleList list, List<NameTime> items, string empty)
+        void FillNames(SimpleList list, List<NameTime> items, string empty, string kind)
         {
             list.EmptyText = empty;
-            var rows = new List<string[]>();
-            for (int i = 0; i < items.Count && i < 30; i++) rows.Add(new[] { Fmt.Clip(items[i].Name, 60), Fmt.Dur(items[i].Seconds) });
-            list.SetRows(rows, null);
+            var rows = new List<string[]>(); var keys = new List<string>();
+            for (int i = 0; i < items.Count && i < 30; i++) { rows.Add(new[] { Fmt.Clip(items[i].Name, 60), Fmt.Dur(items[i].Seconds) }); keys.Add(items[i].Name); }
+            list.SetRows(rows, keys);
+            Dictionary<string, bool> marks = _app.Svc.SpicyMarksNow();   // the pepper (CoreSpicy.cs): by the full name, the row may be clipped
+            list.Pepper = _app.Svc.SpicyShown ? (Func<ListViewItem, bool>)(it => Service.IsSpicyName(marks, kind, (string)it.Tag)) : null;
         }
     }
 

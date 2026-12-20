@@ -183,6 +183,10 @@ namespace TimeTracker
             party.CheckedChanged += delegate { Save2(delegate { App.Svc.SetCelebrate(party.Checked); }); };
             add("Display", "Celebrations", "A burst of confetti in the window when you level up or earn a badge.", party);
 
+            var pepper = new Toggle { Checked = App.Svc.SpicyShown, BackColor = Theme.Bg };
+            pepper.CheckedChanged += delegate { Save2(delegate { App.Svc.SetSpicyShown(pepper.Checked); }); };
+            add("Display", "Spicy pepper", "A little pepper next to adult and fan-service games, sites and videos. Right-click a row to mark one yourself.", pepper);
+
             // your data: everything you do with the files is on this tab, and only here (title rules are in Tools, with limits)
             var backups = UI.MakeButton("Backups…", delegate { App.Open("backups", true); }, false);
             add("Data", "Backups", "Your data is copied automatically once a day: " + UsageStore.KeptText + ". Restore one, or keep a second copy in a folder you pick.", backups);

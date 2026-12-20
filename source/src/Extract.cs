@@ -273,7 +273,7 @@ namespace TimeTracker
         };
 
         /// <summary>Little facts about a window title for the badges ("newtab", "404", "untitled", "hung", "error", "localhost",
-        /// "conflict", "rick", "cat", "99plus"), or null. Only these words are ever stored, never the title.</summary>
+        /// "conflict", "rick", "cat", "99plus", "spicy"), or null. Only these words are ever stored, never the title.</summary>
         public static string[] TitleFlags(string exe, string title)
         {
             if (string.IsNullOrWhiteSpace(title)) return null;
@@ -291,6 +291,7 @@ namespace TimeTracker
             if (browser && (t.IndexOf("YouTube", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("TikTok", StringComparison.OrdinalIgnoreCase) >= 0)
                 && (HasWord(t, "cat") || HasWord(t, "cats") || HasWord(t, "kitten") || HasWord(t, "kittens") || HasWord(t, "kitty"))) r.Add("cat");
             if (title.Contains("(99+)")) r.Add("99plus");
+            if (Spicy.IsTitle(exe, title)) r.Add(Spicy.Flag);
             return r.Count == 0 ? null : r.ToArray();
         }
 
