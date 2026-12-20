@@ -3,6 +3,12 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.20.3
+- Lighter in the background: two minutes after you close the window, Time Tracker lets go of it and gives its memory
+  back to Windows, and when it starts with Windows it builds no window until you open one. Task Manager shows less
+  than half the memory it did, and it no longer creeps up while the app sits in the tray.
+- Fixed: after a change of window size or theme, the old window could stay in memory.
+
 ## 2026.12.20.2
 - Settings > Data: "Keep window titles" now says that websites are always kept. Forgetting old window titles never
   takes away your time per website: it is kept for good, like your time per app.
