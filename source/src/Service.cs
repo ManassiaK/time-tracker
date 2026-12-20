@@ -267,6 +267,17 @@ namespace TimeTracker
             }
         }
 
+        /// <summary>Forget what the window's views counted (summaries of the past, trends, rhythm, the store's merged days),
+        /// when Program frees the closed window: all of it is counted again when asked. The game's cache stays: the
+        /// notices in the background need it.</summary>
+        public void DropViewCaches()
+        {
+            lock (_sumLock) { _sumCache.Clear(); _sumEpoch = int.MinValue; }
+            lock (_trendLock) { _trendPast = null; _trendEpoch = int.MinValue; }
+            lock (_rhythmLock) { _rhythm = null; _rhythmEpoch = int.MinValue; }
+            _store.DropMergedDays();
+        }
+
         static DateTime Max(DateTime a, DateTime b) { return a > b ? a : b; }
 
         static DateTime MondayOf(DateTime d)

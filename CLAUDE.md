@@ -74,7 +74,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 ## Where things live (`source/src`)
 | File | What's in it |
 |---|---|
-| `Program.cs` | `Main`, tray (click = `ToggleGlance`, double-click = window), `Chores()` (shows `Service.NextNotice`; the rules are in `CoreNotices.cs`), `NewForm()`/`RebuildWindow` |
+| `Program.cs` | `Main`, tray (click = `ToggleGlance`, double-click = window), `Chores()` (shows `Service.NextNotice`; the rules are in `CoreNotices.cs`), `NewForm()`/`RebuildWindow`, `Window()`/`Live()`/`FreeWindow` (the closed window is freed after two minutes) |
 | `Setup.cs` | The setup wizard for friends: `Installer` (copy to `%LOCALAPPDATA%\Programs\Time Tracker`, shortcuts, the Apps-list entry, uninstall; Settings shows "Uninstall" only in the installed copy, `IsInstalledCopy`), `SetupPaths` (tests point it at temp folders with `Real` off), `SetupWizard`. The setup file is the same exe named `TimeTrackerSetup.exe` (`Installer.Mode`: a name with "setup", or `--uninstall`) |
 | `CoreUpdate.cs`, `CoreWhatsNew.cs`, `Update.cs` | `WhatsNew.All`: one or two sentences per release (the `whatsnew` notice once after an update, and Tools > What's new; the `release` skill adds the row). Updates: `Updates` (the public downloads address, `version.txt` = version + SHA-256 of the setup file, `version.sig` = its signature checked against `Updates.PublicKey`, version compare) and the `Service` side (`UpdateCheckDue` once a day, `TakeManifest`, the `update` notice); `Updater` does the network part on a worker thread (fetch, download to temp, verify the hash, run the setup). Tests never go online |
 | `Glance.cs` | The tray pop-up. Its `Game` field hides the `Game` class: write `TimeTracker.Game.X` there |
@@ -108,7 +108,16 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
 - Every pixel value goes through `Theme.Px(v)` (96-DPI px); hand painting uses `* Theme.S`. Fonts go through `Theme.Pt()` or
   derive from `Theme.*` fonts; never multiply a font by `S`. `S` = DPI × the "Window size" setting (90–200, default 120).
 - Changing the size **rebuilds the main window** (`Program.RebuildWindow` → `NewForm()`): wire main-form hooks in `NewForm()`,
-  always go through `Program._form`, never keep a reference to the old form.
+  never keep a reference to the old form.
+- **The window may not exist** (the user asked: heavy while open, minimal in the background). Closing it hides it and calls
+  `MainForm.ClosedToTray` (hiding while closing raises no `VisibleChanged`); two
+  minutes later `Program.FreeWindow` disposes it with its pages, drops the views' caches (`Service.DropViewCaches`) and
+  gives the memory back (`WinPlatform.GiveMemoryBack`); a start with Windows builds none. Background chores (notices, the
+  game's replay, the share file) must not keep the whole history around: `UsageStore.SecondsByApp`, `Rows(…, keep: false)`. `Program.Window()` builds it when
+  something shows it or opens a page, `Program.Live()` is null without one (a refresh that only matters if it is up), and
+  other threads reach the UI thread with `OnUi`, never through the window. So: the tray, notices and the quick glance work
+  without it (the glance has its own colours and icons), and nothing may hold a disposed window. A menu, timer or event
+  handler the window creates is disposed in `MainForm.Dispose`; `TestPages` fails when anything still holds it.
 - Check every UI change in light and dark at 90% and 200% (the `screenshots` skill). The user has a 4K monitor at ~160% and
   a 1440×2560 portrait monitor.
 - `ContextMenuStrip`s and submenu `DropDown`s need `Font = Theme.Base`. Combo boxes are `ThemedCombo` (or `Ui3.Combo`): a plain

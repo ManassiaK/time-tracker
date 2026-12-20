@@ -99,7 +99,7 @@ namespace TimeTracker
             };
             Func<string, bool> ignored = exe => { AppInfo a; return meta.TryGetValue(exe, out a) && a.Ignored; };
 
-            foreach (UsageRow u in _store.Rows(null, null))
+            foreach (UsageRow u in _store.Rows(null, null, false))   // in the background: nothing kept
             {
                 if (ignored(u.Exe)) continue;
                 string ck = u.Cat == null ? u.Exe : u.Exe + Sep + u.Cat, cat;

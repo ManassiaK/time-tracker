@@ -508,8 +508,7 @@ namespace TimeTracker
         {
             _tracker.Commit();
             var meta = _store.GetApps();
-            var totals = new Dictionary<string, double>();
-            foreach (UsageRow r in _store.Rows(null, null)) { double c; totals.TryGetValue(r.Exe, out c); totals[r.Exe] = c + r.Seconds; }
+            Dictionary<string, double> totals = _store.SecondsByApp();   // every 5 minutes in the background: no copy of every row
             bool seeded = _store.GetSettings().MilestonesSeeded;
             var result = new List<KeyValuePair<string, int>>();
             foreach (var kv in totals)

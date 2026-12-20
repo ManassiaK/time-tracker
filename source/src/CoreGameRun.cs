@@ -393,7 +393,7 @@ namespace TimeTracker
             int days = 0;
             string first = Fmt.Iso(from), last = Fmt.Iso(today.AddDays(-1));
             var rows = new Dictionary<string, List<UsageRow>>(StringComparer.Ordinal);
-            foreach (UsageRow r in _store.Rows(first, last))
+            foreach (UsageRow r in _store.Rows(first, last, false))   // the whole history at start: nothing kept
             {
                 List<UsageRow> list;
                 if (!rows.TryGetValue(r.Day, out list)) { list = new List<UsageRow>(); rows[r.Day] = list; }

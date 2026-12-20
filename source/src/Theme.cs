@@ -52,6 +52,28 @@ namespace TimeTracker
         }
         /// <summary>Orders slots by colour, then shade, so one category's apps sit together in a stacked bar.</summary>
         public static readonly Comparison<int> SlotOrder = (a, b) => a % ShadeStep != b % ShadeStep ? (a % ShadeStep).CompareTo(b % ShadeStep) : a.CompareTo(b);
+
+        /// <summary>A category's colour slot: Work blue, Games orange, Browsing green, Entertainment amber, Social pink,
+        /// System and Other grey (= Slots), and the first two custom categories asked about get green and purple, in
+        /// the order asked (<paramref name="custom"/> keeps that order: one per window or pop-up).</summary>
+        public static int CategorySlot(string name, System.Collections.Generic.Dictionary<string, int> custom)
+        {
+            switch ((name ?? "").ToLowerInvariant())
+            {
+                case "work": return 0;
+                case "games": return 1;
+                case "browsing": return 2;
+                case "entertainment": return 3;
+                case "social": return 4;
+                case "system": case "other": return Slots;
+            }
+            int s;
+            name = name ?? "";
+            if (custom.TryGetValue(name, out s)) return s;
+            s = custom.Count == 0 ? 5 : custom.Count == 1 ? 6 : Slots;
+            custom[name] = s;
+            return s;
+        }
         public static int Px(double v) { return (int)Math.Round(v * S); }
         /// <summary>A font size in points, scaled by the user's size setting.</summary>
         public static float Pt(float points) { return points * Zoom; }

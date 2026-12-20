@@ -47,6 +47,58 @@ idea. Empty means nothing is waiting.
 | Code-signing certificate | costs money | The only thing that removes the "Windows protected your PC" warning (roughly $100 to $400 a year). The user's call |
 | Ctrl+K "go to anything" | large | One box finds an app, site, page, setting or window title; replaces Search titles |
 
+## A heavier window, a light background (2026-12-20)
+
+The user allowed a much bigger exe and heavier use while the window is open, as long as the app stays minimal in the
+background. The rule: heavy work (analyses, indexes, animation, big caches) runs only while the window is open and is
+freed when it closes; the tracker records nothing new every second (no screenshots, faster sampling or page content).
+
+### Step 1, built: the closed window is freed
+Closing the window hid it, and the hidden window kept everything and refreshed every 30 s. Now, two minutes after it is
+closed, `Program.FreeWindow` disposes it with its pages, drops the views' caches and hands the memory back to Windows; a
+start with Windows builds no window at all. `CLAUDE.md` ("The window may not exist") has the rules. On the way: the
+window's seven menus were never disposed, and a shown one kept the whole window alive (also the old window after every
+size or theme change); `TestPages` now fails when anything holds a freed window. Measuring the real exe found two more:
+a window open longer than two minutes was never freed (hiding while closing raises no `VisibleChanged`: now
+`MainForm.ClosedToTray`), and background chores pulled the whole history back in (the milestone check every five minutes
+copied every row; the game's replay at start and the share file filled the per-day cache for good: now
+`UsageStore.SecondsByApp` and `Rows(…, keep: false)`).
+
+Measured on 2026-12-20: the release exe before and after, on an invisible desktop with made-up data, in Task Manager's
+"Memory" column (the private working set; private bytes in brackets):
+
+| Made-up data | Before | After |
+|---|---|---|
+| One year of heavy use, started with Windows, 12 min later | 60 MB (79), still climbing | 23 MB (53) |
+| One year, the window used, then closed: 4.5 min later | 60 MB (79) | 9 MB (55) |
+| Three days, started with Windows, 4.5 min later | 13 MB (33) | 4 MB (30) |
+| Three days, the window used, then closed: 4.5 min later | 18 MB (38) | 5 MB (35) |
+
+Right after the window is freed it reads 2 to 6 MB. Within about ten minutes it settles near the size of the data held in
+memory (`tracker.log` says it at start: "about 21 MB in memory" for that year) and stays there: the garbage collector
+walks what is still held. The user's own copy read 35 MB (62 private) before this change. **The background budget**: after
+a close or a start with Windows, the "Memory" column stays near the data's own size plus a few MB. A heavier window may
+cost what it likes while it is open, as long as freeing it brings the number back here, and a chore that runs without the
+window keeps nothing of its own.
+
+### What's next, in this order (each needs a go-ahead)
+| Idea | Notes |
+|---|---|
+| Zoomable day | Drag across the timeline to zoom from 24 hours to minutes and see every app switch; scrub a day as a replay |
+| Attention | How long you stay in one app before switching, switches per hour, longest focused stretches, per app and day |
+| Every day in one picture | A row per day, a pixel per minute, coloured by category; also saved as a PNG card to send |
+| Site icons and a list of known programs | Icons for the sites `CoreSites.cs` names (site rows show a letter today: the app never goes online), thousands of programs with names and categories. Check the size first (below) |
+| Later | Patterns found for you (counted once on a worker, cached by Epoch), what leads to what, forecasts and what-ifs, compare two periods or apps, an all-time map, motion (one picture per chart, only the hover redrawn), badge and level art last |
+
+What the data can tell: the timeline is the app in front (and its category) to the second, short gaps joined, on days
+recorded since it existed; sites and documents are only totals per day, window titles per hour. So "what leads to what"
+and "attention" are between apps, not tabs ("after Discord, Chrome", not "after Discord, YouTube").
+
+The cost of a bigger exe: every release commits the setup exe to `release\` (24 releases, 5.7 MB of history so far).
+Images and compressed data don't compress again in git, so try two builds with the big part before committing to it,
+aim for about 3 to 5 MB, and keep bulky data in one compressed block that rarely changes. The web page says "Under 1 MB":
+change it when that stops being true. Dropped: a bundled font (Segoe UI is fine, and it would change every picture).
+
 ## Ten years of data: the plan (2026-12-13: all four steps built)
 
 The app reads every saved day into memory when it starts and keeps it there. Nothing is wrong at today's size. This is

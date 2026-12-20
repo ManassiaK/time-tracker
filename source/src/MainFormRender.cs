@@ -152,11 +152,20 @@ namespace TimeTracker
         /// <summary>Hand waiting news to the window that replaces this one (a size change rebuilds the window).</summary>
         public void HandOverNews(MainForm next)
         {
-            if (!_hasPending || next == null) return;
+            if (next == null) return;
+            List<GameEvent> news = TakeNews();
+            if (news != null) next.Celebrate(news);
+        }
+
+        /// <summary>Waiting news, taken out of a window that is going away (null when none): Program keeps it for the
+        /// next window when it frees this one.</summary>
+        public List<GameEvent> TakeNews()
+        {
+            if (!_hasPending) return null;
             var news = new List<GameEvent>(_pendingNews);
             _pendingNews.Clear();
             _hasPending = false;
-            next.Celebrate(news);
+            return news;
         }
 
         /// <summary>True when the window is up and you're using it (it or one of its dialogs is the active window).</summary>
@@ -239,23 +248,7 @@ namespace TimeTracker
         readonly Dictionary<string, int> _customCats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Colour slot of a category (Theme.Slots = the grey "other" colour).</summary>
-        public int CategorySlot(string name)
-        {
-            switch ((name ?? "").ToLowerInvariant())
-            {
-                case "work": return 0;
-                case "games": return 1;
-                case "browsing": return 2;
-                case "entertainment": return 3;
-                case "social": return 4;
-                case "system": case "other": return Theme.Slots;
-            }
-            int s;
-            if (_customCats.TryGetValue(name, out s)) return s;
-            s = _customCats.Count == 0 ? 5 : _customCats.Count == 1 ? 6 : Theme.Slots;   // first two custom categories get green / purple
-            _customCats[name] = s;
-            return s;
-        }
+        public int CategorySlot(string name) { return Theme.CategorySlot(name, _customCats); }
 
         public Color CategoryColor(string name)
         {

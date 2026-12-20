@@ -10,7 +10,8 @@ namespace TimeTracker
     /// <summary>Entry point: tracker thread + window + tray icon.</summary>
     static class Program
     {
-        static MainForm _form;
+        static MainForm _form;   // null while the window is closed and freed: Window() builds it, Live() only looks
+        static System.Threading.SynchronizationContext _ui;   // the UI thread, for other threads: there may be no window to go through
         static Tracker _tracker;
         static NotifyIcon _tray;
         static ToolStripMenuItem _trayPause, _trayResume;
@@ -103,7 +104,7 @@ namespace TimeTracker
             svc.ReplayInBackground = true;   // the game is counted on a worker: at start, and when a category or rule change re-scores it
             svc.GameReplayed += delegate     // on that worker: the window shows the result now, not at its next poll
             {
-                try { MainForm f = _form; if (f != null && f.IsHandleCreated) f.BeginInvoke(new Action(f.GameArrived)); } catch { }
+                OnUi(() => { MainForm f = Live(); if (f != null) f.GameArrived(); });
             };
             svc.GetAutostart = WinPlatform.AutostartEnabled;
             svc.SetAutostart = WinPlatform.SetAutostart;
@@ -113,7 +114,7 @@ namespace TimeTracker
 
             _welcomeDue = svc.WelcomeDueAtStart();   // before the tracker starts: it asks whether anything was tracked before
             _svc = svc;
-            _form = NewForm();
+            _ui = new WindowsFormsSynchronizationContext();   // before any other thread can ask for the UI thread
             svc.SettingsChanged += OnSizeSettingChanged;
             _tracker.Start();
             BuildTray();
@@ -142,15 +143,9 @@ namespace TimeTracker
             // a second launch asks us to come forward
             if (preview == null)
             {
-                WinPlatform.ListenForShowRequests(delegate
-                {
-                    try { if (_form != null && _form.IsHandleCreated) _form.BeginInvoke(new Action(_form.ShowWindow)); } catch { }
-                });
+                WinPlatform.ListenForShowRequests(delegate { OnUi(() => Window().ShowWindow()); });
                 // the setup asks a running copy to close before it replaces the exe
-                WinPlatform.ListenForQuitRequests(delegate
-                {
-                    try { if (_form != null && _form.IsHandleCreated) _form.BeginInvoke(new Action(Quit)); } catch { }
-                });
+                WinPlatform.ListenForQuitRequests(delegate { OnUi(Quit); });
             }
 
             SystemEvents.SessionEnding += delegate { try { _tracker.Flush(); } catch { } };
@@ -159,12 +154,17 @@ namespace TimeTracker
             SystemEvents.UserPreferenceChanged += (s, e) =>
             {
                 if (e.Category != UserPreferenceCategory.General || _forcedTheme == "dark" || _forcedTheme == "light") return;
-                try { if (_form != null && _form.IsHandleCreated) _form.BeginInvoke(new Action(() => RebuildWindow(false))); } catch { }
+                OnUi(() => RebuildWindow(false));
             };
 
-            var _ = _form.Handle;   // create the window handle so other threads can marshal to it
-            if (!minimized) _form.Show();
-            if (_form.LastGame == null && !svc.GameReplaying) _form.GameArrived();   // counted before the window had a handle to be told through
+            UpdateTray(svc.GetStatus());   // the tooltip's "today 2h 05m", window or not
+            if (!minimized)
+            {
+                MainForm f = Window();
+                f.Show();
+                if (f.LastGame == null && !svc.GameReplaying) f.GameArrived();   // counted before there was a window to be told
+            }
+            else FreeWindowSoon();   // a start with Windows builds no window: in two minutes what loading left behind goes back to Windows
             Log.Info("started" + (minimized ? " (minimized)" : ""));
             Application.Run(new ApplicationContext());
 
@@ -191,17 +191,95 @@ namespace TimeTracker
         {
             var f = new MainForm(_svc, _tracker);
             f.Shown += delegate { try { f.BeginInvoke(new Action(() => ShowWelcome(f))); } catch { } };
+            f.ClosedToTray = FreeWindowSoon;
+            // closed for real from outside (a WM_CLOSE with no reason, as Task Manager's "End task" sends): Window() builds a
+            // new one when asked, and what this one held goes back to Windows as after the X
+            f.FormClosed += delegate { if (!f.AllowClose) FreeWindowSoon(); };
             f.StatusChanged = UpdateTray;
             f.QuitRequested = Quit;
             return f;
+        }
+
+        /// <summary>The window, or null while it is closed and freed: for a refresh that only matters if it exists.</summary>
+        static MainForm Live()
+        {
+            MainForm f = _form;
+            return f != null && !f.IsDisposed ? f : null;
+        }
+
+        /// <summary>The window, built again if it was freed (it opens on the saved place, period and grouping). For
+        /// anything that shows it or opens a page in it.</summary>
+        static MainForm Window()
+        {
+            MainForm f = Live();
+            if (f != null) return f;
+            f = NewForm();
+            var _ = f.Handle;
+            _form = f;
+            if (_waitingNews != null) { List<GameEvent> news = _waitingNews; _waitingNews = null; f.Celebrate(news); }
+            FreeWindowSoon();   // built for something that never shows it (Year in review opens in the browser): it goes again
+            return f;
+        }
+
+        // ------------------------------------------------------------ the closed window is freed
+        // Closing the window hides it; two minutes later (opening it again in between keeps it) it is disposed with its
+        // pages, the views' caches are dropped and the memory goes back to Windows, so the tracker alone stays in the
+        // background. Reopening builds a new one, as a size change does. A start with Windows builds none until asked.
+        const int FreeAfterMs = 2 * 60 * 1000;
+        static System.Windows.Forms.Timer _freeTimer;
+        static List<GameEvent> _waitingNews;   // confetti for the next window: news that came while there was none
+
+        static void FreeWindowSoon()
+        {
+            if (_quitting) return;
+            if (_freeTimer == null)
+            {
+                _freeTimer = new System.Windows.Forms.Timer { Interval = FreeAfterMs };
+                _freeTimer.Tick += delegate { _freeTimer.Stop(); FreeWindow(); };
+            }
+            _freeTimer.Stop();
+            _freeTimer.Start();
+        }
+
+        static void FreeWindow()
+        {
+            if (_quitting) return;
+            MainForm f = Live();
+            if (f != null)
+            {
+                if (f.Visible) return;                                // open again: freed after it is next closed
+                if (_glance != null) { FreeWindowSoon(); return; }   // the quick glance borrows its colours and icons
+                _form = null;
+                List<GameEvent> news = f.TakeNews();
+                if (news != null) { if (_waitingNews == null) _waitingNews = news; else _waitingNews.AddRange(news); }
+                try { f.CloseDialogs(); f.AllowClose = true; f.Close(); f.Dispose(); }
+                catch (Exception ex) { Log.Error("freeing the window failed", ex); }
+            }
+            try { _svc.DropViewCaches(); } catch (Exception ex) { Log.Error("dropping caches failed", ex); }
+            WinPlatform.GiveMemoryBack();
+        }
+
+        /// <summary>The window's refresh, or while there is none, just the tray's tooltip.</summary>
+        static void RefreshNow(bool light)
+        {
+            MainForm f = Live();
+            if (f != null) f.RefreshAll(false, light);
+            else UpdateTray(_svc.GetStatus());
+        }
+
+        /// <summary>Run on the UI thread, from any thread.</summary>
+        static void OnUi(Action a)
+        {
+            try { _ui.Post(delegate { if (!_quitting) a(); }, null); }
+            catch (Exception ex) { Log.Error("could not reach the UI thread", ex); }
         }
 
         /// <summary>Every control takes its fonts and sizes when it is built, so a new size means a new window.
         /// Runs after the Settings handler that changed it has returned (the old window and its dialogs go away).</summary>
         static void OnSizeSettingChanged()
         {
-            if (_quitting || _form == null || _svc.Store.GetSettings().UiScale == Theme.ScalePercent) return;
-            try { _form.BeginInvoke(new Action(() => RebuildWindow(true))); } catch (Exception ex) { Log.Error("resize failed", ex); }
+            if (_quitting || _svc.Store.GetSettings().UiScale == Theme.ScalePercent) return;
+            OnUi(() => RebuildWindow(true));
         }
 
         static string _forcedTheme;
@@ -217,13 +295,20 @@ namespace TimeTracker
         {
             int scale = _svc.Store.GetSettings().UiScale;
             bool dark = WantDark();
-            if (_quitting || _form == null || (scale == Theme.ScalePercent && dark == Theme.Dark)) return;
-            MainForm old = _form;
-            bool visible = old.Visible, maximized = old.WindowState == FormWindowState.Maximized;
+            if (_quitting || (scale == Theme.ScalePercent && dark == Theme.Dark)) return;
+            if (_glance != null) _glance.Close();   // painted in the old colours
+            MainForm old = Live();
+            if (old == null || !old.Visible)   // closed: free it now, and the next one is built in the new look
+            {
+                if (old != null) FreeWindow();
+                Theme.Init(dark, scale);
+                Log.Info("new look for the next window: size " + scale + "%, " + (dark ? "dark" : "light"));
+                return;
+            }
+            bool maximized = old.WindowState == FormWindowState.Maximized;
             Rectangle was = old.Bounds;
             try
             {
-                if (_glance != null) _glance.Close();   // painted in the old colours
                 Theme.Init(dark, scale);
                 MainForm f = NewForm();
                 var _ = f.Handle;
@@ -239,7 +324,8 @@ namespace TimeTracker
                 old.AllowClose = true;
                 old.Close();
                 old.Dispose();
-                if (visible) { f.Show(); if (fromSettings) f.OpenSettings(); }   // back where the change was made
+                f.Show();
+                if (fromSettings) f.OpenSettings();   // back where the change was made
                 Log.Info("window rebuilt: size " + scale + "%, " + (dark ? "dark" : "light"));
             }
             catch (Exception ex) { Log.Error("rebuild window failed", ex); }
@@ -250,13 +336,13 @@ namespace TimeTracker
         {
             var menu = new ContextMenuStrip();
             var open = new ToolStripMenuItem("Open Time Tracker") { Font = new Font(Theme.Base, FontStyle.Bold) };
-            open.Click += delegate { _form.ShowWindow(); };
+            open.Click += delegate { Window().ShowWindow(); };
             // "Pause tracking" opens the choices (15 minutes, 1 hour, until tomorrow, until I resume); while paused it's "Resume"
             _trayPause = new ToolStripMenuItem("Pause tracking");
             _trayPause.DropDown.Font = Theme.Base;
-            UI.AddPauseChoices(_trayPause.DropDownItems, _tracker, () => _form.RefreshAll(false, false));
+            UI.AddPauseChoices(_trayPause.DropDownItems, _tracker, () => RefreshNow(false));
             _trayResume = new ToolStripMenuItem("Resume tracking");
-            _trayResume.Click += delegate { _tracker.Paused = false; _form.RefreshAll(false, false); };
+            _trayResume.Click += delegate { _tracker.Paused = false; RefreshNow(false); };
             var quit = new ToolStripMenuItem("Quit");
             quit.Click += delegate { Quit(); };
             menu.Items.Add(open); menu.Items.Add(_trayPause); menu.Items.Add(_trayResume); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add(quit);
@@ -282,20 +368,21 @@ namespace TimeTracker
             {
                 if (e.Button != MouseButtons.Left) return;
                 if (_glance != null) _glance.Close();
-                _form.ShowWindow();
+                Window().ShowWindow();
             };
             _tray.BalloonTipClicked += delegate
             {
-                if (_balloonKind == "year" && _pendingYear > 0) { _form.OpenYearInReview(_pendingYear); return; }
-                _form.ShowWindow();
-                if (_balloonKind == "recap" && _pendingRecap != null) _form.OpenReport("week", Fmt.ParseDay(_pendingRecap.Start));
-                else if (_balloonKind == "summary") _form.OpenReport("day", _form.Svc.Today);
-                else if (_balloonKind == "limit") _form.OpenLimits();
-                else if (_balloonKind == "focus") _form.OpenFocus();
-                else if (_balloonKind == "game") _form.OpenProgress();
-                else if (_balloonKind == "break") _form.Open("breaks");
-                else if (_balloonKind == "update") _form.OpenUpdate();
-                else if (_balloonKind == "whatsnew") _form.Open("whatsnew");
+                MainForm w = Window();
+                if (_balloonKind == "year" && _pendingYear > 0) { w.OpenYearInReview(_pendingYear); return; }
+                w.ShowWindow();
+                if (_balloonKind == "recap" && _pendingRecap != null) w.OpenReport("week", Fmt.ParseDay(_pendingRecap.Start));
+                else if (_balloonKind == "summary") w.OpenReport("day", w.Svc.Today);
+                else if (_balloonKind == "limit") w.OpenLimits();
+                else if (_balloonKind == "focus") w.OpenFocus();
+                else if (_balloonKind == "game") w.OpenProgress();
+                else if (_balloonKind == "break") w.Open("breaks");
+                else if (_balloonKind == "update") w.OpenUpdate();
+                else if (_balloonKind == "whatsnew") w.Open("whatsnew");
             };
         }
 
@@ -311,8 +398,13 @@ namespace TimeTracker
             if ((DateTime.Now - _glanceClosedAt).TotalMilliseconds < 300) return;
             try
             {
-                var g = new GlanceForm(_svc, _tracker, _form, () => _form.ShowWindow());
-                g.FormClosed += delegate { _glanceClosedAt = DateTime.Now; if (_glance == g) _glance = null; };
+                var g = new GlanceForm(_svc, _tracker, Live(), () => Window().ShowWindow());
+                g.FormClosed += delegate
+                {
+                    _glanceClosedAt = DateTime.Now;
+                    if (_glance == g) _glance = null;
+                    if (Live() == null) UpdateTray(_svc.GetStatus());   // paused or resumed in it, with no window to say so
+                };
                 _glance = g;
                 g.ShowAt(Cursor.Position);
             }
@@ -383,7 +475,7 @@ namespace TimeTracker
                 if (ev.Kind == "finished")
                 {
                     Notify("focus", "Focus session done", ev.Text, ToolTipIcon.Info);
-                    _form.RefreshAll(false, true);
+                    RefreshNow(true);
                 }
                 else if (ev.Kind == "distracted" && (now - _lastNudge).TotalSeconds > 60)
                 {
@@ -402,6 +494,7 @@ namespace TimeTracker
             DateTime now = DateTime.Now;
             DrainInput();
             InputHooks.RefreshScreen();
+            if (Live() == null) try { UpdateTray(_svc.GetStatus()); } catch (Exception ex) { Log.Error("tray text failed", ex); }   // the window does it while it exists
 
             // the daily backup copies every data file: do it off the UI thread so the window never stalls
             if (System.Threading.Interlocked.CompareExchange(ref _backupRunning, 1, 0) == 0)
@@ -448,8 +541,14 @@ namespace TimeTracker
             Notify(n.Kind, n.Title, n.Text, n.Warning ? ToolTipIcon.Warning : ToolTipIcon.Info);
             try
             {
-                if (n.Kind == "limit") _form.RefreshAll(false, false);
-                else if (n.Kind == "game") _form.Celebrate(n.Events);   // confetti if the window is up
+                MainForm f = Live();
+                if (n.Kind == "limit") RefreshNow(false);
+                else if (n.Kind == "game" && f != null) f.Celebrate(n.Events);   // confetti if the window is up, else when it is next
+                else if (n.Kind == "game" && n.Events != null && _svc.Celebrate)
+                {
+                    if (_waitingNews == null) _waitingNews = new List<GameEvent>();
+                    _waitingNews.AddRange(n.Events);
+                }
             }
             catch (Exception ex) { Log.Error("notice follow-up failed", ex); }
         }
@@ -463,16 +562,15 @@ namespace TimeTracker
             {
                 if (_chores != null) _chores.Stop();
                 if (_focusTimer != null) _focusTimer.Stop();
+                if (_freeTimer != null) _freeTimer.Stop();
                 try { InputHooks.Stop(); } catch { }
                 try { WinPlatform.UnregisterGlanceHotkey(); } catch { }
                 DrainInput();
-                try { _form.SavePlacement(); } catch { }
-                _form.CloseDialogs();
+                MainForm f = Live();
+                if (f != null) { try { f.SavePlacement(); } catch { } f.CloseDialogs(); }
                 if (_tray != null) { _tray.Visible = false; _tray.Dispose(); _tray = null; }
                 _tracker.Stop();   // final save
-                _form.AllowClose = true;
-                _form.Close();
-                _form.Dispose();
+                if (f != null) { f.AllowClose = true; f.Close(); f.Dispose(); }
             }
             catch (Exception ex) { Log.Error("quit failed", ex); }
             Log.Info("quit");
@@ -480,11 +578,15 @@ namespace TimeTracker
         }
 
         // ------------------------------------------------------------ errors
+        static DateTime _lastErrorBox = DateTime.MinValue;
+
         static void OnUiError(Exception ex)
         {
             Log.Error("UI error", ex);
             // At most one error box a minute, so a repeating fault can't bury the user in dialogs.
-            if (_form == null || !_form.ShouldShowErrorBox()) return;
+            DateTime now = DateTime.UtcNow;
+            if ((now - _lastErrorBox).TotalSeconds < 60) return;
+            _lastErrorBox = now;
             try { MessageBox.Show("Something went wrong:\n" + ex.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             catch { }
         }

@@ -491,8 +491,33 @@ namespace TimeTracker
                 && (end == null || string.CompareOrdinal(day, end) <= 0);
         }
 
-        /// <summary>(day, hour, exe) totals with titles summed together.</summary>
-        public List<UsageRow> Rows(string start, string end)
+        /// <summary>Every app's seconds over all days, added up where they are kept: no row copies and nothing cached, so
+        /// the milestone check, which runs every five minutes in the background, doesn't pull the history back in.</summary>
+        public Dictionary<string, double> SecondsByApp()
+        {
+            var totals = new Dictionary<string, double>(StringComparer.Ordinal);
+            lock (_lock)
+                foreach (var day in _days)
+                    foreach (var kv in day.Value)
+                    {
+                        double c;
+                        totals.TryGetValue(kv.Key.Exe, out c);
+                        totals[kv.Key.Exe] = c + kv.Value;
+                    }
+            return totals;
+        }
+
+        /// <summary>Forget the per-day rows <see cref="Rows"/> kept (merged again when asked): what the closed window had
+        /// read, handed back when Program frees it.</summary>
+        public void DropMergedDays()
+        {
+            lock (_lock) { _merged.Clear(); }
+        }
+
+        /// <summary>(day, hour, exe) totals with titles summed together. <paramref name="keep"/> false: days not merged
+        /// yet are merged for this call only, for background readers of the whole history (the game's replay, the share
+        /// file), so the cache holds only what the window reads and is dropped with it.</summary>
+        public List<UsageRow> Rows(string start, string end, bool keep = true)
         {
             var result = new List<UsageRow>();
             lock (_lock)
@@ -514,7 +539,7 @@ namespace TimeTracker
                         rows = new List<UsageRow>(merged.Count);
                         foreach (var kv in merged)
                             rows.Add(new UsageRow { Day = day.Key, Hour = kv.Key.Hour, Exe = kv.Key.Exe, Cat = kv.Key.Cat.Length > 0 ? kv.Key.Cat : null, Seconds = kv.Value });
-                        _merged[day.Key] = rows;
+                        if (keep) _merged[day.Key] = rows;
                     }
                     // copies: callers may change what they get back
                     foreach (UsageRow r in rows) result.Add(new UsageRow { Day = r.Day, Hour = r.Hour, Exe = r.Exe, Cat = r.Cat, Seconds = r.Seconds });

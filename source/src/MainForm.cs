@@ -32,7 +32,6 @@ namespace TimeTracker
         double _slotsAt = -999;
         double _lastHiddenPoll;
         string _lastRefreshError;
-        double _lastErrorBox = -999;
 
         // controls
         Label _dot, _status, _period;
@@ -137,6 +136,7 @@ namespace TimeTracker
         public ContextMenuStrip ToolsMenu { get { return _tools; } }
         ToolStripMenuItem _menuIgnore, _menuSpicy, _detailSpicy;
         ContextMenuStrip _detailMenu;   // a website or document row: only the spicy tick
+        ContextMenuStrip _pauseMenu;    // how long to pause, when the header's switch is turned on
         public ContextMenuStrip DetailMenu { get { return _detailMenu; } }   // for tests
         Timer _timer;
         Control _hdr, _foot;       // the header and footer rows: the Progress page sits between them
@@ -149,6 +149,7 @@ namespace TimeTracker
         /// <summary>Called after every status read (the tray uses it for its tooltip).</summary>
         public Action<Status> StatusChanged;
         public Action QuitRequested;
+        public Action ClosedToTray;   // the X hid it: Program frees it a while later (no VisibleChanged is raised while closing)
         public const string QuitText = "Quit Time Tracker";
 
         public MainForm(Service svc, Tracker tracker)
@@ -312,8 +313,8 @@ namespace TimeTracker
             var pauseBox = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
             _pause = new Toggle { Margin = new Padding(0, 0, Theme.Px(8), 0), BackColor = Theme.Bg };
             _pause.CheckedChanged += delegate { _tracker.Paused = _pause.Checked; RefreshAll(false, false); };
-            var pauseMenu = UI.PauseMenu(_tracker, () => RefreshAll(false, false));   // turning it on asks for how long
-            _pause.AskOn = delegate { pauseMenu.Show(_pause, new Point(0, _pause.Height)); };
+            _pauseMenu = UI.PauseMenu(_tracker, () => RefreshAll(false, false));   // turning it on asks for how long
+            _pause.AskOn = delegate { _pauseMenu.Show(_pause, new Point(0, _pause.Height)); };
             var pl = UI.MakeLabel("Pause tracking", Theme.Base, Theme.Fg);
             pl.Margin = new Padding(0, Theme.Px(2), 0, 0);
             pl.Click += delegate { _pause.Checked = !_pause.Checked; };
@@ -704,12 +705,19 @@ namespace TimeTracker
         {
             Bitmap bmp;
             if (_icons.TryGetValue(exe, out bmp)) return bmp;
-            string path = null;
-            AppInfo a;
-            if (!Categories.IsKey(exe) && _svc.Store.GetApps().TryGetValue(exe, out a)) path = a.Path;
-            bmp = WinPlatform.LoadIcon(path) ?? LetterBadge(name ?? exe);
+            bmp = LoadAppIcon(_svc, exe, name);
             _icons[exe] = bmp;
             return bmp;
+        }
+
+        /// <summary>An app's icon from its exe, or its first letter on a tile (Tag = the letter). The caller owns it:
+        /// the window keeps one per app, the quick glance its own while there is no window.</summary>
+        public static Bitmap LoadAppIcon(Service svc, string exe, string name)
+        {
+            string path = null;
+            AppInfo a;
+            if (!Categories.IsKey(exe) && svc.Store.GetApps().TryGetValue(exe, out a)) path = a.Path;
+            return WinPlatform.LoadIcon(path) ?? LetterBadge(name ?? exe);
         }
 
         static Bitmap LetterBadge(string name)
@@ -857,6 +865,8 @@ namespace TimeTracker
                 SavePlacement();
                 HideProgress();   // opened again from the tray, the window shows the tracked time
                 Hide();
+                Action closed = ClosedToTray;
+                if (closed != null) closed();
                 return;
             }
             base.OnFormClosing(e);
@@ -870,16 +880,12 @@ namespace TimeTracker
                 if (_newsDelay != null) { _newsDelay.Stop(); _newsDelay.Dispose(); }
                 foreach (Bitmap b in _icons.Values) if (b != null) b.Dispose();
                 _icons.Clear();
+                // menus aren't children of the window: one that was shown stays hooked to Windows' settings events, and
+                // through its click handlers it would keep the whole freed window in memory (Program.FreeWindow)
+                foreach (ContextMenuStrip m in new[] { _menu, _detailMenu, _insights, _tools, _manyMenu, _catMenu, _pauseMenu })
+                    if (m != null) m.Dispose();
             }
             base.Dispose(disposing);
-        }
-
-        public bool ShouldShowErrorBox()
-        {
-            double now = _clock.Elapsed.TotalSeconds;
-            if (now - _lastErrorBox < 60) return false;
-            _lastErrorBox = now;
-            return true;
         }
     }
 

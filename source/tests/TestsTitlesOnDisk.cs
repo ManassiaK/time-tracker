@@ -45,10 +45,10 @@ static partial class T
         return to;
     }
 
-    static string RowText(UsageStore st, string a, string b)
+    static string RowText(UsageStore st, string a, string b, bool keep = true)
     {
         var sb = new StringBuilder();
-        foreach (UsageRow r in st.Rows(a, b))
+        foreach (UsageRow r in st.Rows(a, b, keep))
             sb.Append(r.Day).Append('|').Append(r.Hour).Append('|').Append(r.Exe).Append('|').Append(r.Cat).Append('|').Append(r.Seconds.ToString("R", Fmt.Inv)).Append('\n');
         return sb.ToString();
     }
@@ -121,6 +121,23 @@ static partial class T
         Eq(whole.DayCount, lean.DayCount, "on disk: the same days");
         Eq(whole.WriteDay, lean.WriteDay, "on disk: the same day last written");
         SameText(RowText(whole, null, null), RowText(lean, null, null), "on disk: every row's time is the same, to the last digit");
+        // the milestone check's all-time totals, added up without copying the rows: what the rows add up to, from both
+        var byRows = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (UsageRow r in whole.Rows(null, null)) { double c; byRows.TryGetValue(r.Exe, out c); byRows[r.Exe] = c + r.Seconds; }
+        foreach (UsageStore st in new[] { whole, lean })
+        {
+            Dictionary<string, double> got = st.SecondsByApp();
+            bool same = got.Count == byRows.Count && byRows.Count > 3;
+            foreach (var kv in byRows) { double g; same &= got.TryGetValue(kv.Key, out g) && Math.Abs(g - kv.Value) < 1e-6; }
+            Check(same, "on disk: every app's all-time seconds, added up where they are kept" + (st == lean ? " (titles on disk)" : ""));
+        }
+        // the background readers of the whole history (the game's replay, the share file) keep nothing in the cache
+        var fresh = new UsageStore(data);
+        SameText(RowText(whole, null, null), RowText(fresh, null, null, false), "on disk: the rows read without keeping them");
+        var merged = (System.Collections.ICollection)typeof(UsageStore).GetField("_merged", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(fresh);
+        Eq(0, merged.Count, "on disk: rows read in the background leave nothing in the cache");
+        RowText(fresh, null, "2024-01-31");
+        Check(merged.Count > 0, "on disk: the window's reads still keep their days");
         bool oldTitle = false, newSame = true;
         var wholeNew = new List<string>(); var leanNew = new List<string>();
         foreach (string l in whole.Lines()) if (!l.StartsWith("usage\t") || string.CompareOrdinal(l, 6, "2025-12", 0, 7) >= 0) wholeNew.Add(l);

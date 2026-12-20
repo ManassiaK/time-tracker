@@ -30,6 +30,22 @@ namespace TimeTracker
             try { return SystemParametersInfo(0x1042, 0, out on, 0) && on != 0; }   // SPI_GETCLIENTAREAANIMATION
             catch { return false; }
         }
+
+        [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+        [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr process, IntPtr min, IntPtr max);
+        /// <summary>Give memory the app no longer uses back to Windows, after the closed window was freed: a full
+        /// collection that compacts the large objects too, then the working set trimmed (Task Manager's "Memory"). The
+        /// pages the tracker still uses come back by themselves within seconds; the rest stays free for other programs.</summary>
+        public static void GiveMemoryBack()
+        {
+            try
+            {
+                System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect();
+                SetProcessWorkingSetSize(GetCurrentProcess(), (IntPtr)(-1), (IntPtr)(-1));
+            }
+            catch (Exception ex) { Log.Error("giving memory back failed", ex); }
+        }
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
 

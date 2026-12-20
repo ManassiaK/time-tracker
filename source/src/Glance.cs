@@ -202,7 +202,9 @@ namespace TimeTracker
         public const int TopApps = 5;
         readonly Service _svc;
         readonly Tracker _tracker;
-        readonly MainForm _main;
+        readonly MainForm _main;       // null while the window is closed and freed: then the pop-up has its own colours and icons
+        readonly Dictionary<string, int> _customCats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, Bitmap> _icons = new Dictionary<string, Bitmap>();
         readonly Action _open;
         readonly GlancePanel _panel;
         readonly Button _openBtn, _pauseBtn, _focusBtn;
@@ -260,8 +262,23 @@ namespace TimeTracker
         void TogglePause()
         {
             _tracker.Paused = !_tracker.Paused;
-            try { _main.RefreshAll(false, false); } catch (Exception ex) { Log.Error("refresh after pause failed", ex); }
+            try { if (_main != null) _main.RefreshAll(false, false); } catch (Exception ex) { Log.Error("refresh after pause failed", ex); }
             Fill();
+        }
+
+        Color ColorOf(string category)
+        {
+            if (_main != null) return _main.ColorOfCategory(category);
+            int s = Theme.CategorySlot(category, _customCats);
+            return s < Theme.Slots ? Theme.Series[s] : Theme.Other;
+        }
+
+        Bitmap IconOf(string exe, string name)
+        {
+            if (_main != null) return _main.IconFor(exe, name);
+            Bitmap bmp;
+            if (!_icons.TryGetValue(exe, out bmp)) _icons[exe] = bmp = MainForm.LoadAppIcon(_svc, exe, name);
+            return bmp;
         }
 
         /// <summary>One click starts the default focus session (the Focus page has the choices); another stops it early.</summary>
@@ -271,7 +288,7 @@ namespace TimeTracker
             {
                 if (_svc.Focus != null) _svc.StopFocus(DateTime.Now);
                 else _svc.StartFocus(Service.QuickFocusMinutes, Service.DefaultDistractions, DateTime.Now);
-                try { _main.RefreshAll(false, true); } catch (Exception ex) { Log.Error("refresh after focus failed", ex); }
+                try { if (_main != null) _main.RefreshAll(false, true); } catch (Exception ex) { Log.Error("refresh after focus failed", ex); }
             }
             catch (Exception ex) { Log.Error("focus from the quick glance failed", ex); }
             Fill();
@@ -310,7 +327,7 @@ namespace TimeTracker
 
                 var parts = new List<SplitPart>();
                 foreach (AppTotal a in cats.Apps)
-                    if (a.Seconds >= 1) parts.Add(new SplitPart { Name = Categories.NameOf(a.Exe), Seconds = a.Seconds, Color = _main.ColorOfCategory(Categories.NameOf(a.Exe)) });
+                    if (a.Seconds >= 1) parts.Add(new SplitPart { Name = Categories.NameOf(a.Exe), Seconds = a.Seconds, Color = ColorOf(Categories.NameOf(a.Exe)) });
                 _panel.Parts = parts;
 
                 var rows = new List<GlanceRow>();
@@ -324,8 +341,8 @@ namespace TimeTracker
                     rows.Add(new GlanceRow
                     {
                         Name = a.Name, Seconds = a.Seconds, Share = a.Seconds / total,
-                        Color = _main.ColorOfCategory(Service.CategoryOf(meta, a.Exe)),
-                        Icon = _main.IconFor(a.Exe, a.Name)
+                        Color = ColorOf(Service.CategoryOf(meta, a.Exe)),
+                        Icon = IconOf(a.Exe, a.Name)
                     });
                 }
                 _panel.Rows = rows;
@@ -399,7 +416,12 @@ namespace TimeTracker
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { _timer.Stop(); _timer.Dispose(); }
+            if (disposing)
+            {
+                _timer.Stop(); _timer.Dispose();
+                foreach (Bitmap b in _icons.Values) if (b != null) b.Dispose();   // its own, from a time without the window
+                _icons.Clear();
+            }
             base.Dispose(disposing);
         }
     }

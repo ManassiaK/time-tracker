@@ -245,7 +245,8 @@ static partial class UiTests
             for (int s = 0; s < 10; s++) store.AddStat(d, "site" + UsageStore.Sep + "chrome.exe" + UsageStore.Sep + "Site " + s, 60 + s * 10);
             store.AddStat(d, StatKeys.Of(StatKeys.Project, "code.exe", "TimeTracker"), 2400); store.AddStat(d, StatKeys.Of(StatKeys.Project, "rider64.exe", "TimeTracker"), 600);
             Tracker = new Tracker(store, () => new Sample("code.exe", null, "x", 0), null, 1.0);
-            Svc = new Service(store, Tracker, () => Today);
+            DateTime today = Today;   // not the field: the Service would hold this object, and so the window (TestPages frees it)
+            Svc = new Service(store, Tracker, () => today);
             Form = new MainForm(Svc, Tracker) { ShowInTaskbar = false, Location = new Point(-30000, -30000) };
             StopPolling(Form);
             Form.Show(); Application.DoEvents();
@@ -603,6 +604,20 @@ static partial class UiTests
                     Check(!form.StatusText.StartsWith("Focus", StringComparison.Ordinal), "and the header is back to tracking");
                     g.Close();
                 }
+                // with the window closed and freed (Program.FreeWindow) the pop-up has colours and icons of its own
+                using (var g = new GlanceForm(svc, tracker, null, null))
+                {
+                    g.Location = new Point(-30000, -30000); g.Show(); Application.DoEvents();
+                    Check(g.Panel.Rows.Count == 2 && g.Panel.Rows[0].Icon != null, "without the window the quick glance lists today's apps, with icons");
+                    using (Bitmap b = new Bitmap(g.Width, g.Height))
+                    {
+                        g.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+                        Check(HasColour(b, Theme.Series[0]), "and draws Work in its blue");
+                    }
+                    g.FocusButton.PerformClick(); g.FocusButton.PerformClick(); Application.DoEvents();
+                    Check(svc.Focus == null, "and starts and stops a focus session with no window to refresh");
+                    g.Close();
+                }
             }, "quick glance");
 
             // the game: header strip, Progress window, milestone bar, confetti
@@ -932,6 +947,8 @@ static partial class UiTests
                     {
                         f2.HandOverNews(f3);
                         Check(f2.PendingNews == 0 && f3.PendingNews == 1, "a rebuilt window takes over waiting news");
+                        List<GameEvent> taken = f3.TakeNews();   // Program keeps it while the window is freed
+                        Check(taken != null && taken.Count == 1 && f3.PendingNews == 0 && f3.TakeNews() == null, "a freed window hands its waiting news to Program");
                         f3.AllowClose = true;
                     }
                     f2.AllowClose = true;
@@ -1027,10 +1044,25 @@ static partial class UiTests
     /// <summary>Every dialog, opened once, with the checks on its content; then how pages stack and lead to each other.</summary>
     static void TestPages()
     {
+        Service svc; Tracker tracker;
+        WeakReference weak = AllPages(out svc, out tracker);
+        // Program frees the window two minutes after it is closed: once every page has been open in it, nothing may still
+        // hold it (an event of the Service, which lives on, or anything static), or its memory never goes back
+        for (int i = 0; i < 5 && weak.IsAlive; i++) { Application.DoEvents(); GC.Collect(); GC.WaitForPendingFinalizers(); }
+        Check(!weak.IsAlive, "a freed window is let go of, after every page was open in it");
+        GC.KeepAlive(svc); GC.KeepAlive(tracker);
+    }
+
+    /// <summary>Opens every page once on a sample window, then frees that window as Program.FreeWindow does.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static WeakReference AllPages(out Service service, out Tracker tracker)
+    {
+        WeakReference weak;
         using (var window = new SampleWindow())
         {
             MainForm form = window.Form; Service svc = window.Svc;
             DateTime today = window.Today; string d = window.D, y = window.Y;
+            service = svc; tracker = window.Tracker; weak = new WeakReference(form);
 
             // the Limits page offers the websites seen so far, and lists a website limit with its name
             NoThrow(() =>
@@ -1475,7 +1507,18 @@ static partial class UiTests
             foreach (Type t in typeof(DialogBase).Assembly.GetTypes())
                 if (t.IsSubclassOf(typeof(DialogBase)) && !t.IsAbstract)
                     Check(opened.Contains(t), t.Name + " is in DialogCatalog (or opened by a check above)");
+
+            // a menu that was ever shown (here only given its handle, so nothing appears on screen) holds the window
+            // until the window disposes it
+            Check(form.InsightsMenu.Handle != IntPtr.Zero && form.ToolsMenu.Handle != IntPtr.Zero && form.DetailMenu.Handle != IntPtr.Zero, "the footer menus were made");
+            // the X hides it and tells Program, which frees it two minutes later (Windows raises no VisibleChanged then)
+            bool toTray = false;
+            form.ClosedToTray = () => toTray = true;
+            form.Close(); Application.DoEvents();
+            Check(toTray && !form.Visible && !form.IsDisposed, "closing the window hides it and says so");
+            form.CloseDialogs(); form.AllowClose = true; form.Close();
         }
+        return weak;
     }
 
     // ------------------------------------------------------------------ setup wizard (in temp folders: no registry, no real shortcuts)
