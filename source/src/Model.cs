@@ -286,7 +286,7 @@ namespace TimeTracker
         public bool GlanceHotkey;               // Ctrl+Alt+T opens the tray's quick glance from any app (Program registers it); off by default
         public int TitleMonths;                 // window titles older than this many whole months are forgotten once a day (Service.TidyHistory); 0 = kept
         public bool ShareSummary;               // write summary.tsv (time per day per game, app, project, site) for other apps, three times a day (CoreShare.cs)
-        public bool SpicyShow = true;           // a pepper on spicy rows (CoreSpicy.cs); the spicy badges count either way
+        public bool SpicyOn;                    // spicy content (CoreSpicy.cs): the pepper, its badges and the "spicy" title flag; off unless turned on
         public string SpicyMarks = "";          // your spicy / not spicy marks over the guess (SpicyMarks: "+key|-site:Name")
 
         public Settings Clone() { return (Settings)MemberwiseClone(); }

@@ -8,6 +8,7 @@ namespace TimeTracker
     {
         public bool Private;                 // a private / incognito window: no page or document names
         public bool TrackSites, TrackDocs;   // the Settings switches
+        public bool Spicy;                   // Settings: spicy content (off: no "spicy" title flag)
         public HashSet<string> Ignored;      // apps you chose not to track
         public SiteNames Names;              // the site names already in your data
     }
@@ -69,7 +70,9 @@ namespace TimeTracker
         {
             if (!info.TrackSites || info.Private) return;
             string[] flags = Extract.TitleFlags(s.Exe, s.Title);
-            if (flags != null) foreach (string f in flags) keys.Add(StatKeys.Of(StatKeys.TitleFlag, s.Exe, f));
+            if (flags != null)
+                foreach (string f in flags)
+                    if (info.Spicy || f != Spicy.Flag) keys.Add(StatKeys.Of(StatKeys.TitleFlag, s.Exe, f));
         }
     }
 

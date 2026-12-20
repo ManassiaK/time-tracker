@@ -226,13 +226,16 @@ namespace TimeTracker
             }
         }
 
-        /// <summary>Settings: show the pepper on spicy rows (the badges count either way).</summary>
-        public bool SpicyShown { get { return _store.GetSettings().SpicyShow; } }
+        /// <summary>Settings > General, the last row: spicy content is off unless you turn it on. Off, there is no pepper, no
+        /// "Spicy" in the right-click menus, no spicy badges (the game replays without them) and the tracker keeps no "spicy"
+        /// title flag. The marks are kept either way.</summary>
+        public bool SpicyOn { get { return _store.GetSettings().SpicyOn; } }
 
-        public void SetSpicyShown(bool on)
+        public void SetSpicyOn(bool on)
         {
-            _store.EditSettings(s => s.SpicyShow = on);
+            _store.EditSettings(s => s.SpicyOn = on);
             _store.Save();
+            _tracker.Reload();   // the "spicy" title flag starts or stops
         }
 
         /// <summary>Your marks right now, for a list that asks about many rows (<see cref="IsSpicyApp(Dictionary{string, bool}, string, AppInfo)"/>).</summary>

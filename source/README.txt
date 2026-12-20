@@ -36,10 +36,6 @@ THE WINDOW
                 overview. In an app's details you rename it, change its category, set a daily
                 limit or stop tracking it. Right-click an app for the same, including its daily limit;
                 a row with a limit shows "20m / 1h" at its right, amber when close, red once reached.
-                A little pepper marks spicy content: adult websites and videos, and fan-service games
-                (Gal*Gun, Senran Kagura...). It is worked out on this PC from names, folders and window
-                titles; right-click a row and pick Spicy to mark one yourself. Settings > Display turns
-                the pepper off.
   Periods       Today, 7 days, 30 days, All time. Apps or Categories.
 
   Categories are Work, Games, Browsing, Entertainment, Social, System and Other. Apps are sorted
@@ -84,7 +80,7 @@ NOTIFICATIONS
 
 LEVELS, QUESTS AND BADGES (OPTIONAL)
   A small game sits at the top of the window: a streak flame, your level and three quests a day.
-  Using the PC earns XP, Work counts double, and there are 887 badges in 287 families to collect.
+  Using the PC earns XP, Work counts double, and there are 864 badges in 282 families to collect.
   Click the level for details, rewards, your player card and the badges you earned last. It never
   interrupts you, and nothing changes if you ignore it. Confetti can be turned off in Settings.
 

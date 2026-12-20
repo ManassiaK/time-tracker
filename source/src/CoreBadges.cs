@@ -485,5 +485,6 @@ namespace TimeTracker
         public static List<string> FamilyGlyphs { get { var l = new List<string>(); foreach (Family f in Families) l.Add(f.Glyph); return l; } }
         /// <summary>The spicy badges, not listed until you have spicy content.</summary>
         public static int SpicyBadgeCount { get { int n = 0; foreach (Family f in Families) if (f.Spicy) n += f.Tiers.Length; return n; } }
+        public static int SpicyFamilyCount { get { int n = 0; foreach (Family f in Families) if (f.Spicy) n++; return n; } }
     }
 }

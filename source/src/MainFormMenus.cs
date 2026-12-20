@@ -25,14 +25,15 @@ namespace TimeTracker
             var row = (AppRow)it.Tag;
             if (row.IsDetail)   // a website / document row has no app menu: only the spicy tick
             {
-                if (row.MoreRow) return;
+                if (row.MoreRow || !_svc.SpicyOn) return;
                 _detailSpicy.Checked = IsSpicyRow(row);
                 _detailMenu.Show(_list, e.Location);
                 return;
             }
             if (Categories.IsKey(row.Exe)) { ShowCategoryMenu(row.Exe, e.Location); return; }
             _menuIgnore.Text = row.Ignored ? "Track again" : "Stop tracking";
-            _menuSpicy.Checked = IsSpicyRow(row);
+            _menuSpicy.Visible = _svc.SpicyOn;   // only while spicy content is on (Settings > General)
+            _menuSpicy.Checked = _menuSpicy.Visible && IsSpicyRow(row);
             _menu.Show(_list, e.Location);
         }
 

@@ -115,7 +115,7 @@ namespace TimeTracker
         volatile HashSet<string> _ignored = new HashSet<string>();
         volatile int _idleLimit;
         volatile int _dayStart;
-        volatile bool _trackSites, _trackDocs;
+        volatile bool _trackSites, _trackDocs, _spicy;
         volatile List<TitleRule> _rules = new List<TitleRule>();
 
         /// <summary>What is counted besides usage and the timeline (CoreCollectors.cs). Add to it before Start.</summary>
@@ -219,6 +219,7 @@ namespace TimeTracker
             _dayStart = s.DayStartHour;
             _trackSites = s.TrackSites;
             _trackDocs = s.TrackDocs;
+            _spicy = s.SpicyOn;
             _rules = _store.GetRules();
             var limited = new List<string>();
             foreach (LimitRule l in _store.GetLimitRules()) if (SiteKey.Is(l.Key)) limited.Add(SiteKey.NameOf(l.Key));
@@ -337,7 +338,7 @@ namespace TimeTracker
         void Collect(Sample sample, bool hidden, List<string> keys)
         {
             if (!hidden && _trackSites && !string.IsNullOrEmpty(sample.Host)) _info.Names = NamesOfSites();
-            _info.Private = hidden; _info.TrackSites = _trackSites; _info.TrackDocs = _trackDocs; _info.Ignored = _ignored;
+            _info.Private = hidden; _info.TrackSites = _trackSites; _info.TrackDocs = _trackDocs; _info.Spicy = _spicy; _info.Ignored = _ignored;
             foreach (Collector c in Collectors)
             {
                 try { c.Capture(sample, _info, keys); }

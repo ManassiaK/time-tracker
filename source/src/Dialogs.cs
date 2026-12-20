@@ -404,7 +404,7 @@ namespace TimeTracker
             for (int i = 0; i < items.Count && i < 30; i++) { rows.Add(new[] { Fmt.Clip(items[i].Name, 60), Fmt.Dur(items[i].Seconds) }); keys.Add(items[i].Name); }
             list.SetRows(rows, keys);
             Dictionary<string, bool> marks = _app.Svc.SpicyMarksNow();   // the pepper (CoreSpicy.cs): by the full name, the row may be clipped
-            list.Pepper = _app.Svc.SpicyShown ? (Func<ListViewItem, bool>)(it => Service.IsSpicyName(marks, kind, (string)it.Tag)) : null;
+            list.Pepper = _app.Svc.SpicyOn ? (Func<ListViewItem, bool>)(it => Service.IsSpicyName(marks, kind, (string)it.Tag)) : null;
         }
     }
 

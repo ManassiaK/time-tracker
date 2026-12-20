@@ -66,6 +66,19 @@ static partial class T
         WorkDay(st, "2026-11-19", 2);
         GameState g = svc.GetGame();
         Func<string, Badge> badge = id => g.Badges.Find(b => b.Id == id);
+        Check(!svc.SpicyOn, "spicy content is off unless you turn it on");
+        Check(!g.Badges.Exists(b => Array.IndexOf(new[] { "scoville", "spicerack", "hotdays", "fanservice", "threealarm" }, b.Family) >= 0),
+              "off: no spicy badges, even with spicy content");
+        var tfc = new TitleFlagCollector();
+        var keys = new List<string>();
+        var sample = new Sample("vlc.exe", @"C:\x\vlc.exe", "uncensored.mkv - VLC media player", 0);
+        tfc.Capture(sample, new CollectInfo { TrackSites = true }, keys);
+        Check(!keys.Exists(k => k.EndsWith(sep + Spicy.Flag)), "off: the tracker keeps no spicy title flag");
+        tfc.Capture(sample, new CollectInfo { TrackSites = true, Spicy = true }, keys);
+        Check(keys.Exists(k => k.EndsWith(sep + Spicy.Flag)), "on: it does");
+        svc.SetSpicyOn(true);
+        Check(new UsageStore(dir).GetSettings().SpicyOn, "turned on in Settings, and saved");
+        g = svc.GetGame();
         Check(badge("scoville|1") != null && badge("scoville|1").EarnedDay == d1, "Scoville Scale: an hour of spicy content");
         Near(2 * 3600 + 1800 + 900, badge("scoville|2").Progress, "the game, the site once and the video");
         Check(badge("scoville|1").Text.Contains("bell pepper") && badge("scoville|7").Text.Contains("Carolina Reaper"), "each tier a hotter pepper");
@@ -86,13 +99,15 @@ static partial class T
         Check(Service.IsSpicyName(svc.SpicyMarksNow(), StatKeys.Site, "GitHub"), "a website marked by hand");
         g = svc.GetGame();
         Near(2 * 3600 + 2400 + 900, badge("scoville|2").Progress, "a website marked by hand counts too");
-        Check(svc.SpicyShown, "the pepper is on by default");
-        svc.SetSpicyShown(false);
-        Check(!new UsageStore(dir).GetSettings().SpicyShow, "and can be switched off");
+        svc.SetSpicyOn(false);
+        Check(!new UsageStore(dir).GetSettings().SpicyOn, "and can be switched off again");
+        Check(svc.GetGame().Badges.Find(b => b.Family == "scoville") == null, "which takes the spicy badges away");
+        Check(Service.IsSpicyName(svc.SpicyMarksNow(), StatKeys.Site, "GitHub"), "the marks are kept for next time");
 
         // nothing spicy: the spicy badges aren't listed at all
         var st2 = new UsageStore(NewDir());
         WorkDay(st2, "2026-11-18", 3);
-        Check(!Svc(st2, new DateTime(2026, 11, 20)).GetGame().Badges.Exists(b => b.Family == "scoville" || b.Family == "threealarm"), "no spicy content, no spicy badges");
+        st2.EditSettings(x => x.SpicyOn = true);
+        Check(!Svc(st2, new DateTime(2026, 11, 20)).GetGame().Badges.Exists(b => b.Family == "scoville" || b.Family == "threealarm"), "on, but no spicy content: no spicy badges");
     }
 }

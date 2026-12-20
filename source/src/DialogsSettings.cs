@@ -183,9 +183,6 @@ namespace TimeTracker
             party.CheckedChanged += delegate { Save2(delegate { App.Svc.SetCelebrate(party.Checked); }); };
             add("Display", "Celebrations", "A burst of confetti in the window when you level up or earn a badge.", party);
 
-            var pepper = new Toggle { Checked = App.Svc.SpicyShown, BackColor = Theme.Bg };
-            pepper.CheckedChanged += delegate { Save2(delegate { App.Svc.SetSpicyShown(pepper.Checked); }); };
-            add("Display", "Spicy pepper", "A little pepper next to adult and fan-service games, sites and videos. Right-click a row to mark one yourself.", pepper);
 
             // your data: everything you do with the files is on this tab, and only here (title rules are in Tools, with limits)
             var backups = UI.MakeButton("Backups…", delegate { App.Open("backups", true); }, false);
@@ -234,6 +231,11 @@ namespace TimeTracker
                 }, false);
                 add("General", "Uninstall Time Tracker", "Removes the program and its shortcuts. It asks first, and your tracked time is kept unless you choose to delete it.", UninstallButton);
             }
+
+            // spicy content (CoreSpicy.cs): off unless turned on, and kept out of the way on purpose (the user asked), the last row
+            var spicy = new Toggle { Checked = App.Svc.SpicyOn, BackColor = Theme.Bg };
+            spicy.CheckedChanged += delegate { Save2(delegate { App.Svc.SetSpicyOn(spicy.Checked); }); };
+            add("General", "Spicy content", "A little pepper next to adult and fan-service games, sites and videos, and a few badges for them. Right-click a row to mark one yourself.", spicy);
 
             // one tab per group: every row is in the grid, and only the chosen group's rows are visible (a hidden row
             // takes no height), so the window never needs to scroll

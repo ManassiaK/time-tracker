@@ -483,7 +483,7 @@ namespace TimeTracker
         /// switched off in Settings.</summary>
         void AddPeppers(List<AppRow> rows)
         {
-            if (_byCategory || !_svc.SpicyShown) return;
+            if (_byCategory || !_svc.SpicyOn) return;
             Dictionary<string, bool> marks = _svc.SpicyMarksNow();
             foreach (AppRow r in rows)
             {

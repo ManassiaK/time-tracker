@@ -25,7 +25,7 @@ namespace TimeTracker
             _games.IconFor = app.IconFor;
             Dictionary<string, AppInfo> meta = app.Svc.Store.GetApps();
             Dictionary<string, bool> marks = app.Svc.SpicyMarksNow();
-            if (app.Svc.SpicyShown)
+            if (app.Svc.SpicyOn)
                 _games.Pepper = it => { AppInfo a; string exe = (string)it.Tag; meta.TryGetValue(exe, out a); return Service.IsSpicyApp(marks, exe, a); };
             _games.SelectedIndexChanged += delegate { Pick(); };
             g.Controls.Add(_games, 0, 1);
@@ -120,7 +120,7 @@ namespace TimeTracker
             foreach (NameTime n in App.Svc.GetDocuments(_range.Start, _range.End)) rows.Add(new[] { n.Name, n.Detail, Fmt.Dur(n.Seconds) });
             _docs.SetRows(rows, null);
             Dictionary<string, bool> marks = App.Svc.SpicyMarksNow();   // the pepper (CoreSpicy.cs)
-            bool shown = App.Svc.SpicyShown;
+            bool shown = App.Svc.SpicyOn;
             _sites.Pepper = shown ? (Func<ListViewItem, bool>)(it => Service.IsSpicyName(marks, StatKeys.Site, it.Text)) : null;
             _docs.Pepper = shown ? (Func<ListViewItem, bool>)(it => Service.IsSpicyName(marks, StatKeys.Doc, it.Text)) : null;
             rows = new List<string[]>();

@@ -367,6 +367,9 @@ static partial class UiTests
                 svc.MarkSpicy("code.exe", true);
                 svc.MarkSpicy(SpicyMarks.NameKey(StatKeys.Site, "Site 9"), true);
                 form.RefreshAll(false, false);
+                Check(!((AppRow)l.Items[idx("code.exe")].Tag).Spicy, "spicy content is off unless you turn it on: no pepper");
+                svc.SetSpicyOn(true);
+                form.RefreshAll(false, false);
                 ci = idx("chrome.exe");
                 Check(((AppRow)l.Items[idx("code.exe")].Tag).Spicy && ((AppRow)l.Items[ci + 1].Tag).Spicy && !((AppRow)l.Items[ci + 2].Tag).Spicy
                       && !((AppRow)l.Items[ci].Tag).Spicy, "the pepper on the marked app and website only");
@@ -385,6 +388,7 @@ static partial class UiTests
                 form.DetailMenu.Items[0].PerformClick();
                 Eq("", svc.Store.GetSettings().SpicyMarks, "a click on the tick takes each mark away");
                 Check(!((AppRow)l.Items[idx("code.exe")].Tag).Spicy, "and the pepper with it");
+                svc.SetSpicyOn(false);
                 l.SelectedItems.Clear();
                 form.ToggleExpand("chrome.exe");
                 Eq(n, l.Items.Count, "collapsing removes them");
