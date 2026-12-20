@@ -3,6 +3,15 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.20
+- Your data: every save is now forced onto the disk before it replaces the old file, so a power cut or a crash of Windows
+  right after a save can no longer leave a month's file blank.
+- Settings > Data: "Delete all data", and deleting all of one app's time, first save a "before delete" copy. Backups
+  lists it at the top, with the "before restore" copy, so either can be brought back from the app. Restoring the
+  "before restore" copy now swaps back to the data you had, instead of restoring nothing.
+- Backups go back further: every day for the last 14 days, then the last one of each week for 8 weeks and of each month
+  for a year. The extra copy in a folder you pick keeps the same ones.
+
 ## 2026.12.19
 - Settings > Data: a new "Summary for other apps" switch, off unless you turn it on. While it is on, Time Tracker saves
   summary.tsv in its data folder about three times a day: your time on each day for every game, app, coding project and
