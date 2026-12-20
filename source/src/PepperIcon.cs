@@ -8,25 +8,46 @@ using System.IO;
 namespace TimeTracker
 {
     /// <summary>
-    /// The pepper on spicy rows and medals (CoreSpicy.cs), built into the exe from assets\pepper.png. tools\pepper.cs drew it
-    /// once on the developer's PC, every size from <see cref="MinSize"/> to <see cref="MaxSize"/> on its own, side by side: the
-    /// colour pepper in the top row, and under it a mask the medals tint (red: the body, green: the cap and the stem). A size is
-    /// cut out of the picture the first time it is drawn and kept (a few KB); other sizes are scaled from the nearest.
+    /// The pepper on spicy rows and medals (CoreSpicy.cs), built into the exe from assets\pepper.png (about 25 KB).
+    /// tools\pepper.cs drew it once on the developer's PC, each of <see cref="Sizes"/> on its own, side by side: the colour pepper
+    /// in the top row (up to <see cref="ColourMax"/>: rows never need more), and under it a mask the medals tint (red: the body,
+    /// green: the cap and the stem). A pepper is drawn at the nearest of those sizes (at most a tenth off), pixel for pixel; only
+    /// past the biggest is one scaled. A size is cut out of the picture the first time it is drawn and kept (a few KB).
     /// </summary>
     public static class PepperIcon
     {
-        public const int MinSize = 8, MaxSize = 96;
+        /// <summary>The sizes drawn, each about a fifth bigger than the one before.</summary>
+        public static readonly int[] Sizes = { 8, 10, 12, 14, 16, 19, 22, 26, 31, 37, 44, 52, 62, 74, 88 };
+        public static int MinSize { get { return Sizes[0]; } }
+        public static int MaxSize { get { return Sizes[Sizes.Length - 1]; } }
+        /// <summary>The biggest colour pepper (the medals' mask goes up to <see cref="MaxSize"/>).</summary>
+        public const int ColourMax = 62;
         const string Resource = "TimeTracker.pepper.png";
         static readonly object Lock = new object();
         static readonly Dictionary<int, Bitmap> Cache = new Dictionary<int, Bitmap>();   // size, or -size for the mask
         static Bitmap _strip;   // tools\pepper.cs: a picture not built in yet
 
-        /// <summary>Where a size starts in the picture: the sizes below it, side by side.</summary>
+        /// <summary>Where one of <see cref="Sizes"/> starts in the picture: the sizes before it, side by side.</summary>
         public static int OffsetOf(int size)
         {
             int x = 0;
-            for (int s = MinSize; s < size; s++) x += s;
-            return x;
+            foreach (int s in Sizes)
+            {
+                if (s == size) return x;
+                x += s;
+            }
+            throw new ArgumentException("not a pepper size: " + size);
+        }
+
+        /// <summary>The colour pepper's drawn size nearest to <paramref name="want"/> pixels.</summary>
+        public static int Snap(int want) { return Snap(want, ColourMax); }
+
+        static int Snap(int want, int max)
+        {
+            int best = Sizes[0];
+            foreach (int s in Sizes)
+                if (s <= max && Math.Abs(Math.Log(s / (double)Math.Max(1, want))) < Math.Abs(Math.Log(best / (double)Math.Max(1, want)))) best = s;
+            return best;
         }
 
         /// <summary>Whether the exe has the picture.</summary>
@@ -43,7 +64,7 @@ namespace TimeTracker
             }
         }
 
-        /// <summary>The colour pepper, filling r (square, whole pixels: drawn pixel for pixel when its size was drawn).</summary>
+        /// <summary>The colour pepper, centred in r at the nearest drawn size (whole pixels, pixel for pixel).</summary>
         public static void Draw(Graphics g, RectangleF r) { Blit(g, r, false, null); }
 
         /// <summary>The pepper's outline filling r: the body in <paramref name="body"/>, the cap and the stem in
@@ -67,8 +88,10 @@ namespace TimeTracker
 
         static void Blit(Graphics g, RectangleF r, bool mask, ImageAttributes ia)
         {
-            int size = (int)Math.Round(Math.Min(r.Width, r.Height));
-            if (size <= 0) return;
+            int want = (int)Math.Round(Math.Min(r.Width, r.Height));
+            if (want <= 0) return;
+            int max = mask ? MaxSize : ColourMax;
+            int size = want < MinSize || want > max ? want : Snap(want, max);   // a drawn size when there is one near
             Bitmap b = Get(size, mask);
             if (b == null) return;
             var dest = new Rectangle((int)Math.Round(r.X + (r.Width - size) / 2f), (int)Math.Round(r.Y + (r.Height - size) / 2f), size, size);
@@ -84,7 +107,9 @@ namespace TimeTracker
 
         static Bitmap Get(int size, bool mask)
         {
-            int at = Math.Max(MinSize, Math.Min(MaxSize, size)), key = mask ? -at : at;
+            int at = Snap(size, mask ? MaxSize : ColourMax), key = mask ? -at : at;
+
+
             lock (Lock)
             {
                 Bitmap b;

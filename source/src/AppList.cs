@@ -457,7 +457,7 @@ namespace TimeTracker
         }
 
         /// <summary>The pepper's size on spicy rows (PepperIcon.cs).</summary>
-        public static int PepperSize { get { return Theme.Px(16); } }
+        public static int PepperSize { get { return PepperIcon.Snap(Theme.Px(16)); } }
 
         /// <summary>Room the pepper takes after a spicy row's name (none on other rows).</summary>
         public static int PepperRoom(AppRow r) { return PepperRoom(r.Spicy); }

@@ -11,8 +11,9 @@ using TimeTracker;
 /// <summary>
 /// The spicy pepper (CoreSpicy.cs), drawn once on this PC and built into the exe as assets\pepper.png (PepperIcon.cs).
 /// A chili modelled in 3D: balls swept along a curve make the body and the stem, the green cap is painted on the body's
-/// shoulder, two lights and a gloss shade it. Every size from PepperIcon.MinSize to MaxSize is drawn on its own with many
-/// samples a pixel (a thin stem stays at least a pixel and a half wide), in colour and as a two-tone mask for the medals.
+/// shoulder, two lights and a gloss shade it. Each of PepperIcon.Sizes is drawn on its own with many samples a pixel (a
+/// thin stem stays at least a pixel and a half wide), in colour (up to PepperIcon.ColourMax) and as a two-tone mask for the
+/// medals.
 /// Usage: pepper.exe outDir [write]   sheets in outDir; write: also assets\pepper.png
 /// </summary>
 static class PepperTool
@@ -22,17 +23,17 @@ static class PepperTool
         string outDir = args[0];
         bool write = args.Length > 1 && args[1].Equals("write", StringComparison.OrdinalIgnoreCase);
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        int min = PepperIcon.MinSize, max = PepperIcon.MaxSize;
-        var strip = new Bitmap(PepperIcon.OffsetOf(max + 1), 2 * max, PixelFormat.Format32bppArgb);
-        for (int s = min; s <= max; s++)
+        int max = PepperIcon.MaxSize;
+        var strip = new Bitmap(PepperIcon.OffsetOf(max) + max, 2 * max, PixelFormat.Format32bppArgb);
+        foreach (int s in PepperIcon.Sizes)
         {
             Bitmap colour, mask;
             Render(s, out colour, out mask);
             using (Graphics g = Graphics.FromImage(strip))
             {
                 g.CompositingMode = CompositingMode.SourceCopy;
-                g.DrawImageUnscaled(colour, PepperIcon.OffsetOf(s), 0);
-                g.DrawImageUnscaled(mask, PepperIcon.OffsetOf(s), max);
+                if (s <= PepperIcon.ColourMax) g.DrawImage(colour, new Rectangle(PepperIcon.OffsetOf(s), 0, s, s), 0, 0, s, s, GraphicsUnit.Pixel);
+                g.DrawImage(mask, new Rectangle(PepperIcon.OffsetOf(s), max, s, s), 0, 0, s, s, GraphicsUnit.Pixel);
             }
             colour.Dispose(); mask.Dispose();
         }
@@ -309,6 +310,7 @@ static class PepperTool
 
     // ---- the sheet -------------------------------------------------------------------------------------------------
 
+
     static Bitmap Cut(Bitmap strip, int s, bool maskRow)
     {
         var b = new Bitmap(s, s, PixelFormat.Format32bppArgb);
@@ -322,7 +324,8 @@ static class PepperTool
 
     static void Sheet(Bitmap strip, Bitmap big, Bitmap bigMask, string file)
     {
-        int[] sizes = { 12, 14, 16, 18, 22, 27, 32, 40, 48, 64 };
+        int[] sizes = Array.FindAll(PepperIcon.Sizes, s => s <= PepperIcon.ColourMax);
+
         int w = 1500, h = 1000;
         using (var sheet = new Bitmap(w, h))
         using (Graphics g = Graphics.FromImage(sheet))
@@ -343,13 +346,15 @@ static class PepperTool
                     foreach (int s in sizes)
                     {
                         using (Bitmap p = Cut(strip, s, false)) Draw(g, p, x, top + 30);
-                        GamePaint.DrawPepper(g, new RectangleF(x, top + 125, s, s));
-                        x += s + 18;
+                        GamePaint.DrawPepper(g, new RectangleF(x, top + 120, s, s));
+
+                        x += s + 10;
                     }
 
                     // zoomed: 14 and 27 pixels, eight times
                     int zx = 60;
-                    foreach (int s in new[] { 14, 27 })
+                    foreach (int s in new[] { 14, 26 })
+
                     {
                         using (Bitmap p = Cut(strip, s, false))
                         {
@@ -366,7 +371,7 @@ static class PepperTool
                     using (Bitmap p = Cut(strip, 14, false)) Draw(g, p, 600 + (int)ts.Width, top + 210 + (int)(ts.Height - 14) / 2);
                     g.DrawString("Some game", f2, fg, 600, top + 250);
                     ts = g.MeasureString("Some game", f2);
-                    using (Bitmap p = Cut(strip, 28, false)) Draw(g, p, 600 + (int)ts.Width, top + 250 + (int)(ts.Height - 28) / 2);
+                    using (Bitmap p = Cut(strip, 31, false)) Draw(g, p, 600 + (int)ts.Width, top + 250 + (int)(ts.Height - 31) / 2);
                     // medals: the mask in white and a darker cap
                     int mx = 600;
                     foreach (int tier in new[] { 0, 1, 2, 3, 4 })
