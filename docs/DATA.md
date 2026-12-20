@@ -23,7 +23,8 @@ For Claude. Read this before touching `Store*.cs`, `StatKeys`, a file format, a 
     which is also what a test comparing `Lines()` wants): a new writer or title reader gets a line there.
 - `title_months` (Settings > Data, 0 = keep) > 0: once a day the titles of every day before the last N whole months are
   dropped (`UsageStore.ForgetTitles`, run by `Service.TidyHistory` from `Program.Chores`): a day's rows fold into one per
-  hour, app and rule category, the time stays, and the month's file is rewritten by the next save.
+  hour, app and rule category, the time stays, and the month's file is rewritten by the next save. The stats (websites,
+  documents, projects...) are never forgotten: the user asked that site names stay for ever (`TestTidyHistory`).
 - Also `apps.tsv`, `limits.tsv` (exe, `cat:Name` or `site:Name`: a website in any browser, from the `site` stats; an optional third column `weekdays` or `weekends` makes a limit for those days only, replacing the every-day one there: older builds ignore the column and hold it every day), `rules.tsv`, `focus.tsv`, `milestones.tsv`, `settings.ini`, `backups\`
   (plus an optional copy in `backup_copy`: `CopyBackupOut` never creates that folder and never throws).
 - `backups\`: a dated folder a day, pruned by `UsageStore.BackupsToKeep` (the last 14, then the last of each of 8 weeks and

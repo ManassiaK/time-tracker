@@ -333,6 +333,7 @@ static partial class T
         st.AddUsage("2026-08-03", 9, "code.exe", "other.cs - Code", 300);
         st.AddUsage("2026-08-03", 9, "code.exe", "", 100);
         st.AddUsage("2026-08-03", 10, "chrome.exe", "Reddit", 50);
+        st.AddStat("2026-08-03", StatKeys.Of(StatKeys.Site, "chrome.exe", "Reddit"), 50);
         st.AddUsage("2026-11-20", 9, "code.exe", "fresh.cs - Code", 500);
         st.Save();
         Eq(0, svc.TidyHistory(now), "nothing to do while titles are kept");
@@ -345,6 +346,11 @@ static partial class T
         Eq(1, st.Titles("code.exe", "2026-11-01", "2026-11-30", 10).Count, "a recent day keeps its titles");
         string file = File.ReadAllText(Path.Combine(dir, "usage-2026-08.tsv"));
         Check(!file.Contains("old.cs") && file.Contains("2026-08-03\t9\tcode.exe\t\t1000\n"), "the month's file is rewritten with the rows folded: " + file);
+        // the user asked: websites are never forgotten, only the window titles are
+        var sites = svc.GetSites("2026-08-01", "2026-08-31");
+        Check(sites.Count == 1 && sites[0].Name == "Reddit" && Math.Abs(sites[0].Seconds - 50) < 0.01, "an old day keeps its websites");
+        sites = Svc(new UsageStore(dir), now.Date).GetSites("2026-08-01", "2026-08-31");
+        Check(sites.Count == 1 && sites[0].Name == "Reddit", "and still has them after a restart");
         st.AddUsage("2026-07-01", 10, "chrome.exe", "Reddit", 60);
         Eq(0, svc.TidyHistory(now), "once a day");
         Eq(1, svc.TidyHistory(now.AddDays(1)), "the next day tidies again");

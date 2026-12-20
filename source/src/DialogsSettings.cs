@@ -195,7 +195,7 @@ namespace TimeTracker
             foreach (int m in titleMonths) titles.Items.Add(m == 0 ? "Always" : m == 1 ? "1 month" : m + " months");
             titles.SelectedIndex = Math.Max(0, Array.IndexOf(titleMonths, App.Svc.TitleMonths));
             titles.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.SetTitleMonths(titleMonths[titles.SelectedIndex]); }); };
-            add("Data", "Keep window titles", "Forgets older titles once a day; the time per app stays.", titles);
+            add("Data", "Keep window titles", "Forgets older titles once a day; the time per app and website stays.", titles);
             var share = new Toggle { Checked = App.Svc.ShareSummary, BackColor = Theme.Bg };
             share.CheckedChanged += delegate { Save2(delegate { App.Svc.SetShareSummary(share.Checked); }); };
             add("Data", "Summary for other apps", "Saves your time per game, app, project and website to summary.tsv three times a day. Nothing is sent.", share);

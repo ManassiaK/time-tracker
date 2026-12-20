@@ -65,8 +65,8 @@ MORE, IN THE MENUS AT THE BOTTOM
                 what's new, and Quit.
   Settings      What is tracked, window size, night hours, notifications, start with Windows,
                 the shortcut key, updates, and on the Data tab: backups, export to CSV, the data
-                folder, how long window titles are kept, the data size and deleting everything. The
-                version number is at the bottom.
+                folder, how long window titles are kept (websites are always kept), the data size
+                and deleting everything. The version number is at the bottom.
 
   Most windows explain themselves in a line at the top; hover over things for details.
 
