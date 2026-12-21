@@ -3,6 +3,11 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.20.6
+- Fixed: the round and outlined buttons (Back, the arrows beside the day, "Save card as image..." and the others)
+  showed scraps of other parts of the window around them. They now show what is behind them, and the keyboard's focus
+  ring around them is no longer cut off at the edges.
+
 ## 2026.12.20.5
 - A new look, after Google's apps: Google's own font (built in, nothing to install), Google's colours in light and dark,
   and the summary, chart and app list on rounded cards.
