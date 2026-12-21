@@ -38,8 +38,8 @@ namespace TimeTracker
         }
 
         // same horizontal margins as ChartControl, so 2 PM here sits under the 2 PM bar
-        float Left0 { get { return 40 * Theme.S; } }
-        float Width0 { get { return Math.Max(1, ClientSize.Width - 40 * Theme.S - 4 * Theme.S); } }
+        float Left0 { get { return 46 * Theme.S; } }   // the chart's left margin: the two share an axis
+        float Width0 { get { return Math.Max(1, ClientSize.Width - 46 * Theme.S - 4 * Theme.S); } }
         /// <summary>Seconds after midnight where the strip starts (the day-start hour).</summary>
         public double Origin;
         /// <summary>Hour positions (night hours narrower). Null = evenly spaced. Must be the chart's axis.</summary>
@@ -111,19 +111,26 @@ namespace TimeTracker
         {
             Graphics g = e.Graphics;
             g.Clear(Theme.Bg);
-            float top = Theme.Px(3), h = ClientSize.Height - Theme.Px(6);
-            using (var track = new SolidBrush(Theme.Hover)) g.FillRectangle(track, Left0, top, Width0, h);
+            // a fully rounded track in Material's tinted container, the night hours a step darker inside it
+            float h = Math.Min(ClientSize.Height - Theme.Px(4), Theme.Px(12)), top = (ClientSize.Height - h) / 2f, round = h / 2f / Theme.S;
+            UI.FillRound(g, Left0, top, Width0, h, round, Theme.Surface1);
             if (Axis != null)
-                using (var shade = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.14 : 0.11)))
+                using (GraphicsPath track = HeroPanel.Rounded(new RectangleF(Left0, top, Width0, h), h / 2f))
+                using (var shade = new SolidBrush(Theme.Surface2))
+                {
+                    Region clip = g.Clip;
+                    g.SetClip(track, CombineMode.Intersect);
                     for (int i = 0; i < 24; i++)
                         if (Axis.IsNightSlot(i)) g.FillRectangle(shade, Left0 + (float)(Axis.Left(i) * Width0), top, (float)(Axis.Width(i) * Width0), h);
+                    g.Clip = clip;
+                }
             for (int i = 0; i < _segs.Count; i++)
             {
                 Segment s = _segs[i];
                 float x0 = X(s.Start), x1 = Math.Max(X(s.End), x0 + 1);
                 Color c = ColorFor != null ? ColorFor(s) : Theme.Other;
                 if (i == _hover) c = Theme.Blend(c, Theme.Fg, 0.75);
-                UI.FillRound(g, x0, top, x1 - x0, h, 3, c);
+                UI.FillRound(g, x0, top, x1 - x0, h, Math.Min(round, (x1 - x0) / 2f / Theme.S), c);
             }
             if (_gap != null && _hover < 0 && _dragFrom < 0)   // the gap under the mouse: a faint band, so it reads as one stretch
             {

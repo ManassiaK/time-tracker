@@ -19,7 +19,7 @@ namespace TimeTracker
         bool _hasLayout;
 
         /// <summary>A faint tint behind night hours (chart columns and the timeline track).</summary>
-        public static Color NightShade { get { return Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.07 : 0.045); } }
+        public static Color NightShade { get { return Theme.Surface1; } }   // Material's tinted container
 
         /// <summary>Bar index under the mouse, or -1: into <see cref="Summary.Quarters"/> when a day has them, else Buckets.</summary>
         public event Action<int> HoverChanged;
@@ -101,7 +101,7 @@ namespace TimeTracker
                 return;
             }
 
-            float ml = 40 * S, mr = 4 * S, mt = 6 * S, mb = 20 * S;
+            float ml = 46 * S, mr = 4 * S, mt = 6 * S, mb = 20 * S;
             float pw = W - ml - mr, ph = H - mt - mb;
             if (pw < 10 || ph < 10) return;
             // a day with a timeline draws its quarter hours; the axis, labels and the selection stay by the hour
@@ -135,12 +135,13 @@ namespace TimeTracker
             using (var shade = new SolidBrush(NightShade))
                 for (int h = 0; h < nh; h++) if (night[h]) g.FillRectangle(shade, bx[h * per], mt, bwid[h * per] * per, ph);
 
-            using (var grid = new Pen(Theme.Grid))
+            using (var grid = new Pen(Theme.Surface2))
+            using (var baseline = new Pen(Theme.Border))
             {
                 foreach (double t in ticks)
                 {
                     float yy = y(t * unit);
-                    g.DrawLine(grid, ml, yy, W - mr, yy);
+                    g.DrawLine(t == 0 ? baseline : grid, ml, yy, W - mr, yy);   // Google's charts: faint lines, a firmer base
                     string label = Fmt.TickLabel(t, hours);
                     Size ls = TextRenderer.MeasureText(label, Theme.Small, Size.Empty, Flags);
                     TextRenderer.DrawText(g, label, Theme.Small,

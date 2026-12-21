@@ -28,7 +28,7 @@ if not exist "%CSC%" set CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe
 set BIN=tools\out\bin
 if not exist %BIN% mkdir %BIN%
 set WF=/r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll
-set RES=/resource:assets\site-icons.bin,TimeTracker.site-icons.bin
+set RES=/resource:assets\site-icons.bin,TimeTracker.site-icons.bin /resource:assets\fonts\GoogleSansFlex-Regular.ttf,TimeTracker.font-regular.ttf /resource:assets\fonts\GoogleSansFlex-Medium.ttf,TimeTracker.font-medium.ttf /resource:assets\fonts\GoogleSansFlex-Bold.ttf,TimeTracker.font-bold.ttf
 if exist assets\pepper.png set RES=%RES% /resource:assets\pepper.png,TimeTracker.pepper.png
 if exist assets\badge-art.bin set RES=%RES% /resource:assets\badge-art.bin,TimeTracker.badge-art.bin
 set HIDE=

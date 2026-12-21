@@ -54,7 +54,8 @@ THE WINDOW
   you click on a page (in Records, the Calendar or a search) opens in the window.
 
 
-MORE, IN THE MENUS AT THE BOTTOM
+MORE, ON THE LEFT
+  Home          Back to the day from any page.
   Insights      Three groups of pages, each with a switch at the top to move between them:
                 Over time (a calendar of the year, trends by month, your weekly rhythm), Where it
                 goes (websites, documents and projects, games, other screens, calls and sound) and Habits
@@ -63,6 +64,7 @@ MORE, IN THE MENUS AT THE BOTTOM
   Tools         Focus sessions, daily limits (an app, a website or a category; every day, weekdays or
                 weekends), title rules (for example "YouTube in Chrome counts as Entertainment"),
                 what's new, and Quit.
+  Progress      Your level, streak, today's quests, rewards and badges.
   Settings      What is tracked, window size, night hours, notifications, start with Windows,
                 the shortcut key, updates, and on the Data tab: backups, export to CSV, the data
                 folder, how long window titles are kept (websites are always kept), the data size
@@ -98,8 +100,8 @@ WHAT IT RECORDS, AND YOUR PRIVACY
 
 
 UPDATES
-  When a newer version is out, you get one notification, and "Update available" shows at the bottom of the
-  window until you update. Click it: Settings opens on General, where "Update now" is.
+  When a newer version is out, you get one notification, and "Update" shows on the left of the
+  window, above Settings, until you update. Click it: Settings opens on General, where "Update now" is.
   It downloads the new setup, checks that it is the genuine file and opens it. Click Update there.
   An update is only offered when it carries Time Tracker's own signature, made with a key that is not online.
   Your tracked time and settings are kept. After an update, one notification says in a sentence what
@@ -133,4 +135,5 @@ IF SOMETHING IS IN THE WAY
                                  mouse stats" in Settings.
   "Read-only" at the top         The data was saved by a newer version. Update Time Tracker.
 
-  Needs Windows 10 or 11. Nothing else has to be installed.
+  Needs Windows 10 or 11. Nothing else has to be installed. The typeface, Google Sans Flex, is built
+  in (SIL Open Font License 1.1).

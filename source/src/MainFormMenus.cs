@@ -362,9 +362,11 @@ namespace TimeTracker
         {
             if (_pageHost == null)
             {
-                _pageHost = new Panel { Visible = false, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, Theme.Px(4)), BackColor = Theme.Bg };
+                // a card on the window's ground, like the main view's, the page inside its rounded corners
+                _pageHost = new CardPanel { Visible = false, Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(14), 0, 0), BackColor = Theme.Bg,
+                                            Padding = new Padding(Theme.Px(CardPad), Theme.Px(6), Theme.Px(CardPad - 6), Theme.Px(14)) };
                 _root.Controls.Add(_pageHost, 0, 1);
-                _root.SetRowSpan(_pageHost, _root.RowCount - 2);   // every row but the header and the footer
+                _root.SetRowSpan(_pageHost, _root.RowCount - 1);   // every row but the header
             }
             _root.SuspendLayout();
             ShowBody(false);
@@ -375,6 +377,7 @@ namespace TimeTracker
             page.Visible = true;
             _pageHost.Visible = true;
             _root.ResumeLayout(true);
+            UpdateRail();
         }
 
         /// <summary>Take a page away (wherever it is in the stack) and show what was under it.</summary>
@@ -388,6 +391,7 @@ namespace TimeTracker
             if (top != null) top.Visible = true;
             else { _pageHost.Visible = false; ShowBody(true); }
             _root.ResumeLayout(true);
+            UpdateRail();
             if (top == null) _list.Select();
             else if (top == _progress) { _progress.Fill(); _progress.BackButton.Select(); }
             else top.Select();
@@ -445,7 +449,7 @@ namespace TimeTracker
         /// <summary>Show or hide the rows between the header and the footer.</summary>
         void ShowBody(bool show)
         {
-            foreach (Control c in _root.Controls) if (c != _hdr && c != _foot && c != _pageHost) c.Visible = show;
+            foreach (Control c in _root.Controls) if (c != _hdr && c != _pageHost) c.Visible = show;
         }
         public void OpenRewards() { Open("rewards", true); }
         /// <summary>Redraw the game strip after a look changed (the colour), without a full refresh.</summary>

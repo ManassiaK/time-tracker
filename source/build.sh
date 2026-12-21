@@ -14,6 +14,6 @@ mcs -nologo -langversion:5 -out:build/tests.exe -r:build/core.dll tests/Tests*.c
 
 # 2. the Windows app
 [ -f assets/app.res ] || python3 assets/make_assets.py
-mcs -nologo -langversion:5 -target:winexe -optimize+ -debug- -win32res:assets/app.res -resource:assets/site-icons.bin,TimeTracker.site-icons.bin -resource:assets/pepper.png,TimeTracker.pepper.png -resource:assets/badge-art.bin,TimeTracker.badge-art.bin -out:dist/TimeTracker.exe \
+mcs -nologo -langversion:5 -target:winexe -optimize+ -debug- -win32res:assets/app.res -resource:assets/site-icons.bin,TimeTracker.site-icons.bin -resource:assets/pepper.png,TimeTracker.pepper.png -resource:assets/badge-art.bin,TimeTracker.badge-art.bin -resource:assets/fonts/GoogleSansFlex-Regular.ttf,TimeTracker.font-regular.ttf -resource:assets/fonts/GoogleSansFlex-Medium.ttf,TimeTracker.font-medium.ttf -resource:assets/fonts/GoogleSansFlex-Bold.ttf,TimeTracker.font-bold.ttf -out:dist/TimeTracker.exe \
     $FW -r:$REF/System.Drawing.dll -r:$REF/System.Windows.Forms.dll src/*.cs
 echo "built dist/TimeTracker.exe ($(wc -c < dist/TimeTracker.exe) bytes)"

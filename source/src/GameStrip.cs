@@ -100,7 +100,7 @@ namespace TimeTracker
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(Theme.Bg);
+            g.Clear(Theme.BackOf(this));   // the header sits on the window's tinted ground
             if (_s == null) return;
             double t = _anim.Enabled ? Math.Min(1, _animClock.Elapsed.TotalMilliseconds / AnimMs) : 1;
             int h = ClientSize.Height;

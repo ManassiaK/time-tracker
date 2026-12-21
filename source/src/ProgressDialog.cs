@@ -316,17 +316,23 @@ namespace TimeTracker
             Action<Control, SizeType, float> add = (c, t, v) => { g.Controls.Add(c, 0, row++); g.RowStyles.Add(new RowStyle(t, v)); };
 
             // the way back on the left, the page's one action on the right
-            var top = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Margin = new Padding(0, 0, 0, Theme.Px(12)), BackColor = Theme.Bg };
+            // Material's top app bar: the back arrow, the title, the page's action
+            var top = new TableLayoutPanel { ColumnCount = 3, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Margin = new Padding(0, 0, 0, Theme.Px(12)), BackColor = Theme.Bg };
+            top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            _back = UI.MakeButton("Back", Arrow.Left, delegate { App.HideProgress(); });
+            _back = UI.MakeIconButton("arrow_back", "Back", delegate { App.HideProgress(); });
             _back.Anchor = AnchorStyles.Left;
             _back.Margin = new Padding(0);
+            Label title = UI.MakeLabel("Progress", Theme.Title, Theme.Fg);
+            title.Anchor = AnchorStyles.Left;
+            title.Margin = new Padding(Theme.Px(8), 0, 0, 0);
             var save = UI.MakeButton("Save card as image…", delegate { SaveCard(); }, false);
             save.Anchor = AnchorStyles.Right;
             save.Margin = new Padding(0);
             top.Controls.Add(_back, 0, 0);
-            top.Controls.Add(save, 1, 0);
+            top.Controls.Add(title, 1, 0);
+            top.Controls.Add(save, 2, 0);
             add(top, SizeType.AutoSize, 0);
 
             _card = new PlayerCardPanel { Dock = DockStyle.Fill, Margin = new Padding(0) };

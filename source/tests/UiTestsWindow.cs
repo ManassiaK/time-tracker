@@ -31,7 +31,7 @@ static partial class UiTests
         }
     }
 
-    // a newer version found by the daily check: the footer says so, and a click leads to "Update now" in Settings
+    // a newer version found by the daily check: the rail says so, and a click leads to "Update now" in Settings
     static void TestUpdateButton()
     {
         var store = new UsageStore(NewDir());
@@ -47,17 +47,17 @@ static partial class UiTests
             StopPolling(form);
             form.ShowInTaskbar = false; form.Location = new Point(-30000, -30000); form.Show(); Application.DoEvents();
             form.RefreshAll(false, true); Application.DoEvents();
-            Check(!form.UpdateShown && !form.UpdateButton.Visible, "no update: no button in the footer");
+            Check(!form.UpdateShown && !form.UpdateButton.Visible, "no update: no button in the rail");
             string m = Updates.Manifest("2999.1.1", new string('a', 64));
             string sig = Convert.ToBase64String(key.SignHash(Updates.SignedHash(Updates.Parse(m)), System.Security.Cryptography.CryptoConfig.MapNameToOID("SHA256")));
             Check(svc.TakeManifest(m, sig) != null, "the test's update is taken");
             form.RefreshAll(false, true); Application.DoEvents();
-            Check(form.UpdateShown && form.UpdateButton.Visible, "a newer version shows \"Update available\" in the footer");
+            Check(form.UpdateShown && form.UpdateButton.Visible, "a newer version shows \"Update\" in the rail");
             Button ub = form.UpdateButton;
             using (Bitmap b = new Bitmap(ub.Width, ub.Height))
             {
                 ub.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
-                Check(HasColour(b, Theme.Accent), "and it is drawn in the accent colour");
+                Check(HasColour(b, Theme.AccentSoft), "and it is drawn in the tonal accent colour");
             }
             Eq(null, form.RootLayoutProblem(), "the rows are as before with the button showing");
             form.UpdateButton.PerformClick(); Application.DoEvents();
@@ -559,7 +559,7 @@ static partial class UiTests
                 form.PickRange("today"); Application.DoEvents();
             }, "click to drill down");
 
-            // the footer's two menus hold everything the old buttons did
+            // the rail's two menus hold everything the old buttons did
             NoThrow(() =>
             {
                 var all = new List<string>();
@@ -572,12 +572,12 @@ static partial class UiTests
                 foreach (ToolStripItem it in form.InsightsMenu.Items)
                     Check(!(it is ToolStripMenuItem) || ((ToolStripMenuItem)it).DropDownItems.Count == 0, "no side menus in Insights: " + it.Text);
                 foreach (string want in new[] { "Progress && badges", "Over time", "Where it goes", "Habits", "Reports", "Daily limits", "Focus session", "Title rules", "What's new", "Search titles" })
-                    Check(all.Exists(t => t.StartsWith(want, StringComparison.Ordinal)), "footer menus have " + want);
+                    Check(all.Exists(t => t.StartsWith(want, StringComparison.Ordinal)), "rail menus have " + want);
                 foreach (string gone in new[] { "Export CSV", "Backups", "Open data folder" })
                     Check(!all.Exists(t => t.StartsWith(gone, StringComparison.Ordinal)), "one home for each action: " + gone + " is in Settings > Data, not in Tools");
-                Check(form.InsightsMenu.Font.Equals(Theme.Base) && form.ToolsMenu.Font.Equals(Theme.Base), "footer menus use the theme font");
+                Check(form.InsightsMenu.Font.Equals(Theme.Base) && form.ToolsMenu.Font.Equals(Theme.Base), "rail menus use the theme font");
                 Eq(MainForm.QuitText, form.ToolsMenu.Items[form.ToolsMenu.Items.Count - 1].Text, "Quit is the last item of Tools");
-            }, "footer menus");
+            }, "rail menus");
 
             // the tray's quick glance
             NoThrow(() =>
@@ -991,7 +991,7 @@ static partial class UiTests
             using (Bitmap b = new Bitmap(form.Width, form.Height))
             {
                 NoThrow(() => form.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)), "main window paints");
-                Check(HasColour(b, Theme.Series[0]), "main window shows its chart (top app in series colour 1)");
+                Check(HasColour(b, Theme.SlotColor(form.CategorySlot("Games"))), "main window shows its chart (yesterday's top app, a game, in the Games colour)");
             }
 
             // another period's bars grow in, where Windows' animations are on; the refresh every few seconds moves nothing
@@ -1559,7 +1559,7 @@ static partial class UiTests
 
             // a menu that was ever shown (here only given its handle, so nothing appears on screen) holds the window
             // until the window disposes it
-            Check(form.InsightsMenu.Handle != IntPtr.Zero && form.ToolsMenu.Handle != IntPtr.Zero && form.DetailMenu.Handle != IntPtr.Zero, "the footer menus were made");
+            Check(form.InsightsMenu.Handle != IntPtr.Zero && form.ToolsMenu.Handle != IntPtr.Zero && form.DetailMenu.Handle != IntPtr.Zero, "the rail menus were made");
             // the X hides it and tells Program, which frees it two minutes later (Windows raises no VisibleChanged then)
             bool toTray = false;
             form.ClosedToTray = () => toTray = true;

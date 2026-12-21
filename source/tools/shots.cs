@@ -153,7 +153,7 @@ static class Shots
                 if (Want("main-alltime")) { f.PickRange("all"); Application.DoEvents(); saved += Save("main-alltime", f); f.PickRange("today"); Application.DoEvents(); }
                 if (Want("main-update"))
                 {
-                    // a made-up newer version, signed with a throwaway key: the footer shows "Update available"
+                    // a made-up newer version, signed with a throwaway key: the rail shows "Update"
                     string shipped = Updates.PublicKey;
                     using (var key = new System.Security.Cryptography.RSACryptoServiceProvider(2048))
                     try

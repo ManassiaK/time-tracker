@@ -433,17 +433,17 @@ static partial class UiTests
         using (Bitmap b = Render(hero, Theme.Px(700), HeroPanel.PreferredHeightNow()))
         {
             Check(HasColour(b, Color.FromArgb(10, 120, 200)) && HasColour(b, Color.FromArgb(220, 90, 20)), "hero draws the split bar");
-            Check(HasColour(b, Theme.Blend(Theme.Good, Theme.Bg, Theme.Dark ? 0.22 : 0.12)), "hero draws a green chip");
-            // the card takes the colour of the biggest part, strongest at the top left, and its corners are round
+            Check(HasColour(b, Theme.GoodSoft), "hero draws a green chip (Material's green container)");
+            Check(HasColour(b, Theme.Surface1), "the facts sit on tiles");
+            // a plain card on the window's colour, with round corners
             Color card = b.GetPixel(Theme.Px(30), Theme.Px(6)), end = b.GetPixel(b.Width - Theme.Px(30), b.Height - Theme.Px(6));
-            Check(card.B > card.R + 8, "the card is tinted by the biggest part (blue here): " + card);
-            Check(end.R > end.B + 4, "and runs into the second one's colour (orange here): " + end);
-            Check(b.GetPixel(0, 0).ToArgb() == Theme.Bg.ToArgb(), "the card's corners are round");
+            Check(card.ToArgb() == Theme.Bg.ToArgb() && end.ToArgb() == Theme.Bg.ToArgb(), "the card is one plain colour: " + card + ", " + end);
+            Check(b.GetPixel(0, 0).ToArgb() == Theme.Window.ToArgb(), "the card's corners are round");
         }
         using (Bitmap b = Render(new HeroPanel { Total = "0m" }, Theme.Px(700), HeroPanel.PreferredHeightNow()))
             Check(Colours(b) > 3, "a day with no time yet still has its card");
 
-        // a chart bar: the plain colour in its lower half, lighter on top, a round top only when asked for
+        // a chart bar: one flat colour (Material has no gradients), a round top only when asked for
         using (var b = new Bitmap(60, 80))
         using (Graphics g = Graphics.FromImage(b))
         {
@@ -453,7 +453,7 @@ static partial class UiTests
             UI.FillBar(g, 35, 30, 20, 40, c, 10, 60);   // the lower part of a stacked bar
             UI.FillBar(g, 35, 75, 20, 0, c, 75, 0);     // nothing to draw
             Check(b.GetPixel(15, 60).ToArgb() == c.ToArgb() && b.GetPixel(5, 60).ToArgb() == c.ToArgb(), "a bar's lower half is the plain colour, to its edge");
-            Check(b.GetPixel(15, 13).GetBrightness() > c.GetBrightness(), "a bar is lighter on top");
+            Check(b.GetPixel(15, 13).ToArgb() == c.ToArgb(), "a bar is the plain colour at its top too");
             Check(b.GetPixel(5, 10).ToArgb() == Theme.Bg.ToArgb() && b.GetPixel(35, 30).ToArgb() != Theme.Bg.ToArgb(), "only the bar's own top is round");
         }
 

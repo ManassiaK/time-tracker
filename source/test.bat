@@ -10,7 +10,7 @@ set WF=/r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.
 
 "%CSC%" /nologo /warnaserror+ /target:library /out:build\core.dll src\Model.cs src\Store*.cs src\Tracker.cs src\Service.cs src\Extract.cs src\Core*.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /out:build\tests.exe /r:build\core.dll tests\Tests*.cs || goto :fail
-"%CSC%" /nologo /warnaserror+ /target:library /out:build\app.dll /resource:assets\site-icons.bin,TimeTracker.site-icons.bin /resource:assets\pepper.png,TimeTracker.pepper.png /resource:assets\badge-art.bin,TimeTracker.badge-art.bin %WF% src\*.cs || goto :fail
+"%CSC%" /nologo /warnaserror+ /target:library /out:build\app.dll /resource:assets\site-icons.bin,TimeTracker.site-icons.bin /resource:assets\pepper.png,TimeTracker.pepper.png /resource:assets\badge-art.bin,TimeTracker.badge-art.bin /resource:assets\fonts\GoogleSansFlex-Regular.ttf,TimeTracker.font-regular.ttf /resource:assets\fonts\GoogleSansFlex-Medium.ttf,TimeTracker.font-medium.ttf /resource:assets\fonts\GoogleSansFlex-Bold.ttf,TimeTracker.font-bold.ttf %WF% src\*.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /out:build\uitests.exe /r:build\app.dll %WF% tests\UiTests*.cs || goto :fail
 "%CSC%" /nologo /warnaserror+ /out:build\run.exe tests\run.cs || goto :fail
 rem the backup build (build-roslyn.bat: the .NET SDK's compiler, as C# 5) must keep working; checked when an SDK is installed

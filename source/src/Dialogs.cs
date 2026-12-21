@@ -43,16 +43,18 @@ namespace TimeTracker
             _body.Controls.Add(f);
             Controls.Add(_body);
 
-            var top = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, Theme.Px(12), 0, 0), BackColor = Theme.Bg };
+            // Material's top app bar: the back arrow as an icon button, the title beside it
+            var top = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, Theme.Px(8), 0, Theme.Px(4)), BackColor = Theme.Bg };
             top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            BackButton = UI.MakeButton("Back", Arrow.Left, delegate { app.ClosePage(this); });
+            BackButton = UI.MakeIconButton("arrow_back", "Back", delegate { app.ClosePage(this); });
+            BackButton.Text = "";
             BackButton.Anchor = AnchorStyles.Left;
             BackButton.Margin = new Padding(0);
-            Label title = UI.MakeLabel(f.Text, Theme.Head, Theme.Fg);
+            Label title = UI.MakeLabel(f.Text, Theme.Title, Theme.Fg);
             title.Anchor = AnchorStyles.Left;
             title.AutoEllipsis = true;
-            title.Margin = new Padding(Theme.Px(14), 0, 0, 0);
+            title.Margin = new Padding(Theme.Px(8), 0, 0, 0);
             f.TextChanged += delegate { title.Text = f.Text; };
             top.Controls.Add(BackButton, 0, 0);
             // a page of a group (Calendar, Trends, Rhythm...) has a pill switch to the others where the title would be
@@ -63,7 +65,7 @@ namespace TimeTracker
                 List<CatalogEntry> members = DialogCatalog.Members(entry.Group);
                 var labels = new string[members.Count];
                 for (int i = 0; i < labels.Length; i++) labels[i] = members[i].Tab;
-                Tabs = new Segmented(labels) { Anchor = AnchorStyles.Left, Margin = new Padding(Theme.Px(14), 0, 0, 0) };
+                Tabs = new Segmented(labels) { Anchor = AnchorStyles.Left, Margin = new Padding(Theme.Px(10), 0, 0, 0) };
                 Tabs.Selected = members.IndexOf(entry);
                 Tabs.Picked += i =>
                 {

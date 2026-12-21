@@ -58,44 +58,29 @@ namespace TimeTracker
             int cap = TextRenderer.MeasureText("Ag", Theme.Base, Size.Empty, Flags).Height;
             int big = TextRenderer.MeasureText("0h", Theme.Hero, Size.Empty, Flags).Height;
             int small = TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, Flags).Height;
-            int facts = 4 * (cap + Theme.Px(3));
-            return 2 * PadY() + Math.Max(cap + big, facts) + BarGap() + BarH() + Theme.Px(8) + small + Theme.Px(2);
+            int left = cap + big + ChipGap() + ChipH();
+            int tiles = 2 * TileH() + TileGap();
+            return 2 * PadY() + Math.Max(left, tiles) + BarGap() + BarH() + Theme.Px(8) + small + Theme.Px(2);
         }
 
-        static int PadX() { return Theme.Px(18); }
-        static int PadY() { return Theme.Px(14); }
-
-        /// <summary>The card behind the summary: the colour of what most of the time went to, running into the second
-        /// one's, so the window looks different on a work day and on a gaming day. The accent colour with no time yet.</summary>
-        static void PaintCard(Graphics g, Rectangle box, List<SplitPart> parts)
-        {
-            SplitPart first = null, second = null;
-            foreach (SplitPart p in parts)
-            {
-                if (p.Seconds <= 0) continue;
-                if (first == null || p.Seconds > first.Seconds) { second = first; first = p; }
-                else if (second == null || p.Seconds > second.Seconds) second = p;
-            }
-            Color a = first != null ? first.Color : Theme.Accent, b = second != null ? second.Color : a;
-            Color c1 = Theme.Blend(a, Theme.Bg, Theme.Dark ? 0.36 : 0.24), c2 = Theme.Blend(b, Theme.Bg, Theme.Dark ? 0.20 : 0.13);
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var lg = new LinearGradientBrush(box, c1, c2, LinearGradientMode.ForwardDiagonal))
-            using (GraphicsPath p = Rounded(new RectangleF(box.X + 0.5f, box.Y + 0.5f, box.Width - 1, box.Height - 1), Theme.Px(14)))
-            {
-                // in between, the two meet in the window's own colour a little, so blue into orange doesn't turn muddy
-                lg.InterpolationColors = new ColorBlend
-                {
-                    Colors = new[] { c1, Theme.Blend(Theme.Blend(c1, c2, 0.5), Theme.Bg, 0.72), c2 },
-                    Positions = new[] { 0f, 0.6f, 1f }
-                };
-                g.FillPath(lg, p);
-                using (var pen = new Pen(Theme.Blend(a, Theme.Bg, Theme.Dark ? 0.45 : 0.35), Math.Max(1f, Theme.S))) g.DrawPath(pen, p);
-            }
-            g.SmoothingMode = SmoothingMode.Default;
-        }
+        static int PadX() { return Theme.Px(24); }
+        static int PadY() { return Theme.Px(16); }
+        static int ChipGap() { return Theme.Px(6); }
+        static int ChipH() { return TextRenderer.MeasureText("Ag", Theme.SmallBold, Size.Empty, Flags).Height + Theme.Px(10); }
+        static int TileH() { return TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, Flags).Height + TextRenderer.MeasureText("Ag", Theme.Head, Size.Empty, Flags).Height + Theme.Px(12); }
+        static int TileGap() { return Theme.Px(6); }
 
         static int BarH() { return Theme.Px(12); }
-        static int BarGap() { return Theme.Px(12); }
+        static int BarGap() { return Theme.Px(14); }
+
+        /// <summary>The chip's text without the ▲ or ▼ it starts with (an arrow icon is drawn instead), and which way.</summary>
+        static string ChipText(string chip, out int dir)
+        {
+            dir = 0;
+            if (chip.StartsWith("\u25B2 ", StringComparison.Ordinal)) { dir = 1; return chip.Substring(2); }
+            if (chip.StartsWith("\u25BC ", StringComparison.Ordinal)) { dir = -1; return chip.Substring(2); }
+            return chip;
+        }
 
         public void Changed()
         {
@@ -108,89 +93,105 @@ namespace TimeTracker
 
         public static Color ToneColor(int tone) { return tone > 0 ? Theme.Good : tone < 0 ? Theme.Bad : Theme.Muted; }
 
+        /// <summary>The chip's fill and text colours for a tone: Material's green or red container, grey for neither.</summary>
+        public static void ChipColors(int tone, out Color back, out Color ink)
+        {
+            if (tone > 0) { back = Theme.GoodSoft; ink = Theme.GoodSoftText; }
+            else if (tone < 0) { back = Theme.Blend(Theme.Bad, Theme.Bg, Theme.Dark ? 0.24 : 0.14); ink = Theme.Dark ? Theme.Bad : Theme.Blend(Theme.Bad, Color.Black, 0.80); }
+            else { back = Theme.Surface2; ink = Theme.Fg; }
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(Theme.Bg);
+            g.Clear(Parent != null ? Theme.BackOf(this) : Theme.Window);
+            CardTable.PaintCard(g, new RectangleF(0, 0, ClientSize.Width, ClientSize.Height));
             if (ClientSize.Width < 80 + 2 * PadX()) return;
-            PaintCard(g, ClientRectangle, Parts);
             int L = PadX(), T = PadY(), W = ClientSize.Width - PadX();   // the card's inside: left, top and right edge
-            Color quiet = Theme.Blend(Theme.Fg, Theme.Bg, 0.68);         // the muted grey is too faint on the tint
+            Color quiet = Theme.Muted;
 
-            // left: caption over the big total, chip beside it
+            // left: caption over the big total, the chip under it
             Size cap = TextRenderer.MeasureText(g, Caption, Theme.Base, Size.Empty, Flags);
             TextRenderer.DrawText(g, Caption, Theme.Base, new Point(L, T), quiet, Flags);
             Size big = TextRenderer.MeasureText(g, Total, Theme.Hero, Size.Empty, Flags);
-            int ty = T + cap.Height - Theme.Px(2);
-            TextRenderer.DrawText(g, Total, Theme.Hero, new Point(L - Theme.Px(2), ty), Theme.Fg, Flags);
+            int ty = T + cap.Height;
+            TextRenderer.DrawText(g, Total, Theme.Hero, new Point(L - Theme.Px(3), ty), Theme.Fg, Flags);
             int leftBottom = ty + big.Height;
 
-            // right: facts as two aligned columns
-            int factsW = 0, keyW = 0, valW = 0, rowH = cap.Height + Theme.Px(3);
+            // right: the facts as tiles, two to a row (Material's tonal cards); a clickable one lights up under the mouse
             _factRects.Clear();
-            foreach (var f in Facts)
-            {
-                keyW = Math.Max(keyW, TextRenderer.MeasureText(g, f.Key, Theme.Base, Size.Empty, Flags).Width);
-                valW = Math.Max(valW, TextRenderer.MeasureText(g, f.Value, Theme.BaseBold, Size.Empty, Flags).Width);
-            }
+            int tileH = TileH(), gap = TileGap(), gridW = 0;
             if (Facts.Count > 0)
             {
-                factsW = keyW + Theme.Px(16) + valW;
-                int fx = W - factsW, fy = T + Theme.Px(2);
+                int cols = 2, rows = (Facts.Count + 1) / 2;
+                gridW = Math.Min(Theme.Px(460), Math.Max(Theme.Px(240), (W - L) / 2));
+                int tileW = (gridW - gap) / cols, gx = W - gridW;
                 for (int i = 0; i < Facts.Count; i++)
                 {
                     var f = Facts[i];
-                    // a clickable value turns the accent colour under the mouse, like a link
-                    TextRenderer.DrawText(g, f.Key, Theme.Base, new Point(fx, fy), quiet, Flags);
-                    TextRenderer.DrawText(g, f.Value, Theme.BaseBold, new Point(fx + keyW + Theme.Px(16), fy), i == _hoverFact ? Theme.Accent : Theme.Fg, Flags);
-                    _factRects.Add(new Rectangle(fx, fy, factsW, rowH));
-                    fy += rowH;
+                    var r = new Rectangle(gx + (i % cols) * (tileW + gap), T + (i / cols) * (tileH + gap), tileW, tileH);
+                    bool hot = i == _hoverFact;
+                    UI.FillRound(g, r.X, r.Y, r.Width, r.Height, 14, hot ? Theme.Blend(Theme.Fg, Theme.Surface1, 0.08) : Theme.Surface1);
+                    int ix = r.X + Theme.Px(14), iw = r.Width - Theme.Px(24);
+                    int kh = TextRenderer.MeasureText(g, "Ag", Theme.Small, Size.Empty, Flags).Height;
+                    TextRenderer.DrawText(g, f.Key, Theme.Small, new Rectangle(ix, r.Y + Theme.Px(6), iw, kh), quiet, Flags | TextFormatFlags.EndEllipsis);
+                    TextRenderer.DrawText(g, f.Value, Theme.Head, new Rectangle(ix, r.Y + Theme.Px(6) + kh, iw, r.Height - kh - Theme.Px(6)),
+                                          hot ? Theme.Accent : Theme.Fg, Flags | TextFormatFlags.EndEllipsis);
+                    _factRects.Add(r);
                 }
+                gridW += Theme.Px(20);
+                leftBottom = Math.Max(leftBottom, T);
             }
-            int rightBottom = T + Facts.Count * rowH;
+            int rightBottom = Facts.Count > 0 ? T + ((Facts.Count + 1) / 2) * (tileH + gap) - gap : T;
 
             if (!string.IsNullOrEmpty(Chip))
             {
-                Size cs = TextRenderer.MeasureText(g, Chip, Theme.Small, Size.Empty, Flags);
-                int ph = cs.Height + Theme.Px(8), pw = cs.Width + Theme.Px(20);
-                int px = L + big.Width + Theme.Px(14), py = ty + (big.Height - ph) / 2 + Theme.Px(2);
-                int limit = W - factsW - Theme.Px(16);
-                if (px + pw <= limit)
+                int dir;
+                string text = ChipText(Chip, out dir);
+                Size cs = TextRenderer.MeasureText(g, text, Theme.SmallBold, Size.Empty, Flags);
+                int ph = ChipH(), icon = dir != 0 ? Theme.Px(16) + Theme.Px(4) : 0;
+                int pw = cs.Width + icon + Theme.Px(dir != 0 ? 18 : 24);
+                int px = L, py = leftBottom + ChipGap(), room = W - gridW - px;
+                // too long for the room beside the tiles: the end gives way (the whole sentence is in the tray's glance too)
+                int full = cs.Width;
+                if (pw > room) { cs.Width = Math.Max(0, cs.Width - (pw - room)); pw = room; }
+                if (cs.Width >= Math.Min(full, Theme.Px(60)) && cs.Width > 0)   // cut too short to read: no chip
                 {
-                    Color tc = ToneColor(ChipTone);
-                    Color bg = ChipTone == 0 ? Theme.Hover : Theme.Blend(tc, Theme.Bg, Theme.Dark ? 0.22 : 0.12);
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
-                    using (GraphicsPath p = Rounded(new RectangleF(px, py, pw, ph), ph / 2f))
-                    using (var br = new SolidBrush(bg)) g.FillPath(br, p);
-                    g.SmoothingMode = SmoothingMode.Default;
-                    TextRenderer.DrawText(g, Chip, Theme.Small, new Point(px + Theme.Px(10), py + (ph - cs.Height) / 2), ChipTone == 0 ? Theme.Fg : tc, Flags);
+                    Color back, ink;
+                    ChipColors(ChipTone, out back, out ink);
+                    UI.FillRound(g, px, py, pw, ph, 8, back);
+                    int x = px + Theme.Px(dir != 0 ? 8 : 12);
+                    if (dir != 0) { Icons.DrawCentred(g, dir > 0 ? "arrow_upward" : "arrow_downward", x + Theme.Px(8), py + ph / 2f, Theme.Px(16), ink); x += icon; }
+                    TextRenderer.DrawText(g, text, Theme.SmallBold, new Rectangle(x, py + (ph - cs.Height) / 2, cs.Width + Theme.Px(2), cs.Height), ink, Flags | TextFormatFlags.EndEllipsis);
                 }
             }
+            leftBottom += ChipGap() + ChipH();
 
-            // the split bar: one rounded block per part, with thin gaps
+            // the split bar: one fully rounded block per part, with small gaps
             int by = Math.Max(leftBottom, rightBottom) + BarGap(), bh = BarH();
-            var track = new RectangleF(L, by, W - L - 1, bh);
+            var track = new RectangleF(L, by, W - L, bh);
             double total = 0;
             foreach (SplitPart p in Parts) total += p.Seconds;
             _partRects.Clear();
-            if (total <= 0) UI.FillRound(g, track.X, track.Y, track.Width, track.Height, 4, Theme.Blend(Theme.Fg, Theme.Bg, 0.12));
+            if (total <= 0) UI.FillRound(g, track.X, track.Y, track.Width, track.Height, 6, Theme.Surface2);
             else
             {
-                float x = L, gap = Math.Max(1f, 2 * Theme.S);
+                float x = L, pgap = Math.Max(2f, 4 * Theme.S);
                 for (int i = 0; i < Parts.Count; i++)
                 {
                     float w = (float)(Parts[i].Seconds / total * track.Width);
                     _partRects.Add(new RectangleF(x, by, w, bh));
                     Color c = Parts[i].Color;
                     int focus = _hover >= 0 ? _hover : Selected;
-                    if (focus >= 0 && focus != i) c = Theme.Blend(c, Theme.Bg, 0.45);
-                    UI.FillRound(g, x, by, w - (i < Parts.Count - 1 ? gap : 0), bh, 4, c);
+                    if (focus >= 0 && focus != i) c = Theme.Blend(c, Theme.Bg, 0.40);
+                    float bw = w - (i < Parts.Count - 1 ? pgap : 0);
+                    if (bw > 0.5f) UI.FillRound(g, x, by, bw, bh, Math.Min(6f, bw / 2f / Theme.S), c);
                     x += w;
                 }
             }
 
             // legend: "● Work 2h 21m", as many as fit
-            int ly = by + bh + Theme.Px(8), lx = L, dot = Theme.Px(8);
+            int ly = by + bh + Theme.Px(8), lx = L, dot = Theme.Px(10);
             if (total <= 0)
             {
                 TextRenderer.DrawText(g, "No usage recorded for this period yet", Theme.Small, new Point(L, ly), quiet, Flags);
@@ -198,15 +199,15 @@ namespace TimeTracker
             }
             for (int i = 0; i < Parts.Count; i++)
             {
-                string t = Parts[i].Name + "  " + Fmt.Dur(Parts[i].Seconds);
-                Size ts = TextRenderer.MeasureText(g, t, Theme.Small, Size.Empty, Flags);
-                int need = dot + Theme.Px(6) + ts.Width;
+                string name = Parts[i].Name, dur = Fmt.Dur(Parts[i].Seconds);
+                Size ns = TextRenderer.MeasureText(g, name, Theme.Small, Size.Empty, Flags), ds = TextRenderer.MeasureText(g, dur, Theme.Small, Size.Empty, Flags);
+                int need = dot + Theme.Px(8) + ns.Width + Theme.Px(6) + ds.Width;
                 if (lx + need > W) break;
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var br = new SolidBrush(Parts[i].Color)) g.FillEllipse(br, lx, ly + (ts.Height - dot) / 2, dot, dot);
-                g.SmoothingMode = SmoothingMode.Default;
-                TextRenderer.DrawText(g, t, Theme.Small, new Point(lx + dot + Theme.Px(6), ly), i == _hover || i == Selected ? Theme.Fg : quiet, Flags);
-                lx += need + Theme.Px(18);
+                bool lit = _hover < 0 && Selected < 0 || i == _hover || i == Selected;
+                UI.FillRound(g, lx, ly + (ns.Height - dot) / 2f, dot, dot, 5, Parts[i].Color);
+                TextRenderer.DrawText(g, name, Theme.Small, new Point(lx + dot + Theme.Px(8), ly), lit ? Theme.Fg : quiet, Flags);
+                TextRenderer.DrawText(g, dur, Theme.Small, new Point(lx + dot + Theme.Px(8) + ns.Width + Theme.Px(6), ly), quiet, Flags);
+                lx += need + Theme.Px(20);
             }
         }
 
@@ -295,7 +296,8 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>A pill-shaped segmented switch (Today / 7 days / ..., Apps / Categories). Drawn by hand.</summary>
+    /// <summary>Material 3's segmented button (Today / 7 days / ..., Apps / Categories): an outlined pill split by thin
+    /// lines, the chosen segment filled in the secondary container colour with a tick before its label. Drawn by hand.</summary>
     public sealed class Segmented : Control
     {
         readonly string[] _items;
@@ -325,52 +327,67 @@ namespace TimeTracker
 
         const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
+        static int Tick { get { return Theme.Px(16); } }
+        static int TickGap { get { return Theme.Px(6); } }
+
         void Layout2()
         {
             _rects.Clear();
-            int pad = Theme.Px(3), x = pad;
-            int th = TextRenderer.MeasureText("Ag", Theme.Base, Size.Empty, Flags).Height;
+            int x = 0;
+            int th = TextRenderer.MeasureText("Ag", Theme.BaseBold, Size.Empty, Flags).Height;
             int h = th + Theme.Px(12);
+            // room for the tick in every segment, so picking one doesn't move the others
             foreach (string s in _items)
             {
-                int w = TextRenderer.MeasureText(s, Theme.Base, Size.Empty, Flags).Width + Theme.Px(28);
-                _rects.Add(new Rectangle(x, pad, w, h));
+                int w = TextRenderer.MeasureText(s, Theme.BaseBold, Size.Empty, Flags).Width + Tick + TickGap + Theme.Px(24);
+                _rects.Add(new Rectangle(x, 0, w, h));
                 x += w;
             }
-            Size = new Size(x + pad, h + 2 * pad);
+            Size = new Size(x + 1, h + 1);
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(Parent != null ? Parent.BackColor : Theme.Bg);
+            Color behind = Parent != null ? Theme.BackOf(this) : Theme.Bg;
+            g.Clear(behind);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            Color trackC = Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.09 : 0.06);
-            using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(0, 0, Width - 1, Height - 1), Theme.Px(9)))
-            using (var br = new SolidBrush(trackC)) g.FillPath(br, p);
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            var outer = new RectangleF(0.5f, 0.5f, Width - 2, Height - 2);
+            using (GraphicsPath pill = HeroPanel.Rounded(outer, outer.Height / 2f))
+            {
+                Region clip = g.Clip;
+                g.SetClip(pill, CombineMode.Intersect);
+                for (int i = 0; i < _rects.Count; i++)
+                {
+                    Rectangle r = _rects[i];
+                    Color fill = i == _selected ? Theme.AccentSoft : behind;
+                    if (i == _hot) fill = Theme.Blend(i == _selected ? Theme.AccentSoftText : Theme.Fg, fill, 0.08);
+                    if (fill != behind) using (var br = new SolidBrush(fill)) g.FillRectangle(br, r.X, r.Y, r.Width + 1, r.Height + 1);
+                }
+                g.Clip = clip;
+                using (var pen = new Pen(Theme.Outline))
+                {
+                    g.DrawPath(pen, pill);
+                    g.SmoothingMode = SmoothingMode.None;
+                    for (int i = 1; i < _rects.Count; i++) g.DrawLine(pen, _rects[i].X, 1, _rects[i].X, Height - 2);
+                }
+            }
+            g.SmoothingMode = SmoothingMode.Default;
+            g.PixelOffsetMode = PixelOffsetMode.Default;
             for (int i = 0; i < _rects.Count; i++)
             {
                 Rectangle r = _rects[i];
-                if (i == _selected)
-                {
-                    Color pill = Theme.Blend(Theme.Accent, Theme.Dark ? Theme.Bg : Color.White, Theme.Dark ? 0.30 : 0.14);
-                    using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(r.X, r.Y, r.Width, r.Height - 1), Theme.Px(7)))
-                    {
-                        using (var br = new SolidBrush(pill)) g.FillPath(br, p);
-                        using (var pen = new Pen(Theme.Blend(Theme.Accent, Theme.Bg, Theme.Dark ? 0.45 : 0.35))) g.DrawPath(pen, p);
-                    }
-                }
-                else if (i == _hot)
-                {
-                    using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(r.X, r.Y, r.Width, r.Height - 1), Theme.Px(7)))
-                    using (var br = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.14 : 0.10))) g.FillPath(br, p);
-                }
-                TextRenderer.DrawText(g, _items[i], i == _selected ? Theme.BaseBold : Theme.Base, r,
-                    i == _selected ? Theme.Blend(Theme.Accent, Theme.Fg, Theme.Dark ? 0.35 : 0.75) : Theme.Muted, Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                bool sel = i == _selected;
+                Color ink = sel ? Theme.AccentSoftText : Theme.Fg;
+                int tw = TextRenderer.MeasureText(g, _items[i], Theme.BaseBold, Size.Empty, Flags).Width;
+                // the label centred, and the tick before it pushing it over by half its width
+                int x = r.X + (r.Width - tw) / 2 + (sel ? (Tick + TickGap) / 2 : 0);
+                if (sel) Icons.DrawCentred(g, "check", x - TickGap - Tick / 2f, r.Y + r.Height / 2f, Tick, ink);
+                TextRenderer.DrawText(g, _items[i], Theme.BaseBold, new Rectangle(x, r.Y, tw + Theme.Px(2), r.Height), ink, Flags | TextFormatFlags.VerticalCenter);
             }
-            g.SmoothingMode = SmoothingMode.Default;
             if (Focused && ShowFocusCues && _selected >= 0 && _selected < _rects.Count)
-                ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(_rects[_selected], -Theme.Px(3), -Theme.Px(3)));
+                ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(_rects[_selected], -Theme.Px(4), -Theme.Px(4)));
         }
 
         int At(Point p) { for (int i = 0; i < _rects.Count; i++) if (_rects[i].Contains(p)) return i; return -1; }

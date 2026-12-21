@@ -97,7 +97,7 @@ and "attention" are between apps, not tabs ("after Discord, Chrome", not "after 
 The cost of a bigger exe: every release commits the setup exe to `release\` (24 releases, 5.7 MB of history so far).
 Images and compressed data don't compress again in git, so try two builds with the big part before committing to it,
 aim for about 3 to 5 MB, and keep bulky data in one compressed block that rarely changes. The web page says "Under 1 MB": the
-site icons make the exe about 2.2 MB, so the publish that brings them changes it ("About 2 MB"). Dropped: a bundled font (Segoe UI is fine, and it would change every picture).
+site icons make the exe about 2.2 MB, so the publish that brings them changes it ("About 2 MB"). A bundled font, dropped at first, came with the Google look (2026.12): Google Sans Flex, three static weights, about 0.4 MB more.
 
 ## Ten years of data: the plan (2026-12-13: all four steps built)
 

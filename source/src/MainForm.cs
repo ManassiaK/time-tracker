@@ -92,7 +92,7 @@ namespace TimeTracker
             if (_info.Text.StartsWith("Hover ", StringComparison.Ordinal)) _info.Text = HoverHint;
             _legend.Visible = !_chartFolded;   // inside its own panel with fixed cells, so hiding it is safe
             // Never hide _chart itself: a hidden control gives up its cell in _root and every row below shifts up one.
-            _chart.Margin = new Padding(0, _chartFolded ? 0 : Theme.Px(4), 0, 0);
+            _chart.Margin = new Padding(Theme.Px(CardPad), _chartFolded ? 0 : Theme.Px(4), Theme.Px(CardPad), 0);
             if (_chartFolded) _root.RowStyles[_chartRow].Height = 0;
             else _root.RowStyles[_chartRow].Height = Theme.Px(ChartMax);
             _root.ResumeLayout(true);
@@ -140,8 +140,8 @@ namespace TimeTracker
         ContextMenuStrip _pauseMenu;    // how long to pause, when the header's switch is turned on
         public ContextMenuStrip DetailMenu { get { return _detailMenu; } }   // for tests
         Timer _timer;
-        Control _hdr, _foot;       // the header and footer rows: the Progress page sits between them
-        Button _updateBtn;         // footer: "Update available", shown while a newer version waits
+        Control _hdr;              // the header row: a page takes every row under it
+        Button _updateBtn;         // the rail's "Update", shown while a newer version waits
         bool _updateShown;
         public Button UpdateButton { get { return _updateBtn; } }   // for tests
         public bool UpdateShown { get { return _updateShown; } }
@@ -187,7 +187,7 @@ namespace TimeTracker
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            Theme.DarkTitleBar(Handle);
+            Theme.DarkTitleBar(Handle, Theme.Window);
         }
 
         // ------------------------------------------------------------ remembered size, position and view
@@ -281,29 +281,35 @@ namespace TimeTracker
         }
 
         // ------------------------------------------------------------ layout
+        // Google's layout (Material 3): a navigation rail on the left, the header and the period switch on the window's
+        // tinted ground, then three cards: the summary (HeroPanel paints its own), the hours (chart, timeline and the
+        // hint under them) and the list. CardTable paints the last two behind their rows.
+        const int CardPad = 20;   // a card's inside margin, left and right, in 96-DPI pixels
+
         void Build()
         {
-            var root = new TableLayoutPanel
+            BackColor = Theme.Window;
+            var root = new CardTable
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                Padding = new Padding(Theme.Px(16), Theme.Px(12), Theme.Px(16), Theme.Px(16)),
-                BackColor = Theme.Bg
+                Padding = new Padding(Theme.Px(4), Theme.Px(8), Theme.Px(20), Theme.Px(16)),
+                BackColor = Theme.Window
             };
             _root = root;
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             Action<SizeType, float> row = (t, v) => root.RowStyles.Add(new RowStyle(t, v));
+            int pad = Theme.Px(CardPad);
 
-            // header
             // header: title and status on the left, the pause switch on the right
-            var hdr = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(0) };
+            var hdr = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(Theme.Px(4), 0, 0, 0) };
             hdr.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             hdr.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             hdr.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             var hl = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Left };
             var title = UI.MakeLabel("Time Tracker", Theme.Title, Theme.Fg);
-            _dot = UI.MakeLabel("●", Theme.Base, Theme.Muted);
-            _dot.Margin = new Padding(Theme.Px(14), Theme.Px(7), Theme.Px(4), 0);
+            _dot = UI.MakeLabel("●", Theme.Small, Theme.Muted);
+            _dot.Margin = new Padding(Theme.Px(16), Theme.Px(9), Theme.Px(4), 0);
             _status = UI.MakeLabel("Starting…", Theme.Base, Theme.Muted);
             _status.Margin = new Padding(0, Theme.Px(7), 0, 0);
             _status.AutoEllipsis = true;
@@ -312,12 +318,12 @@ namespace TimeTracker
             _game = new GameStrip { Margin = new Padding(Theme.Px(12), Theme.Px(2), Theme.Px(18), 0), Anchor = AnchorStyles.Right };
             _game.Clicked += ToggleProgress;   // the level pill opens the Progress page, and closes it again
             var pauseBox = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
-            _pause = new Toggle { Margin = new Padding(0, 0, Theme.Px(8), 0), BackColor = Theme.Bg };
+            _pause = new Toggle { Margin = new Padding(0, 0, Theme.Px(10), 0) };
             _pause.CheckedChanged += delegate { _tracker.Paused = _pause.Checked; RefreshAll(false, false); };
             _pauseMenu = UI.PauseMenu(_tracker, () => RefreshAll(false, false));   // turning it on asks for how long
             _pause.AskOn = delegate { _pauseMenu.Show(_pause, new Point(0, _pause.Height)); };
             var pl = UI.MakeLabel("Pause tracking", Theme.Base, Theme.Fg);
-            pl.Margin = new Padding(0, Theme.Px(2), 0, 0);
+            pl.Margin = new Padding(0, Theme.Px(4), 0, 0);
             pl.Click += delegate { _pause.Checked = !_pause.Checked; };
             pauseBox.Controls.Add(_pause); pauseBox.Controls.Add(pl);
             _pauseBox = pauseBox;
@@ -326,47 +332,49 @@ namespace TimeTracker
             _hdr = hdr;
 
             // range row
-            var rng = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, Theme.Px(12), 0, 0) };
+            var rng = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, Theme.Px(8), 0, 0) };
             rng.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             rng.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             _range = new Segmented(Period.Labels()) { Margin = new Padding(0), Anchor = AnchorStyles.Left };
             _range.Picked += i => PickRange(Period.All[i].Key);
-            var right = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
+            // the day stepper: previous, the date, next, on a tinted pill
+            var right = new PillRow { AutoSize = true, WrapContents = false, Margin = new Padding(0), Padding = new Padding(Theme.Px(2)), Anchor = AnchorStyles.Right, BackColor = Theme.Surface1 };
             _prev = UI.MakeNavButton(false, delegate { Step(-1); });
             _next = UI.MakeNavButton(true, delegate { Step(1); });
             _period = new Label
             {
-                AutoSize = false, Size = new Size(Theme.Px(190), Theme.Px(30)), TextAlign = ContentAlignment.MiddleCenter,
-                ForeColor = Theme.Fg, Font = Theme.Base, Margin = new Padding(Theme.Px(4), 0, Theme.Px(4), 0)
+                AutoSize = false, Size = new Size(Theme.Px(170), Theme.Px(32)), TextAlign = ContentAlignment.MiddleCenter,
+                ForeColor = Theme.Fg, Font = Theme.BaseBold, Margin = new Padding(Theme.Px(2), 0, Theme.Px(2), 0), BackColor = Theme.Surface1
             };
             right.Controls.Add(_prev); right.Controls.Add(_period); right.Controls.Add(_next);
             rng.Controls.Add(_range, 0, 0); rng.Controls.Add(right, 1, 0);
             root.Controls.Add(rng); row(SizeType.AutoSize, 0);
 
-            // hero: the total in large type, "vs before" chip, facts on the right, the day split by category
-            _hero = new HeroPanel { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(12), 0, Theme.Px(12)) };
+            // hero: the total in large type, "vs before" chip, facts on the right, the day split by category; a card of its own
+            _hero = new HeroPanel { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, Theme.Px(10)) };
             _hero.HoverChanged += OnHeroHover;
             _hero.PartClicked += i => ClickCategory(i);
             _hero.FactHover += tip => { if (!_timeline.IsDragging && !_timeline.HasSelection) _info.Text = tip ?? HoverHint; };
-            root.Controls.Add(_hero); row(SizeType.Absolute, HeroPanel.PreferredHeightNow() + Theme.Px(24));   // plus its margins; the card needs no line under it
+            root.Controls.Add(_hero); row(SizeType.Absolute, HeroPanel.PreferredHeightNow() + Theme.Px(20));   // plus its margins
 
-            // chart
+            // the hours card
             // chart header: a fold switch, then the legend. Folding hides the chart (the timeline stays) so the list gets the room.
-            var ch = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0), Padding = new Padding(0) };
+            int cardTop = root.RowStyles.Count;
+            var ch = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(pad - Theme.Px(4), Theme.Px(10), pad, 0), Padding = new Padding(0), BackColor = Theme.Bg };
             ch.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             ch.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             ch.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            _fold = new FoldSwitch { Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, Theme.Px(6), 0) };
+            _fold = new FoldSwitch { Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, Theme.Px(8), 0) };
             _fold.Click += delegate { SetChartFolded(!_chartFolded); };
             _legend = new LegendControl { Dock = DockStyle.Fill, Margin = new Padding(0) };
             ch.Controls.Add(_fold, 0, 0); ch.Controls.Add(_legend, 1, 0);
-            root.Controls.Add(ch); row(SizeType.Absolute, Theme.Px(22));
-            _chart = new ChartControl { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(4), 0, 0) };
+            root.Controls.Add(ch); row(SizeType.Absolute, Theme.Px(22) + Theme.Px(10));
+            _chart = new ChartControl { Dock = DockStyle.Fill, Margin = new Padding(pad, Theme.Px(4), pad, 0) };
             _chart.HoverChanged += OnChartHover;
             _chart.BarClicked += i => ClickBar(i);
             _chartRow = root.RowStyles.Count;
             root.Controls.Add(_chart); row(SizeType.Absolute, Theme.Px(ChartMax));
-            _timeline = new TimelineControl { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(2), 0, 0), ColorFor = SegmentColor };
+            _timeline = new TimelineControl { Dock = DockStyle.Fill, Margin = new Padding(pad, Theme.Px(2), pad, 0), ColorFor = SegmentColor };
             _timeline.HoverChanged += OnTimelineHover;
             _timeline.GapHoverChanged += OnTimelineGap;
             _timeline.Dragging += (a, b) => _info.Text = RangeText(a, b);
@@ -375,15 +383,18 @@ namespace TimeTracker
             root.Controls.Add(_timeline); row(SizeType.Absolute, Theme.Px(22));
             _info = new Label
             {
-                Text = HoverHint, AutoSize = false, Dock = DockStyle.Fill, Font = Theme.Small, ForeColor = Theme.Muted,
-                AutoEllipsis = true, Margin = new Padding(0, Theme.Px(2), 0, 0), TextAlign = ContentAlignment.MiddleLeft
+                Text = HoverHint, AutoSize = false, Dock = DockStyle.Fill, Font = Theme.Small, ForeColor = Theme.Muted, BackColor = Theme.Bg,
+                AutoEllipsis = true, Margin = new Padding(pad, 0, pad, Theme.Px(6)), TextAlign = ContentAlignment.MiddleLeft
             };
-            root.Controls.Add(_info); row(SizeType.Absolute, Theme.Px(22));
+            root.Controls.Add(_info); row(SizeType.Absolute, Theme.Px(22) + Theme.Px(6));
+            root.AddCard(cardTop, root.RowStyles.Count - 1);
 
-            root.Controls.Add(Line()); row(SizeType.Absolute, Theme.Px(21));
+            root.Controls.Add(Line()); row(SizeType.Absolute, Theme.Px(10));   // the gap between the cards
 
+            // the list card
             // list header
-            var lh = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0) };
+            cardTop = root.RowStyles.Count;
+            var lh = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(pad, Theme.Px(12), pad, 0), BackColor = Theme.Bg };
             lh.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             lh.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             _group = new Segmented("Apps", "Categories") { Margin = new Padding(0) };
@@ -396,21 +407,17 @@ namespace TimeTracker
             root.Controls.Add(lh); row(SizeType.AutoSize, 0);
 
             // list
-            _list = new AppList { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(6), 0, 0), ColorFor = ColorOf, IconFor = IconOf, SiteIconFor = SiteIconFor };
+            _list = new AppList { Dock = DockStyle.Fill, Margin = new Padding(Theme.Px(10), Theme.Px(6), Theme.Px(10), Theme.Px(10)), ColorFor = ColorOf, IconFor = IconOf, SiteIconFor = SiteIconFor };
             _list.ItemActivate += delegate { OpenSelected(); };
             _list.MouseUp += OnListMouseUp;
             _list.MouseClick += OnListMouseClick;
             _list.KeyDown += OnListKeyDown;
             root.Controls.Add(_list); row(SizeType.Percent, 100);
             _list.SizeChanged += delegate { FitChart(); };
+            root.AddCard(cardTop, root.RowStyles.Count - 1);
 
-            // footer
-            // footer: two menus on the left (things to look at, things to do), the app's own buttons on the right
-            var foot = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, Theme.Px(10), 0, 0) };
-            foot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            foot.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            var menus = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Left };
-            // the items come from DialogCatalog, in its order
+            // the side rail: Home, the two menus (things to look at, things to do), Progress; Update and Settings at the bottom
+            // the menus' items come from DialogCatalog, in its order
             _insights = MakeMenu();
             _tools = MakeMenu();
             foreach (CatalogEntry e in DialogCatalog.All)
@@ -433,30 +440,28 @@ namespace TimeTracker
                 if (e.Separator) m.Items.Add(new ToolStripSeparator());
                 AddItem(m, e.Text, () => Open(ce));
             }
-            Button insights = MenuButton("Insights", _insights), tools = MenuButton("Tools", _tools);
-            insights.Margin = new Padding(0, 0, Theme.Px(8), 0);
-            tools.Margin = new Padding(0);
-            menus.Controls.Add(insights); menus.Controls.Add(tools);
-            var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.RightToLeft, Margin = new Padding(0), Anchor = AnchorStyles.Right };
-            // Quit is the last item of Tools (and in the tray menu): as a button here it was one stray click from stopping the tracker
+            // Quit is the last item of Tools (and in the tray menu): as a button of its own it was one stray click from stopping the tracker
             _tools.Items.Add(new ToolStripSeparator());
             AddItem(_tools, QuitText, delegate { var q = QuitRequested; if (q != null) q(); });
-            var settings = UI.MakeButton("Settings", delegate { OpenSettings(); }, false);
-            settings.Margin = new Padding(0);
+            var rail = new NavRail();
+            _rail = rail;
+            _railHome = rail.Add("home", "Home", delegate { ClosePages(); });
+            _railInsights = MenuButton(rail, "bar_chart", "Insights", _insights);
+            _railTools = MenuButton(rail, "build", "Tools", _tools);
+            _railProgress = rail.Add("trophy", "Progress", delegate { ToggleProgress(); });
             // only there while the daily check has a newer version waiting (RenderStatus): Settings has "Update now"
-            _updateBtn = UI.MakeButton("Update available", delegate { OpenUpdate(); }, true);
-            _updateBtn.Margin = new Padding(0, 0, Theme.Px(8), 0);
-            _updateBtn.Visible = false;
-            buttons.Controls.Add(settings); buttons.Controls.Add(_updateBtn);   // right to left: it sits left of Settings
-            foot.Controls.Add(menus, 0, 0);
-            foot.Controls.Add(buttons, 1, 0);
-            root.Controls.Add(foot); row(SizeType.AutoSize, 0);
-            _foot = foot;
+            RailButton update = rail.Add("upgrade", "Update", delegate { OpenUpdate(); }, true);
+            update.Tonal = true;
+            update.Visible = false;
+            _updateBtn = update;
+            _railSettings = rail.Add("settings", "Settings", delegate { OpenSettings(); }, true);
+            rail.SetActive(_railHome);
 
             Controls.Add(root);
+            Controls.Add(rail);   // docked left; the cards fill the rest
             root.RowCount = root.RowStyles.Count;
-            // every control gets its row by number, so the rows under the header can be hidden while the Progress page
-            // is up (ShowProgress) without the footer moving into their place
+            // every control gets its row by number, so the rows under the header can be hidden while a page is up
+            // (PushPage) without anything moving into their place
             for (int i = 0; i < root.Controls.Count; i++) root.SetCellPosition(root.Controls[i], new TableLayoutPanelCellPosition(0, i));
 
             // right-click menu for the list
@@ -482,30 +487,59 @@ namespace TimeTracker
 
         static ToolStripMenuItem AddItem(ContextMenuStrip menu, string text, Action a)
         {
-            var mi = new ToolStripMenuItem(text) { Padding = new Padding(0, Theme.Px(2), 0, Theme.Px(2)) };
+            // Material's menu items are tall: 48 dp, here a little less for a desktop window
+            var mi = new ToolStripMenuItem(text) { Padding = new Padding(Theme.Px(4), Theme.Px(6), Theme.Px(12), Theme.Px(6)) };
             mi.Click += delegate { a(); };
             menu.Items.Add(mi);
             return mi;
         }
 
-        /// <summary>A footer button that opens its menu just above itself.</summary>
-        static Button MenuButton(string text, ContextMenuStrip menu)
+        /// <summary>A rail item that opens its menu beside itself, its top level with the item's.</summary>
+        static RailButton MenuButton(NavRail rail, string icon, string text, ContextMenuStrip menu)
         {
-            Button b = null;
-            // a click on the button while the menu is open first closes the menu (mouse down outside it); don't reopen it
+            RailButton b = null;
+            // a click on the item while the menu is open first closes the menu (mouse down outside it); don't reopen it
             DateTime closedAt = DateTime.MinValue;
-            menu.Closed += delegate { closedAt = DateTime.Now; };
-            b = UI.MakeButton(text, Arrow.Down, delegate
+            menu.Closed += delegate { closedAt = DateTime.Now; if (b != null && !b.IsDisposed) b.Invalidate(); };
+            b = rail.Add(icon, text, delegate
             {
                 if ((DateTime.Now - closedAt).TotalMilliseconds < 250) return;
-                menu.Show(b, new Point(0, -menu.PreferredSize.Height));
+                menu.Show(b, new Point(b.Width - Theme.Px(8), 0));
             });
             return b;
         }
 
+        // the side rail and the item lit for what is showing (UpdateRail)
+        NavRail _rail;
+        RailButton _railHome, _railInsights, _railTools, _railProgress, _railSettings;
+        public NavRail Rail { get { return _rail; } }   // for tests
+
+        /// <summary>Light the rail's item for what is up: Home without a page, else the menu the top page comes from.</summary>
+        /// <summary>Lights the rail's item for the page on top: its menu, Progress or Settings. A page that is in no menu
+        /// (an app's details, Customize, Backups) keeps the item of the page it was opened over, or Home.</summary>
+        void UpdateRail()
+        {
+            if (_rail == null) return;
+            RailButton active = null;
+            for (int i = _pages.Count - 1; i >= 0 && active == null; i--) active = RailItemOf(_pages[i]);
+            _rail.SetActive(active ?? _railHome);
+        }
+
+        RailButton RailItemOf(Control page)
+        {
+            if (page == _progress) return _railProgress;
+            DialogPage p = page as DialogPage;
+            Form d = p != null ? p.Dialog : null;
+            if (d is SettingsDialog || d is BackupsDialog) return _railSettings;   // Backups: from Settings > Data
+            if (d is RewardsDialog) return _railProgress;                          // Customize: from Progress
+            CatalogEntry e = d != null ? DialogCatalog.ForType(d.GetType()) : null;
+            return e == null ? null : e.Menu == "Insights" ? _railInsights : e.Menu == "Tools" ? _railTools : null;
+        }
+
         Panel Line()
         {
-            var p = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, Theme.Px(10)), BackColor = Theme.Grid, Height = 1 };
+            // the gap between two cards: the window's own ground
+            var p = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), BackColor = Theme.Window };
             return p;
         }
 
@@ -787,33 +821,22 @@ namespace TimeTracker
             using (Graphics g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-                using (var path = RoundRect(new RectangleF(0, 0, sz - 1, sz - 1), 8))
                 using (var br = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, 0.12)))
-                    g.FillPath(br, path);
+                    g.FillEllipse(br, 0, 0, sz - 1, sz - 1);   // a round avatar, as in Google's lists
                 string letter = (name ?? "?").Trim();
                 letter = letter.Length > 0 ? letter.Substring(0, 1).ToUpperInvariant() : "?";
                 bmp.Tag = letter;   // the app list writes it on the app's coloured tile instead
-                using (var f = new Font(Theme.Base.FontFamily, 21f, FontStyle.Bold, GraphicsUnit.Pixel))
+                // the letter as an outline, not DrawString: GDI+'s glyph cache drew the app's font (loaded from memory) a
+                // pixel differently now and then, and the pictures compare pixel for pixel
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                using (var path = new GraphicsPath())
                 using (var br = new SolidBrush(Theme.Fg))
                 {
-                    var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                    g.DrawString(letter, f, br, new RectangleF(0, 0, sz, sz), sf);
+                    path.AddString(letter, Theme.Base.FontFamily, (int)FontStyle.Bold, 21f, new RectangleF(0, 0, sz, sz), sf);
+                    g.FillPath(br, path);
                 }
             }
             return bmp;
-        }
-
-        static GraphicsPath RoundRect(RectangleF r, float radius)
-        {
-            var p = new GraphicsPath();
-            float d = radius * 2;
-            p.AddArc(r.Left, r.Top, d, d, 180, 90);
-            p.AddArc(r.Right - d, r.Top, d, d, 270, 90);
-            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-            p.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
-            p.CloseFigure();
-            return p;
         }
 
         bool DayMode { get { return _mode == "today" || _mode == "day"; } }

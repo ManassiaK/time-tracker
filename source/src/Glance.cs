@@ -130,18 +130,21 @@ namespace TimeTracker
             // "vs yesterday" chip
             if (!string.IsNullOrEmpty(Chip))
             {
+                // the main window's chip: Material's green, red or grey container, an arrow icon for the way it went
                 y += Theme.Px(4);
                 int ph = sh + Theme.Px(8);
-                int tw = TextRenderer.MeasureText(g, Chip, Theme.Small, Size.Empty, Flags).Width;
-                int pw = Math.Min(W, tw + Theme.Px(20));
-                Color tc = HeroPanel.ToneColor(ChipTone);
-                Color bg = ChipTone == 0 ? Theme.Hover : Theme.Blend(tc, Theme.Bg, Theme.Dark ? 0.22 : 0.12);
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(0, y, pw, ph), ph / 2f))
-                using (var br = new SolidBrush(bg)) g.FillPath(br, p);
-                g.SmoothingMode = SmoothingMode.Default;
-                TextRenderer.DrawText(g, Chip, Theme.Small, new Rectangle(Theme.Px(10), y + Theme.Px(4), pw - Theme.Px(20), sh),
-                                      ChipTone == 0 ? Theme.Fg : tc, Flags | TextFormatFlags.EndEllipsis);
+                string text = Chip;
+                int dir = text.StartsWith("\u25B2 ", StringComparison.Ordinal) ? 1 : text.StartsWith("\u25BC ", StringComparison.Ordinal) ? -1 : 0;
+                if (dir != 0) text = text.Substring(2);
+                int icon = dir != 0 ? Theme.Px(14) + Theme.Px(4) : 0;
+                int tw = TextRenderer.MeasureText(g, text, Theme.SmallBold, Size.Empty, Flags).Width;
+                int pw = Math.Min(W, tw + icon + Theme.Px(dir != 0 ? 16 : 20));
+                Color bg, ink;
+                HeroPanel.ChipColors(ChipTone, out bg, out ink);
+                UI.FillRound(g, 0, y, pw, ph, 8, bg);
+                int x = Theme.Px(dir != 0 ? 6 : 10);
+                if (dir != 0) { Icons.DrawCentred(g, dir > 0 ? "arrow_upward" : "arrow_downward", x + Theme.Px(7), y + ph / 2f, Theme.Px(14), ink); x += icon; }
+                TextRenderer.DrawText(g, text, Theme.SmallBold, new Rectangle(x, y + Theme.Px(4), pw - x - Theme.Px(8), sh), ink, Flags | TextFormatFlags.EndEllipsis);
                 y += ph;
             }
 
@@ -150,14 +153,14 @@ namespace TimeTracker
             int bh = Theme.Px(8);
             double total = 0;
             foreach (SplitPart p in Parts) total += p.Seconds;
-            if (total <= 0) UI.FillRound(g, 0, y, W, bh, 3, Theme.Hover);
+            if (total <= 0) UI.FillRound(g, 0, y, W, bh, 4, Theme.Surface2);
             else
             {
-                float x = 0, gap = Math.Max(1f, 2 * Theme.S);
+                float x = 0, gap = Math.Max(2f, 3 * Theme.S);
                 for (int i = 0; i < Parts.Count; i++)
                 {
-                    float w = (float)(Parts[i].Seconds / total * W);
-                    UI.FillRound(g, x, y, w - (i < Parts.Count - 1 ? gap : 0), bh, 3, Parts[i].Color);
+                    float w = (float)(Parts[i].Seconds / total * W), pw = w - (i < Parts.Count - 1 ? gap : 0);
+                    if (pw > 0.5f) UI.FillRound(g, x, y, pw, bh, Math.Min(4f, pw / 2f / Theme.S), Parts[i].Color);
                     x += w;
                 }
             }
@@ -179,12 +182,12 @@ namespace TimeTracker
             {
                 if (r.Icon != null) { try { g.DrawImage(r.Icon, new Rectangle(0, y + (nameH - ic) / 2 + Theme.Px(2), ic, ic)); } catch (ArgumentException) { } }
                 string time = Fmt.Dur(r.Seconds);
-                int tw = TextRenderer.MeasureText(g, time, Theme.Base, Size.Empty, Flags).Width;
-                TextRenderer.DrawText(g, time, Theme.Base, new Point(W - tw, y), Theme.Fg, Flags);
+                int tw = TextRenderer.MeasureText(g, time, Theme.BaseBold, Size.Empty, Flags).Width;
+                TextRenderer.DrawText(g, time, Theme.BaseBold, new Point(W - tw, y), Theme.Fg, Flags);
                 TextRenderer.DrawText(g, r.Name, Theme.Base, new Rectangle(tx, y, Math.Max(0, W - tw - Theme.Px(12) - tx), nameH),
                                       Theme.Fg, Flags | TextFormatFlags.EndEllipsis);
                 int by = y + nameH + Theme.Px(4), bw = W - tx, bht = Theme.Px(4);
-                UI.FillRound(g, tx, by, bw, bht, 2, Theme.Hover);
+                UI.FillRound(g, tx, by, bw, bht, 2, Theme.Surface2);
                 UI.FillRound(g, tx, by, (float)Math.Max(bht, Math.Min(1, r.Share) * bw), bht, 2, r.Color);
                 y += rh;
             }

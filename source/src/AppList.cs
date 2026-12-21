@@ -137,7 +137,7 @@ namespace TimeTracker
             Columns.Add("Share", Theme.Px(64), HorizontalAlignment.Right);
             Columns.Add("Change", Theme.Px(104), HorizontalAlignment.Right);
             // a 1px-wide image list is the standard trick to set the row height
-            SmallImageList = new ImageList { ImageSize = new Size(1, Theme.Px(38)) };   // room for the name and its share bar
+            SmallImageList = new ImageList { ImageSize = new Size(1, Theme.Px(44)) };   // room for the name and its share bar
 
             _empty.Text = "Nothing yet. Use your PC and apps will show up here.";
             _empty.ForeColor = Theme.Muted;
@@ -295,12 +295,12 @@ namespace TimeTracker
 
         protected override void OnDrawColumnHeader(DrawListViewColumnHeaderEventArgs e)
         {
-            using (var br = new SolidBrush(Theme.Bg)) e.Graphics.FillRectangle(br, e.Bounds);
-            using (var pen = new Pen(Theme.Grid)) e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+            // Google's tables: no rules, the column names small and quiet in the medium weight
+            using (var br = new SolidBrush(Theme.Bg)) e.Graphics.FillRectangle(br, e.Bounds.X - 1, e.Bounds.Y, e.Bounds.Width + 2, e.Bounds.Height);
             var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding
                         | (e.Header.TextAlign == HorizontalAlignment.Right ? TextFormatFlags.Right : TextFormatFlags.Left);
             Rectangle r = Rectangle.Inflate(e.Bounds, -Theme.Px(8), 0);
-            TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.Small, r, Theme.Muted, flags);
+            TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.SmallBold, r, Theme.Muted, flags);
         }
 
         protected override void OnDrawItem(DrawListViewItemEventArgs e) { /* drawn per sub item */ }
@@ -311,10 +311,21 @@ namespace TimeTracker
             var row = (AppRow)e.Item.Tag;
             bool sel = e.Item.Selected;
             Rectangle b = e.Bounds;
-            Color back = sel ? Theme.Blend(Theme.Accent, Theme.Bg, 0.22)
+            // the row's highlight is one rounded block across its cells (Material's list item): the selected row in the
+            // secondary container colour, the one under the mouse in the 8% state layer
+            Color back = sel ? Theme.AccentSoft
                        : e.Item.Index == _hot ? Theme.Hover
                        : row.IsDetail ? DetailBack : Theme.Bg;
-            using (var br = new SolidBrush(back)) g.FillRectangle(br, b);
+            using (var br = new SolidBrush(Theme.Bg)) g.FillRectangle(br, b);
+            if (back != Theme.Bg)
+            {
+                Rectangle whole = e.Item.Bounds;
+                whole = new Rectangle(whole.X + Theme.Px(2), whole.Y + Theme.Px(1), Math.Max(0, ClientSize.Width - whole.X - Theme.Px(4)), whole.Height - Theme.Px(2));
+                Region clip = g.Clip;
+                g.SetClip(b, CombineMode.Intersect);
+                UI.FillRound(g, whole.X, whole.Y, whole.Width, whole.Height, row.IsDetail && !sel && e.Item.Index != _hot ? 0 : 14, back);
+                g.Clip = clip;
+            }
             Color fore = row.Ignored ? Theme.Muted : Theme.Fg;
             var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine
                         | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding;
@@ -340,17 +351,17 @@ namespace TimeTracker
             }
             else if (e.ColumnIndex == 0)
             {
-                int tile = Theme.Px(30), icon = Theme.Px(18);
+                int tile = Theme.Px(34), icon = Theme.Px(20);
                 int x = b.Left + Theme.Px(8);
                 int cy = b.Top + (b.Height - BarSpace) / 2;   // name, hint and chevron share the line above the share bar
                 Color c = ColorFor != null ? ColorFor(row.Exe) : Theme.Other;
-                // the icon sits on a tile in the app's colour, as tall as the name and the bar together
+                // the icon sits on a round avatar in the app's colour, as tall as the name and the bar together
                 int ty = b.Top + (b.Height - tile) / 2;
-                UI.FillRound(g, x, ty, tile, tile, 8, Theme.Blend(row.Ignored ? Theme.Other : c, back, Theme.Dark ? 0.34 : 0.22));
+                UI.FillRound(g, x, ty, tile, tile, tile / 2f / Theme.S, Theme.Blend(row.Ignored ? Theme.Other : c, back, Theme.Dark ? 0.30 : 0.18));
                 Bitmap bmp = IconFor != null ? IconFor(row.Exe, row.Name) : null;
                 string letter = bmp != null ? bmp.Tag as string : null;
                 if (letter != null)   // no icon of its own: its first letter, in the tile's colour
-                    TextRenderer.DrawText(g, letter, Theme.Head, new Rectangle(x, ty, tile, tile), Theme.Blend(c, Theme.Fg, Theme.Dark ? 0.35 : 0.5),
+                    TextRenderer.DrawText(g, letter, Theme.Head, new Rectangle(x, ty, tile, tile), Theme.Dark ? Theme.Blend(c, Theme.Fg, 0.70) : Theme.Blend(c, Color.Black, 0.70),
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
                 else if (bmp != null)
                 {
@@ -392,10 +403,11 @@ namespace TimeTracker
             }
             else
             {
-                var tr = new Rectangle(b.Left, b.Top, b.Width - Theme.Px(8), b.Height - (row.MoreRow ? 0 : BarSpace));
+                var tr = new Rectangle(b.Left, b.Top, b.Width - Theme.Px(10), b.Height - (row.MoreRow ? 0 : BarSpace));
                 Color c = e.ColumnIndex == 3 ? ChangeColor(row)
                         : e.ColumnIndex == 2 || row.IsDetail ? Theme.Muted : fore;
-                TextRenderer.DrawText(g, e.SubItem.Text, e.ColumnIndex == 3 ? Theme.Small : Theme.Base, tr, c, flags | TextFormatFlags.Right);
+                Font font = e.ColumnIndex == 1 && !row.IsDetail ? Theme.BaseBold : e.ColumnIndex == 3 ? Theme.SmallBold : Theme.Base;
+                UI.DrawChange(g, e.SubItem.Text, font, tr, c, flags);   // the change's triangle as Material's arrow
             }
         }
 
@@ -505,12 +517,13 @@ namespace TimeTracker
             int w = x1 - x0;
             if (w < Theme.Px(20)) return;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            // Material's linear progress: a tinted track, the share flat in the app's colour
             using (GraphicsPath tp = HeroPanel.Rounded(new RectangleF(x0, y, w, h), h / 2f))
-            using (var br = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.08 : 0.06))) g.FillPath(br, tp);
+            using (var br = new SolidBrush(Theme.Surface2)) g.FillPath(br, tp);
             float fw = (float)(Math.Max(0, Math.Min(1, share)) * w);
             if (fw >= 1)
                 using (GraphicsPath fp = HeroPanel.Rounded(new RectangleF(x0, y, Math.Max(fw, h), h), h / 2f))
-                using (var br = new LinearGradientBrush(new RectangleF(x0 - 1, y, Math.Max(fw, h) + 2, h), Theme.Blend(c, Theme.Bg, 0.6), c, LinearGradientMode.Horizontal)) g.FillPath(br, fp);
+                using (var br = new SolidBrush(c)) g.FillPath(br, fp);
             g.SmoothingMode = SmoothingMode.Default;
         }
 

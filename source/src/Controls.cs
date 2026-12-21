@@ -7,17 +7,18 @@ using System.Windows.Forms;
 
 namespace TimeTracker
 {
-    /// <summary>A small on/off switch.</summary>
+    /// <summary>An on/off switch, Material 3's: an outlined track with a small grey knob when off, a filled track with a
+    /// big knob carrying a tick when on.</summary>
     public sealed class Toggle : Control
     {
-        bool _checked;
+        bool _checked, _over;
         public event EventHandler CheckedChanged;
 
         public Toggle()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer
                      | ControlStyles.ResizeRedraw | ControlStyles.Selectable | ControlStyles.StandardClick, true);
-            Size = new Size(Theme.Px(42), Theme.Px(22));
+            Size = new Size(Theme.Px(46), Theme.Px(26));
             Cursor = Cursors.Hand;
             TabStop = true;
         }
@@ -52,38 +53,47 @@ namespace TimeTracker
 
         protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
         protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+        protected override void OnMouseEnter(EventArgs e) { _over = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _over = false; Invalidate(); base.OnMouseLeave(e); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(BackColor);
+            Color behind = BackColor.A == 255 ? BackColor : Theme.BackOf(this);
+            g.Clear(behind);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            int h = Math.Min(Height - 2, Theme.Px(20)), w = Math.Min(Width - 2, Theme.Px(40));
-            var r = new Rectangle(1, (Height - h) / 2, w, h);
-            using (GraphicsPath path = Pill(r))
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            float line = Math.Max(1.5f, 2 * Theme.S);
+            float h = Math.Min(Height - 2 * line, Theme.Px(24)), w = Math.Min(Width - 2 * line, Theme.Px(42));
+            var r = new RectangleF(line, (Height - h) / 2f, w, h);
+            using (GraphicsPath path = HeroPanel.Rounded(r, h / 2f))
             {
                 if (_checked) { using (var br = new SolidBrush(Theme.Accent)) g.FillPath(br, path); }
-                else using (var pen = new Pen(Theme.Muted, 1.5f)) g.DrawPath(pen, path);
+                else
+                {
+                    using (var br = new SolidBrush(Theme.Blend(Theme.Fg, behind, Theme.Dark ? 0.16 : 0.10))) g.FillPath(br, path);
+                    using (var pen = new Pen(Theme.Outline, line)) g.DrawPath(pen, path);
+                }
             }
-            int k = h - Theme.Px(8);
-            int kx = _checked ? r.Right - k - Theme.Px(4) : r.Left + Theme.Px(4);
-            using (var br = new SolidBrush(_checked ? Theme.AccentText : Theme.Muted))
-                g.FillEllipse(br, kx, r.Top + (h - k) / 2, k, k);
-            if (Focused)
+            // the knob: small and grey when off, big with a tick when on; under the mouse a soft halo around it
+            float k = _checked ? h - Theme.Px(6) : h * 0.5f;
+            float kc = _checked ? r.Right - h / 2f : r.Left + h / 2f, ky = r.Top + h / 2f;
+            if (_over && Enabled)
             {
-                using (var pen = new Pen(Theme.Border) { DashStyle = DashStyle.Dot })
-                    g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+                float halo = h + Theme.Px(4);
+                using (var br = new SolidBrush(Color.FromArgb(_checked ? 40 : 26, _checked ? Theme.Accent : Theme.Fg)))
+                    g.FillEllipse(br, kc - halo / 2f, ky - halo / 2f, halo, halo);
+                if (!_checked) k += Theme.Px(2);
             }
-        }
-
-        static GraphicsPath Pill(Rectangle r)
-        {
-            var p = new GraphicsPath();
-            int d = r.Height;
-            p.AddArc(r.Left, r.Top, d, d, 90, 180);
-            p.AddArc(r.Right - d, r.Top, d, d, 270, 180);
-            p.CloseFigure();
-            return p;
+            using (var br = new SolidBrush(_checked ? Theme.AccentText : Theme.Outline))
+                g.FillEllipse(br, kc - k / 2f, ky - k / 2f, k, k);
+            if (_checked) Icons.DrawCentred(g, "check", kc, ky, k * 0.72f, Theme.Accent);
+            if (Focused && ShowFocusCues)
+            {
+                using (var pen = new Pen(Theme.Accent, line))
+                using (GraphicsPath ring = HeroPanel.Rounded(new RectangleF(r.X - line, r.Y - line, r.Width + 2 * line, r.Height + 2 * line), h / 2f + line))
+                    g.DrawPath(pen, ring);
+            }
         }
     }
 
@@ -92,8 +102,9 @@ namespace TimeTracker
     {
         sealed class Table : ProfessionalColorTable
         {
-            static Color Back { get { return Theme.Dark ? Theme.Blend(Theme.Fg, Theme.Bg, 0.08) : Color.White; } }
-            static Color Pick { get { return Theme.Dark ? Theme.Blend(Theme.Fg, Theme.Bg, 0.20) : Theme.Blend(Theme.Fg, Color.White, 0.08); } }
+            // Material's menu surface (surface container) with the usual 8% state layer for the item under the mouse
+            static Color Back { get { return Theme.Dark ? ColorTranslator.FromHtml("#282a2c") : Color.White; } }
+            static Color Pick { get { return Theme.Dark ? Theme.Blend(Theme.Fg, Back, 0.12) : Theme.Blend(Theme.Fg, Color.White, 0.08); } }
             public override Color ToolStripDropDownBackground { get { return Back; } }
             public override Color ImageMarginGradientBegin { get { return Back; } }
             public override Color ImageMarginGradientMiddle { get { return Back; } }
@@ -143,11 +154,25 @@ namespace TimeTracker
     /// small and different from each other).</summary>
     public enum Arrow { None, Left, Right, Down }
 
-    /// <summary>A flat button with rounded corners. Colours come from the usual Button properties (UI.Style sets them).</summary>
+    /// <summary>A Material 3 button, pill-shaped: outlined (the usual) or filled (UI.Style's selected). Colours come from the
+    /// usual Button properties; a transparent BackColor is the colour behind it, and empty hover and press colours are
+    /// Material's state layers, the text colour at 8% and 12% over it. Without text it is an icon button: a chevron or
+    /// a Material icon (<see cref="Icon"/>) on a round hover.</summary>
     public sealed class RoundButton : Button
     {
         bool _over, _down;
         Arrow _arrow;
+        string _icon;
+
+        /// <summary>A Material icon (Icons) drawn before the text, or alone without text; null for none.</summary>
+        public string Icon
+        {
+            get { return _icon; }
+            set { if (_icon == value) return; _icon = value; if (Parent != null) Parent.PerformLayout(this, "Icon"); Invalidate(); }
+        }
+
+        static int IconSize { get { return Theme.Px(18); } }
+        static int IconGap { get { return Theme.Px(8); } }
 
         /// <summary>A chevron drawn with the text: Left before it ("Back"), Right or Down after it (Down: the button
         /// opens a menu). Without text the chevron is the whole button (previous, next).</summary>
@@ -165,8 +190,12 @@ namespace TimeTracker
         {
             Size s = base.GetPreferredSize(proposedSize);
             if (_arrow != Arrow.None && Text.Length > 0) s.Width += ArrowGap + ArrowWidth;
+            if (_icon != null && Text.Length > 0) s.Width += IconSize + IconGap - Theme.Px(4);
+            s.Width = Math.Max(s.Width, s.Height + Theme.Px(24));   // a pill, never squarer than this
             return s;
         }
+
+        bool IconOnly { get { return Text.Length == 0 && (_arrow != Arrow.None || _icon != null); } }
 
         protected override void OnMouseEnter(EventArgs e) { _over = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { _over = _down = false; Invalidate(); base.OnMouseLeave(e); }
@@ -177,32 +206,60 @@ namespace TimeTracker
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(Theme.BackOf(this));
+            Color behind = Theme.BackOf(this);
+            // a see-through button had the parent's own painting laid under it (OnPaintBackground): a rounded panel's
+            // corners stay round
+            if (BackColor.A == 255) g.Clear(behind);
+            Color back = BackColor.A == 255 ? BackColor : behind;
             Color over = FlatAppearance.MouseOverBackColor, down = FlatAppearance.MouseDownBackColor;
-            Color fill = !Enabled ? BackColor : _down && !down.IsEmpty ? down : (_over || _down) && !over.IsEmpty ? over : BackColor;
-            var box = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            if (over.IsEmpty) over = Theme.Blend(ForeColor, back, 0.08);
+            if (down.IsEmpty) down = Theme.Blend(ForeColor, back, 0.12);
+            Color fill = !Enabled ? back : _down ? down : _over ? over : back;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (GraphicsPath path = HeroPanel.Rounded(box, Theme.Radius))
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            bool cue = Focused && ShowFocusCues;
+            if (IconOnly)
             {
-                using (var b = new SolidBrush(fill)) g.FillPath(b, path);
-                bool cue = Focused && ShowFocusCues;
-                if (FlatAppearance.BorderSize > 0 || cue)
-                    using (var pen = new Pen(cue ? Theme.Blend(Theme.Fg, Theme.Bg, 0.55) : FlatAppearance.BorderColor)) g.DrawPath(pen, path);
+                // an icon button: no edge, a round state layer under the mouse
+                float d = Math.Min(Width, Height) - 1;
+                var circle = new RectangleF((Width - d) / 2f, (Height - d) / 2f, d, d);
+                if (fill != back) using (var b = new SolidBrush(fill)) g.FillEllipse(b, circle);
+                if (cue) using (var pen = new Pen(Theme.Accent, Math.Max(1.5f, 2 * Theme.S))) g.DrawEllipse(pen, circle);
+            }
+            else
+            {
+                var box = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+                using (GraphicsPath path = HeroPanel.Rounded(box, box.Height / 2f))
+                {
+                    using (var b = new SolidBrush(fill)) g.FillPath(b, path);
+                    if (cue) using (var pen = new Pen(Theme.Accent, Math.Max(1.5f, 2 * Theme.S))) g.DrawPath(pen, path);
+                    else if (FlatAppearance.BorderSize > 0)
+                        using (var pen = new Pen(Enabled ? FlatAppearance.BorderColor : Theme.Blend(Theme.Fg, back, 0.12))) g.DrawPath(pen, path);
+                }
             }
             g.SmoothingMode = SmoothingMode.Default;
-            Color ink = Enabled ? ForeColor : Theme.Blend(ForeColor, fill, 0.4);
+            g.PixelOffsetMode = PixelOffsetMode.Default;
+            Color ink = Enabled ? ForeColor : Theme.Blend(Theme.Fg, fill, 0.38);
             TextFormatFlags tf = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | (UseMnemonic ? TextFormatFlags.HidePrefix : TextFormatFlags.NoPrefix);
-            if (_arrow == Arrow.None) { TextRenderer.DrawText(g, Text, Font, ClientRectangle, ink, tf | TextFormatFlags.HorizontalCenter); return; }
-            if (Text.Length == 0) { UI.DrawChevron(g, Width / 2f, Height / 2f, ArrowHalf, _arrow, ink); return; }
-            // the text and the chevron as one centred group
+            if (IconOnly)
+            {
+                if (_icon != null) Icons.DrawCentred(g, _icon, Width / 2f, Height / 2f, Math.Min(Theme.Px(22), Math.Min(Width, Height) - Theme.Px(10)), ink);
+                else UI.DrawChevron(g, Width / 2f, Height / 2f, ArrowHalf, _arrow, ink);
+                return;
+            }
             tf |= TextFormatFlags.NoPadding | TextFormatFlags.Left;
-            int tw = TextRenderer.MeasureText(g, Text, Font, Size.Empty, tf).Width, aw = ArrowWidth;
-            int x = (Width - tw - ArrowGap - aw) / 2;
+            int tw = TextRenderer.MeasureText(g, Text, Font, Size.Empty, tf).Width;
+            // the icon, the text and the chevron as one centred group
+            int iw = _icon != null ? IconSize + IconGap : 0, aw = _arrow != Arrow.None ? ArrowWidth + ArrowGap : 0;
+            int x = (Width - iw - tw - aw) / 2;
+            if (_icon != null) { Icons.DrawCentred(g, _icon, x + IconSize / 2f, Height / 2f, IconSize, ink); x += iw; }
             bool first = _arrow == Arrow.Left;
-            TextRenderer.DrawText(g, Text, Font, new Rectangle(first ? x + aw + ArrowGap : x, 0, tw + Theme.Px(2), Height), ink, tf);
+            if (first) { UI.DrawChevron(g, x + ArrowWidth / 2f, Height / 2f, ArrowHalf, _arrow, ink); x += aw; }
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(x, 0, tw + Theme.Px(2), Height), ink, tf);
             // an arrow that opens a menu is quieter than the word, as in the drop-downs
-            UI.DrawChevron(g, first ? x + aw / 2f : x + tw + ArrowGap + aw / 2f, Height / 2f + (_arrow == Arrow.Down ? Theme.S : 0), ArrowHalf, _arrow,
-                           _arrow == Arrow.Down ? Theme.Blend(ink, fill, 0.6) : ink);
+            if (_arrow != Arrow.None && !first)
+                UI.DrawChevron(g, x + tw + ArrowGap + ArrowWidth / 2f, Height / 2f + (_arrow == Arrow.Down ? Theme.S : 0), ArrowHalf, _arrow,
+                               _arrow == Arrow.Down ? Theme.Blend(ink, fill, 0.6) : ink);
         }
     }
 
@@ -310,8 +367,8 @@ namespace TimeTracker
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 FlatStyle = FlatStyle.Flat,
                 UseVisualStyleBackColor = false,
-                Font = Theme.Base,
-                Padding = new Padding(Theme.Px(8), Theme.Px(2), Theme.Px(8), Theme.Px(2)),
+                Font = Theme.BaseBold,   // Material's label type: the medium weight
+                Padding = new Padding(Theme.Px(12), Theme.Px(4), Theme.Px(12), Theme.Px(4)),
                 Margin = new Padding(0, 0, Theme.Px(6), 0),
                 Cursor = Cursors.Hand
             };
@@ -336,24 +393,54 @@ namespace TimeTracker
             b.AutoSize = false;
             b.Padding = new Padding(0);
             b.Margin = new Padding(0);
-            b.Size = new Size(Theme.Px(36), Theme.Px(30));
+            b.ForeColor = Theme.Muted;   // Material's standard icon button: the icon in the quiet text colour
+            b.Size = new Size(Theme.Px(34), Theme.Px(32));
             return b;
         }
 
-        /// <summary>One chart bar, or one part of a stacked one: a little lighter at the top. The bar as a whole, from
-        /// <paramref name="top"/> and <paramref name="height"/> tall, has a round top, however thin its topmost part is.
-        /// Set on whole pixels sideways, so its sides stay sharp.</summary>
+        /// <summary>A round icon button with a Material icon (Icons), no edge (Material's standard icon button).</summary>
+        public static Button MakeIconButton(string icon, string tip, EventHandler onClick)
+        {
+            Button b = MakeButton("", onClick, false);
+            ((RoundButton)b).Icon = icon;
+            b.AutoSize = false;
+            b.Padding = new Padding(0);
+            b.Margin = new Padding(0);
+            b.ForeColor = Theme.Fg;
+            b.AccessibleName = tip;
+            b.Size = new Size(Theme.Px(40), Theme.Px(40));
+            return b;
+        }
+
+        /// <summary>A change such as "\u25B2 30%" drawn right-aligned in r (flags: single line, no padding), its triangle as
+        /// Material's arrow icon before the amount; any other text as it is.</summary>
+        public static void DrawChange(Graphics g, string text, Font font, Rectangle r, Color c, TextFormatFlags flags)
+        {
+            flags |= TextFormatFlags.Right;
+            if (text != null && text.Length > 2 && (text[0] == '\u25B2' || text[0] == '\u25BC') && text[1] == ' ')
+            {
+                bool up = text[0] == '\u25B2';
+                text = text.Substring(2);
+                var measure = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | (flags & TextFormatFlags.NoPadding);   // no ellipsis: it shrinks an unbounded measure
+                int tw = TextRenderer.MeasureText(g, text, font, Size.Empty, measure).Width;
+                float a = TextRenderer.MeasureText(g, "Ag", font, Size.Empty, measure).Height * 0.85f;
+                Icons.DrawCentred(g, up ? "arrow_upward" : "arrow_downward", r.Right - tw - Theme.Px(2) - a / 2f, r.Top + r.Height / 2f, a, c);
+            }
+            TextRenderer.DrawText(g, text, font, r, c, flags);
+        }
+
+        /// <summary>One chart bar, or one part of a stacked one, flat in its colour (Google's charts). The bar as a whole,
+        /// from <paramref name="top"/> and <paramref name="height"/> tall, has a round top, however thin its topmost part
+        /// is. Set on whole pixels sideways, so its sides stay sharp.</summary>
         public static void FillBar(Graphics g, float x, float y, float w, float h, Color c, float top, float height)
         {
             if (h <= 0 || w <= 0) return;
             float x0 = (float)Math.Round(x), w0 = Math.Max(1f, (float)Math.Round(w));
             SmoothingMode sm = g.SmoothingMode; PixelOffsetMode po = g.PixelOffsetMode;
             g.PixelOffsetMode = PixelOffsetMode.Half;
-            using (var br = new LinearGradientBrush(new RectangleF(x0, y - 1, w0, h + 2), Theme.Blend(c, Color.White, Theme.Dark ? 0.84 : 0.76), c, LinearGradientMode.Vertical))
+            using (var br = new SolidBrush(c))
             {
-                // the lower half is the plain colour, the one the legend and the timeline show
-                br.Blend = new Blend { Positions = new[] { 0f, 0.5f, 1f }, Factors = new[] { 0f, 1f, 1f } };
-                float r = Math.Min(Math.Min(w0 / 2f, 4f * Theme.S), height);
+                float r = Math.Min(Math.Min(w0 / 2f, 6f * Theme.S), height);
                 if (r < 1.5f || y - top >= r) g.FillRectangle(br, x0, y, w0, h);
                 else
                 {
@@ -402,14 +489,26 @@ namespace TimeTracker
             g.SmoothingMode = old;
         }
 
+        /// <summary>Material 3's two buttons: filled in the primary colour (<paramref name="selected"/>: the one thing to do
+        /// on a page) or outlined, its text in the primary colour on whatever is behind it.</summary>
         public static void Style(Button b, bool selected)
         {
-            b.BackColor = selected ? Theme.Accent : Theme.Button;
-            b.ForeColor = selected ? Theme.AccentText : Theme.Fg;
-            b.FlatAppearance.BorderColor = selected ? Theme.Accent : Theme.Border;
-            b.FlatAppearance.BorderSize = 1;
-            b.FlatAppearance.MouseOverBackColor = selected ? Theme.Accent : Theme.ButtonHover;
-            b.FlatAppearance.MouseDownBackColor = selected ? Theme.Accent : Theme.Border;
+            b.BackColor = selected ? Theme.Accent : Color.Transparent;
+            b.ForeColor = selected ? Theme.AccentText : Theme.Accent;
+            b.FlatAppearance.BorderColor = selected ? Theme.Accent : Theme.Outline;
+            b.FlatAppearance.BorderSize = selected ? 0 : 1;
+            b.FlatAppearance.MouseOverBackColor = Color.Empty;    // RoundButton lays Material's state layers over it
+            b.FlatAppearance.MouseDownBackColor = Color.Empty;
+        }
+
+        /// <summary>A tonal button (Material's secondary container): quieter than a filled one, louder than an outlined one.</summary>
+        public static void Tonal(Button b)
+        {
+            b.BackColor = Theme.AccentSoft;
+            b.ForeColor = Theme.AccentSoftText;
+            b.FlatAppearance.BorderSize = 0;
+            b.FlatAppearance.MouseOverBackColor = Color.Empty;
+            b.FlatAppearance.MouseDownBackColor = Color.Empty;
         }
 
         public static Label MakeLabel(string text, Font font, Color color)
@@ -645,7 +744,7 @@ namespace TimeTracker
             using (var pen = new Pen(Theme.Grid)) e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
             var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding
                         | (e.Header.TextAlign == HorizontalAlignment.Right ? TextFormatFlags.Right : TextFormatFlags.Left);
-            TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.Small, Rectangle.Inflate(e.Bounds, -Theme.Px(8), 0), Theme.Muted, flags);
+            TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.SmallBold, Rectangle.Inflate(e.Bounds, -Theme.Px(8), 0), Theme.Muted, flags);
         }
 
         protected override void OnDrawItem(DrawListViewItemEventArgs e) { }

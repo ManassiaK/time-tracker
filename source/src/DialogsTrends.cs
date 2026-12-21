@@ -148,7 +148,7 @@ namespace TimeTracker
 
         const TextFormatFlags Wrap = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak;
 
-        int ArrowWidth { get { return TextRenderer.MeasureText("▲", Theme.Base, Size.Empty, Flags).Width + Theme.Px(8); } }
+        int ArrowWidth { get { return Theme.Px(24); } }
 
         /// <summary>One note's height at a width: a line, or more when it wraps.</summary>
         int NoteHeight(TrendNote n, int width)
@@ -195,7 +195,8 @@ namespace TimeTracker
             foreach (TrendNote n in _notes)
             {
                 int h = NoteHeight(n, Width);
-                TextRenderer.DrawText(g, n.Direction > 0 ? "▲" : "▼", Theme.Base, new Rectangle(0, y + pad, arrowW, LineHeight), ToneColor(n.Direction, n.Tone), Wrap);
+                Icons.DrawCentred(g, n.Direction > 0 ? "arrow_upward" : "arrow_downward", Theme.Px(8), y + pad + TextRenderer.MeasureText("Ag", Theme.Base, Size.Empty, Flags).Height / 2f,
+                                  Theme.Px(16), ToneColor(n.Direction, n.Tone));   // Material's arrow for the way it went
                 TextRenderer.DrawText(g, n.Text, Theme.Base, new Rectangle(arrowW, y + pad, Width - arrowW, h - pad), Theme.Fg, Wrap);
                 y += h;
             }
@@ -492,12 +493,12 @@ namespace TimeTracker
                 TextRenderer.DrawText(g, double.IsNaN(s.Recent) ? "–" : Fmt.Dur(s.Recent), Theme.Base, new Rectangle(xLately, y, latelyW, RowHeight), Theme.Fg, Flags | TextFormatFlags.Right);
                 int dir;
                 string before = ChangeText(s.Change, s.Recent, s.Before, out dir);
-                TextRenderer.DrawText(g, before, Theme.Base, new Rectangle(xBefore, y, beforeW, RowHeight), dir == 0 ? Theme.Muted : TrendNotesView.ToneColor(dir, s.Tone), Flags | TextFormatFlags.Right);
+                UI.DrawChange(g, before, Theme.Base, new Rectangle(xBefore, y, beforeW, RowHeight), dir == 0 ? Theme.Muted : TrendNotesView.ToneColor(dir, s.Tone), Flags);
                 if (yearCol)
                 {
                     string year = _year ? ChangeText(s.YearChange, s.Month, s.YearAgo, out dir) : "–";
                     if (!_year) dir = 0;
-                    TextRenderer.DrawText(g, year, Theme.Base, new Rectangle(xYear, y, yearW, RowHeight), dir == 0 ? Theme.Muted : TrendNotesView.ToneColor(dir, s.Tone), Flags | TextFormatFlags.Right);
+                    UI.DrawChange(g, year, Theme.Base, new Rectangle(xYear, y, yearW, RowHeight), dir == 0 ? Theme.Muted : TrendNotesView.ToneColor(dir, s.Tone), Flags);
                 }
                 using (var pen = new Pen(Theme.Blend(Theme.Grid, Theme.Bg, 0.5))) g.DrawLine(pen, dotW, row.Bottom - 1, right, row.Bottom - 1);
             }

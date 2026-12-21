@@ -18,23 +18,35 @@ namespace TimeTracker
         public static float Zoom = 1f;
         public static int ScalePercent = 100;
 
-        public static Color Bg, Fg, Muted, Grid, Hover, Input, Border, Button, ButtonHover, Accent, AccentText, Good, Warn, Bad, Other;
+        /// <summary>Google's Material 3 colours. <c>Bg</c> is the surface of cards and pages; <c>Window</c> the tinted ground
+        /// around them (the main window's header, side rail and the gaps between its cards). <c>Accent</c> is Material's
+        /// primary, <c>AccentSoft</c>/<c>AccentSoftText</c> its secondary container (selected switches, the rail's pill,
+        /// tonal buttons), <c>Outline</c> the strong edge of buttons and switches, <c>Border</c> the quiet one of boxes.</summary>
+        public static Color Bg, Window, Fg, Muted, Grid, Hover, Input, Border, Outline, Button, ButtonHover, Accent, AccentText,
+                            AccentSoft, AccentSoftText, Good, GoodSoft, GoodSoftText, Warn, Bad, Other;
+        /// <summary>Material's tinted surface containers: <c>Surface1</c> for tiles and tracks on a card (the hero's facts,
+        /// the timeline's track, the day stepper), <c>Surface2</c> a step stronger (grid lines, share bars).</summary>
+        public static Color Surface1, Surface2;
         public static Color[] Series;
 
+        // Google's chart colours: Work blue, Games orange, Browsing green, Entertainment amber, Social pink, then cyan and
+        // purple for the first two categories of your own. Dark uses their light tones, as Google's dark charts do.
         static readonly Color[] SeriesLight =
         {
-            ColorTranslator.FromHtml("#257de0"), ColorTranslator.FromHtml("#f47230"), ColorTranslator.FromHtml("#00b894"),
-            ColorTranslator.FromHtml("#f2a600"), ColorTranslator.FromHtml("#ee7fac"), ColorTranslator.FromHtml("#008a17"),
-            ColorTranslator.FromHtml("#6a4ce2")
+            ColorTranslator.FromHtml("#1a73e8"), ColorTranslator.FromHtml("#e8710a"), ColorTranslator.FromHtml("#1e8e3e"),
+            ColorTranslator.FromHtml("#f9ab00"), ColorTranslator.FromHtml("#e52592"), ColorTranslator.FromHtml("#12b5cb"),
+            ColorTranslator.FromHtml("#9334e6")
         };
         static readonly Color[] SeriesDark =
         {
-            ColorTranslator.FromHtml("#338ced"), ColorTranslator.FromHtml("#e76624"), ColorTranslator.FromHtml("#00a888"),
-            ColorTranslator.FromHtml("#d28e05"), ColorTranslator.FromHtml("#e24d8b"), ColorTranslator.FromHtml("#0aac23"),
-            ColorTranslator.FromHtml("#9887ef")
+            ColorTranslator.FromHtml("#8ab4f8"), ColorTranslator.FromHtml("#fcad70"), ColorTranslator.FromHtml("#81c995"),
+            ColorTranslator.FromHtml("#fdd663"), ColorTranslator.FromHtml("#ff8bcb"), ColorTranslator.FromHtml("#78d9ec"),
+            ColorTranslator.FromHtml("#c58af9")
         };
 
-        public static Font Base, Title, Big, Mid, Small, Head, Hero, BaseBold;
+        /// <summary>Google Sans Flex (AppFonts). <c>BaseBold</c>, <c>SmallBold</c>, <c>Head</c>, <c>Mid</c> and <c>Big</c> are its
+        /// medium weight, Material's choice for labels and headings; <c>Title</c> and <c>Hero</c> are regular, large.</summary>
+        public static Font Base, Title, Big, Mid, Small, Head, Hero, BaseBold, SmallBold;
 
         /// <summary>Whether things may move (Windows' own "Animation effects" switch). Off until Program turns it on, so tests
         /// and pictures always see the finished drawing.</summary>
@@ -54,7 +66,7 @@ namespace TimeTracker
         public static readonly Comparison<int> SlotOrder = (a, b) => a % ShadeStep != b % ShadeStep ? (a % ShadeStep).CompareTo(b % ShadeStep) : a.CompareTo(b);
 
         /// <summary>A category's colour slot: Work blue, Games orange, Browsing green, Entertainment amber, Social pink,
-        /// System and Other grey (= Slots), and the first two custom categories asked about get green and purple, in
+        /// System and Other grey (= Slots), and the first two custom categories asked about get cyan and purple, in
         /// the order asked (<paramref name="custom"/> keeps that order: one per window or pop-up).</summary>
         public static int CategorySlot(string name, System.Collections.Generic.Dictionary<string, int> custom)
         {
@@ -117,36 +129,47 @@ namespace TimeTracker
 
             if (dark)
             {
-                Bg = ColorTranslator.FromHtml("#1c1c1c"); Fg = ColorTranslator.FromHtml("#fafafa");
-                Accent = ColorTranslator.FromHtml("#4cc2ff"); AccentText = Color.Black;
-                Good = ColorTranslator.FromHtml("#3ccf5a"); Warn = ColorTranslator.FromHtml("#e0a030"); Bad = ColorTranslator.FromHtml("#ff8a8a");
-                Other = ColorTranslator.FromHtml("#6b6b70"); Series = SeriesDark;
+                Bg = ColorTranslator.FromHtml("#1e1f20"); Window = ColorTranslator.FromHtml("#131314"); Fg = ColorTranslator.FromHtml("#e3e3e3");
+                Surface1 = ColorTranslator.FromHtml("#282a2c"); Surface2 = ColorTranslator.FromHtml("#333537");
+                Muted = ColorTranslator.FromHtml("#c4c7c5");
+                GoodSoftText = ColorTranslator.FromHtml("#c4eed0");
+                Accent = ColorTranslator.FromHtml("#a8c7fa"); AccentText = ColorTranslator.FromHtml("#062e6f");
+                AccentSoft = ColorTranslator.FromHtml("#004a77"); AccentSoftText = ColorTranslator.FromHtml("#c2e7ff");
+                Outline = ColorTranslator.FromHtml("#8e918f"); Border = ColorTranslator.FromHtml("#444746");
+                Good = ColorTranslator.FromHtml("#6dd58c"); GoodSoft = ColorTranslator.FromHtml("#0f5223");
+                Warn = ColorTranslator.FromHtml("#e0a030"); Bad = ColorTranslator.FromHtml("#f2b8b5");
+                Other = ColorTranslator.FromHtml("#80868b"); Series = SeriesDark;
             }
             else
             {
-                Bg = ColorTranslator.FromHtml("#fafafa"); Fg = ColorTranslator.FromHtml("#1c1c1c");
-                Accent = ColorTranslator.FromHtml("#0067c0"); AccentText = Color.White;
-                Good = ColorTranslator.FromHtml("#0f7b0f"); Warn = ColorTranslator.FromHtml("#b36b00"); Bad = ColorTranslator.FromHtml("#c42b1c");
-                Other = ColorTranslator.FromHtml("#a8a8ad"); Series = SeriesLight;
+                Bg = Color.White; Window = ColorTranslator.FromHtml("#f8fafd"); Fg = ColorTranslator.FromHtml("#1f1f1f");
+                Surface1 = ColorTranslator.FromHtml("#f0f4f9"); Surface2 = ColorTranslator.FromHtml("#e9eef6");
+                Muted = ColorTranslator.FromHtml("#5f6368");
+                GoodSoftText = ColorTranslator.FromHtml("#0f5223");
+                Accent = ColorTranslator.FromHtml("#0b57d0"); AccentText = Color.White;
+                AccentSoft = ColorTranslator.FromHtml("#d3e3fd"); AccentSoftText = ColorTranslator.FromHtml("#041e49");
+                Outline = ColorTranslator.FromHtml("#747775"); Border = ColorTranslator.FromHtml("#c4c7c5");
+                Good = ColorTranslator.FromHtml("#146c2e"); GoodSoft = ColorTranslator.FromHtml("#c4eed0");
+                Warn = ColorTranslator.FromHtml("#b36b00"); Bad = ColorTranslator.FromHtml("#b3261e");
+                Other = ColorTranslator.FromHtml("#9aa0a6"); Series = SeriesLight;
             }
-            Muted = Blend(Fg, Bg, 0.55);
             Grid = Blend(Fg, Bg, 0.12);
-            Hover = Blend(Fg, Bg, 0.07);
-            Border = Blend(Fg, Bg, 0.20);
-            Input = dark ? Blend(Fg, Bg, 0.06) : Color.White;
-            Button = dark ? Blend(Fg, Bg, 0.10) : Color.White;
-            ButtonHover = dark ? Blend(Fg, Bg, 0.18) : Blend(Fg, Bg, 0.06);
+            Hover = Blend(Fg, Bg, 0.08);   // Material's hover: the text colour at 8% over the surface
+            Input = dark ? Blend(Fg, Bg, 0.05) : Color.White;
+            Button = Bg;
+            ButtonHover = Blend(Accent, Bg, 0.08);
 
-            string fam = "Segoe UI";
-            Base = new Font(fam, Pt(9.75f));
-            Title = new Font(fam, Pt(15f), FontStyle.Bold);
-            Big = new Font(fam, Pt(19f), FontStyle.Bold);
-            Mid = new Font(fam, Pt(13f), FontStyle.Bold);
-            Small = new Font(fam, Pt(9f));
-            Head = new Font(fam, Pt(11f), FontStyle.Bold);
-            Hero = new Font("Segoe UI Semibold", Pt(28f));   // the big total at the top of the main window
-            BaseBold = new Font(fam, Pt(9.75f), FontStyle.Bold);
-            ToolStripManager.Renderer = new ThemedMenuRenderer();   // every menu (footer, right-click, tray) in these colours
+            FontFamily reg = AppFonts.Regular, med = AppFonts.Medium;
+            Base = new Font(reg, Pt(9.75f));
+            Title = new Font(reg, Pt(16f));
+            Big = new Font(med, Pt(19f));
+            Mid = new Font(med, Pt(13f));
+            Small = new Font(reg, Pt(9f));
+            Head = new Font(med, Pt(11f));
+            Hero = new Font(reg, Pt(29f));   // the big total at the top of the main window
+            BaseBold = new Font(med, Pt(9.75f));
+            SmallBold = new Font(med, Pt(9f));
+            ToolStripManager.Renderer = new ThemedMenuRenderer();   // every menu (side rail, right-click, tray) in these colours
         }
 
         // ------------------------------------------------------------ small native helpers
@@ -185,8 +208,11 @@ namespace TimeTracker
             try { int round = 2; return DwmSetWindowAttribute(hwnd, 33, ref round, 4) == 0; } catch { return false; }
         }
 
-        /// <summary>The corner radius of buttons, text boxes and drop-downs.</summary>
-        public static int Radius { get { return Px(6); } }
+        /// <summary>The corner radius of text boxes and drop-downs (buttons are pills).</summary>
+        public static int Radius { get { return Px(8); } }
+
+        /// <summary>The corner radius of cards (the main window's sections, a page).</summary>
+        public static int CardRadius { get { return Px(20); } }
 
         /// <summary>The first solid background colour behind a control (labels and panels are often transparent).</summary>
         public static Color BackOf(Control c)
@@ -234,13 +260,22 @@ namespace TimeTracker
             finally { if (dc != IntPtr.Zero) ReleaseDC(c.Handle, dc); }
         }
 
-        public static void DarkTitleBar(IntPtr hwnd)
+        /// <summary>The caption bar in the theme: dark in dark mode (Windows 10 1809+ and 11), and on Windows 11 the colour
+        /// of the window's own ground with its text colour, so the title runs into the header as in Google's apps.</summary>
+        public static void DarkTitleBar(IntPtr hwnd) { DarkTitleBar(hwnd, Bg); }
+
+        public static void DarkTitleBar(IntPtr hwnd, Color caption)
         {
-            if (!Dark) return;
             try
             {
-                int one = 1;
-                if (DwmSetWindowAttribute(hwnd, 20, ref one, 4) != 0) DwmSetWindowAttribute(hwnd, 19, ref one, 4);
+                if (Dark)
+                {
+                    int one = 1;
+                    if (DwmSetWindowAttribute(hwnd, 20, ref one, 4) != 0) DwmSetWindowAttribute(hwnd, 19, ref one, 4);
+                }
+                int back = caption.R | (caption.G << 8) | (caption.B << 16), text = Fg.R | (Fg.G << 8) | (Fg.B << 16);
+                DwmSetWindowAttribute(hwnd, 35, ref back, 4);   // DWMWA_CAPTION_COLOR: ignored before Windows 11
+                DwmSetWindowAttribute(hwnd, 36, ref text, 4);   // DWMWA_TEXT_COLOR
             }
             catch { }
         }

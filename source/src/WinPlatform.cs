@@ -625,7 +625,8 @@ namespace TimeTracker
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hWnd, out RECT r);
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
-        const int LVM_GETHEADER = 0x101F, WM_PAINT = 0x000F, WM_PRINT = 0x0317, WM_PRINTCLIENT = 0x0318;
+        const int LVM_GETHEADER = 0x101F, WM_PAINT = 0x000F, WM_PRINT = 0x0317, WM_PRINTCLIENT = 0x0318, WM_SETFONT = 0x0030;
+        static readonly Dictionary<float, IntPtr> SystemFonts = new Dictionary<float, IntPtr>();
         readonly ListView _list;
 
         HeaderFiller(ListView list, IntPtr header) { _list = list; AssignHandle(header); }
@@ -636,9 +637,28 @@ namespace TimeTracker
             try
             {
                 IntPtr h = SendMessage(list.Handle, LVM_GETHEADER, IntPtr.Zero, IntPtr.Zero);
-                return h == IntPtr.Zero ? null : new HeaderFiller(list, h);
+                if (h == IntPtr.Zero) return null;
+                // .NET paints an owner-drawn header only after turning the header's font back into a Font
+                // (Font.FromHfont), which GDI+ refuses for a font loaded from memory (AppFonts), and then lets Windows
+                // draw it (white in dark mode). The header gets a system font of the same size instead: our painting
+                // draws the column names in the app's font anyway.
+                if (AppFonts.Bundled) SendMessage(h, WM_SETFONT, SystemFontLike(list.Font), IntPtr.Zero);
+                return new HeaderFiller(list, h);
             }
             catch (Exception ex) { Log.Error("header filler failed", ex); return null; }
+        }
+
+        /// <summary>A GDI handle to Segoe UI at the size of f, one per size, kept for the life of the process (a header
+        /// uses it for as long as it lives).</summary>
+        static IntPtr SystemFontLike(Font f)
+        {
+            lock (SystemFonts)
+            {
+                IntPtr h;
+                if (!SystemFonts.TryGetValue(f.SizeInPoints, out h))
+                    using (var sys = new Font("Segoe UI", f.SizeInPoints)) { h = sys.ToHfont(); SystemFonts[f.SizeInPoints] = h; }
+                return h;
+            }
         }
 
         /// <summary>The header row's height in pixels (0 if unknown).</summary>
@@ -667,10 +687,7 @@ namespace TimeTracker
                 Rectangle s = EmptyStrip;
                 if (s.Width <= 0 || s.Height <= 0) return;
                 using (Graphics g = print ? Graphics.FromHdc(m.WParam) : Graphics.FromHwnd(Handle))
-                {
-                    using (var b = new SolidBrush(Theme.Bg)) g.FillRectangle(b, s);
-                    using (var p = new Pen(Theme.Grid)) g.DrawLine(p, s.Left, s.Bottom - 1, s.Right, s.Bottom - 1);
-                }
+                using (var b = new SolidBrush(Theme.Bg)) g.FillRectangle(b, s);   // no rule under it: Google's tables have none
             }
             catch (Exception ex) { Log.Error("header filler paint failed", ex); }
         }
