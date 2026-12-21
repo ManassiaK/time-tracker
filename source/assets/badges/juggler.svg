@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="b1" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff9a8a"/><stop offset="1" stop-color="#d9201c"/></radialGradient>
+<radialGradient id="b2" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#9ccfff"/><stop offset="1" stop-color="#2a6ae0"/></radialGradient>
+<radialGradient id="b3" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff2a0"/><stop offset="1" stop-color="#f0a818"/></radialGradient>
+<radialGradient id="b4" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#b6f0a0"/><stop offset="1" stop-color="#2f9a43"/></radialGradient>
+<linearGradient id="glove" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d6dde6"/></linearGradient>
+<g id="gl"><path d="M-6 6 C-7 2 -7 -2 -5 -4 C-4 -5 -2.6 -4.4 -2.4 -3 C-2 -5.4 0 -6 1.4 -5 C2.6 -6.2 4.6 -5.6 5 -3.6 C6.6 -3.4 7.4 -1.4 6.6 1 C6 3 5.6 4.6 5.6 6 Z" fill="url(#glove)" stroke="#8d97a5" stroke-width=".8" stroke-linejoin="round"/><rect x="-6.6" y="5.4" width="12.8" height="4" rx="1.6" fill="url(#glove)" stroke="#8d97a5" stroke-width=".8"/><path d="M-2.4 -3 V0 M1.4 -5 V-.6" stroke="#8d97a5" stroke-width=".6" stroke-linecap="round"/></g>
+</defs>
+<path d="M16 42 C12 26 20 10 32 9 C44 10 52 26 48 42" fill="none" stroke="#b9c2cd" stroke-width="1.2" stroke-dasharray="1.6 2.2" stroke-linecap="round"/>
+<g filter="url(#sh)">
+<use href="#gl" transform="translate(15 47) rotate(-14)"/>
+<use href="#gl" transform="translate(49 47) rotate(14) scale(-1 1)"/>
+<circle cx="15.6" cy="27" r="5.2" fill="url(#b1)" stroke="#8a0a14" stroke-width=".7"/>
+<circle cx="32" cy="10.6" r="5.2" fill="url(#b2)" stroke="#123a90" stroke-width=".7"/>
+<circle cx="48.4" cy="27" r="5.2" fill="url(#b3)" stroke="#a8700f" stroke-width=".7"/>
+<circle cx="32" cy="33" r="5.2" fill="url(#b4)" stroke="#1f6a2c" stroke-width=".7"/>
+</g>
+<g stroke="#f29d38" stroke-width="1.4" stroke-linecap="round" opacity=".8"><path d="M24 7.6 L26.4 8.6"/><path d="M40 7.6 L37.6 8.6"/></g>
+</svg>

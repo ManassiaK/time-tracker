@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e0d8"/></linearGradient>
+<linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a4e"/><stop offset="1" stop-color="#c2201c"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="55" rx="22" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<g transform="rotate(-6 32 32)">
+<rect x="14" y="12" width="38" height="40" rx="1.6" fill="#d6d2c8" stroke="#8a8478" stroke-width=".8"/>
+<rect x="11" y="10" width="38" height="40" rx="1.6" fill="url(#paper)" stroke="#8a8478" stroke-width=".9"/>
+<text x="30" y="19.6" font-family="Georgia, serif" font-weight="700" font-size="8" fill="#2b2f38" text-anchor="middle">NEWS</text>
+<path d="M14 22 H46" stroke="#2b2f38" stroke-width=".8"/>
+<rect x="14" y="31" width="14" height="10" fill="#9ccfff"/>
+<path d="M17 41 L21 35 L24 38 L26 36 L28 41 Z" fill="#4a90f0"/>
+<g stroke="#b9b4a8" stroke-width="1.2" stroke-linecap="round"><path d="M31 32 H46"/><path d="M31 35.4 H46"/><path d="M31 38.8 H43"/><path d="M14 44.4 H46"/><path d="M14 47.4 H40"/></g>
+</g>
+<g transform="rotate(-10 32 28)">
+<rect x="6" y="23" width="52" height="9" rx="1.4" fill="url(#red)" stroke="#7a0a14" stroke-width=".8"/>
+<text x="32" y="30" font-family="Segoe UI" font-weight="900" font-size="6.6" fill="#fff" text-anchor="middle">BREAKING</text>
+</g>
+</g>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="deck" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a6478"/><stop offset="1" stop-color="#232a38"/></linearGradient>
+<radialGradient id="vinyl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#3a3f4a"/><stop offset="1" stop-color="#0d0f14"/></radialGradient>
+<linearGradient id="label" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a9a"/><stop offset="1" stop-color="#d9205a"/></linearGradient>
+<linearGradient id="arm" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4f7fb"/><stop offset="1" stop-color="#8d97a5"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="53" rx="22" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="10" y="14" width="44" height="37" rx="5" fill="url(#deck)" stroke="#0d1016" stroke-width="1"/>
+<path d="M13 16.6 H51" stroke="#8a94a8" stroke-width="1" stroke-linecap="round" opacity=".8"/>
+<circle cx="28" cy="32.6" r="15" fill="url(#vinyl)" stroke="#000" stroke-width=".8"/>
+<g fill="none" stroke="#4a5060" stroke-width=".5"><circle cx="28" cy="32.6" r="12.6"/><circle cx="28" cy="32.6" r="10.4"/><circle cx="28" cy="32.6" r="8.4"/></g>
+<path d="M18 24 A13.6 13.6 0 0 1 30 19.2" fill="none" stroke="#9aa5b8" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+<circle cx="28" cy="32.6" r="5" fill="url(#label)"/>
+<circle cx="28" cy="32.6" r=".9" fill="#f4f7fb"/>
+<circle cx="47.6" cy="20.6" r="3" fill="url(#arm)" stroke="#4f5866" stroke-width=".7"/>
+<path d="M47.6 20.6 L48 36 L41 42" fill="none" stroke="url(#arm)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="38.6" y="40.4" width="4.4" height="3" rx=".7" fill="#2b2f38" stroke="#8d97a5" stroke-width=".5" transform="rotate(-40 40.8 41.9)"/>
+<rect x="45" y="44" width="6" height="2.4" rx="1.2" fill="#3a4255"/><rect x="47" y="43.4" width="1.6" height="3.6" rx=".5" fill="#3cf07a"/>
+<circle cx="14.4" cy="47" r="1.3" fill="#3cf07a"/>
+</g>
+<g fill="#ffb020"><path d="M9 9 V3.6 L14 2.6 V8" fill="none" stroke="#ffb020" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="7.8" cy="9.2" rx="1.6" ry="1.2"/><ellipse cx="12.8" cy="8.2" rx="1.6" ry="1.2"/></g>
+</svg>

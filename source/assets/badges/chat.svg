@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6aa8ff"/><stop offset="1" stop-color="#2d68d8"/></linearGradient>
+<linearGradient id="pink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9ac0"/><stop offset="1" stop-color="#e0408a"/></linearGradient>
+<linearGradient id="green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ee8a0"/><stop offset="1" stop-color="#22a860"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="56" rx="20" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M33 28 C33 21 39 17 46 17 C53 17 58 21 58 27.4 C58 33.6 53 37.6 46 37.6 C44 37.6 42.4 37.4 41 36.8 L35.6 40 L36.6 35 C34.4 33.4 33 31 33 28 Z" fill="url(#pink)" stroke="#a8205a" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M41 22.6 C45 19.4 51 21 50.4 26 C50 28.6 47.6 30 46 31.6 C44.4 30 42 28.6 41.6 26 C41.4 24.8 41.2 23.4 41 22.6 Z" fill="#fff" opacity="0"/>
+<path d="M46 23.4 C44.6 21.4 41.6 21.8 41.8 24.4 C42 26.4 44.6 27.8 46 29 C47.4 27.8 50 26.4 50.2 24.4 C50.4 21.8 47.4 21.4 46 23.4 Z" fill="#fff"/>
+<path d="M6 25 C6 16 14 10 24 10 C34 10 42 16 42 25 C42 34 34 40 24 40 C21.6 40 19.4 39.6 17.4 39 L9.6 43.6 L11 36.4 C7.8 33.6 6 29.6 6 25 Z" fill="url(#blue)" stroke="#173a90" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M11 19 C13.6 15 18 13 22.6 12.6" stroke="#bcd8ff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"/>
+<circle cx="16" cy="25.6" r="2.4" fill="#fff"/><circle cx="24" cy="25.6" r="2.4" fill="#fff"/><circle cx="32" cy="25.6" r="2.4" fill="#fff"/>
+<path d="M20 47 C20 42.6 24 40 29 40 C34 40 38 42.6 38 47 C38 51.4 34 54 29 54 C27.6 54 26.4 53.8 25.4 53.4 L21 55.6 L22 51.6 C20.6 50.4 20 48.8 20 47 Z" fill="url(#green)" stroke="#147a42" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M24.6 47 l2.6 2.6 l4.8 -5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

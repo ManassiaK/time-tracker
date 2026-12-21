@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="hl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".15"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="55.6" rx="22" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)" stroke-width="1" stroke-linejoin="round">
+<path d="M11 11 H31 V18 C35 18 35 25 31 25 V31 H24 C24 35 17 35 17 31 H11 Z" fill="#4a90f0" stroke="#1f5ab8"/>
+<path d="M31 11 H51 V31 H44 C44 27 37 27 37 31 H31 V25 C35 25 35 18 31 18 Z" fill="#4cc35a" stroke="#2a8a35"/>
+<path d="M11 31 H17 C17 35 24 35 24 31 H31 V38 C27 38 27 45 31 45 V51 H11 Z" fill="#ffb020" stroke="#c97a10"/>
+<path d="M11 11 H31 V18 C35 18 35 25 31 25 V31 H24 C24 35 17 35 17 31 H11 Z M31 11 H51 V31 H44 C44 27 37 27 37 31 H31 V25 C35 25 35 18 31 18 Z M11 31 H17 C17 35 24 35 24 31 H31 V38 C27 38 27 45 31 45 V51 H11 Z" fill="url(#hl)" stroke="none"/>
+<g transform="translate(5 5) rotate(10 41 41)">
+<path d="M31 31 H37 C37 27 44 27 44 31 H51 V51 H31 V45 C27 45 27 38 31 38 Z" fill="#ff5a96" stroke="#b8306a"/>
+<path d="M31 31 H37 C37 27 44 27 44 31 H51 V51 H31 V45 C27 45 27 38 31 38 Z" fill="url(#hl)" stroke="none"/>
+</g>
+</g>
+<g stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".7"><path d="M14 14 H22"/><path d="M34 14 H42"/><path d="M14 34 V40"/></g>
+<use href="#spark" transform="translate(55 34) scale(2.4)" fill="#ffd166"/>
+</svg>

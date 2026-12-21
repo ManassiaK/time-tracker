@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="jet" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#2a90e0"/><stop offset=".6" stop-color="#7cd0ff"/><stop offset="1" stop-color="#e8f8ff"/></linearGradient>
+<linearGradient id="rock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8a48a"/><stop offset="1" stop-color="#7a6650"/></linearGradient>
+<radialGradient id="steam" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<path id="drop" d="M0 -2.2 C.9 -1 1.4 0 1.4 .8 C1.4 1.6 .8 2.2 0 2.2 C-.8 2.2 -1.4 1.6 -1.4 .8 C-1.4 0 -.9 -1 0 -2.2 Z"/>
+</defs>
+<ellipse cx="32" cy="56" rx="22" ry="2.2" fill="url(#ground)"/>
+<ellipse cx="22" cy="14" rx="9" ry="6" fill="url(#steam)"/>
+<ellipse cx="43" cy="18" rx="8" ry="5.4" fill="url(#steam)"/>
+<g filter="url(#sh)">
+<path d="M32 11 C27 11 22 14 18 20 C16 23 15 27 15 30 C17 25 21 19 27 17 C28 26 28 36 27.4 46 H36.6 C36 36 36 26 37 17 C43 19 47 25 49 30 C49 27 48 23 46 20 C42 14 37 11 32 11 Z" fill="url(#jet)" stroke="#1f70b8" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M30.4 44 C30.4 34 30.6 26 31 17 M22 18.6 C24 16.6 27 15 30 14.6" stroke="#fff" stroke-width="1.2" fill="none" stroke-linecap="round" opacity=".85"/>
+<g fill="#7cd0ff" stroke="#1f70b8" stroke-width=".5">
+<use href="#drop" transform="translate(13.6 34)"/><use href="#drop" transform="translate(17.4 38.6) scale(.8)"/><use href="#drop" transform="translate(50.4 34)"/><use href="#drop" transform="translate(46.6 38.6) scale(.8)"/><use href="#drop" transform="translate(21 28) scale(.8)"/><use href="#drop" transform="translate(43 28) scale(.8)"/><use href="#drop" transform="translate(32 6.4) scale(.9)"/>
+</g>
+<path d="M7 52 C9 46 15 43 22 44 C25 42 30 42.6 32 44 C35 42 40 42 43 44 C49 43 55 46 57 52 C55 55 50 57 44 57 H20 C14 57 9 55 7 52 Z" fill="url(#rock)" stroke="#5a4a38" stroke-width=".9" stroke-linejoin="round"/>
+<ellipse cx="32" cy="46" rx="7" ry="1.9" fill="#4ab0f0" stroke="#1f70b8" stroke-width=".6"/>
+<path d="M12 49 C14 47 17 46 20 46.4 M44 46.4 C48 46 51 47.4 53 49.4" stroke="#d6c8b0" stroke-width="1" fill="none" stroke-linecap="round"/>
+</g>
+</svg>

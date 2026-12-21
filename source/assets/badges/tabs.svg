@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5878"/><stop offset="1" stop-color="#2e3a56"/></linearGradient>
+<linearGradient id="win" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e8ef"/></linearGradient>
+<g id="tab"><path d="M0 11 L2 1.6 C2.2 .6 3 0 4 0 H9.6 C10.6 0 11.4 .6 11.6 1.6 L13.6 11 Z" fill="currentColor" stroke="#1a2236" stroke-width=".7" stroke-linejoin="round"/><circle cx="6.8" cy="5" r="1.7" fill="#fff" opacity=".75"/></g>
+</defs>
+<ellipse cx="32" cy="52" rx="23" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<use href="#tab" transform="translate(42 11)" color="#a45af0"/>
+<use href="#tab" transform="translate(37 11)" color="#ff5aa0"/>
+<use href="#tab" transform="translate(32 11)" color="#2fb0e6"/>
+<use href="#tab" transform="translate(27 11)" color="#ffb020"/>
+<use href="#tab" transform="translate(22 11)" color="#4cc35a"/>
+<use href="#tab" transform="translate(17 11)" color="#ff5a4e"/>
+<use href="#tab" transform="translate(12 11)" color="#4a6cf0"/>
+<rect x="9" y="21.4" width="46" height="27.6" rx="3.6" fill="url(#chrome)" stroke="#1a2236" stroke-width="1"/>
+<rect x="12" y="27.4" width="40" height="19" rx="1.6" fill="url(#win)"/>
+<rect x="12.4" y="23.2" width="39.2" height="3" rx="1.5" fill="#6a7898"/>
+<g stroke="#c3cbd6" stroke-width="1.8" stroke-linecap="round"><path d="M15.4 31.6 H36"/><path d="M15.4 36 H40"/><path d="M15.4 40.4 H31"/></g>
+<rect x="40" y="30" width="9.4" height="12.6" rx="1.4" fill="#bfe0ff"/>
+<circle cx="54.6" cy="14.4" r="4" fill="#22b07d" stroke="#0f6a44" stroke-width=".8"/><path d="M54.6 12.2 V16.6 M52.4 14.4 H56.8" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
+</g>
+</svg>

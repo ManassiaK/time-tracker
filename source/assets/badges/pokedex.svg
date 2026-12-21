@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="cover" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a6cf0"/><stop offset="1" stop-color="#2a3cb0"/></linearGradient>
+<linearGradient id="page" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e8ef"/></linearGradient>
+<g id="cd"><rect x="0" y="0" width="7.6" height="9.6" rx="1.2" fill="currentColor" stroke="#2b2f38" stroke-width=".4" stroke-opacity=".5"/><rect x="1" y="1" width="5.6" height="4.4" rx=".6" fill="#fff" opacity=".55"/><path d="M1.4 7 H6.2" stroke="#fff" stroke-width=".7" stroke-linecap="round" opacity=".8"/></g>
+</defs>
+<ellipse cx="32" cy="52.6" rx="24" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M8 18 C8 16.4 9 15.4 10.6 15.4 H53.4 C55 15.4 56 16.4 56 18 V48 C56 49.6 55 50.6 53.4 50.6 H10.6 C9 50.6 8 49.6 8 48 Z" fill="url(#cover)" stroke="#1a2680" stroke-width="1"/>
+<rect x="10.4" y="17.4" width="20.6" height="31" rx="1.2" fill="url(#page)"/>
+<rect x="33" y="17.4" width="20.6" height="31" rx="1.2" fill="url(#page)"/>
+<use href="#cd" transform="translate(11.8 18.6)" color="#ff5a4e"/><use href="#cd" transform="translate(21.6 18.6)" color="#4cc35a"/>
+<use href="#cd" transform="translate(11.8 28.6)" color="#2fb0e6"/><use href="#cd" transform="translate(21.6 28.6)" color="#ffb020"/>
+<use href="#cd" transform="translate(11.8 38.6)" color="#a45af0"/><use href="#cd" transform="translate(21.6 38.6)" color="#ff5aa0"/>
+<use href="#cd" transform="translate(34.4 18.6)" color="#22b07d"/><use href="#cd" transform="translate(44.2 18.6)" color="#ff8a2a"/>
+<use href="#cd" transform="translate(34.4 28.6)" color="#4a6cf0"/><use href="#cd" transform="translate(44.2 28.6)" color="#e0233c"/>
+<use href="#cd" transform="translate(34.4 38.6)" color="#ffd23f"/>
+<rect x="44.2" y="38.6" width="7.6" height="9.6" rx="1.2" fill="none" stroke="#b9c2cd" stroke-width=".7" stroke-dasharray="1.4 1"/>
+<g fill="#c9d0da" stroke="#6f7987" stroke-width=".5"><rect x="30.2" y="21" width="3.6" height="2.4" rx="1.2"/><rect x="30.2" y="31.8" width="3.6" height="2.4" rx="1.2"/><rect x="30.2" y="42.6" width="3.6" height="2.4" rx="1.2"/></g>
+</g>
+<use href="#spark" transform="translate(48 43.4) scale(1.8)" fill="#ffd166"/>
+</svg>

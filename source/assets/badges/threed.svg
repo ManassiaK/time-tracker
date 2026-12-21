@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="frame" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a6478"/><stop offset="1" stop-color="#2b3140"/></linearGradient>
+<linearGradient id="top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9ac0"/><stop offset="1" stop-color="#ff5a96"/></linearGradient>
+<linearGradient id="left" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0408a"/><stop offset="1" stop-color="#b8206a"/></linearGradient>
+<linearGradient id="right" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c2307a"/><stop offset="1" stop-color="#8a1a54"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="56" rx="22" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="10" y="10" width="5" height="44" rx="1.4" fill="url(#frame)" stroke="#14181f" stroke-width=".7"/>
+<rect x="49" y="10" width="5" height="44" rx="1.4" fill="url(#frame)" stroke="#14181f" stroke-width=".7"/>
+<rect x="8" y="50" width="48" height="6" rx="2" fill="url(#frame)" stroke="#14181f" stroke-width=".8"/>
+<rect x="12" y="45.6" width="40" height="4" rx="1" fill="#8d97a5" stroke="#4f5866" stroke-width=".6"/>
+<path d="M22 40 L32 35 L42 40 L32 45 Z" fill="url(#top)" stroke="#8a1a54" stroke-width=".6" stroke-linejoin="round"/>
+<path d="M22 40 V44 L32 49 V45 Z" fill="url(#left)" stroke="#8a1a54" stroke-width=".6" stroke-linejoin="round"/>
+<path d="M42 40 V44 L32 49 V45 Z" fill="url(#right)" stroke="#8a1a54" stroke-width=".6" stroke-linejoin="round"/>
+<g stroke="#ffd0e3" stroke-width=".4" opacity=".7"><path d="M22 42 L32 47"/><path d="M42 42 L32 47"/></g>
+<rect x="9" y="12" width="46" height="4" rx="1.4" fill="url(#frame)" stroke="#14181f" stroke-width=".7"/>
+<rect x="12" y="20.6" width="40" height="2.6" rx="1.2" fill="#9aa5b3" stroke="#4f5866" stroke-width=".5"/>
+<rect x="27" y="17.4" width="10" height="10" rx="1.6" fill="#ffb020" stroke="#8a5a0c" stroke-width=".8"/>
+<path d="M29.6 27.4 H34.4 L32 33 Z" fill="#c3cbd6" stroke="#4f5866" stroke-width=".6" stroke-linejoin="round"/>
+<path d="M32 33.4 L32 35" stroke="#ff5a96" stroke-width="1.4" stroke-linecap="round"/>
+<circle cx="32" cy="22.4" r="1.6" fill="#fff6d8"/>
+</g>
+<use href="#spark" transform="translate(42 33) scale(1.8)" fill="#ffd166"/>
+</svg>

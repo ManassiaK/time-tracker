@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4560"/><stop offset="1" stop-color="#1e2436"/></linearGradient>
+<radialGradient id="fur" cx=".42" cy=".35" r=".8"><stop offset="0" stop-color="#ffc27a"/><stop offset="1" stop-color="#e0802a"/></radialGradient>
+</defs>
+<ellipse cx="32" cy="54.6" rx="23" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M18 24 L16 10 L27 18 Z" fill="url(#fur)" stroke="#a8561a" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M46 24 L48 10 L37 18 Z" fill="url(#fur)" stroke="#a8561a" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M18.6 20 L17.4 13 L23 17.6 Z M45.4 20 L46.6 13 L41 17.6 Z" fill="#ffb0c0"/>
+<path d="M14 30 C14 20 22 15 32 15 C42 15 50 20 50 30 Z" fill="url(#fur)" stroke="#a8561a" stroke-width=".9"/>
+<g stroke="#c86a1a" stroke-width="1.2" stroke-linecap="round"><path d="M28 17 L29 20.6"/><path d="M32 16.6 V20.4"/><path d="M36 17 L35 20.6"/></g>
+<ellipse cx="25" cy="25" rx="2.4" ry="2.8" fill="#2b1a0c"/><ellipse cx="39" cy="25" rx="2.4" ry="2.8" fill="#2b1a0c"/>
+<circle cx="25.8" cy="24" r=".9" fill="#fff"/><circle cx="39.8" cy="24" r=".9" fill="#fff"/>
+<path d="M30.6 28 H33.4 L32 29.4 Z" fill="#ff7a9a"/>
+<rect x="8" y="28" width="48" height="24" rx="4" fill="url(#scr)" stroke="#0d1016" stroke-width="1"/>
+<circle cx="32" cy="39" r="7" fill="#ff3a4a"/>
+<path d="M29.6 35.4 V42.6 L35.6 39 Z" fill="#fff"/>
+<rect x="12" y="47.4" width="40" height="1.6" rx=".8" fill="#5a6478"/><rect x="12" y="47.4" width="15" height="1.6" rx=".8" fill="#ff3a4a"/>
+<g fill="url(#fur)" stroke="#a8561a" stroke-width=".8"><ellipse cx="20" cy="28.6" rx="4.6" ry="3"/><ellipse cx="44" cy="28.6" rx="4.6" ry="3"/></g>
+<g stroke="#a8561a" stroke-width=".6"><path d="M18.4 27.6 V29.6 M20.6 27.4 V29.8"/><path d="M42.4 27.6 V29.6 M44.6 27.4 V29.8"/></g>
+</g>
+<path d="M55 16 C53 14 51 15.4 52 17.4 C53 19 55.4 19.6 56.4 21 C57.4 19.6 59.8 19 60.8 17.4" fill="none"/>
+</svg>

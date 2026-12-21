@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9995a"/><stop offset="1" stop-color="#8a5226"/></linearGradient>
+<linearGradient id="glass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity=".5"/><stop offset=".3" stop-color="#ffffff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient>
+<g id="jar"><rect x="-4.6" y="-4" width="9.2" height="13" rx="1.8" fill="currentColor" stroke="#2b2f38" stroke-width=".6" stroke-opacity=".5"/><rect x="-4.6" y="-4" width="9.2" height="13" rx="1.8" fill="url(#glass)"/><rect x="-4" y="-7" width="8" height="3.4" rx="1" fill="#2b3140"/><rect x="-3.4" y="1.4" width="6.8" height="4" rx=".6" fill="#fffaf0" opacity=".9"/></g>
+</defs>
+<ellipse cx="32" cy="57" rx="22" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="8" y="10" width="3.6" height="46" rx="1.2" fill="url(#wood)" stroke="#5a2e10" stroke-width=".7"/>
+<rect x="52.4" y="10" width="3.6" height="46" rx="1.2" fill="url(#wood)" stroke="#5a2e10" stroke-width=".7"/>
+<use href="#jar" transform="translate(17 21)" color="#e01a1a"/>
+<use href="#jar" transform="translate(27.4 21)" color="#ff8a2a"/>
+<use href="#jar" transform="translate(37.8 21)" color="#8a3a14"/>
+<use href="#jar" transform="translate(47.4 21)" color="#ffc23c"/>
+<rect x="8" y="30" width="48" height="3.4" rx="1" fill="url(#wood)" stroke="#5a2e10" stroke-width=".7"/>
+<use href="#jar" transform="translate(17 44)" color="#4caa3a"/>
+<use href="#jar" transform="translate(27.4 44)" color="#c2101e"/>
+<use href="#jar" transform="translate(37.8 44)" color="#ff5a1f"/>
+<use href="#jar" transform="translate(47.4 44)" color="#a8301a"/>
+<rect x="8" y="53" width="48" height="3.4" rx="1" fill="url(#wood)" stroke="#5a2e10" stroke-width=".7"/>
+<g fill="#e01a1a"><path d="M26 47.4 C27 46 29 46 29.4 47.6 C28.6 49 27 49.2 26 47.4 Z"/><path d="M15.6 24.4 C16.6 23 18.6 23 19 24.6 C18.2 26 16.6 26.2 15.6 24.4 Z"/></g>
+</g>
+</svg>

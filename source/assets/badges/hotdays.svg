@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="pep" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a5a"/><stop offset=".5" stop-color="#e8241c"/><stop offset="1" stop-color="#9a0e0e"/></linearGradient>
+<linearGradient id="stem" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ad04a"/><stop offset="1" stop-color="#2f7a1c"/></linearGradient>
+<radialGradient id="sun" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff1a0"/><stop offset="1" stop-color="#ffa51c"/></radialGradient>
+</defs>
+<g stroke="#ffb020" stroke-width="2" stroke-linecap="round"><path d="M44 6 V9"/><path d="M56 18 H53"/><path d="M52.4 9.6 L50.4 11.6"/><path d="M52.4 26.4 L50.4 24.4"/><path d="M35.6 9.6 L37.6 11.6"/></g>
+<circle cx="44" cy="18" r="7.6" fill="url(#sun)"/>
+<ellipse cx="30" cy="54.6" rx="20" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M12 28 C8 26 7 22 9 19 C10 18 12 18 12 20" fill="none" stroke="url(#stem)" stroke-width="2.8" stroke-linecap="round"/>
+<path d="M10 28 C12 25 16 24 19 26 C20 28 19 31 17 32 C14 31.6 11 30.4 10 28 Z" fill="url(#stem)" stroke="#1f5a10" stroke-width=".8" stroke-linejoin="round"/>
+<path d="M14 30 C20 26 28 28 34 34 C40 40 46 42 54 41 C55 44 52 48 46 49.6 C38 52 28 50 22 44 C17 40 14 36 14 30 Z" fill="url(#pep)" stroke="#5a0404" stroke-width="1" stroke-linejoin="round"/>
+<path d="M19 31 C24 30 28 32 32 36" stroke="#ffb0a0" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"/>
+<path d="M17.6 36.4 L22 33.6 C24.4 33 26.4 34 27 36 C27.6 38.4 25.6 40.6 23 40.6 C20.4 40.6 18.4 38.6 17.6 36.4 Z M28 37.4 C30 36 32 36 33.4 37.4 L33 40.4 C33.6 42.6 32 44.6 29.6 44.6 C27 44.6 25.6 42.4 26.4 40.4 Z" fill="#14181f"/>
+<path d="M26.6 37.6 C27.4 37 28 37 28.6 37.4" stroke="#14181f" stroke-width="1.2" fill="none"/>
+<path d="M20 35.6 L22.6 34.2 M28.6 38.6 L31 38" stroke="#6a7a9a" stroke-width="1" stroke-linecap="round"/>
+<path d="M28 46 C31 47.6 34 47.6 36 46.6" fill="none" stroke="#5a0404" stroke-width="1" stroke-linecap="round"/>
+</g>
+<g fill="#4ab0f0"><path d="M38 30 C39 28.4 40 27.6 40 27.6 C40 27.6 41 28.4 41.6 30 C41.6 31 41 31.6 40 31.6 C39 31.6 38 31 38 30 Z"/></g>
+</svg>

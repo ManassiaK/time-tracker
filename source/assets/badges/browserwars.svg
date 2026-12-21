@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="blade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#dfe5ee"/><stop offset="1" stop-color="#8d97a5"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset="1" stop-color="#d9981c"/></linearGradient>
+<radialGradient id="g1" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#9ccfff"/><stop offset="1" stop-color="#2a6ae0"/></radialGradient>
+<radialGradient id="g2" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#ffb08a"/><stop offset="1" stop-color="#e04a1a"/></radialGradient>
+<radialGradient id="g3" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#a6f0b0"/><stop offset="1" stop-color="#1f9a50"/></radialGradient>
+<g id="sword"><path d="M-1.8 -26 L0 -29 L1.8 -26 V2 H-1.8 Z" fill="url(#blade)" stroke="#4f5866" stroke-width=".7" stroke-linejoin="round"/><path d="M0 -27 V1" stroke="#fff" stroke-width=".5"/><rect x="-7" y="2" width="14" height="2.6" rx="1.2" fill="url(#gold)" stroke="#8a5a0c" stroke-width=".6"/><rect x="-1.5" y="4.6" width="3" height="8" rx="1" fill="#7a3a14"/><circle cy="14" r="2" fill="url(#gold)" stroke="#8a5a0c" stroke-width=".6"/></g>
+<g id="globe"><circle r="7.6" fill="currentColor" stroke="#2b2f38" stroke-width=".6" stroke-opacity=".5"/><g fill="none" stroke="#fff" stroke-width=".8" opacity=".85"><ellipse rx="3.4" ry="7.6"/><path d="M-7.6 0 H7.6"/><path d="M-6.4 -4 H6.4 M-6.4 4 H6.4"/></g></g>
+</defs>
+<ellipse cx="32" cy="56.6" rx="22" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<use href="#sword" transform="translate(23 38) rotate(-38)"/>
+<use href="#sword" transform="translate(41 38) rotate(38)"/>
+<use href="#globe" transform="translate(32 14) scale(1.05)" fill="url(#g1)" color="#2a6ae0"/>
+<circle cx="32" cy="14" r="8" fill="url(#g1)" stroke="#123a90" stroke-width=".8"/><g fill="none" stroke="#fff" stroke-width=".8" opacity=".85"><ellipse cx="32" cy="14" rx="3.6" ry="8"/><path d="M24 14 H40"/><path d="M25.2 10 H38.8 M25.2 18 H38.8"/></g>
+<circle cx="13" cy="46" r="7" fill="url(#g2)" stroke="#8a2a0a" stroke-width=".8"/><g fill="none" stroke="#fff" stroke-width=".8" opacity=".85"><ellipse cx="13" cy="46" rx="3.2" ry="7"/><path d="M6 46 H20"/></g>
+<circle cx="51" cy="46" r="7" fill="url(#g3)" stroke="#0f6a34" stroke-width=".8"/><g fill="none" stroke="#fff" stroke-width=".8" opacity=".85"><ellipse cx="51" cy="46" rx="3.2" ry="7"/><path d="M44 46 H58"/></g>
+</g>
+<g fill="#ffd166"><use href="#spark" transform="translate(32 30) scale(3.4)"/></g>
+</svg>

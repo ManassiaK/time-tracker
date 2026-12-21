@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="card" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".5" stop-color="#ffc23c"/><stop offset="1" stop-color="#c98a14"/></linearGradient>
+<linearGradient id="chip" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fb"/><stop offset="1" stop-color="#9aa5b3"/></linearGradient>
+<linearGradient id="shine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<clipPath id="cc"><rect x="8" y="18" width="48" height="31" rx="4"/></clipPath>
+</defs>
+<ellipse cx="32" cy="54" rx="22" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)" transform="rotate(-8 32 34)">
+<rect x="8" y="18" width="48" height="31" rx="4" fill="url(#card)" stroke="#8a5a0c" stroke-width="1"/>
+<g clip-path="url(#cc)"><path d="M20 10 L30 10 L14 60 L4 60 Z" fill="url(#shine)"/></g>
+<rect x="13" y="25" width="9" height="7" rx="1.4" fill="url(#chip)" stroke="#5b6472" stroke-width=".6"/>
+<path d="M13 28.5 H22 M17.5 25 V32" stroke="#5b6472" stroke-width=".5"/>
+<text x="52" y="31" font-family="Segoe UI" font-weight="900" font-size="5" fill="#8a5a0c" text-anchor="end">CLUB</text>
+<text x="32" y="44" font-family="Segoe UI" font-weight="900" font-size="11" fill="#7a4a0a" text-anchor="middle">5,000</text>
+<use href="#star5" transform="translate(48 24) scale(2.6)" fill="#fff6c0"/>
+</g>
+<use href="#spark" transform="translate(13 12) scale(2.6)" fill="#ffd166"/>
+<use href="#spark" transform="translate(53 50) scale(2)" fill="#ffd166"/>
+</svg>

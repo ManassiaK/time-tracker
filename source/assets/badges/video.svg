@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="board" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4255"/><stop offset="1" stop-color="#14181f"/></linearGradient>
+<pattern id="stripes" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#14181f"/><rect width="4" height="8" fill="#ffffff"/></pattern>
+</defs>
+<ellipse cx="32" cy="55" rx="23" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="9" y="25" width="46" height="27" rx="2.6" fill="url(#board)" stroke="#0a0c10" stroke-width="1"/>
+<rect x="9" y="25" width="46" height="7" fill="url(#stripes)" stroke="#0a0c10" stroke-width=".8"/>
+<g stroke="#e3e8ef" stroke-width=".8"><path d="M12 38 H52"/><path d="M12 45 H52"/><path d="M32 33 V52"/></g>
+<g font-family="Segoe UI" font-weight="700" font-size="4" fill="#e3e8ef"><text x="13" y="37">SCENE</text><text x="34" y="37">TAKE</text></g>
+<text x="20" y="44" font-family="Segoe UI" font-weight="900" font-size="5.4" fill="#ffd166" text-anchor="middle">12</text>
+<text x="42" y="44" font-family="Segoe UI" font-weight="900" font-size="5.4" fill="#ffd166" text-anchor="middle">3</text>
+<path d="M13 49.6 C16 47 18 51 21 48.4 C23 47 25 49.6 27 48.6" fill="none" stroke="#9ccfff" stroke-width=".9" stroke-linecap="round"/>
+<g transform="rotate(-18 9 24)">
+<rect x="9" y="17" width="46" height="7" fill="url(#stripes)" stroke="#0a0c10" stroke-width=".8"/>
+</g>
+<circle cx="10" cy="25" r="2" fill="#8d97a5" stroke="#3a4255" stroke-width=".6"/>
+</g>
+<use href="#spark" transform="translate(50 10) scale(2.6)" fill="#ffd166"/>
+</svg>

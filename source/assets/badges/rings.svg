@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="box" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a6e"/><stop offset="1" stop-color="#a8102a"/></linearGradient>
+<linearGradient id="lid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c2203a"/><stop offset="1" stop-color="#8a0a1e"/></linearGradient>
+<linearGradient id="satin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6f0"/><stop offset="1" stop-color="#f0d0d0"/></linearGradient>
+<linearGradient id="velvet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a0a1e"/><stop offset="1" stop-color="#4a0614"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".45" stop-color="#ffc23c"/><stop offset="1" stop-color="#b8780c"/></linearGradient>
+<g id="ring"><circle r="6" fill="none" stroke="#8a5a0c" stroke-width="3.6"/><circle r="6" fill="none" stroke="url(#gold)" stroke-width="2.6"/></g>
+</defs>
+<ellipse cx="32" cy="55.4" rx="23" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M12 33 L14 12 C14 10.6 15 10 16.4 10 H47.6 C49 10 50 10.6 50 12 L52 33 Z" fill="url(#lid)" stroke="#5a0410" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M15.6 31 L17 14 H47 L48.4 31 Z" fill="url(#satin)" stroke="#d0a0a0" stroke-width=".6"/>
+<path d="M19 16 H31" stroke="#fff" stroke-width="1" stroke-linecap="round"/>
+<rect x="10" y="32" width="44" height="8" rx="1.6" fill="url(#velvet)" stroke="#3a0410" stroke-width=".8"/>
+<g stroke="#2a0208" stroke-width="1.2" stroke-linecap="round"><path d="M17 35.6 H25"/><path d="M28 35.6 H36"/><path d="M39 35.6 H47"/></g>
+<use href="#ring" transform="translate(21 30)"/>
+<use href="#ring" transform="translate(32 29)"/>
+<use href="#ring" transform="translate(43 30)"/>
+<path d="M21 22 l-2 2.2 l2 2.2 l2 -2.2 Z" fill="#4ae0f0" stroke="#1a8aa8" stroke-width=".5"/>
+<path d="M32 21 l-2.4 2.6 l2.4 2.6 l2.4 -2.6 Z" fill="#ff4a6e" stroke="#a8204a" stroke-width=".5"/>
+<path d="M43 22 l-2 2.2 l2 2.2 l2 -2.2 Z" fill="#3cf07a" stroke="#1a8a4a" stroke-width=".5"/>
+<rect x="10" y="35.4" width="44" height="3" fill="url(#velvet)"/>
+<path d="M9 38 H55 V50 C55 52 54 53 52 53 H12 C10 53 9 52 9 50 Z" fill="url(#box)" stroke="#5a0410" stroke-width=".9"/>
+<path d="M12 41 H52" stroke="#ff9aa8" stroke-width="1" stroke-linecap="round" opacity=".8"/>
+<rect x="29" y="41.6" width="6" height="4" rx="1" fill="url(#gold)" stroke="#8a5a0c" stroke-width=".6"/>
+</g>
+<use href="#spark" transform="translate(56 18) scale(2.4)" fill="#ffd166"/>
+</svg>

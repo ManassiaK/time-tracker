@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="sea" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#7cd0ff"/><stop offset=".7" stop-color="#2a8ae0"/><stop offset="1" stop-color="#1a4ab0"/></radialGradient>
+<clipPath id="ball"><circle cx="32" cy="32" r="18"/></clipPath>
+</defs>
+<ellipse cx="32" cy="56" rx="18" ry="2.2" fill="url(#ground)"/>
+<g stroke="#ffd166" stroke-width="1.1" opacity=".95"><path d="M9 20 L22 9 L44 8 L56 20 L58 38 L47 54 L22 55 L8 40 Z" fill="none"/><path d="M22 9 L32 32 L56 20 M8 40 L32 32 L47 54 M44 8 L32 32 M22 55 L32 32 M58 38 L32 32 M9 20 L32 32" opacity=".5" stroke-width=".7"/></g>
+<g filter="url(#sh)">
+<circle cx="32" cy="32" r="18" fill="url(#sea)" stroke="#123a90" stroke-width="1"/>
+<g clip-path="url(#ball)" fill="#5ad06a" stroke="#2a8a35" stroke-width=".6">
+<path d="M18 18 C22 15 28 16 30 20 C31 24 27 26 25 29 C23 32 24 36 21 37 C17 38 14 33 14 28 C14 24 15 20 18 18 Z"/>
+<path d="M34 24 C38 21 44 22 46 26 C48 30 44 32 44 36 C44 40 40 44 36 43 C33 42 34 38 33 35 C32 31 31 27 34 24 Z"/>
+<path d="M24 44 C27 42 31 44 31 47 C31 50 27 51 25 50 Z"/>
+</g>
+<path d="M20 22 C23 18 27 16 31 15.6" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".6"/>
+</g>
+<g fill="#ffd166" stroke="#c98a14" stroke-width=".5"><circle cx="9" cy="20" r="2"/><circle cx="22" cy="9" r="2"/><circle cx="44" cy="8" r="2"/><circle cx="56" cy="20" r="2"/><circle cx="58" cy="38" r="2"/><circle cx="47" cy="54" r="2"/><circle cx="22" cy="55" r="2"/><circle cx="8" cy="40" r="2"/></g>
+</svg>
