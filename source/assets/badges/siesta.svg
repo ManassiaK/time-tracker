@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="trunk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c88a50"/><stop offset="1" stop-color="#8a5226"/></linearGradient>
+<linearGradient id="leaf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd36a"/><stop offset="1" stop-color="#2f8a3c"/></linearGradient>
+<radialGradient id="sun" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff1a0"/><stop offset="1" stop-color="#ffa51c"/></radialGradient>
+<linearGradient id="cat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb35c"/><stop offset="1" stop-color="#e07a24"/></linearGradient>
+<g id="frond"><path d="M0 0 C4 -3.6 10 -4 15 -1.4 C10.6 -1.6 7 .4 4.6 2.4 C3 1.2 1.4 .6 0 0 Z" fill="url(#leaf)" stroke="#2a7a35" stroke-width=".5"/></g>
+</defs>
+<circle cx="32" cy="12.6" r="5.2" fill="url(#sun)" stroke="#f08c1a" stroke-width=".6"/>
+<ellipse cx="32" cy="57.4" rx="22" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M14.6 57 C14 46 13 32 15.6 19" fill="none" stroke="url(#trunk)" stroke-width="3.6" stroke-linecap="round"/>
+<path d="M49.4 57 C50 46 51 32 48.4 19" fill="none" stroke="url(#trunk)" stroke-width="3.6" stroke-linecap="round"/>
+<g stroke="#6b3f1d" stroke-width=".7" opacity=".7"><path d="M12.8 50 h3.6 M12.6 43 h3.6 M12.8 36 h3.6 M13.4 29 h3.6 M14.2 23 h3"/><path d="M47.6 50 h3.6 M47.8 43 h3.6 M47.6 36 h3.6 M47 29 h3.6 M46.8 23 h3"/></g>
+<use href="#frond" transform="translate(15.6 19) rotate(-10)"/><use href="#frond" transform="translate(15.6 19) rotate(30)"/><use href="#frond" transform="translate(15.6 19) rotate(-150) scale(1 -1)"/><use href="#frond" transform="translate(15.6 19) rotate(-110) scale(.8 -.8)"/><use href="#frond" transform="translate(15.6 19) rotate(-60) scale(.8)"/>
+<use href="#frond" transform="translate(48.4 19) rotate(190) scale(1 -1)"/><use href="#frond" transform="translate(48.4 19) rotate(150) scale(1 -1)"/><use href="#frond" transform="translate(48.4 19) rotate(-30)"/><use href="#frond" transform="translate(48.4 19) rotate(-70) scale(.8 -.8)"/><use href="#frond" transform="translate(48.4 19) rotate(-120) scale(.8)"/>
+<path d="M15 31 Q32 50 49 31" fill="none" stroke="#8a6a52" stroke-width="1"/>
+<path d="M15.2 31.6 Q32 52.4 48.8 31.6 Q32 45.4 15.2 31.6 Z" fill="#ff6b5e" stroke="#b33a2a" stroke-width=".8"/>
+<path d="M19.6 36 Q32 48.6 44.4 36" fill="none" stroke="#ffd166" stroke-width="1.6"/>
+<path d="M17.2 33.8 Q32 50.6 46.8 33.8" fill="none" stroke="#fff" stroke-width=".9" opacity=".8"/>
+<path d="M21.4 39.6 C21 34.6 25.6 31.8 31 32.4 C35.6 32.8 38.8 35.4 38.6 38.6 C36 41.4 26 42.4 21.4 39.6 Z" fill="url(#cat)" stroke="#a8561a" stroke-width=".8"/>
+<path d="M38.4 38.4 C42 38.6 43.6 36.4 42.4 34.2" fill="none" stroke="#e07a24" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="25.4" cy="34.4" r="4.4" fill="url(#cat)" stroke="#a8561a" stroke-width=".8"/>
+<path d="M22 31.6 L21.6 28 L24.6 30.2 Z M26.4 30.2 L28.8 28 L28.8 31.4 Z" fill="#e07a24" stroke="#a8561a" stroke-width=".6" stroke-linejoin="round"/>
+<path d="M23 34.4 q1 .9 2 0 M26.4 34.4 q1 .9 2 0" fill="none" stroke="#5a2a0a" stroke-width=".8" stroke-linecap="round"/>
+<path d="M29 35 l2 .4" stroke="#5a2a0a" stroke-width=".4"/>
+<path d="M30.6 34.4 h1" stroke="#a8561a" stroke-width=".6"/>
+<path d="M31.6 33.6 c1 -.6 2 -.6 3 0 M33 38 c1.6 -.4 3 -.2 4 .6" fill="none" stroke="#c86a1a" stroke-width=".8" stroke-linecap="round" opacity=".7"/>
+</g>
+<g fill="none" stroke="#6f86e8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M28.6 25.6 h2.6 l-2.6 3 h2.6"/><path d="M33.4 21 h2 l-2 2.4 h2"/>
+</g>
+</svg>

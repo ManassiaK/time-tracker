@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="lid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7466"/><stop offset="1" stop-color="#c9322a"/></linearGradient>
+<g id="ck"><circle r="5.2" fill="#fff" stroke="currentColor" stroke-width="1.7"/><path d="M0 0 V-3.2 M0 0 L2.2 1.2" stroke="#2b2f38" stroke-width="1" stroke-linecap="round"/><circle r=".7" fill="currentColor"/></g>
+</defs>
+<ellipse cx="32" cy="57.4" rx="17" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M16 24 C16 21.6 17.6 20.6 19 20.6 H45 C46.4 20.6 48 21.6 48 24 V50 C48 54.4 45 56.6 40.6 56.6 H23.4 C19 56.6 16 54.4 16 50 Z" fill="#dff1ff" fill-opacity=".6"/>
+<use href="#ck" transform="translate(23.2 50.2) rotate(-15)" color="#3b82f6"/>
+<use href="#ck" transform="translate(33.4 51) rotate(10)" color="#f29d38"/>
+<use href="#ck" transform="translate(42.4 48.6) rotate(25)" color="#22b07d"/>
+<use href="#ck" transform="translate(27.6 40.6) rotate(-30)" color="#ec4899"/>
+<use href="#ck" transform="translate(38.2 39.4) rotate(18)" color="#8b5cf6"/>
+<use href="#ck" transform="translate(31.6 30.2) rotate(-6) scale(.9)" color="#06b6d4"/>
+<path d="M16 24 C16 21.6 17.6 20.6 19 20.6 H45 C46.4 20.6 48 21.6 48 24 V50 C48 54.4 45 56.6 40.6 56.6 H23.4 C19 56.6 16 54.4 16 50 Z" fill="none" stroke="#7fa8c6" stroke-width="1.1"/>
+<path d="M19.4 26 V48.6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>
+<path d="M44.4 27 V33" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".6"/>
+<rect x="17.4" y="13" width="29.2" height="8.4" rx="2.6" fill="url(#lid)" stroke="#94241d" stroke-width=".9"/>
+<path d="M21 13.4 V21 M25 13.4 V21 M29 13.4 V21 M33 13.4 V21 M37 13.4 V21 M41 13.4 V21" stroke="#a82822" stroke-width=".7" opacity=".6"/>
+<path d="M19.6 15.4 H44.4" stroke="#ffb3a6" stroke-width="1" stroke-linecap="round" opacity=".8"/>
+</g>
+<use href="#spark" transform="translate(51.6 12.6) scale(2.8)" fill="#ffd166"/>
+<use href="#spark" transform="translate(12 16) scale(1.6)" fill="#ffd166"/>
+</svg>
