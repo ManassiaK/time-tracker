@@ -646,6 +646,32 @@ static partial class UiTests
                 gs.Pop(true, false);
                 Check(gs.Animating, "today counting pops the flame");
 
+                // the day pill's ‹ paints the pill under it, its round end too: a see-through button gets no background
+                // from WinForms, and the pictures can't tell (DrawToBitmap draws the parent first)
+                {
+                    RoundButton prev = null;
+                    var walk = new Stack<Control>(); walk.Push(form);
+                    while (walk.Count > 0)
+                    {
+                        Control c = walk.Pop();
+                        // the first one (‹): its corner lies outside the pill's round left end, however wide the pill
+                        if (c is RoundButton && c.Parent is PillRow && (prev == null || c.Left < prev.Left)) prev = (RoundButton)c;
+                        foreach (Control k in c.Controls) walk.Push(k);
+                    }
+                    Check(prev != null, "the day pill has its buttons");
+                    if (prev != null)
+                        using (var b = new Bitmap(prev.Width, prev.Height))
+                        {
+                            using (Graphics g = Graphics.FromImage(b)) g.Clear(Color.Magenta);
+                            prev.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+                            Color corner = b.GetPixel(0, 0), side = b.GetPixel(1, b.Height / 2);
+                            Check(!HasColour(b, Color.Magenta) && corner.ToArgb() == Theme.BackOf(prev.Parent).ToArgb() && side.ToArgb() == Theme.Surface1.ToArgb(),
+                                  "a day button paints the pill behind it, round end and all (corner " + corner + " for " + Theme.BackOf(prev.Parent)
+                                  + ", side " + side + " for " + Theme.Surface1 + ", at " + prev.Bounds + ")");
+                        }
+                    CheckSeeThrough(form, "main window");
+                }
+
                 // Progress is a page of this window, not a second window to close
                 {
                     int windows = Application.OpenForms.Count;
@@ -653,6 +679,7 @@ static partial class UiTests
                     form.ShowProgress(); Application.DoEvents();
                     ProgressPage pp = form.ProgressView;
                     Check(form.ProgressShowing && Application.OpenForms.Count == windows, "Progress opens inside the main window");
+                    CheckSeeThrough(pp, "Progress");
                     Rectangle pr = form.RectangleToClient(pp.RectangleToScreen(pp.ClientRectangle)), gr = form.RectangleToClient(gs.RectangleToScreen(gs.ClientRectangle));
                     Check(pr.Top >= gr.Bottom && pr.Bottom <= form.ClientSize.Height && pr.Width > form.ClientSize.Width * 3 / 4 && pr.Height > form.ClientSize.Height / 2,
                           "it fills the window under the header (" + pr + ")");
@@ -1051,6 +1078,34 @@ static partial class UiTests
         Check(form.TopDialog == p && !p.TopLevel && p.Visible, name + " opens as a page of the main window");
         Check(p.Width > 0 && p.Width <= form.ClientSize.Width, name + " is no wider than the window");
         CheckCombos(p);
+        Control host = p;   // the page around the dialog, with its Back button
+        while (host.Parent != null && !(host is DialogPage)) host = host.Parent;
+        CheckSeeThrough(host, name);
+    }
+
+    /// <summary>Every see-through round button shown under c paints all of its box itself. WinForms paints no background for
+    /// a button (ButtonBase is Opaque), so one that left it to WinForms showed on screen what the paint buffer held last;
+    /// the pictures never show that, as DrawToBitmap draws the parent first. Drawn alone here, onto magenta.</summary>
+    static void CheckSeeThrough(Control c, string where)
+    {
+        var bad = new List<string>();
+        int n = 0;
+        var stack = new Stack<Control>(); stack.Push(c);
+        while (stack.Count > 0)
+        {
+            Control k = stack.Pop();
+            foreach (Control ch in k.Controls) stack.Push(ch);
+            var rb = k as RoundButton;
+            if (rb == null || rb.BackColor.A == 255 || !rb.Visible || rb.Width < 2 || rb.Height < 2) continue;
+            n++;
+            using (var b = new Bitmap(rb.Width, rb.Height))
+            {
+                using (Graphics g = Graphics.FromImage(b)) g.Clear(Color.Magenta);
+                rb.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+                if (HasColour(b, Color.Magenta)) bad.Add(rb.Text.Length > 0 ? rb.Text : rb.AccessibleName ?? "an icon button");
+            }
+        }
+        Check(bad.Count == 0, where + ": its " + n + " see-through buttons paint what is behind them" + (bad.Count > 0 ? " (not: " + string.Join(", ", bad) + ")" : ""));
     }
 
     static void ClosePage(MainForm form, Form p)

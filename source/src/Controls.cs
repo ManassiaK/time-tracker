@@ -207,9 +207,11 @@ namespace TimeTracker
         {
             Graphics g = e.Graphics;
             Color behind = Theme.BackOf(this);
-            // a see-through button had the parent's own painting laid under it (OnPaintBackground): a rounded panel's
-            // corners stay round
-            if (BackColor.A == 255) g.Clear(behind);
+            // WinForms paints no background for a button, see-through or not (ButtonBase is Opaque: OnPaintBackground never
+            // comes), so all of it is painted here. Without that the screen showed what the shared paint buffer held last;
+            // the pictures never did, as DrawToBitmap draws the parent onto the same bitmap first.
+            g.Clear(behind);
+            if (BackColor.A < 255) PaintParent(g);   // a rounded panel's ends stay round under a see-through button
             Color back = BackColor.A == 255 ? BackColor : behind;
             Color over = FlatAppearance.MouseOverBackColor, down = FlatAppearance.MouseDownBackColor;
             if (over.IsEmpty) over = Theme.Blend(ForeColor, back, 0.08);
@@ -218,13 +220,16 @@ namespace TimeTracker
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Half;
             bool cue = Focused && ShowFocusCues;
+            // the keyboard's focus ring, drawn inside the edge: a pen is centred on its line, and half of it outside the
+            // button was cut off flat
+            float ringW = Math.Max(1.5f, 2 * Theme.S), inset = (ringW - 1) / 2f;
             if (IconOnly)
             {
                 // an icon button: no edge, a round state layer under the mouse
                 float d = Math.Min(Width, Height) - 1;
                 var circle = new RectangleF((Width - d) / 2f, (Height - d) / 2f, d, d);
                 if (fill != back) using (var b = new SolidBrush(fill)) g.FillEllipse(b, circle);
-                if (cue) using (var pen = new Pen(Theme.Accent, Math.Max(1.5f, 2 * Theme.S))) g.DrawEllipse(pen, circle);
+                if (cue) using (var pen = new Pen(Theme.Accent, ringW)) g.DrawEllipse(pen, RectangleF.Inflate(circle, -inset, -inset));
             }
             else
             {
@@ -232,7 +237,12 @@ namespace TimeTracker
                 using (GraphicsPath path = HeroPanel.Rounded(box, box.Height / 2f))
                 {
                     using (var b = new SolidBrush(fill)) g.FillPath(b, path);
-                    if (cue) using (var pen = new Pen(Theme.Accent, Math.Max(1.5f, 2 * Theme.S))) g.DrawPath(pen, path);
+                    if (cue)
+                    {
+                        RectangleF rb = RectangleF.Inflate(box, -inset, -inset);
+                        using (GraphicsPath ring = HeroPanel.Rounded(rb, rb.Height / 2f))
+                        using (var pen = new Pen(Theme.Accent, ringW)) g.DrawPath(pen, ring);
+                    }
                     else if (FlatAppearance.BorderSize > 0)
                         using (var pen = new Pen(Enabled ? FlatAppearance.BorderColor : Theme.Blend(Theme.Fg, back, 0.12))) g.DrawPath(pen, path);
                 }
@@ -260,6 +270,24 @@ namespace TimeTracker
             if (_arrow != Arrow.None && !first)
                 UI.DrawChevron(g, x + tw + ArrowGap + ArrowWidth / 2f, Height / 2f + (_arrow == Arrow.Down ? Theme.S : 0), ArrowHalf, _arrow,
                                _arrow == Arrow.Down ? Theme.Blend(ink, fill, 0.6) : ink);
+        }
+
+        /// <summary>What the parent paints where this button lies (its background and its own painting), as WinForms does
+        /// for a see-through control that is not a button.</summary>
+        void PaintParent(Graphics g)
+        {
+            Control p = Parent;
+            if (p == null) return;
+            GraphicsState state = g.Save();
+            try
+            {
+                g.TranslateTransform(-Left, -Top);
+                var pe = new PaintEventArgs(g, Bounds);   // made from a Graphics: disposing it would not free anything
+                InvokePaintBackground(p, pe);
+                InvokePaint(p, pe);
+            }
+            catch (Exception ex) { Log.Error("RoundButton: painting the parent under it", ex); }   // the plain colour stays
+            finally { g.Restore(state); }
         }
     }
 
