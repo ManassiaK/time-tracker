@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="bread" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2a8"/><stop offset="1" stop-color="#e8b060"/></linearGradient>
+<linearGradient id="pad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5468"/><stop offset="1" stop-color="#1e2330"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="56" rx="24" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)" transform="rotate(-10 24 30)">
+<path d="M8 40 L22 12 L40 36 Z" fill="#c9792e" stroke="#7a4214" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M9.4 38.6 L22 14 L38 35.6 Z" fill="url(#bread)"/>
+<path d="M8 40 L40 36 L40.4 39 L8.4 43.4 Z" fill="#5ac26b" stroke="#2f8a3c" stroke-width=".7" stroke-linejoin="round"/>
+<path d="M8.4 43 L40.4 38.6 L40.6 41.4 L8.6 46 Z" fill="#ff5a4e" stroke="#a8201c" stroke-width=".7" stroke-linejoin="round"/>
+<path d="M8.6 45.6 L40.6 41 L41 44.4 L9 49 Z" fill="#ffcf3f" stroke="#c98a14" stroke-width=".7" stroke-linejoin="round"/>
+<path d="M9 48.6 L41 44 L41.2 47.6 C30 50 20 51.4 9.2 52 Z" fill="url(#bread)" stroke="#7a4214" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M34 28 C35 30 37 30.6 37.6 32.6 C36 33.6 33.6 33 33 31 C32.6 30 33 28.6 34 28 Z" fill="#fff" opacity="0"/>
+</g>
+<g filter="url(#sh)">
+<path d="M36 40 C37 37.6 39 36.6 41.6 37 L45 37.8 H51 L54.4 37 C57 36.6 59 37.6 60 40 L61.2 47 C61.6 50 59.4 51.6 57 50 L54 47.6 H42 L39 50 C36.6 51.6 34.4 50 34.8 47 Z" fill="url(#pad)" stroke="#0d1016" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M40 41.6 V45.6 M38 43.6 H42" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>
+<circle cx="54.6" cy="41.6" r="1.1" fill="#ff5a8a"/><circle cx="57" cy="44" r="1.1" fill="#ffd166"/><circle cx="52.4" cy="44" r="1.1" fill="#2fb0e6"/>
+</g>
+<g transform="translate(47 22)"><g stroke="#ffb020" stroke-width="1.6" stroke-linecap="round"><path d="M0 -7.4 V-5.6"/><path d="M0 5.6 V7.4"/><path d="M-7.4 0 H-5.6"/><path d="M5.6 0 H7.4"/><path d="M-5.2 -5.2 L-4 -4"/><path d="M5.2 -5.2 L4 -4"/><path d="M-5.2 5.2 L-4 4"/><path d="M5.2 5.2 L4 4"/></g><circle r="3.8" fill="#ffc23c" stroke="#f08c1a" stroke-width=".6"/></g>
+</svg>

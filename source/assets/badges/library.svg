@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9995a"/><stop offset="1" stop-color="#8a5226"/></linearGradient>
+<linearGradient id="gl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient>
+<g id="case"><rect x="0" y="0" width="6.4" height="24" rx="1" fill="currentColor" stroke="#14181f" stroke-width=".6" stroke-opacity=".5"/><rect x="0" y="0" width="6.4" height="24" rx="1" fill="url(#gl)"/><rect x="1.2" y="3" width="4" height="2" rx=".5" fill="#fff" opacity=".85"/><circle cx="3.2" cy="19" r="1.4" fill="#fff" opacity=".7"/></g>
+</defs>
+<ellipse cx="32" cy="55" rx="24" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="7" y="12" width="3.6" height="42" rx="1" fill="url(#wood)" stroke="#5a2e10" stroke-width=".7"/>
+<rect x="53.4" y="12" width="3.6" height="42" rx="1" fill="url(#wood)" stroke="#5a2e10" stroke-width=".7"/>
+<use href="#case" transform="translate(11.6 25)" color="#e0233c"/>
+<use href="#case" transform="translate(18 25)" color="#2f7fe0"/>
+<use href="#case" transform="translate(24.4 25)" color="#22a050"/>
+<use href="#case" transform="translate(30.8 25)" color="#a45af0"/>
+<use href="#case" transform="translate(37.2 25)" color="#ffb020"/>
+<use href="#case" transform="translate(46.6 25.6) rotate(14)" color="#ff5aa0"/>
+<rect x="7" y="49" width="50" height="4.4" rx="1.2" fill="url(#wood)" stroke="#5a2e10" stroke-width=".8"/>
+<rect x="7" y="21" width="50" height="4" rx="1.2" fill="url(#wood)" stroke="#5a2e10" stroke-width=".8"/>
+<path d="M12 15 C14 13 18 12 22 13 C24 11 28 11 30 13" fill="none" stroke="#2b3140" stroke-width="0"/>
+<g transform="translate(16 14)"><path d="M-5 2 C-5 0 -4 -1 -2.4 -1 H2.4 C4 -1 5 0 5 2 L5.6 5 C5.8 6.4 4.6 7 3.6 6.2 L2.4 5 H-2.4 L-3.6 6.2 C-4.6 7 -5.8 6.4 -5.6 5 Z" fill="#3a4255" stroke="#14181f" stroke-width=".6"/><circle cx="2.6" cy="1.6" r=".7" fill="#ff5a8a"/><path d="M-3 1.6 H-1 M-2 .6 V2.6" stroke="#fff" stroke-width=".6"/></g>
+<use href="#star5" transform="translate(42 15) scale(3)" fill="#ffd166"/>
+</g>
+</svg>

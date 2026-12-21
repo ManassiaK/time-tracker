@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d79a"/><stop offset="1" stop-color="#d0a060"/></linearGradient>
+<linearGradient id="cart" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d97a5"/><stop offset="1" stop-color="#4f5866"/></linearGradient>
+<linearGradient id="hat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0dca8"/><stop offset="1" stop-color="#c9a868"/></linearGradient>
+<linearGradient id="trowel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fb"/><stop offset="1" stop-color="#8d97a5"/></linearGradient>
+</defs>
+<g filter="url(#sh)">
+<g transform="rotate(14 30 30)">
+<path d="M20 14 H40 V40 H20 Z" fill="url(#cart)" stroke="#2b3140" stroke-width=".9"/>
+<g stroke="#2b3140" stroke-width=".7"><path d="M22 14 V11 M25 14 V11 M28 14 V11 M31 14 V11 M34 14 V11 M37 14 V11"/></g>
+<rect x="22.6" y="18" width="14.8" height="12" rx="1" fill="#ff5a4e"/>
+<use href="#star5" transform="translate(30 24.4) scale(3.4)" fill="#ffd166"/>
+<g fill="#c9a060" opacity=".6"><circle cx="24" cy="33" r="1"/><circle cx="34" cy="20" r=".8"/><circle cx="27" cy="21" r=".7"/></g>
+</g>
+<path d="M5 40 C14 36 22 39 30 37 C40 35 50 37 59 40 C58 48 53 54 46 57 H18 C11 54 6 48 5 40 Z" fill="url(#sand)" stroke="#a8783a" stroke-width=".9" stroke-linejoin="round"/>
+<g fill="#b8884a" opacity=".6"><circle cx="16" cy="46" r=".9"/><circle cx="26" cy="50" r=".8"/><circle cx="40" cy="47" r=".9"/><circle cx="48" cy="50" r=".8"/><circle cx="33" cy="54" r=".7"/></g>
+<g transform="rotate(35 48 30)">
+<rect x="46.6" y="18" width="3.2" height="12" rx="1.4" fill="#8a5226" stroke="#4a2410" stroke-width=".6"/>
+<path d="M44 30 H52.4 L48.2 42 Z" fill="url(#trowel)" stroke="#4f5866" stroke-width=".8" stroke-linejoin="round"/>
+</g>
+<path d="M8 28 C8 22 13 19 18 19 C23 19 28 22 28 28 Z" fill="url(#hat)" stroke="#8a6a2a" stroke-width=".8"/>
+<ellipse cx="18" cy="28" rx="13" ry="3" fill="url(#hat)" stroke="#8a6a2a" stroke-width=".8"/>
+<path d="M9 26 C14 27.4 22 27.4 27 26" stroke="#a8301a" stroke-width="1.4" fill="none"/>
+</g>
+<g fill="#e0c89a" opacity=".8"><circle cx="42" cy="12" r="1.4"/><circle cx="47" cy="9" r="1"/><circle cx="38" cy="8" r=".9"/></g>
+</svg>
