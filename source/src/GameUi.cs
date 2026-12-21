@@ -300,8 +300,68 @@ namespace TimeTracker
         {
             var sb = new System.Text.StringBuilder("Today's quests (" + s.QuestsDoneToday + " of " + s.MainQuestCount + " done):");
             foreach (Quest q in s.Quests)
-                sb.Append("\n").Append(q.Done ? "✓ " : "○ ").Append(q.Bonus ? "Bonus: " : "").Append(q.Text).Append(q.Done ? "" : "  (" + q.ProgressText + ")").Append("  +").Append(q.Xp).Append(" XP");
+                sb.Append("\n").Append(q.Done ? "✓ " : q.Missed ? "✕ " : "○ ").Append(q.Bonus ? "Bonus: " : "").Append(q.Text).Append(q.Done ? "" : "  (" + q.ProgressText + ")").Append("  +").Append(q.Xp).Append(" XP");
+            string left = QuestsLeft(s);
+            if (left != null) sb.Append("\n").Append(left);
             return sb.ToString();
+        }
+
+        /// <summary>"New quests in 7h 12m", or null when the clock isn't on today.</summary>
+        public static string QuestsLeft(GameState s)
+        {
+            if (s.QuestSecondsLeft < 0) return null;
+            return "New quests in " + Fmt.DurShort(Math.Max(60, Math.Ceiling(s.QuestSecondsLeft / 60) * 60));
+        }
+
+        /// <summary>A quest's picture on Progress: its icon on a tonal disc in a ring that fills as it gets done. Done: the
+        /// ring is full and green and a tick sits on its corner; missed: all grey.</summary>
+        public static void QuestBadge(Graphics g, RectangleF r, Quest q, Color back)
+        {
+            SmoothingMode old = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float pw = Math.Max(2f, r.Width * 0.08f), inset = pw + Math.Max(1.5f, r.Width * 0.06f);
+            var ring = new RectangleF(r.X + pw / 2, r.Y + pw / 2, r.Width - pw, r.Height - pw);
+            RectangleF disc = RectangleF.Inflate(r, -inset, -inset);
+            float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
+            Color track = Theme.Blend(Theme.Fg, back, Theme.Dark ? 0.16 : 0.10);
+            Color ink = q.Done ? Theme.Good : q.Missed ? Theme.Blend(Theme.Fg, back, 0.45) : Theme.Accent;
+            Color face = q.Done ? Theme.Blend(Theme.Good, back, Theme.Dark ? 0.26 : 0.18)
+                       : q.Missed ? Theme.Blend(Theme.Fg, back, Theme.Dark ? 0.10 : 0.06) : Theme.Blend(Theme.Accent, back, Theme.Dark ? 0.26 : 0.14);
+            using (var p = new Pen(q.Done ? Theme.Good : track, pw)) g.DrawEllipse(p, ring);
+            if (!q.Done && !q.Missed && q.Fraction > 0)
+                using (var p = new Pen(Theme.Accent, pw) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    g.DrawArc(p, ring, -90, (float)(q.Fraction * 360));
+            using (var b = new SolidBrush(face)) g.FillEllipse(b, disc);
+            Icons.DrawCentred(g, q.Icon, cx, cy, disc.Width * 0.60f, ink);
+            if (q.Done)
+            {
+                // a tick on the corner, cut out of the background so it reads at any size
+                float d = r.Width * 0.42f, edge = Math.Max(1.5f, r.Width * 0.05f);
+                var tick = new RectangleF(r.Right - d + edge, r.Bottom - d + edge, d, d);
+                using (var b = new SolidBrush(back)) g.FillEllipse(b, RectangleF.Inflate(tick, edge, edge));
+                Check(g, tick, true);
+            }
+            g.SmoothingMode = old;
+        }
+
+        /// <summary>A quest as a dot (the header, the tray pop-up): a green tick when done, a ring that fills in the accent
+        /// colour as it gets done, a grey disc once missed.</summary>
+        public static void QuestDot(Graphics g, RectangleF r, Quest q)
+        {
+            if (q.Done) { Check(g, r, true); return; }
+            SmoothingMode old = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            if (q.Missed)
+                using (var b = new SolidBrush(Theme.Border)) g.FillEllipse(b, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+            else
+            {
+                float pw = Math.Max(1.5f, r.Width * 0.13f);
+                var rc = new RectangleF(r.X + pw / 2, r.Y + pw / 2, r.Width - pw, r.Height - pw);
+                using (var p = new Pen(Theme.Border, pw)) g.DrawEllipse(p, rc);
+                if (q.Fraction > 0)
+                    using (var p = new Pen(Theme.Accent, pw)) g.DrawArc(p, rc, -90, (float)(q.Fraction * 360));
+            }
+            g.SmoothingMode = old;
         }
 
         /// <summary>The evening reminder in the tray pop-up, or null.</summary>

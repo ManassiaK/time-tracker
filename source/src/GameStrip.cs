@@ -144,7 +144,7 @@ namespace TimeTracker
             foreach (Quest q in _s.Quests)
             {
                 if (q.Bonus) continue;
-                GamePaint.Check(g, new RectangleF(_questZone.Left + qi * (dot + gap), (h - dot) / 2f, dot, dot), q.Done);
+                GamePaint.QuestDot(g, new RectangleF(_questZone.Left + qi * (dot + gap), (h - dot) / 2f, dot, dot), q);
                 qi++;
             }
             Quest bq = _s.BonusQuest;
@@ -152,7 +152,7 @@ namespace TimeTracker
             {
                 int bd = Theme.Px(8);
                 float bx = _questZone.Left + qi * (dot + gap) - gap + Theme.Px(8);
-                GamePaint.Check(g, new RectangleF(bx, (h - bd) / 2f, bd, bd), bq.Done);
+                GamePaint.QuestDot(g, new RectangleF(bx, (h - bd) / 2f, bd, bd), bq);
             }
         }
 
@@ -184,13 +184,19 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>Today's quests on the Progress page, in one small row: a box for each, filled in as far as it is done, with
-    /// its name, how far you are and its XP. Hovering one tells it in full. The tray pop-up lists them in rows (PaintRows).</summary>
+    /// <summary>Today's quests on the Progress page, in one small row: a box for each with the quest's icon in a ring that
+    /// fills as it gets done (GamePaint.QuestBadge), its name, how far you are and its XP. Hovering one tells it in full;
+    /// clicking one that can be swapped or acted on raises QuestClicked (Progress opens a menu). The tray pop-up lists
+    /// them in rows (PaintRows).</summary>
     public sealed class QuestList : Control
     {
         List<Quest> _quests = new List<Quest>();
         readonly ToolTip _tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 15000, ShowAlways = true };
-        int _tipFor = -2;
+        int _tipFor = -2, _hover = -1;
+        bool _swapUsed;
+
+        /// <summary>A quest's box was clicked: its place in the list, and the point under the box to open a menu at.</summary>
+        public event Action<int, Point> QuestClicked;
 
         public QuestList()
         {
@@ -207,17 +213,24 @@ namespace TimeTracker
 
         public List<Quest> Quests { get { return _quests; } }
 
-        public void SetQuests(List<Quest> quests)
+        /// <summary>Today's quests, and whether today's swap is used (the hover text says when one can still be swapped).</summary>
+        public void SetQuests(List<Quest> quests, bool swapUsed)
         {
             _quests = quests ?? new List<Quest>();
+            _swapUsed = swapUsed;
             _tipFor = -2;
+            _hover = Math.Min(_hover, _quests.Count - 1);
             Invalidate();
         }
 
-        static int SmallH() { return TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height; }
+        public void SetQuests(List<Quest> quests) { SetQuests(quests, false); }
 
-        /// <summary>Two small lines and their margins.</summary>
-        public static int PreferredHeight() { return 2 * SmallH() + Theme.Px(14); }
+        static int SmallH() { return TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height; }
+        static int BaseH() { return TextRenderer.MeasureText("Ag", Theme.Base, Size.Empty, GamePaint.Flags).Height; }
+        static int BadgeSize() { return Theme.Px(32); }
+
+        /// <summary>The name and the progress line, or the quest's picture, with their margins.</summary>
+        public static int PreferredHeight() { return Math.Max(BaseH() + SmallH() + Theme.Px(16), BadgeSize() + Theme.Px(14)); }
 
         /// <summary>The box of a quest; they share the width equally.</summary>
         public Rectangle BoxRect(int i)
@@ -226,98 +239,125 @@ namespace TimeTracker
             return new Rectangle(i * (w + gap), 0, w, ClientSize.Height);
         }
 
+        /// <summary>A click on this quest does something: it can be swapped, or (the focus quest) a session started.</summary>
+        public bool Clickable(int i)
+        {
+            if (i < 0 || i >= _quests.Count) return false;
+            Quest q = _quests[i];
+            return !q.Done && (q.Swappable && !_swapUsed || q.Id == "focus" && !q.Missed);
+        }
+
         public string TipFor(int i)
         {
             if (i < 0 || i >= _quests.Count) return null;
             Quest q = _quests[i];
-            return (q.Bonus ? "Bonus quest: " : "") + q.Text + "\n" + q.ProgressText + " · +" + q.Xp + " XP"
-                + (q.Bonus ? "\nOptional: it keeps your streak, but all three don't need it" : "");
+            var sb = new System.Text.StringBuilder((q.Bonus ? "Bonus quest: " : "") + q.Text + "\n" + q.ProgressText + " · +" + q.Xp + " XP");
+            if (!string.IsNullOrEmpty(q.Hint)) sb.Append("\n").Append(q.Hint);
+            if (q.Bonus) sb.Append("\nOptional: it keeps your streak, but all three don't need it");
+            if (q.Missed) sb.Append("\nIt's too late for this one today");
+            if (q.Swapped) sb.Append("\nSwapped in today");
+            if (q.Done) return sb.ToString();
+            bool swap = q.Swappable && !_swapUsed;
+            if (q.Id == "focus" && !q.Missed) sb.Append(swap ? "\nClick to start a focus session, or to swap it" : "\nClick to start a focus session");
+            else if (swap) sb.Append("\nClick to swap it for another quest (one swap a day)");
+            else if (_swapUsed && !q.Swapped) sb.Append("\nToday's swap is used: a new one comes tomorrow");
+            return sb.ToString();
         }
 
-        public string TipAt(Point p)
+        int At(Point p)
         {
-            for (int i = 0; i < _quests.Count; i++) if (BoxRect(i).Contains(p)) return TipFor(i);
-            return null;
+            for (int i = 0; i < _quests.Count; i++) if (BoxRect(i).Contains(p)) return i;
+            return -1;
         }
+
+        public string TipAt(Point p) { return TipFor(At(p)); }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            int at = -1;
-            for (int i = 0; i < _quests.Count; i++) if (BoxRect(i).Contains(e.Location)) at = i;
+            int at = At(e.Location);
+            if (at != _hover)
+            {
+                _hover = at;
+                Cursor = Clickable(at) ? Cursors.Hand : Cursors.Default;
+                Invalidate();
+            }
             if (at == _tipFor) return;
             _tipFor = at;
             _tip.SetToolTip(this, TipFor(at));
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (_hover < 0) return;
+            _hover = -1;
+            Invalidate();
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            int at = At(e.Location);
+            var h = QuestClicked;
+            if (h == null || !Clickable(at) || (e.Button != MouseButtons.Left && e.Button != MouseButtons.Right)) return;
+            Rectangle r = BoxRect(at);
+            h(at, new Point(r.Left, r.Bottom + Theme.Px(4)));
+        }
+
+        /// <summary>A box's colour: the cards' tile colour, a pale green once done, a shade deeper under the mouse when a click
+        /// does something.</summary>
+        Color BoxColor(int i)
+        {
+            Quest q = _quests[i];
+            Color c = q.Done ? Theme.Blend(Theme.Good, Theme.Bg, Theme.Dark ? 0.18 : 0.10) : Theme.Surface1;
+            return i == _hover && Clickable(i) ? Theme.Blend(Theme.Fg, c, Theme.Dark ? 0.07 : 0.045) : c;
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             g.Clear(Theme.Bg);
-            int sh = SmallH(), y = (ClientSize.Height - 2 * sh) / 2;
+            int sh = SmallH(), bh = BaseH();
             if (_quests.Count == 0)
             {
                 TextRenderer.DrawText(g, "No quests yet", Theme.Small, new Point(0, (ClientSize.Height - sh) / 2), Theme.Muted, GamePaint.Flags);
                 return;
             }
-            int pad = Theme.Px(10), cs = Theme.Px(16), room = BoxRect(0).Width - 2 * pad - cs - Theme.Px(8);
+            int pad = Theme.Px(10), d = Math.Max(Theme.Px(16), Math.Min(BadgeSize(), ClientSize.Height - Theme.Px(10))), gap = Theme.Px(9);
+            int room = Math.Max(0, BoxRect(0).Width - pad - d - gap - Theme.Px(8));
             // the whole sentences when the boxes are wide enough for all of them, else all in short
-            bool full = _quests.TrueForAll(q => q.Short == null || Width1(g, q.Text) <= room);
+            bool full = _quests.TrueForAll(q => q.Short == null || Width1(g, q.Text, Theme.Base) <= room);
+            int y = (ClientSize.Height - bh - sh - Theme.Px(2)) / 2;
             for (int i = 0; i < _quests.Count; i++)
             {
                 Quest q = _quests[i];
                 Rectangle r = BoxRect(i);
-                PaintBox(g, r, q);
-                GamePaint.Check(g, new RectangleF(r.Left + pad, r.Top + (r.Height - cs) / 2f, cs, cs), q.Done);
-                int x = r.Left + pad + cs + Theme.Px(8), right = x + room;
-                TextRenderer.DrawText(g, full ? q.Text : q.Short, Theme.Small, new Rectangle(x, y, room, sh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
-                string prog = q.ProgressText, xp = "+" + q.Xp + " XP";
-                if (q.Bonus && Width1(g, "Bonus · " + prog) <= room) prog = "Bonus · " + prog;
+                Color back = BoxColor(i);
+                UI.FillRound(g, r.X, r.Y, r.Width, r.Height, 12, back);
+                GamePaint.QuestBadge(g, new RectangleF(r.Left + pad, r.Top + (r.Height - d) / 2f, d, d), q, back);
+                int x = r.Left + pad + d + gap, right = x + room, py = y + bh + Theme.Px(2);
+                TextRenderer.DrawText(g, full ? q.Text : q.Short, Theme.Base, new Rectangle(x, y, room, bh), q.Missed ? Theme.Muted : Theme.Fg,
+                                      GamePaint.Flags | TextFormatFlags.EndEllipsis);
+                // what's left of a time quest is shorter than "3h 05m of 4h" (the ring shows how far it is; the hover text has both)
+                string prog = q.IsTime && !q.Done && !q.Missed ? Game.Span(Math.Max(60, q.Target - q.Progress)) + " to go" : q.ProgressText;
+                string xp = "+" + q.Xp + " XP";
+                int xw = Width1(g, xp, Theme.Small);
+                if (q.Bonus && Width1(g, "Bonus · " + prog, Theme.Small) + Theme.Px(8) + xw <= room) prog = "Bonus · " + prog;
                 Color c = q.Done ? Theme.Good : Theme.Muted;
-                int xw = Width1(g, xp);
-                if (Width1(g, prog) + Theme.Px(8) + xw <= room)   // a narrow box keeps the progress; the hover text has it all
-                    TextRenderer.DrawText(g, xp, Theme.Small, new Point(right - xw, y + sh), c, GamePaint.Flags);
-                TextRenderer.DrawText(g, prog, Theme.Small, new Rectangle(x, y + sh, room, sh), c, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+                if (Width1(g, prog, Theme.Small) + Theme.Px(8) + xw <= room)   // a narrow box keeps the progress; the hover text has it all
+                    TextRenderer.DrawText(g, xp, Theme.Small, new Point(right - xw, py), c, GamePaint.Flags);
+                TextRenderer.DrawText(g, prog, Theme.Small, new Rectangle(x, py, room, sh), c, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             }
         }
 
-        static int Width1(Graphics g, string s) { return TextRenderer.MeasureText(g, s, Theme.Small, Size.Empty, GamePaint.Flags).Width; }
-
-        /// <summary>A quest's box, its colour reaching as far across as the quest is done.</summary>
-        static void PaintBox(Graphics g, Rectangle box, Quest q)
-        {
-            var r = new RectangleF(box.X, box.Y, box.Width, box.Height);
-            float rad = Theme.Px(8), d = 2 * rad;
-            SmoothingMode old = g.SmoothingMode;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var back = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.06 : 0.04)))
-            using (GraphicsPath p = HeroPanel.Rounded(r, rad))
-                g.FillPath(back, p);
-            using (var fill = new SolidBrush(Theme.Blend(q.Done ? Theme.Good : Theme.Accent, Theme.Bg, Theme.Dark ? 0.24 : 0.16)))
-            {
-                if (q.Done)
-                    using (GraphicsPath p = HeroPanel.Rounded(r, rad)) g.FillPath(fill, p);
-                else if (q.Fraction > 0)
-                {
-                    // round on the left, straight where it stops, and never into the round corners on the right
-                    float w = Math.Max(rad, Math.Min(r.Width - rad, (float)(r.Width * q.Fraction)));
-                    using (var p = new GraphicsPath())
-                    {
-                        p.AddArc(r.X, r.Y, d, d, 180, 90);
-                        p.AddLine(r.X + w, r.Y, r.X + w, r.Bottom);
-                        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-                        p.CloseFigure();
-                        g.FillPath(fill, p);
-                    }
-                }
-            }
-            g.SmoothingMode = old;
-        }
+        static int Width1(Graphics g, string s, Font f) { return TextRenderer.MeasureText(g, s, f, Size.Empty, GamePaint.Flags).Width; }
 
         // ---------------------------------------------------------------- the tray pop-up's rows
         public static int RowHeight() { return SmallH() + Theme.Px(10); }
 
-        /// <summary>Draw quests as rows into r, for the tray pop-up: a check, the quest and how far it is.</summary>
+        /// <summary>Draw quests as rows into r, for the tray pop-up: a dot that fills as the quest gets done, the quest and
+        /// how far it is.</summary>
         public static void PaintRows(Graphics g, Rectangle r, List<Quest> quests, Color bg)
         {
             using (var b = new SolidBrush(bg)) g.FillRectangle(b, r);
@@ -331,11 +371,11 @@ namespace TimeTracker
             {
                 Quest q = quests[i];
                 int y = r.Top + i * rh, ty = y + (rh - sh) / 2, x = r.Left + cs + Theme.Px(8);
-                GamePaint.Check(g, new RectangleF(r.Left, y + (rh - cs) / 2, cs, cs), q.Done);
+                GamePaint.QuestDot(g, new RectangleF(r.Left, y + (rh - cs) / 2, cs, cs), q);
                 Size rs = TextRenderer.MeasureText(g, q.ProgressText, Theme.Small, Size.Empty, GamePaint.Flags);
                 TextRenderer.DrawText(g, q.ProgressText, Theme.Small, new Point(r.Right - rs.Width, ty), q.Done ? Theme.Good : Theme.Muted, GamePaint.Flags);
                 TextRenderer.DrawText(g, q.Text, Theme.Small, new Rectangle(x, ty, Math.Max(0, r.Right - rs.Width - Theme.Px(8) - x), sh),
-                                      q.Done ? Theme.Muted : Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+                                      q.Done || q.Missed ? Theme.Muted : Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             }
         }
     }

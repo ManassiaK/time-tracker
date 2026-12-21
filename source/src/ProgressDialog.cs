@@ -286,7 +286,9 @@ namespace TimeTracker
         readonly PlayerCardPanel _card;
         readonly QuestList _quests;
         readonly BadgeGrid _badges;
-        readonly Label _questHead, _badgeHead, _rewardHead;
+        readonly Label _questHead, _questNote, _badgeHead, _rewardHead;
+        readonly ContextMenuStrip _questMenu = new ContextMenuStrip { ShowImageMargin = false, Font = Theme.Base };
+        GameState _state;                    // the last Fill's, for the quest menu
         readonly RewardTrack _track;
         readonly RowStyle _trackRow;
         readonly Button _customize, _back;
@@ -298,6 +300,8 @@ namespace TimeTracker
 
         public PlayerCardPanel CardPanel { get { return _card; } }
         public QuestList QuestControl { get { return _quests; } }
+        public Label QuestNote { get { return _questNote; } }
+        public ContextMenuStrip QuestMenuStrip { get { return _questMenu; } }
         public BadgeGrid BadgeControl { get { return _badges; } }
         public RewardTrack RewardControl { get { return _track; } }
         public Label RewardHead { get { return _rewardHead; } }
@@ -365,10 +369,22 @@ namespace TimeTracker
             addIn(_track, SizeType.Absolute, RewardTrack.PreferredHeight());
             _trackRow = _foldIn.RowStyles[_foldIn.RowStyles.Count - 1];
 
+            // today's quests: how many are done on the left; the bonus for all three and when new ones come on the right
+            var qh = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Margin = new Padding(0, Theme.Px(16), 0, Theme.Px(6)), BackColor = Theme.Bg };
+            qh.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            qh.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             _questHead = UI.MakeLabel("Today's quests", Theme.Head, Theme.Fg);
-            _questHead.Margin = new Padding(0, Theme.Px(16), 0, Theme.Px(6));
-            addIn(_questHead, SizeType.AutoSize, 0);
+            _questHead.Anchor = AnchorStyles.Left;
+            _questHead.AutoEllipsis = true;
+            _questHead.Margin = new Padding(0);
+            _questNote = UI.MakeLabel("", Theme.Small, Theme.Muted);
+            _questNote.Anchor = AnchorStyles.Right;
+            _questNote.Margin = new Padding(Theme.Px(8), 0, 0, 0);
+            qh.Controls.Add(_questHead, 0, 0);
+            qh.Controls.Add(_questNote, 1, 0);
+            addIn(qh, SizeType.AutoSize, 0);
             _quests = new QuestList { Dock = DockStyle.Top, Margin = new Padding(0) };
+            _quests.QuestClicked += QuestMenu;
             addIn(_quests, SizeType.AutoSize, 0);
 
             _badgeHead = UI.MakeLabel("Badges", Theme.Head, Theme.Fg);
@@ -385,6 +401,7 @@ namespace TimeTracker
             // one plain line; the numbers are in its hover text
             var note = DialogUi.Note("XP comes from time at the PC, quests, badges, focus and streaks. Hover for the numbers.", Theme.Px(560));
             XpDetails = "1 XP a minute at the PC (Work 2)\nQuests: 50–75 each, all three +" + Game.AllQuestsBonus
+                + ". Their goals follow your usual day, and you can swap one a day (click it)."
                 + "\nBadges: " + Game.TierXp[1] + "–" + Game.TierXp[Game.TopTier] + " (one-offs " + Game.TierXp[Game.SpecialTier] + ")"
                 + "\nFocus sessions: " + Game.FocusXpPerMinute + " a minute\nStreaks of 3, 7, 30 and 100 days: a bonus. A day with a quest done keeps your streak."
                 + "\nLevels unlock looks (Customize…), more streak freezes and, from level " + Game.BonusQuestLevel + ", an optional bonus quest.";
@@ -541,14 +558,54 @@ namespace TimeTracker
                 _track.SetState(s);
                 Reward next = s.NextReward;
                 _rewardHead.Text = next != null ? "Rewards · next: " + next.Name + " at level " + next.Level : "Rewards · all " + (Game.Rewards.Length - Game.LookKinds.Length) + " unlocked";
-                _quests.SetQuests(s.Quests);
+                _state = s;
+                _quests.SetQuests(s.Quests, s.SwapUsed);
                 _questHead.Text = "Today's quests · " + s.QuestsDoneToday + " of " + s.MainQuestCount + " done"
                     + (s.BonusQuest != null && s.BonusQuest.Done ? " · bonus done" : "");
+                bool all = s.MainQuestCount > 0 && s.QuestsDoneToday == s.MainQuestCount;
+                string left = GamePaint.QuestsLeft(s);
+                _questNote.Text = (all ? "All three done: +" : "All three: +") + Game.AllQuestsBonus + " XP" + (left != null ? " · " + left : "");
+                _questNote.ForeColor = all ? Theme.Good : Theme.Muted;
                 _badges.SetBadges(s.Badges, App.Svc.Today);
                 _badgeHead.Text = "Badges · " + s.BadgesEarned + " of " + s.Badges.Count;
                 FitPage();
             }
             catch (Exception ex) { Log.Error("progress refresh failed", ex); }
+        }
+
+        /// <summary>A click on a quest: swap it for another (once a day), or for the focus quest start a session.</summary>
+        void QuestMenu(int index, Point at)
+        {
+            if (FillQuestMenu(index)) _questMenu.Show(_quests, at);
+        }
+
+        /// <summary>The quest menu's items for a quest (QuestMenuStrip); false when there is nothing to offer.</summary>
+        public bool FillQuestMenu(int index)
+        {
+            GameState s = _state;
+            if (s == null || index < 0 || index >= s.Quests.Count) return false;
+            Quest q = s.Quests[index];
+            var olds = new ToolStripItem[_questMenu.Items.Count];
+            _questMenu.Items.CopyTo(olds, 0);
+            _questMenu.Items.Clear();
+            foreach (ToolStripItem old in olds) old.Dispose();
+            if (q.Id == "focus" && !q.Done && !q.Missed)
+            {
+                bool running = App.Svc.Focus != null;
+                var focus = new ToolStripMenuItem(running ? "A focus session is running" : "Start a " + Service.QuickFocusMinutes + "-minute focus session") { Enabled = !running };
+                focus.Click += delegate
+                {
+                    App.Guard(delegate { App.Svc.StartFocus(Service.QuickFocusMinutes, Service.DefaultDistractions, DateTime.Now); App.RefreshAll(false, true); Fill(); });
+                };
+                _questMenu.Items.Add(focus);
+            }
+            if (q.Swappable && !s.SwapUsed)
+            {
+                var swap = new ToolStripMenuItem("Swap for another quest (one swap a day)");
+                swap.Click += delegate { App.Guard(delegate { App.Svc.SwapQuest(index); App.RefreshAll(false, true); Fill(); }); };
+                _questMenu.Items.Add(swap);
+            }
+            return _questMenu.Items.Count > 0;
         }
 
         void SaveCard()
@@ -566,7 +623,7 @@ namespace TimeTracker
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { _timer.Dispose(); _xpTip.Dispose(); }
+            if (disposing) { _timer.Dispose(); _xpTip.Dispose(); _questMenu.Dispose(); }
             base.Dispose(disposing);
         }
     }

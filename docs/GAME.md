@@ -6,7 +6,8 @@ gives the steps for a new badge, and `release` for shipping a build.
 ## Files
 | File | What's in it |
 |---|---|
-| `CoreGame.cs` | DTOs, `Game` rules (XP, levels, quests: `QuestsFor`, `Hash`), `Service.NewGameEvents`/`GetPlayerCard`, milestones |
+| `CoreGame.cs` | DTOs, `Game` rules (XP, levels, `Hash`), `Service.NewGameEvents`/`GetPlayerCard`, milestones |
+| `CoreQuests.cs` | `Quest`, both quest books (`QuestDef`, `PoolFor`, `QuestsFor`), `QuestBasis`/`QuestPast` (goals from your last two weeks), `ClockText`; the `Service` side: `QuestsFrom`, `QuestClock` (deadlines), `SwapQuest` |
 | `CoreGameNews.cs` | What is said about an earned badge: `Game.BadgeEvent` (title, text and the story lines in `GameEvent.Details`), `BadgesEvent` (a big day in one), `RecentBadges`, `WhenText` |
 | `CoreGameRun.cs` | `GameRun.Apply` (one day) and `ToState`; `Service.GetGame` with the replay cache (`FullReplay`, `Resume`, monthly `_gameMarks`) |
 | `CoreGameFacts.cs` | `Service.Facts` builds a day's `DayFacts` from usage, input, names and focus |
@@ -34,7 +35,8 @@ gives the steps for a new badge, and `release` for shipping a build.
 - `Epoch` bumps on edits, category/ignore changes, reloads, `SetRules`, `SetLimit` and any write to a day other than the last
   one written: a new mutation that can change past days must bump it.
 - Only "seen" state is stored: `settings.ini` `game_level` (0 = not seeded, the first check is quiet; `ClearAll` resets it),
-  `celebrate`, and `badge|<family>|<tier>` keys in milestones.tsv.
+  `celebrate`, and `badge|<family>|<tier>` keys in milestones.tsv. Two choices change the game: `quests_from` (below) and the
+  day's quest swap, `quest|swap|<yyyy-MM-dd>|<index>` in milestones.tsv.
 - Speed (stress test, 3 years): full replay ~190 ms, a new day ~1 ms, an edit last week ~7 ms, cached ~0.5 ms. Keep them under 400 / 20 ms.
   At 10 years of heavy use: full replay ~530 ms, the monthly snapshots ~6 MB, everything else unchanged.
 - In the app (`Service.ReplayInBackground`, set by `Program`) a full replay with an earlier result runs on a worker thread:
@@ -56,9 +58,27 @@ gives the steps for a new badge, and `release` for shipping a build.
 - Streak: a day counts with 1+ quest; a freeze per 7 days (max `FreezeMaxFor(level)`: 2, more at 25/60) covers a missed day; today never breaks it, and a day with under a minute tracked (`Game.StreakDaySeconds`: the PC was off) is skipped: no gain, no loss, no freeze used.
 - Quests are picked from the date (`Game.Hash`), never random, so a day's quests are stable and checkable later. The user wants
   games treated as neutral: the games quest rewards playing over an hour; don't add "play less" quests.
-- Adding a quest: a `QuestDef` in the right slot pool in `QuestsFor` (Work / play-variety / habit), plus any new `DayFacts`
-  field filled in `Service.Facts`. Its short name (`Quest.Short`, up to ~20 letters) is for the row on Progress: four boxes
-  side by side at the smallest window.
+- A day has one Work quest, one for play or variety (games on two days in three for a gamer), one habit, and the bonus
+  from level 30. Two books (`CoreQuests.cs`): days before settings.ini `quests_from` keep the first one exactly (ids, goals,
+  XP, picks and their order), so past XP, levels and badges never move. `Service.QuestsFrom` sets it once: today on a fresh
+  install, else tomorrow, so today's quests don't change under you. It is in the replay's cache key; `DayFacts.NewQuests`
+  says which book a day uses, and the second salts its hashes with `|2`. Never change the first book.
+- The second book (2026-12): Work `work` (90% of your usual Work), `workplus` (your usual + 30 min, 75 XP), `deep` (your usual
+  longest stretch, 75 XP from an hour), `morning`, `afternoon` (after 2 PM); variety `apps5`, `sites5`, `allround` (15 min in
+  3 categories, not System or Other); habits `focus`, `early` (by the half hour after you usually start), `break`, `lunch`
+  (30 min away, leaving 11 AM-2 PM), `breaks3`, `keys` (80% of your usual). The usual comes from `QuestBasis`: medians of
+  the last 14 days kept in `GameRun.QuestPast` (part of the replay, so a day's goals depend only on the days before it),
+  each needing 3 days, else the plain goal; each goal is rounded and clamped (the numbers are in its `QuestDef`).
+- Deadlines: `QuestDef.Closes` (morning at noon, early at its goal, lunch at 2:30 PM). `Service.QuestClock` marks today's
+  closed, undone ones `Missed` and fills `GameState.QuestSecondsLeft` ("New quests in 6h"), from `Service.Clock` (tests set it).
+- One swap a day: a click on a quest on Progress (`ProgressPage.FillQuestMenu`; the focus quest also offers a quick session)
+  calls `Service.SwapQuest(index)`, which stores the milestone; `QuestsFor` then puts another quest of that place's pool,
+  not already on the list, in its place (`Hash(day|swap)`), keeping the bonus flag. Never a done quest; `Quest.Swappable`
+  says another is free, `GameState.SwapUsed` that today's swap is spent.
+- Adding a quest: a `QuestDef` in the second book's pools (`WorkBook2`, `Variety`, `Habits`), a Material icon in `Icons.cs`
+  (a UI test checks each), plus any new `DayFacts` field filled in `Service.Facts`. Its short name (`Quest.Short`, 16 letters
+  at most, a test checks) is for the row on Progress: four boxes side by side at the window's normal size, where a longer
+  name gets cut. New kinds count toward Quest Tourist.
 
 ## Badges
 - Badges live in `CoreBadges.cs` (287 families, 887 badges, 43 secret, 12 `Sections`). `TestDocs` fails until that line and

@@ -718,19 +718,38 @@ static partial class UiTests
                     Check(qt != null && qt.StartsWith(ql.Quests[1].Text) && qt.Contains(ql.Quests[1].ProgressText) && qt.Contains(" XP"), "a box's hover text has the whole quest: " + qt);
                     Eq(null, ql.TipAt(new Point(q0.Right + 2, 3)), "nothing between the boxes");
                     if (form.ClientSize.Height >= Theme.Px(870)) Check(pd.BadgeControl.Height >= Theme.Px(200), "the badges have room for a few lines (" + pd.BadgeControl.Height + ")");
-                    // a box fills in as the quest gets done, and is green once it is
+                    // a quest's box turns green once it is done; its picture's ring fills clockwise from the top as it gets done
                     using (var lone = new QuestList { Width = Theme.Px(700) })
                     {
-                        Func<double, Quest> half = p => new Quest { Text = "Type 2,000 keys", Short = "Type 2,000 keys", Target = 2000, Progress = p, Xp = 50 };
-                        lone.SetQuests(new List<Quest> { half(0), half(1000), half(2000) });
+                        Func<double, Quest> part = p => new Quest { Id = "keys", Icon = "keyboard", Text = "Type 2,000 keys", Short = "Type 2,000 keys", Target = 2000, Progress = p, Xp = 50 };
+                        lone.SetQuests(new List<Quest> { part(0), part(1000), part(2000) });
                         using (Bitmap b = new Bitmap(lone.Width, lone.Height))
                         {
                             lone.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
-                            Func<int, double, Color> at = (i, part) => b.GetPixel(lone.BoxRect(i).Left + (int)(lone.BoxRect(i).Width * part), Theme.Px(3));
-                            Check(at(0, 0.2) == at(0, 0.8) && at(1, 0.8) == at(0, 0.8) && at(1, 0.2) != at(1, 0.8), "half done: filled up to the middle");
-                            Check(at(2, 0.2) == at(2, 0.8) && at(2, 0.2) != at(1, 0.2) && at(2, 0.2) != at(0, 0.2), "done: filled, in another colour");
+                            Func<int, Color> box = i => b.GetPixel(lone.BoxRect(i).Left + lone.BoxRect(i).Width * 4 / 5, Theme.Px(3));
+                            Check(box(0) == box(1) && box(2) != box(0), "a quest's box turns green once it is done");
                         }
                     }
+                    using (Bitmap b = new Bitmap(64, 64))
+                    using (Graphics g = Graphics.FromImage(b))
+                    {
+                        Func<Color, Color, bool> near = (c1, c2) => Math.Abs(c1.R - c2.R) + Math.Abs(c1.G - c2.G) + Math.Abs(c1.B - c2.B) < 40;
+                        Func<Quest, Color[]> ring = q =>
+                        {
+                            g.Clear(Theme.Bg);
+                            GamePaint.QuestBadge(g, new RectangleF(0, 0, 64, 64), q, Theme.Bg);
+                            return new[] { b.GetPixel(61, 32), b.GetPixel(2, 32) };   // the ring at 3 and at 9 o'clock
+                        };
+                        Color[] none = ring(new Quest { Icon = "work", Target = 4, Progress = 0 }), half = ring(new Quest { Icon = "work", Target = 4, Progress = 2 });
+                        Color[] done = ring(new Quest { Icon = "work", Target = 4, Progress = 4 }), missed = ring(new Quest { Icon = "work", Target = 4, Progress = 2, Missed = true });
+                        Check(!near(none[0], Theme.Accent) && near(half[0], Theme.Accent) && !near(half[1], Theme.Accent), "half done: the ring is filled down the right side");
+                        Check(near(done[0], Theme.Good) && near(done[1], Theme.Good), "done: the whole ring is green");
+                        Check(!near(missed[0], Theme.Accent) && missed[0] == missed[1], "missed: the ring is grey all round");
+                    }
+                    bool icons = true;
+                    foreach (string icon in Game.QuestIcons()) if (!Icons.Has(icon)) { icons = false; Console.WriteLine("no icon: " + icon); }
+                    Check(icons, "every quest has its icon");
+                    Check(pd.QuestNote.Text.StartsWith("All three"), "the quests' heading says what all three bring: " + pd.QuestNote.Text);
                     Check(pd.XpDetails.Contains("a minute") && pd.XpDetails.Contains("Badges"), "the XP note keeps its numbers in the hover text");
                     BadgeGrid bg = pd.BadgeControl;
                     Check(bg.Families.Count > 100, "Progress has a card per achievement (" + bg.Families.Count + ")");
@@ -842,6 +861,22 @@ static partial class UiTests
                     pd.CardPanel.SetCard(pcard, svc.GetGame());
                     if (form.ClientSize.Height < Theme.Px(870)) Skip("Progress fits the window", "the screen is too short for the window's normal size");
                     else Check(!pd.ScrollsWhole && pd.BadgeControl.Height >= BadgeGrid.LeastHeight(), "Progress fits the window at its normal size, with a line of badges");
+                    // a click on a quest offers to swap it for another, once a day (last here: it changes today's quests)
+                    Func<string, bool> offers = what => { foreach (ToolStripItem it in pd.QuestMenuStrip.Items) if (it.Text.StartsWith(what)) return true; return false; };
+                    GameState before = svc.GetGame();
+                    int sw = before.Quests.FindIndex(q => q.Swappable && !q.Done);
+                    Check(sw >= 0 && !before.SwapUsed, "today has a quest that can be swapped");
+                    if (sw >= 0)
+                    {
+                        Check(pd.FillQuestMenu(sw) && offers("Swap"), "a click on a quest offers to swap it");
+                        string was = before.Quests[sw].Id;
+                        foreach (ToolStripItem it in pd.QuestMenuStrip.Items) if (it.Text.StartsWith("Swap")) { it.PerformClick(); break; }
+                        GameState after = svc.GetGame();
+                        Check(after.SwapUsed && after.Quests[sw].Swapped && after.Quests[sw].Id != was && pd.QuestControl.Quests[sw].Id == after.Quests[sw].Id, "the swap gives a new quest, on the page too");
+                        bool again = false;
+                        for (int i = 0; i < after.Quests.Count; i++) if (pd.FillQuestMenu(i) && offers("Swap")) again = true;
+                        Check(!again, "one swap a day");
+                    }
                 }
 
                 TestProgressScroll(form);

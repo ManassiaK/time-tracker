@@ -288,6 +288,7 @@ namespace TimeTracker
         public bool ShareSummary;               // write summary.tsv (time per day per game, app, project, site) for other apps, three times a day (CoreShare.cs)
         public bool SpicyOn;                    // spicy content (CoreSpicy.cs): the pepper, its badges and the "spicy" title flag; off unless turned on
         public string SpicyMarks = "";          // your spicy / not spicy marks over the guess (SpicyMarks: "+key|-site:Name")
+        public string QuestsFrom;               // the first day with the 2026-12 quests; days before keep the first ones (CoreQuests.cs); set once
 
         public Settings Clone() { return (Settings)MemberwiseClone(); }
     }

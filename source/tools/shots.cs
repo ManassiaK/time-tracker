@@ -67,6 +67,7 @@ static class Shots
             FakeData(store, today);
             var tracker = new Tracker(store, () => null, null, 1.0);
             var svc = new Service(store, tracker, () => today);
+            svc.Clock = () => today.AddHours(16);   // the quests' deadlines and "new quests in" from a fixed time of day
             // the glance's streak nudge reads the real clock (after 6 PM) unless today already counts: keep it counting
             if (fixedText && !svc.GetGame().TodayCounts) throw new Exception("the fake today must count for the streak, or the glance depends on the time of day");
             Theme.Init(theme == "dark", scale);
@@ -302,7 +303,7 @@ static class Shots
             if (back % 4 == 0) hours(hd, 18, "spotify.exe", 1200 + old.Next(1200));
         }
         store.AddFocus(new FocusRecord { Start = today.AddDays(-3).AddHours(10), Minutes = 25, Focused = 1500, Completed = true });
-        store.EditSettings(x => x.GameLevel = 1);
+        store.EditSettings(x => { x.GameLevel = 1; x.QuestsFrom = Fmt.Iso(today); });   // today has the 2026-12 quests, the days before keep theirs
         string y = Fmt.Iso(today.AddDays(-1));
         store.AddUsage(y, 9, "code.exe", "", 3000); store.AddUsage(y, 10, "code.exe", "", 1000); store.AddUsage(y, 14, "discord.exe", "", 1800);
         store.AddUsage(y, 19, "eldenring.exe", "", 2400); store.AddUsage(y, 11, "chrome.exe", "", 2600);

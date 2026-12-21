@@ -4,31 +4,6 @@ using System.Globalization;
 
 namespace TimeTracker
 {
-    /// <summary>One of today's three quests.</summary>
-    public sealed class Quest
-    {
-        public string Id, Text;
-        public string Short;              // the same in a few words, for the small row on Progress
-        public double Progress, Target;   // seconds when IsTime, else a count (yes/no quests have Target 1)
-        public bool IsTime;
-        public int Xp;
-        public bool Bonus;                // the optional fourth quest (from level 30): never needed for "all three"
-        public bool Done { get { return Progress >= Target; } }
-        public double Fraction { get { return Target <= 0 ? 1 : Math.Max(0, Math.Min(1, Progress / Target)); } }
-
-        /// <summary>"1h 12m of 2h", "3 of 5", or "Not yet" for yes/no quests; "Done" once done.</summary>
-        public string ProgressText
-        {
-            get
-            {
-                if (Done) return "Done";
-                if (IsTime) return Game.Span(Progress) + " of " + Game.Span(Target);
-                if (Target <= 1) return "Not yet";
-                return Game.Num(Progress) + " of " + Game.Num(Target);
-            }
-        }
-    }
-
     /// <summary>One tier of an achievement, e.g. Marathon (Silver): 4 hours in one app without a break.</summary>
     public sealed class Badge
     {
@@ -63,6 +38,8 @@ namespace TimeTracker
         public long LevelStart, NextLevel;    // total XP where this level began and where the next one begins
         public long TimeXp, QuestXp, BadgeXp, FocusXp, StreakXp;
         public List<Quest> Quests = new List<Quest>();
+        public bool SwapUsed;                 // a quest was swapped today (one a day: Service.SwapQuest)
+        public double QuestSecondsLeft = -1;  // until the day ends and new quests come; -1 = the clock isn't on today
         public int Streak, BestStreak, Freezes, FreezesUsed, QuestsDone;
         public List<Badge> Badges = new List<Badge>();
         public List<MilestoneHit> Milestones = new List<MilestoneHit>();   // newest first
@@ -161,6 +138,8 @@ namespace TimeTracker
         public Dictionary<string, double> SiteTime = NoNames, DocTime = NoNames;   // every website / document of the day, with seconds
         public List<string> Browsers = new List<string>();   // browsers used 5+ minutes
         public int Editors;                            // code editors used 5+ minutes
+        public bool NewQuests;                         // the day has the 2026-12 quests (settings.ini quests_from, CoreQuests.cs)
+        public int QuestSwap = -1;                     // the quest swapped that day (its place in the list), or -1
         public double Spicy, SpicyGames;               // seconds of spicy content / of it in Games (CoreSpicy.cs, Service.AddSpicy)
         public List<string> SpicyNames;                // spicy apps and names with a minute ("app:exe", "site:Name"); null = none
 
@@ -242,69 +221,6 @@ namespace TimeTracker
 
         internal static string Hours(double seconds) { double h = seconds / 3600; return Num(h) + (h == 1 ? " hour" : " hours"); }
         internal static string Times(double n, string what) { return Num(n) + " " + what + (n == 1 ? "" : "s"); }
-
-        // ------------------------------------------------------------ quests
-        sealed class QuestDef
-        {
-            readonly string _id, _text, _short; readonly double _target; readonly bool _time; readonly int _xp; readonly Func<DayFacts, double> _measure;
-            public QuestDef(string id, string text, string brief, double target, bool time, int xp, Func<DayFacts, double> measure)
-            {
-                _id = id; _text = text; _short = brief; _target = target; _time = time; _xp = xp; _measure = measure;
-            }
-            public string Id { get { return _id; } }
-            public Quest Make(DayFacts f)
-            {
-                return new Quest { Id = _id, Text = _text, Short = _short, Target = _target, IsTime = _time, Xp = _xp, Progress = Math.Max(0, _measure(f)) };
-            }
-        }
-
-        static readonly QuestDef[] WorkQuests =
-        {
-            new QuestDef("work2h", "Work for 2 hours", "2 hours of Work", 7200, true, 50, f => f.Work),
-            new QuestDef("deep45", "Work 45 minutes without a break", "45m Work, no break", 2700, true, 50, f => f.WorkStretch),
-            new QuestDef("morning", "Do 1 hour of Work before noon", "1h Work before noon", 3600, true, 50, f => f.MorningWork),
-            new QuestDef("work3h", "Work for 3 hours", "3 hours of Work", 10800, true, 75, f => f.Work),
-        };
-        static readonly QuestDef GamesQuest = new QuestDef("games1h", "Play games for over an hour", "1 hour of games", 3600, true, 50, f => f.Games);
-        static readonly QuestDef AppsQuest = new QuestDef("apps5", "Use 5 different apps", "5 different apps", 5, false, 50, f => f.AppsUsed);
-        static readonly QuestDef SitesQuest = new QuestDef("sites5", "Visit 5 different websites", "5 different websites", 5, false, 50, f => f.Sites);
-        static readonly QuestDef FocusQuest = new QuestDef("focus", "Finish a focus session", "1 focus session", 1, false, 75, f => f.FocusDone);
-        static readonly QuestDef EarlyQuest = new QuestDef("early", "Get going before 10 AM", "Start before 10 AM", 1, false, 50, f => f.FirstStart >= 0 && f.FirstStart < 10 * 3600 ? 1 : 0);
-        static readonly QuestDef BreakQuest = new QuestDef("break", "Take a 15-minute break", "15-minute break", 1, false, 50, f => f.HadBreak ? 1 : 0);
-        static readonly QuestDef KeysQuest = new QuestDef("keys", "Type 2,000 keys", "Type 2,000 keys", 2000, false, 50, f => f.Keys);
-
-        /// <summary>A day's three quests: one Work quest, one for play or variety (games for gamers on most days),
-        /// and one habit. Picked from the date, so they stay put all day and past days can be checked.</summary>
-        public static List<Quest> QuestsFor(DayFacts f, bool gamer, bool sites, bool keys, bool bonus)
-        {
-            List<Quest> list = QuestsFor(f, gamer, sites, keys);
-            if (!bonus) return list;
-            // the optional fourth quest (a level-30 perk): a habit or variety quest not already picked today
-            var pool = new List<QuestDef> { AppsQuest, FocusQuest, EarlyQuest, BreakQuest };
-            if (sites) pool.Add(SitesQuest);
-            if (keys) pool.Add(KeysQuest);
-            pool.RemoveAll(d => list.Exists(q => q.Id == d.Id));
-            if (pool.Count == 0) return list;
-            Quest b = pool[(int)(Hash(f.Day + "|bonus") % (uint)pool.Count)].Make(f);
-            b.Bonus = true;
-            b.Xp = BonusQuestXp;
-            list.Add(b);
-            return list;
-        }
-
-        public static List<Quest> QuestsFor(DayFacts f, bool gamer, bool sites, bool keys)
-        {
-            var list = new List<Quest>();
-            list.Add(WorkQuests[Hash(f.Day + "|work") % (uint)WorkQuests.Length].Make(f));
-            var variety = new List<QuestDef> { AppsQuest };
-            if (sites) variety.Add(SitesQuest);
-            uint p = Hash(f.Day + "|play");
-            list.Add(gamer && p % 3 != 0 ? GamesQuest.Make(f) : variety[(int)(p / 3 % (uint)variety.Count)].Make(f));
-            var habits = new List<QuestDef> { FocusQuest, EarlyQuest, BreakQuest };
-            if (keys) habits.Add(KeysQuest);
-            list.Add(habits[(int)(Hash(f.Day + "|habit") % (uint)habits.Count)].Make(f));
-            return list;
-        }
 
         /// <summary>A stable hash (string.GetHashCode may differ between runs): FNV-1a with a final mix.</summary>
         public static uint Hash(string s)

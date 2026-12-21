@@ -14,6 +14,9 @@ namespace TimeTracker
         {
             var f = new DayFacts { Day = day, DayStartHour = s.DayStartHour };
             Fmt.TryParseDay(day, out f.Date);
+            f.NewQuests = !string.IsNullOrEmpty(s.QuestsFrom) && string.CompareOrdinal(day, s.QuestsFrom) >= 0;
+            int swap;
+            if (src.Swaps != null && src.Swaps.TryGetValue(day, out swap)) f.QuestSwap = swap;
             DayFacts inp;
             if (src.Input.TryGetValue(day, out inp))
             {

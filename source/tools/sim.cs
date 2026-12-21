@@ -232,6 +232,7 @@ static class Sim
         Directory.CreateDirectory(dir);
         st = new UsageStore(dir);
         st.SetTrackTitles(true);
+        st.EditSettings(x => x.QuestsFrom = Fmt.Iso(start));   // the 2026-12 quests from the first day: they are the ones to pace
         string[] cats = { "code.exe|Work", "windowsterminal.exe|Work", "excel.exe|Work", "winword.exe|Work", "figma.exe|Work", "notion.exe|Work",
                           "chrome.exe|Browsing", "discord.exe|Social", "vlc.exe|Entertainment", "spotify.exe|Entertainment", "explorer.exe|System" };
         foreach (string c in cats) { string[] x = c.Split('|'); st.SetCategory(x[0], x[1]); }

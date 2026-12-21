@@ -114,6 +114,7 @@ namespace TimeTracker
             Bool("share_summary", s => s.ShareSummary, (s, v) => s.ShareSummary = v),
             Bool("spicy", s => s.SpicyOn, (s, v) => s.SpicyOn = v),
             Text("spicy_marks", 20000, s => s.SpicyMarks, (s, v) => s.SpicyMarks = v),
+            Day("quests_from", s => s.QuestsFrom, (s, v) => s.QuestsFrom = v),
         };
 
         // after SettingDefs, in this file: static fields are set in the order they are written

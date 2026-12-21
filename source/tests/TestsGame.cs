@@ -733,7 +733,7 @@ static partial class T
             var again = Game.QuestsFor(facts, true, true, true);
             for (int k = 0; k < q.Count; k++) if (q[k].Id != again[k].Id) same = false;
             if (q.Count != 3 || !(q[0].Id.StartsWith("work") || q[0].Id == "deep45" || q[0].Id == "morning")) shape = false;
-            foreach (Quest x in q) { seen.Add(x.Id); if (string.IsNullOrEmpty(x.Short) || x.Short.Length > 20) brief = false; if (!expect.ContainsKey(x.Id) || Math.Abs(expect[x.Id] - x.Progress) > 1e-6) measured = false; }
+            foreach (Quest x in q) { seen.Add(x.Id); if (string.IsNullOrEmpty(x.Short) || x.Short.Length > 16) brief = false; if (!expect.ContainsKey(x.Id) || Math.Abs(expect[x.Id] - x.Progress) > 1e-6) measured = false; }
             if (q[1].Id == "games1h") gamesDays++;
             foreach (Quest x in Game.QuestsFor(facts, false, true, true)) if (x.Id == "games1h") nonGamer = false;
             foreach (Quest x in Game.QuestsFor(facts, true, false, false)) if (x.Id == "sites5" || x.Id == "keys") optional = false;

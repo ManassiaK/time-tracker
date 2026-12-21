@@ -208,6 +208,7 @@ namespace TimeTracker
         public bool HasMilestone(string key) { lock (_lock) { return _milestones.Contains(key); } }
         public void AddMilestone(string key) { lock (_lock) { if (_milestones.Add(key)) _dirtyMilestones = true; } }
         public int CountMilestones(string prefix) { lock (_lock) { int n = 0; foreach (string m in _milestones) if (m.StartsWith(prefix, StringComparison.Ordinal)) n++; return n; } }
+        public List<string> MilestonesWith(string prefix) { lock (_lock) { var l = new List<string>(); foreach (string m in _milestones) if (m.StartsWith(prefix, StringComparison.Ordinal)) l.Add(m); return l; } }
 
         // a session belongs to its logical day, which can be the calendar day before (before the day-start hour)
         public void AddFocus(FocusRecord r) { lock (_lock) { _focus.Add(r); _dirtyFocus = true; BumpFrom(Fmt.Iso(r.Start.Date.AddDays(-1))); } }

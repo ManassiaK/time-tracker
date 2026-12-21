@@ -133,6 +133,7 @@ static partial class T
         Run(TestFlushPacing);
         Run(TestPauseForAWhile);
         Run(TestGame);
+        Run(TestQuests);
         Run(TestBadges);
         Run(TestBadges2);
         Run(TestGameResume);

@@ -48,9 +48,10 @@ static class Video
             DemoData(store, today, now);
             var tracker = new Tracker(store, () => new Sample("code.exe", null, "Program.cs - TimeTracker - Visual Studio Code", 0), p => "Visual Studio Code", 1.0);
             _svc = new Service(store, tracker, () => today);
+            _svc.Clock = () => now;
             tracker.Tick(0, now, new Sample("code.exe", null, "Program.cs - TimeTracker - Visual Studio Code", 0));
             tracker.Tick(1, now.AddSeconds(1), new Sample("code.exe", null, "Program.cs - TimeTracker - Visual Studio Code", 0));
-            store.EditSettings(s => s.GameLevel = 999);   // nothing "new" to announce on its own
+            store.EditSettings(s => { s.GameLevel = 999; s.QuestsFrom = Fmt.Iso(today); });   // nothing "new" to announce on its own; today's quests are the 2026-12 ones
             using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) Theme.Init(dark, (int)Math.Round(115 * 96 / g.DpiX));   // about 115% whatever this screen's DPI
 
             using (_f = new MainForm(_svc, tracker))

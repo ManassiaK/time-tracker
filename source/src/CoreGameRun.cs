@@ -21,6 +21,7 @@ namespace TimeTracker
         public double[] GamesWindow = new double[14];
         public int GamesPos;
         public List<Quest> Quests = new List<Quest>();   // the last day's
+        public QuestPast QuestPast = new QuestPast();      // the last two weeks, for the quests' goals (CoreQuests.cs)
 
         public long Xp { get { return TimeXp + QuestXp + BadgeXp + FocusXp + StreakXp; } }
 
@@ -33,6 +34,7 @@ namespace TimeTracker
             c.FamTiers = (int[])FamTiers.Clone();
             c.GamesWindow = (double[])GamesWindow.Clone();
             c.Quests = new List<Quest>(Quests);
+            c.QuestPast = QuestPast.Clone();
             CloneBadgeState(c);
             return c;
         }
@@ -50,7 +52,7 @@ namespace TimeTracker
 
             double recentGames = 0;
             foreach (double g in GamesWindow) recentGames += g;
-            Quests = Game.QuestsFor(f, recentGames >= Game.GamerSeconds, sites, keys, DayLevel >= Game.BonusQuestLevel);
+            Quests = Game.QuestsFor(f, recentGames >= Game.GamerSeconds, sites, keys, DayLevel >= Game.BonusQuestLevel, f.NewQuests ? QuestPast.Basis() : null);
             int done = 0, mainDone = 0, mainCount = 0;
             foreach (Quest q in Quests)
             {
@@ -121,6 +123,7 @@ namespace TimeTracker
                     FamTiers[i] = t;
                 }
 
+            QuestPast.Add(f);
             GamesWindow[GamesPos] = f.Games;
             GamesPos = (GamesPos + 1) % GamesWindow.Length;
         }
@@ -232,7 +235,8 @@ namespace TimeTracker
             DateTime today = Today;
             Settings s = _store.GetSettings();
             var meta = _store.GetApps();
-            string key = s.TrackSites + "|" + s.InputStats + "|" + s.DayStartHour + "|" + s.SpicyOn + "|" + s.SpicyMarks;
+            s.QuestsFrom = QuestsFrom(s, today);
+            string key = s.TrackSites + "|" + s.InputStats + "|" + s.DayStartHour + "|" + s.SpicyOn + "|" + s.SpicyMarks + "|" + s.QuestsFrom;
             GameRun past;
             for (;;)
             {
@@ -266,8 +270,12 @@ namespace TimeTracker
             GameRun run = past.Clone();
             run.Env = Env(meta, s);
             string d = Fmt.Iso(today);
-            run.Apply(Facts(d, _store.Rows(d, d), meta, s, Sources(d, d, s)), true, s.TrackSites, s.InputStats);
-            return run.ToState(exe => AppName(meta, exe), past.Xp, s.InputStats);
+            DaySources src = Sources(d, d, s);
+            run.Apply(Facts(d, _store.Rows(d, d), meta, s, src), true, s.TrackSites, s.InputStats);
+            GameState g = run.ToState(exe => AppName(meta, exe), past.Xp, s.InputStats);
+            g.SwapUsed = src.Swaps.ContainsKey(d);
+            QuestClock(g, today, s.DayStartHour);
+            return g;
         }
 
         GameEnv Env(Dictionary<string, AppInfo> meta, Settings s)
@@ -423,6 +431,7 @@ namespace TimeTracker
             public Dictionary<string, SpicyDay> Spicy;   // day -> spicy websites, documents and titles per app (CoreSpicy.cs)
             public Dictionary<string, bool> SpicyMarks;   // your marks
             public bool SpicyOn;                          // Settings: off, no day has spicy content
+            public Dictionary<string, int> Swaps;         // day -> the quest swapped that day (CoreQuests.cs)
         }
 
         DaySources Sources(string from, string to, Settings s)
@@ -430,7 +439,7 @@ namespace TimeTracker
             var d = new DaySources
             {
                 Input = InputByDay(from, to), Sites = NamesByDay(from, to, StatKeys.Site), Docs = NamesByDay(from, to, StatKeys.Doc), Flags = NamesByDay(from, to, StatKeys.TitleFlag), Sides = SidesByDay(from, to),
-                Focus = FocusByDay(s.DayStartHour), Limits = _store.GetLimitRules(), SpicyMarks = SpicyMarksOf(s)
+                Focus = FocusByDay(s.DayStartHour), Limits = _store.GetLimitRules(), SpicyMarks = SpicyMarksOf(s), Swaps = QuestSwaps()
             };
             d.SpicyOn = s.SpicyOn;
             d.Spicy = s.SpicyOn ? SpicyByDay(from, to, d.SpicyMarks) : new Dictionary<string, SpicyDay>();

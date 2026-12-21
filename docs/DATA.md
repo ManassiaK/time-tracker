@@ -41,6 +41,9 @@ For Claude. Read this before touching `Store*.cs`, `StatKeys`, a file format, a 
 - Changing a past day must `_merged.Remove(day)` **and** bump `_epoch` (or write through `Touch(day)`), or the game and
   the cached past part of long summaries (`Service.SummaryPast`, checked by `TestSummaryCache`) go stale.
 - A new setting is a `Settings` field plus one row in `SettingDefs` (`StoreSettings.cs`): the `add-setting` skill.
+- `milestones.tsv` is a set of keys, one a line, written by the game: badges seen (`badge|<family>|<tier>`), the day's quest
+  swap (`quest|swap|<yyyy-MM-dd>|<index>`) and other one-time marks. `quests_from` (settings.ini, a day) is when the second
+  quest book starts (`docs/GAME.md`): days before it keep their old quests. Older builds keep both and ignore them.
 - Other versions: settings.ini keys this build doesn't know are kept and written back. `data_version`
   (`UsageStore.DataVersion`, now 1) goes up only when a file format changes in a way older builds would misread: data with a
   higher number opens **read-only** (`UsageStore.ReadOnly`: no saves, backups or restores; the header says so).
