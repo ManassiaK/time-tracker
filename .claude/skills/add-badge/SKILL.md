@@ -43,6 +43,8 @@ A badge on data the game already has is three edits and one test run; batch seve
    `CloneBadgeState`/`Clone()`.
 5. **Glyph**: pick one with `.\tools\tools.bat glyphs used` (or a range such as `E700-E7FF`), view the PNG in
    `tools\out\glyphs\`, and add the name to `GamePaint.Glyphs` (`GameUi.cs`). A test fails until every family has one.
+   Then its **picture**: draw `assets\badges\<id>.svg` in the style of `docs/BADGE-ART.md` and run `.\tools\tools.bat art <id>`;
+   check `tools\out\art\sizes-light.png` and `sizes-dark.png` (the 25 px one too), commit the SVG with `assets\badge-art.bin`.
 6. **Pacing**: `.\tools\tools.bat sim 5 2 <family>`. Goal for the Regular persona: the tier below the top in ~365 days,
    the top in ~730 (Heavy about half). Calendar facts are exempt. Adjust the numbers until it fits; for a retune, keep
    the old tier numbers and say what moved.

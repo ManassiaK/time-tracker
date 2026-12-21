@@ -256,6 +256,7 @@ namespace TimeTracker
                 catch (Exception ex) { Log.Error("freeing the window failed", ex); }
             }
             try { _svc.DropViewCaches(); } catch (Exception ex) { Log.Error("dropping caches failed", ex); }
+            BadgeArt.Clear();   // the medals' pictures, drawn at the sizes the window wanted
             WinPlatform.GiveMemoryBack();
         }
 

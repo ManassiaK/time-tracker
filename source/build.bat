@@ -6,7 +6,7 @@ set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
 if not exist "%CSC%" set CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe
 if not exist dist mkdir dist
 "%CSC%" /nologo /target:winexe /optimize+ /out:dist\TimeTracker.exe ^
-  /win32icon:assets\TimeTracker.ico /win32manifest:assets\app.manifest /resource:assets\site-icons.bin,TimeTracker.site-icons.bin /resource:assets\pepper.png,TimeTracker.pepper.png ^
+  /win32icon:assets\TimeTracker.ico /win32manifest:assets\app.manifest /resource:assets\site-icons.bin,TimeTracker.site-icons.bin /resource:assets\pepper.png,TimeTracker.pepper.png /resource:assets\badge-art.bin,TimeTracker.badge-art.bin ^
   /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll src\*.cs
 if errorlevel 1 (echo Build failed. & exit /b 1)
 rem the setup file for other people is the same program: a name with "Setup" in it shows the install wizard

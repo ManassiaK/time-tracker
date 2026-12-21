@@ -381,6 +381,7 @@ static partial class T
         GameState g = game();
         Func<string, Badge> B = id => g.Badges.Find(b => b.Id == id);
         Check(B("gotcha|1") != null && B("gotcha|1").Name == "Overtime" && B("gotcha|1").Text.Contains("25 hours"), "Gotcha hides behind an impossible goal");
+        Check(B("gotcha|1").Art == "gotcha.decoy" && B("dedicated|1").Art == "dedicated", "a badge's picture is its family's, a prank's its decoy's until it's earned");
 
         // April 1 gives it away; Easter (April 5, 2026) and Lunar New Year (February 17, 2026) too
         st.AddUsage("2026-04-01", 10, "a.exe", "", 1800);
@@ -421,6 +422,7 @@ static partial class T
         // Epoch Witness can't happen before 2027: it's still listed (and secret)
         g = game();
         Check(B("gotcha|1").Earned && B("gotcha|1").Name == "Gotcha" && B("gotcha|1").EarnedDay == "2026-04-01", "Gotcha on April 1");
+        Eq("gotcha", B("gotcha|1").Art, "earned, the prank shows its own picture");
         Check(B("easter|1").EarnedDay == "2026-04-05", "Easter Egg on Easter Sunday");
         Check(B("lunar|1").EarnedDay == "2026-02-17", "Lunar New Year");
         Check(B("tau|1").EarnedDay == "2026-06-28", "Tau Day at 6:28 PM");
@@ -554,6 +556,7 @@ static partial class T
         Check(both.StartsWith("90 XP to level 6.\nBadge unlocked: Runner (Gold)\nrunner goal 3. +100 XP\nAlso: Oneoff\nTier 3 of 4"), "a level-up with badges: " + both);
         Eq("90 XP to level 6.", Service.GameText(new List<GameEvent> { level }), "a level-up alone");
         GameEvent many = Game.BadgesEvent(all.GetRange(0, 5).ConvertAll(b => Game.BadgeEvent(b, all)), all);
+        Eq("many", many.Art, "several badges at once have a picture of their own");
         Check(many.Title == "5 badges unlocked!" && many.Text == "Runner (Bronze), Runner (Silver), Runner (Gold) and 2 more" && many.Tier == 4, "a big day in one: " + many.Text);
         Eq("+450 XP in all | 8 of 11 badges", string.Join(" | ", many.Details.ToArray()), "with its XP added up");
 

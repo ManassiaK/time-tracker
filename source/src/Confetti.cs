@@ -138,7 +138,7 @@ namespace TimeTracker
             {
                 int bh = BlockHeight(b), ms = MedalSize(b), mid = r.Left + pad + icon / 2;
                 if (b.Event.Kind == "badge")
-                    GamePaint.DrawMedal(g, new RectangleF(mid - ms / 2f, y + (bh - ms) / 2f, ms, ms), b.Event.Glyph ?? "ribbon", b.Event.Tier, b.Lead);
+                    GamePaint.DrawMedal(g, new RectangleF(mid - ms / 2f, y + (bh - ms) / 2f, ms, ms), b.Event.Glyph ?? "ribbon", b.Event.Tier, b.Lead, b.Event.Art);
                 else
                 {
                     Size ps = GamePaint.PillSize(g, b.Event.Level);

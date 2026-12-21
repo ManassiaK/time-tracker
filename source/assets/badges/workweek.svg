@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="blade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4f7fb"/><stop offset=".5" stop-color="#c9d1dc"/><stop offset="1" stop-color="#8f9aab"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#d99a1e"/></linearGradient>
+<linearGradient id="shield" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8bff"/><stop offset="1" stop-color="#2443b8"/></linearGradient>
+<linearGradient id="case" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b57a45"/><stop offset="1" stop-color="#7a4a22"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="57" rx="17" ry="2.4" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<g transform="rotate(40 32 32)">
+<path d="M29.6 45 V9.5 L32 4.5 L34.4 9.5 V45 Z" fill="url(#blade)" stroke="#6f7a8a" stroke-width=".8"/>
+<path d="M32 7 V44" stroke="#8a95a6" stroke-width=".7"/>
+<rect x="23.5" y="44.2" width="17" height="3.8" rx="1.8" fill="url(#gold)" stroke="#a8730f" stroke-width=".8"/>
+<rect x="30.3" y="47.8" width="3.4" height="8" rx="1.2" fill="#6b3f1d" stroke="#4a2a12" stroke-width=".6"/>
+<path d="M30.4 50 H33.6 M30.4 52.6 H33.6" stroke="#9a6235" stroke-width=".8"/>
+<circle cx="32" cy="57.4" r="2.7" fill="url(#gold)" stroke="#a8730f" stroke-width=".8"/>
+</g>
+<path d="M17 14.5 H45 V29.5 C45 40.5 38.6 47.6 31 51.6 C23.4 47.6 17 40.5 17 29.5 Z" fill="url(#shield)" stroke="#f2c14e" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M20.2 17.6 H31 V48 C25.2 44.4 20.2 38.6 20.2 29.6 Z" fill="#fff" opacity=".1"/>
+<path d="M27.4 26.4 V24.4 a1.8 1.8 0 0 1 1.8 -1.8 H32.8 a1.8 1.8 0 0 1 1.8 1.8 V26.4" fill="none" stroke="#4a2a12" stroke-width="1.6"/>
+<rect x="22.8" y="26" width="16.4" height="12" rx="2.2" fill="url(#case)" stroke="#4a2a12" stroke-width=".9"/>
+<path d="M22.8 31 H39.2" stroke="#5a3415" stroke-width=".9"/>
+<rect x="29.7" y="29.6" width="2.6" height="3.2" rx=".6" fill="url(#gold)" stroke="#a8730f" stroke-width=".5"/>
+<path d="M24.6 28 H37.4" stroke="#d9a06a" stroke-width=".9" stroke-linecap="round" opacity=".8"/>
+</g>
+</svg>

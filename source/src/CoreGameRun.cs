@@ -152,7 +152,7 @@ namespace TimeTracker
                     int tier = fam.TierOf(t);
                     var b = new Badge
                     {
-                        Id = id, Family = fam.Id, Name = fam.Name, Glyph = fam.Glyph, Text = fam.Describe(fam.Tiers[t]),
+                        Id = id, Family = fam.Id, Name = fam.Name, Glyph = fam.Glyph, Art = fam.Id, Text = fam.Describe(fam.Tiers[t]),
                         Section = fam.Section, Secret = fam.Secret, NoDate = fam.Env, Input = fam.Input,
                         Tier = tier, Target = fam.Tiers[t], Progress = Math.Max(0, Math.Min(m, fam.Tiers[t])), IsTime = fam.IsTime,
                         EarnedDay = day, Xp = Game.TierXp[tier]
@@ -160,7 +160,7 @@ namespace TimeTracker
                     if (day == null && fam.Decoy != null)
                     {
                         // a prank: until it's earned, the card shows a made-up goal (Game.Family.Decoy)
-                        b.Name = fam.Decoy[0]; b.Glyph = fam.Decoy[1]; b.Text = fam.Decoy[2];
+                        b.Name = fam.Decoy[0]; b.Glyph = fam.Decoy[1]; b.Text = fam.Decoy[2]; b.Art = fam.Id + ".decoy";
                         b.IsTime = true; b.Target = Game.DecoyTarget; b.Progress = Math.Min(Get("bigday"), b.Target - 60);
                     }
                     g.Badges.Add(b);

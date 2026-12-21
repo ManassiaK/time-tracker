@@ -16,6 +16,8 @@ rem   tools.bat sign [key ^| backup file ^| restore file]  sign dist\version.txt
 rem                                              build.bat); key: make or show the key; backup/restore: its private half
 rem   tools.bat icons [all ^| A,B ^| drop A,B ^| sheet]  fetch the well-known sites' icons (online, on this PC only) into
 rem                                              assets\site-icons.bin, built into the exe; sheets to check in tools\out\icons
+rem   tools.bat art [names]                      the badges' pictures: assets\badges\*.svg drawn by a headless Edge into
+rem                                              assets\badge-art.bin (built into the exe); review sheets in tools\out\art
 rem   tools.bat pepper [write]                   draw the spicy pepper (every size, in colour and as the medals' mask): sheets
 rem                                              in tools\out\pepper; write: also assets\pepper.png, built into the exe
 rem Output goes to tools\out\<tool>\ (ignored by git). Fake data in temp folders only: never your real data.
@@ -28,6 +30,7 @@ if not exist %BIN% mkdir %BIN%
 set WF=/r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll
 set RES=/resource:assets\site-icons.bin,TimeTracker.site-icons.bin
 if exist assets\pepper.png set RES=%RES% /resource:assets\pepper.png,TimeTracker.pepper.png
+if exist assets\badge-art.bin set RES=%RES% /resource:assets\badge-art.bin,TimeTracker.badge-art.bin
 set TOOL=%1
 if "%TOOL%"=="" goto :usage
 rem the rest of the line as typed (cmd would split "ctrl,alt" at the comma)
@@ -38,6 +41,7 @@ if /i "%TOOL%"=="shots"  goto :app
 if /i "%TOOL%"=="glyphs" goto :app
 if /i "%TOOL%"=="video"  goto :app
 if /i "%TOOL%"=="pepper" goto :app
+if /i "%TOOL%"=="art"    goto :app
 if /i "%TOOL%"=="look"   goto :look
 if /i "%TOOL%"=="sim"    goto :core
 if /i "%TOOL%"=="counts" goto :core
@@ -75,7 +79,7 @@ if defined FF (set ARGS="%FF%" %ARGS%) else echo No ffmpeg.exe found: writing PN
 exit /b 0
 
 :usage
-echo Usage: tools.bat shots^|look^|sim^|glyphs^|counts^|video^|sign^|icons [args]   (see the top of tools\tools.bat)
+echo Usage: tools.bat shots^|look^|sim^|glyphs^|counts^|video^|sign^|icons^|pepper^|art [args]   (see the top of tools\tools.bat)
 exit /b 1
 
 :fail

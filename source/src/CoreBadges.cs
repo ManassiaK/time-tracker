@@ -482,6 +482,16 @@ namespace TimeTracker
         public static int FamilyCount { get { return Families.Length; } }
         public static int SecretFamilyCount { get { int n = 0; foreach (Family f in Families) if (f.Secret) n++; return n; } }
         /// <summary>Every family's glyph, hidden families too (tools\glyphs.cs).</summary>
+        /// <summary>Every family as id, name, section, glyph, what its top tier asks and that tier (1 to 7, or 8 for a one-off) (for the tools and the tests).</summary>
+        public static List<string[]> FamilyRows
+        {
+            get
+            {
+                var l = new List<string[]>();
+                foreach (Family f in Families) l.Add(new[] { f.Id, f.Name, f.Section, f.Glyph, f.Describe(f.Tiers[f.Tiers.Length - 1]), f.TierOf(f.Tiers.Length - 1).ToString(System.Globalization.CultureInfo.InvariantCulture) });
+                return l;
+            }
+        }
         public static List<string> FamilyGlyphs { get { var l = new List<string>(); foreach (Family f in Families) l.Add(f.Glyph); return l; } }
         /// <summary>The spicy badges, not listed until you have spicy content.</summary>
         public static int SpicyBadgeCount { get { int n = 0; foreach (Family f in Families) if (f.Spicy) n += f.Tiers.Length; return n; } }

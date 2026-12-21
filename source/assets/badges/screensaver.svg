@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="bezel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5060"/><stop offset="1" stop-color="#262a34"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2766"/><stop offset="1" stop-color="#4b2f86"/></linearGradient>
+<linearGradient id="stand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9c1cc"/><stop offset="1" stop-color="#7d8794"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="54.5" rx="16" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="29" y="43" width="6" height="7" fill="url(#stand)"/>
+<path d="M20.5 53.4 C20.5 50.8 22.6 49.6 25.6 49.6 H38.4 C41.4 49.6 43.5 50.8 43.5 53.4 Z" fill="url(#stand)" stroke="#69727f" stroke-width=".7"/>
+<rect x="7" y="11.5" width="50" height="34" rx="4" fill="url(#bezel)" stroke="#1a1d24" stroke-width="1"/>
+<rect x="10" y="14.5" width="44" height="27" rx="1.6" fill="url(#sky)"/>
+<g fill="#fff">
+<circle cx="15" cy="19" r=".7"/><circle cx="21" cy="25" r=".55"/><circle cx="28" cy="18" r=".7"/><circle cx="18" cy="36" r=".55"/><circle cx="34" cy="38" r=".6"/><circle cx="50" cy="37" r=".6"/><circle cx="48" cy="30.5" r=".5"/>
+</g>
+<use href="#spark" transform="translate(24 31) scale(2.1)" fill="#ffe8a3"/>
+<use href="#spark" transform="translate(37 21) scale(1.5)" fill="#fff"/>
+<path d="M46.6 17.4 A6.4 6.4 0 1 0 50.6 28.6 A5 5 0 1 1 46.6 17.4 Z" fill="#ffd75e"/>
+<g fill="none" stroke="#cfd8ff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+<path d="M37.4 30 h3 l-3 3.4 h3"/><path d="M42.4 25.6 h2.2 l-2.2 2.6 h2.2"/>
+</g>
+<path d="M10 14.5 H31 L19 41.5 H10 Z" fill="#fff" opacity=".07"/>
+<circle cx="32" cy="43.6" r=".8" fill="#5be08a"/>
+</g>
+</svg>

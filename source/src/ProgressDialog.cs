@@ -258,7 +258,7 @@ namespace TimeTracker
             {
                 Badge b = badges[i];
                 int sx = x0 + i * slot, tx = sx + Medal + Theme.Px(8), w = slot - Medal - Theme.Px(14);
-                GamePaint.DrawMedal(g, new RectangleF(sx, y, Medal, Medal), b.Glyph, b.Tier);
+                GamePaint.DrawMedal(g, new RectangleF(sx, y, Medal, Medal), b.Glyph, b.Tier, false, b.Art);
                 Zone(zones, new Rectangle(sx, y, slot - Theme.Px(6), Medal), "badge|" + b.Family);
                 TextRenderer.DrawText(g, b.Name, Theme.BaseBold, new Rectangle(tx, ty, w, bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
                 TextRenderer.DrawText(g, b.TierName, Theme.Small, new Point(tx, ty + line), GamePaint.TierColor(b.Tier), GamePaint.Flags);

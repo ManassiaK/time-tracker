@@ -15,7 +15,7 @@ namespace TimeTracker
     {
         public sealed class FamilyView
         {
-            public string Family, Name, Glyph, Section;
+            public string Family, Name, Glyph, Art, Section;
             public bool Secret, NoDate;
             public List<Badge> Tiers = new List<Badge>();
             public Badge Best { get { Badge b = null; foreach (Badge t in Tiers) if (t.Earned) b = t; return b; } }
@@ -128,7 +128,7 @@ namespace TimeTracker
                 FamilyView f;
                 if (!byId.TryGetValue(b.Family, out f))
                 {
-                    f = new FamilyView { Family = b.Family, Name = b.Name, Glyph = b.Glyph, Section = b.Section ?? "Other", Secret = b.Secret, NoDate = b.NoDate };
+                    f = new FamilyView { Family = b.Family, Name = b.Name, Glyph = b.Glyph, Art = b.Art, Section = b.Section ?? "Other", Secret = b.Secret, NoDate = b.NoDate };
                     byId[b.Family] = f; list.Add(f);
                 }
                 f.Tiers.Add(b);
@@ -325,7 +325,7 @@ namespace TimeTracker
                 g.FillPath(fill, p);
             g.SmoothingMode = SmoothingMode.None;
             int ms = Theme.Px(32);
-            GamePaint.DrawMedal(g, new RectangleF(r.Left + Theme.Px(10), r.Top + (r.Height - ms) / 2f, ms, ms), f.Glyph, b.Tier);
+            GamePaint.DrawMedal(g, new RectangleF(r.Left + Theme.Px(10), r.Top + (r.Height - ms) / 2f, ms, ms), f.Glyph, b.Tier, false, b.Art);
             int x = r.Left + Theme.Px(10) + ms + Theme.Px(10), right = r.Right - Theme.Px(10), y = r.Top + (r.Height - bh - Theme.Px(2) - sh) / 2;
             string when = Game.WhenText(b.EarnedDay, _today);
             Size ws = TextRenderer.MeasureText(g, when, Theme.Small, Size.Empty, GamePaint.Flags);
@@ -344,7 +344,7 @@ namespace TimeTracker
                 g.FillPath(b, p);
             g.SmoothingMode = SmoothingMode.None;
             int ms = Theme.Px(46);
-            GamePaint.DrawMedal(g, new RectangleF(r.Left + Theme.Px(12), r.Top + (r.Height - ms) / 2f, ms, ms), hidden ? "question" : f.Glyph, best == null ? 0 : best.Tier, true);
+            GamePaint.DrawMedal(g, new RectangleF(r.Left + Theme.Px(12), r.Top + (r.Height - ms) / 2f, ms, ms), hidden ? "question" : f.Glyph, best == null ? 0 : best.Tier, true, hidden ? "question" : f.Art);
 
             int x = r.Left + Theme.Px(12) + ms + Theme.Px(12), right = r.Right - Theme.Px(12);
             int y = r.Top + Theme.Px(10);

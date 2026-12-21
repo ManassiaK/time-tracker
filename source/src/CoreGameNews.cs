@@ -52,7 +52,7 @@ namespace TimeTracker
             string name = b.Name + (b.Tier == SpecialTier ? "" : " (" + b.TierName + ")");
             return new GameEvent
             {
-                Kind = "badge", Tier = b.Tier, Glyph = b.Glyph, Name = name, Xp = b.Xp,
+                Kind = "badge", Tier = b.Tier, Glyph = b.Glyph, Art = b.Art, Name = name, Xp = b.Xp,
                 Title = "Badge unlocked: " + name, Text = b.Text + ". +" + Num(b.Xp) + " XP", Details = BadgeStory(b, all)
             };
         }
@@ -67,7 +67,7 @@ namespace TimeTracker
             string list = string.Join(", ", events.GetRange(0, Math.Min(named, events.Count)).ConvertAll(e => e.Name).ToArray());
             return new GameEvent
             {
-                Kind = "badge", Tier = best, Glyph = "ribbon", Xp = xp, Title = events.Count + " badges unlocked!", Name = events.Count + " badges",
+                Kind = "badge", Tier = best, Glyph = "ribbon", Art = "many", Xp = xp, Title = events.Count + " badges unlocked!", Name = events.Count + " badges",
                 Text = list + (events.Count > named ? " and " + (events.Count - named) + " more" : ""),
                 Details = new List<string> { "+" + Num(xp) + " XP in all", Num(earned) + " of " + Num(all.Count) + " badges" }
             };

@@ -131,39 +131,78 @@ namespace TimeTracker
                 g.DrawEllipse(p, r.X - gap, r.Y - gap, r.Width + gap * 2, r.Height + gap * 2);
         }
 
-        /// <summary>A badge medal: tier-coloured when earned (tier > 0), grey when locked.</summary>
-        public static void DrawMedal(Graphics g, RectangleF r, string glyph, int tier, bool glow = false)
+        /// <summary>The share of a medal's width its rim takes on each side; the face (the picture) is the rest.</summary>
+        public const float MedalRim = 0.085f;
+
+        /// <summary>The round face inside a medal's rim, where its picture goes.</summary>
+        public static RectangleF MedalFace(RectangleF r)
+        {
+            float rim = Math.Max(1.5f, r.Width * MedalRim);
+            return RectangleF.Inflate(r, -rim, -rim);
+        }
+
+        /// <summary>A medal's face: a pale tint of the tier colour (a little dimmer in the dark theme, so it doesn't glare), or
+        /// close to the background when locked.</summary>
+        public static Color MedalFaceColor(int tier)
+        {
+            if (tier <= 0) return Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.10 : 0.045);
+            return Theme.Blend(TierColor(tier), Theme.Dark ? Color.FromArgb(214, 214, 218) : Color.White, Theme.Dark ? 0.24 : 0.17);
+        }
+
+        /// <summary>A badge medal: a rim in the tier colour (crimson with a gold band for a legend) around a pale face with the
+        /// badge's own picture (<see cref="BadgeArt"/>: <paramref name="art"/> is the family's id), or while a family has none its
+        /// symbol in the tier colour. Tier 0: locked, all grey, the picture faded.</summary>
+        public static void DrawMedal(Graphics g, RectangleF r, string glyph, int tier, bool glow = false, string art = null)
         {
             SmoothingMode old = g.SmoothingMode;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            Color c = tier > 0 ? TierColor(tier) : Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.16 : 0.10);
-            if (glow && tier > 0) DrawGlow(g, r, c);
-            Color top = tier > 0 ? Theme.Blend(Color.White, c, 0.30) : c;
-            using (var b = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), top, c, LinearGradientMode.Vertical))
+            bool earned = tier > 0;
+            Color c = earned ? TierColor(tier) : Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.26 : 0.17);
+            if (glow && earned) DrawGlow(g, r, c);
+            using (var b = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), earned ? Theme.Blend(Color.White, c, 0.40) : c, c, LinearGradientMode.Vertical))
                 g.FillEllipse(b, r);
-            if (tier > 0)
+            RectangleF face = MedalFace(r);
+            float rim = face.X - r.X;
+            if (tier == Game.TopTier)   // the top tier: a gold band round the rim
+                using (var p = new Pen(Color.FromArgb(240, TierColor(3)), Math.Max(1f, rim * 0.42f)))
+                    g.DrawEllipse(p, r.X + rim * 0.48f, r.Y + rim * 0.48f, r.Width - rim * 0.96f, r.Height - rim * 0.96f);
+            Color fc = MedalFaceColor(tier);
+            using (var b = new LinearGradientBrush(new RectangleF(face.X, face.Y - 1, face.Width, face.Height + 2), Theme.Blend(Color.White, fc, earned ? 0.5 : 0.15), fc, LinearGradientMode.Vertical))
+                g.FillEllipse(b, face);
+            using (var p = new Pen(Color.FromArgb(earned ? 120 : 60, Theme.Blend(Color.Black, c, 0.35)), Math.Max(1f, r.Width * 0.016f)))
+                g.DrawEllipse(p, face);   // the rim's inner edge, so the face sits in it
+
+            int px = (int)Math.Round(face.Width);
+            Bitmap pic = BadgeArt.Get(art, px, !earned);
+            if (pic != null)
             {
-                float inset = r.Width * 0.09f;
-                bool legend = tier == Game.TopTier;   // the top tier: a gold ring instead of the white one
-                using (var p = new Pen(legend ? Color.FromArgb(235, TierColor(3)) : Color.FromArgb(110, Color.White), Math.Max(1f, r.Width * (legend ? 0.05f : 0.035f))))
-                    g.DrawEllipse(p, r.X + inset, r.Y + inset, r.Width - inset * 2, r.Height - inset * 2);
+                InterpolationMode im = g.InterpolationMode;
+                g.InterpolationMode = InterpolationMode.NearestNeighbor;   // already that size: pixel for pixel
+                g.DrawImage(pic, (float)Math.Round(face.X + (face.Width - px) / 2), (float)Math.Round(face.Y + (face.Height - px) / 2), px, px);
+                g.InterpolationMode = im;
             }
-            Color fg = tier > 0 ? Color.White : Theme.Blend(Theme.Fg, Theme.Bg, 0.42);
+            else DrawSymbol(g, r, glyph, earned ? Theme.Blend(Color.Black, c, 0.28) : Theme.Blend(Theme.Fg, Theme.Bg, 0.40),
+                            earned ? c : Theme.Blend(Theme.Fg, Theme.Bg, 0.20));
+            g.SmoothingMode = old;
+        }
+
+        /// <summary>A family's old symbol on the face of its medal (one with no picture yet).</summary>
+        static void DrawSymbol(Graphics g, RectangleF r, string glyph, Color fg, Color inner)
+        {
             if (glyph == "pepper")
             {
-                float pw = r.Width * 0.62f;
+                float pw = r.Width * 0.60f;
                 // one colour like the other glyphs: the mask's gap marks the cap off from the body
                 PepperIcon.DrawMask(g, new RectangleF(r.X + (r.Width - pw) / 2, r.Y + (r.Height - pw) / 2, pw, pw), fg, fg);
             }
             else if (glyph == "flame")
             {
-                float fw = r.Width * 0.40f, fh = r.Height * 0.50f;
-                Color inner = tier > 0 ? Theme.Blend(Color.White, c, 0.35) : Theme.Blend(Theme.Fg, Theme.Bg, 0.20);
+                float fw = r.Width * 0.38f, fh = r.Height * 0.48f;
                 DrawFlame(g, new RectangleF(r.X + (r.Width - fw) / 2, r.Y + (r.Height - fh) / 2, fw, fh), fg, inner);
             }
             else
             {
-                using (var f = new Font(IconFont, Math.Max(6f, r.Height * 0.42f), GraphicsUnit.Pixel))
+                using (var f = new Font(IconFont, Math.Max(6f, r.Height * 0.40f), GraphicsUnit.Pixel))
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                 using (var b = new SolidBrush(fg))
                 {
@@ -173,7 +212,6 @@ namespace TimeTracker
                     g.TextRenderingHint = th;
                 }
             }
-            g.SmoothingMode = old;
         }
 
         public static void Bar(Graphics g, RectangleF r, double fraction, Color fill)

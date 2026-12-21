@@ -34,6 +34,7 @@ namespace TimeTracker
     {
         public string Id;                 // "marathon|2"
         public string Family, Name, Glyph, Text;
+        public string Art;                // its picture (BadgeArt): the family's id, or "<id>.decoy" while a prank shows its decoy
         public string Section;            // e.g. "Time", "Games": the heading it's listed under
         public bool Secret;               // shown as "???" until earned
         public bool NoDate;               // earned from your setup (an app renamed...), not on a day of history
@@ -102,6 +103,7 @@ namespace TimeTracker
         public string Kind, Title, Text;                     // Kind: level | badge
         public int Level, Tier, Xp;
         public string Name, Glyph;                           // a badge: "Marathon (Gold)" and its icon
+        public string Art;                                   // its picture (Badge.Art), "many" for several at once
         public List<string> Details = new List<string>();    // more about a badge, most telling first (Game.BadgeEvent)
     }
 

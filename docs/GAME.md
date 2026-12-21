@@ -17,7 +17,8 @@ gives the steps for a new badge, and `release` for shipping a build.
 | `CoreBadgeMore.cs` | `TrackMore` (rounds 3–4 counting, called at the end of `Track`) |
 | `CoreCalendar.cs` | Easter, Lunar New Year, DST changes, the Epoch moment |
 | `CoreRewards.cs`, `GameRewards.cs` | Level rewards: the table, perks, `GetLook`/`SetLook` (core); game colour, frames, `RewardTrack`, `RewardPicker`, `RewardsDialog` (UI) |
-| `GameUi.cs` | `GamePaint`: flame, medals, bars, `Glyphs`, `TierColor`, the game colour (`ColorKey`, `Xp`...) |
+| `GameUi.cs` | `GamePaint`: flame, medals (`DrawMedal`: tier rim, pale face, the picture or the symbol), bars, `Glyphs`, `TierColor`, the game colour (`ColorKey`, `Xp`...) |
+| `BadgeArt.cs` | The badges' own pictures: `assets\badge-art.bin`, made from `assets\badges\*.svg` by `tools.bat art` (`docs/BADGE-ART.md`); `Get(name, px, locked)` keeps each size drawn until the window is freed |
 | `GameStrip.cs` | Header `GameStrip` (flame, level, quests; `FlameZone`/`LevelZone`/`QuestZone` + `TipAt`) and `QuestList` (Progress: one row of boxes; `PaintRows` = the tray pop-up's list) |
 | `BadgeGrid.cs` | `BadgeGrid` (scrolls itself: all cards at 200% pass the 64K px a window can be) |
 | `ProgressDialog.cs`, `Confetti.cs` | `PlayerCardPanel`, `ProgressPage`, `MilestoneBar`; `ConfettiForm` |
@@ -109,6 +110,9 @@ gives the steps for a new badge, and `release` for shipping a build.
   `RecentBadges`, with when you earned each). The second is left out while all of them are already in the first.
   Every part of the card has hover text (`PlayerCardPanel.Zones`, recorded while painting, + `TipAt`): the ring and XP
   line say `LevelTip`, the streak `StreakTip`, a medal what its card in the list says (`BadgeGrid.FamilyTip`).
+- Pictures: each family's own drawing (`Badge.Art` = the family id, `<id>.decoy` while a prank shows its decoy, `many` for
+  several at once, `question` for a secret not found yet), on a medal with a rim in the tier colour; `docs/BADGE-ART.md`.
+  A family with no picture yet shows its glyph on the face instead.
 - Glyphs: a Segoe MDL2 codepoint by name in `GamePaint.Glyphs` (a test checks every family has one); `tools.bat glyphs` shows
   the sheet (`used`, a range like `E700-E7FF`, or a list).
 

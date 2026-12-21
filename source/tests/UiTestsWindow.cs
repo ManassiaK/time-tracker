@@ -753,6 +753,30 @@ static partial class UiTests
                     Check(GamePaint.HasGlyph("mouse") && GamePaint.GlyphChar("nope") == "", "badge icons, with a star for an unknown one");
                     var noIcon = bg.Families.FindAll(f => !GamePaint.HasGlyph(f.Glyph)).ConvertAll(f => f.Family);
                     Eq("", string.Join(", ", noIcon.ToArray()), "every badge family has an icon");
+                    // the badges' own pictures (BadgeArt.cs, drawn in assets\badges): each belongs to a family, its prank, or is an extra
+                    Check(BadgeArt.Count >= 20, "badge pictures: the pack is built in: " + BadgeArt.Count);
+                    var famIds = new HashSet<string>();
+                    foreach (string[] fr in Game.FamilyRows) famIds.Add(fr[0]);
+                    var stray = BadgeArt.Names.FindAll(n => n != "many" && n != "question" && !famIds.Contains(n.EndsWith(".decoy") ? n.Substring(0, n.Length - 6) : n));
+                    Eq("", string.Join(", ", stray.ToArray()), "every badge picture belongs to a family");
+                    Bitmap art = BadgeArt.Get("dedicated", 40, false), grey = BadgeArt.Get("dedicated", 40, true);
+                    Check(art != null && art.Width == 40 && BadgeArt.Get("dedicated", 40, false) == art, "a picture at the size asked, kept for the next paint");
+                    Func<Bitmap, bool> colourful = bm => Array.Exists(Pixels(bm), p => ((p >> 24) & 255) > 128 && Math.Abs(((p >> 16) & 255) - (p & 255)) > 40);
+                    Check(grey != null && colourful(art) && !colourful(grey), "a locked badge's picture is grey");
+                    Check(BadgeArt.Get("no-such-family", 40, false) == null, "no picture: the medal shows the family's symbol");
+                    var fv = bg.Families.Find(f => f.Family == "dedicated");
+                    Check(fv != null && fv.Art == "dedicated", "the badge grid knows each family's picture");
+                    using (var m1 = new Bitmap(60, 60))
+                    using (var m2 = new Bitmap(60, 60))
+                    {
+                        using (Graphics g1 = Graphics.FromImage(m1)) GamePaint.DrawMedal(g1, new RectangleF(0, 0, 60, 60), "clock", 3, false, "dedicated");
+                        using (Graphics g2 = Graphics.FromImage(m2)) GamePaint.DrawMedal(g2, new RectangleF(0, 0, 60, 60), "clock", 3);
+                        int[] p1 = Pixels(m1), p2 = Pixels(m2);
+                        int differ = 0;
+                        for (int i = 0; i < p1.Length; i++) if (p1[i] != p2[i]) differ++;
+                        Color gold = GamePaint.TierColor(3);
+                        Check(differ > 300 && Array.Exists(p1, p => Math.Abs(((p >> 16) & 255) - gold.R) + Math.Abs(((p >> 8) & 255) - gold.G) + Math.Abs((p & 255) - gold.B) < 12), "a medal with its picture in a gold rim: " + differ + " pixels differ");
+                    }
                     Check(pd.CardPanel.Card != null && pd.CardPanel.Card.TopApp == "Eldenring", "the player card knows the all-time top app");
                     using (Bitmap c = pd.CardPanel.Render())
                         Check(c.Width > Theme.Px(400) && HasColour(c, Theme.Accent), "the player card renders as an image with its XP ring");
