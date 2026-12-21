@@ -66,7 +66,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   overrides; PNG frames without one). The `release` skill makes one per release and puts it on the page when it publishes.
 - Shell gotchas: no Python. For exact multi-line edits from Git Bash, a perl script that reads the file raw and replaces
   with `index`/`substr` (dying when the text is missing) keeps BOMs and line endings. Prefer the Edit tool; sed/perl with `\|` or Windows paths misfire (grep after), and Git
-  Bash's `sed -i` turns a CRLF file into LF (check `git diff --stat`). PowerShell 5.1
+  Bash's `sed -i` turns a CRLF file into LF (check `git diff --stat`). A batch file with labels stays CRLF: in an LF one cmd misses a label that falls on a 512-byte edge (`test.bat ci` once stopped on GitHub for it). PowerShell 5.1
   reads a BOM-less `.ps1` as ANSI (write a BOM or use `\uXXXX`). Never name a PowerShell function `R`, `rd`, `rm`.
 - Run the app on a copy of the data with `--data <dir>` (no single instance, hooks or show listener).
   **Never touch real data in `%APPDATA%\TimeTracker\`.** `TIMETRACKER_THEME=dark|light` forces the theme.
