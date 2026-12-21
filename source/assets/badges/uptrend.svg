@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="board" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e8ef"/></linearGradient>
+<linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ccfff"/><stop offset="1" stop-color="#5a9ae6"/></linearGradient>
+<linearGradient id="arrow" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2fb86a"/><stop offset="1" stop-color="#16a050"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="54.6" rx="22" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="9" y="14" width="44" height="38" rx="4" fill="url(#board)" stroke="#97a3b2" stroke-width="1"/>
+<g stroke="#e0e6ee" stroke-width=".7"><path d="M13 22 H49"/><path d="M13 30 H49"/><path d="M13 38 H49"/></g>
+<rect x="15" y="40" width="6" height="8" rx="1" fill="url(#bar)"/>
+<rect x="24" y="35" width="6" height="13" rx="1" fill="url(#bar)"/>
+<rect x="33" y="37" width="6" height="11" rx="1" fill="url(#bar)"/>
+<rect x="42" y="28" width="6" height="20" rx="1" fill="url(#bar)"/>
+<path d="M13 48.4 H49" stroke="#5b6472" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M12 38 L22 30 L29 34 L45 17" fill="none" stroke="#0d6a38" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M12 38 L22 30 L29 34 L45 17" fill="none" stroke="url(#arrow)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M39.6 13.6 L53.4 9.6 L50 23.4 Z" fill="url(#arrow)" stroke="#0d6a38" stroke-width="1" stroke-linejoin="round"/>
+<path d="M13.4 36.4 L21.6 29.6" stroke="#b6f0cc" stroke-width="1" stroke-linecap="round"/>
+</g>
+</svg>

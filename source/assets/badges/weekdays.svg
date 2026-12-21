@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f0c48a"/><stop offset="1" stop-color="#a8682e"/></linearGradient>
+<linearGradient id="straw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#e0a030"/></linearGradient>
+</defs>
+<ellipse cx="28" cy="56" rx="20" ry="2.2" fill="url(#ground)"/>
+<g fill="#e3e0d8" opacity=".9"><circle cx="13" cy="50" r="2.6"/><circle cx="17.4" cy="52.4" r="2"/><circle cx="9.6" cy="45.4" r="1.8"/></g>
+<g filter="url(#sh)">
+<use href="#star5" transform="translate(14 38) rotate(-15) scale(4)" fill="#ffd166" stroke="#e0941c" stroke-width=".22"/>
+<use href="#star5" transform="translate(20.4 27.6) rotate(10) scale(3.4)" fill="#ff8a6a" stroke="#d9533a" stroke-width=".22"/>
+<use href="#star5" transform="translate(12.6 25.6) rotate(-25) scale(2.6)" fill="#7cc8ff" stroke="#2f8fd8" stroke-width=".25"/>
+<use href="#star5" transform="translate(27.6 18) rotate(20) scale(2.6)" fill="#9be86a" stroke="#3fa043" stroke-width=".25"/>
+<use href="#star5" transform="translate(18.6 16.4) rotate(-5) scale(2)" fill="#c9a0ff" stroke="#7c4ce0" stroke-width=".3"/>
+<g transform="translate(37 31) rotate(35)">
+<rect x="-1.8" y="-24" width="3.6" height="29" rx="1.8" fill="url(#wood)" stroke="#6b3a14" stroke-width=".8"/>
+<path d="M-5 5 H5 L5.6 9 H-5.6 Z" fill="#e0382d" stroke="#8a1f1a" stroke-width=".7" stroke-linejoin="round"/>
+<path d="M-5.6 9 H5.6 L10 24 C4 25.4 -4 25.4 -10 24 Z" fill="url(#straw)" stroke="#a8701a" stroke-width=".9" stroke-linejoin="round"/>
+<g stroke="#c98a24" stroke-width=".7"><path d="M-2.6 10 L-4.6 24"/><path d="M0 10 V24.6"/><path d="M2.6 10 L4.6 24"/><path d="M-4.8 10 L-8 23.6"/><path d="M4.8 10 L8 23.6"/></g>
+<path d="M-4.4 7 H4.4" stroke="#ff9a8a" stroke-width=".8" stroke-linecap="round"/>
+</g>
+</g>
+<g stroke="#f29d38" stroke-width="1.8" stroke-linecap="round" opacity=".85"><path d="M30 53.6 L24 52"/><path d="M36 50 L31.6 47.4"/></g>
+</svg>

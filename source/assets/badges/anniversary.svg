@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="cake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2b8"/><stop offset="1" stop-color="#e8b47a"/></linearGradient>
+<linearGradient id="icing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb3d1"/><stop offset="1" stop-color="#ff6fa8"/></linearGradient>
+<linearGradient id="plate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d1dc"/></linearGradient>
+<radialGradient id="flame" cx=".5" cy=".75" r=".75"><stop offset="0" stop-color="#fffbe0"/><stop offset=".4" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff7a1c"/></radialGradient>
+<linearGradient id="num" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc8ff"/><stop offset="1" stop-color="#2f7fe0"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="57" rx="23" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<ellipse cx="32" cy="53" rx="24" ry="4" fill="url(#plate)" stroke="#97a3b2" stroke-width=".9"/>
+<path d="M12 34 V49 C12 52 21 54 32 54 C43 54 52 52 52 49 V34 Z" fill="url(#cake)" stroke="#a8682e" stroke-width="1"/>
+<path d="M12 42 C18 44 46 44 52 42" fill="none" stroke="#ff8ab8" stroke-width="2.2"/>
+<g fill="#7cc8ff"><circle cx="18" cy="48" r=".9"/><circle cx="26" cy="49.4" r=".9"/><circle cx="38" cy="49.4" r=".9"/><circle cx="46" cy="48" r=".9"/></g>
+<g fill="#ffd23f"><circle cx="22" cy="49" r=".9"/><circle cx="32" cy="50" r=".9"/><circle cx="42" cy="49" r=".9"/></g>
+<path d="M11.4 33.4 C11.4 30 21 28 32 28 C43 28 52.6 30 52.6 33.4 V36 C51 36 50.6 39.6 48.6 39.6 C46.6 39.6 46.6 36.4 44.6 36.6 C43 36.8 42.8 41 40.6 41 C38.4 41 38.4 37 36.4 37 C34.4 37 34.2 39.4 32 39.4 C29.8 39.4 29.6 37 27.6 37 C25.6 37 25.6 41 23.4 41 C21.2 41 21 36.8 19.4 36.6 C17.4 36.4 17.4 39.6 15.4 39.6 C13.4 39.6 13 36 11.4 36 Z" fill="url(#icing)" stroke="#c94a80" stroke-width=".8" stroke-linejoin="round"/>
+<ellipse cx="32" cy="32.6" rx="19" ry="3" fill="#ffd0e3"/>
+<text x="32" y="34" font-family="Segoe UI" font-weight="900" font-size="21" fill="url(#num)" stroke="#1f4fa8" stroke-width=".9" text-anchor="middle">2</text>
+<path d="M32 4.6 C34.6 8 35.4 10.4 34.8 12.4 C34.2 14 33.2 14.8 32 14.8 C30.8 14.8 29.8 14 29.2 12.4 C28.6 10.4 29.4 8 32 4.6 Z" fill="url(#flame)"/>
+<path d="M32 15 V18" stroke="#2b2f38" stroke-width="1" stroke-linecap="round"/>
+</g>
+<use href="#spark" transform="translate(13 20) scale(2.4)" fill="#ffd166"/>
+<use href="#spark" transform="translate(51 18) scale(2.8)" fill="#ffd166"/>
+</svg>

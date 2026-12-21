@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="leg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8fa6c8"/><stop offset="1" stop-color="#4f6386"/></linearGradient>
+<g id="cab"><path d="M-3.2 0 H3.2 V2.4 C3.2 4.6 1.8 5.4 0 5.4 C-1.8 5.4 -3.2 4.6 -3.2 2.4 Z" fill="currentColor" stroke="#2b2f38" stroke-width=".5"/><path d="M-3.8 0 H3.8" stroke="#2b2f38" stroke-width=".9" stroke-linecap="round"/><path d="M0 -1.6 V0" stroke="#2b2f38" stroke-width=".7"/></g>
+</defs>
+<ellipse cx="32" cy="56.6" rx="20" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M32 27 L19 55.4 M32 27 L45 55.4" stroke="url(#leg)" stroke-width="3" stroke-linecap="round"/>
+<path d="M22.6 47.4 H41.4" stroke="#4f6386" stroke-width="1.6"/>
+<rect x="15" y="54" width="34" height="3" rx="1.4" fill="#5b6472"/>
+<g stroke="#ffd166" stroke-width="1"><path d="M32 27 L32 8.4"/><path d="M32 27 L45.2 13.8"/><path d="M32 27 L50.6 27"/><path d="M32 27 L45.2 40.2"/><path d="M32 27 L32 45.6"/><path d="M32 27 L18.8 40.2"/><path d="M32 27 L13.4 27"/><path d="M32 27 L18.8 13.8"/></g>
+<circle cx="32" cy="27" r="18.6" fill="none" stroke="#ff5a7a" stroke-width="2.4"/>
+<circle cx="32" cy="27" r="15.4" fill="none" stroke="#ffb3c2" stroke-width="1"/>
+<g fill="#ffd166" stroke="#c98a14" stroke-width=".4"><circle cx="32" cy="8.4" r="1.2"/><circle cx="45.2" cy="13.8" r="1.2"/><circle cx="50.6" cy="27" r="1.2"/><circle cx="45.2" cy="40.2" r="1.2"/><circle cx="32" cy="45.6" r="1.2"/><circle cx="18.8" cy="40.2" r="1.2"/><circle cx="13.4" cy="27" r="1.2"/><circle cx="18.8" cy="13.8" r="1.2"/></g>
+<use href="#cab" transform="translate(32 9.6)" color="#2fb0e6"/>
+<use href="#cab" transform="translate(45.2 15)" color="#ff8a3c"/>
+<use href="#cab" transform="translate(50.6 28.2)" color="#22b07d"/>
+<use href="#cab" transform="translate(45.2 41.4)" color="#7c6cf0"/>
+<use href="#cab" transform="translate(18.8 41.4)" color="#ffd166"/>
+<use href="#cab" transform="translate(13.4 28.2)" color="#ff5aa0"/>
+<use href="#cab" transform="translate(18.8 15)" color="#ff5a4e"/>
+<circle cx="32" cy="27" r="3.4" fill="#ff5a7a" stroke="#b8304a" stroke-width=".8"/>
+<circle cx="31" cy="26" r="1" fill="#fff" opacity=".8"/>
+</g>
+<path d="M32 5.4 V1.4 L36.6 2.8 L32 4.2" fill="#ff5a4e"/>
+</svg>

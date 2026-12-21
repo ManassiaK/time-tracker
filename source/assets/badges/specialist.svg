@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c3cdd9"/></linearGradient>
+<linearGradient id="tube" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a6478"/><stop offset=".45" stop-color="#2b3140"/><stop offset="1" stop-color="#14181f"/></linearGradient>
+<linearGradient id="base" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a7cf0"/><stop offset="1" stop-color="#1f4fa8"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="56.6" rx="18" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M14 56 C14 52.6 16 50.6 19 50.6 H43 C46 50.6 48 52.6 48 56 Z" fill="url(#base)" stroke="#173a80" stroke-width=".9"/>
+<path d="M35 51 C43 47 46.6 36 43 27 C41.4 23 38 20.4 35 19 L31.6 24 C36 27 38.6 32 38 38 C37.6 42 35.6 45 31.6 47 Z" fill="url(#body)" stroke="#6f7a8a" stroke-width="1" stroke-linejoin="round"/>
+<rect x="15" y="37" width="26" height="3.2" rx="1" fill="url(#base)" stroke="#173a80" stroke-width=".7"/>
+<rect x="21" y="35.6" width="10" height="1.6" rx=".4" fill="#bfe6ff" stroke="#6fa8d8" stroke-width=".4"/>
+<circle cx="26" cy="36.4" r=".8" fill="#ff5a96"/>
+<g transform="rotate(-28 29 20)">
+<rect x="25.6" y="4" width="7" height="26" rx="1.6" fill="url(#tube)" stroke="#0d1016" stroke-width=".8"/>
+<rect x="24.6" y="2.6" width="9" height="3.4" rx="1" fill="#2b3140" stroke="#0d1016" stroke-width=".7"/>
+<rect x="27" y="29.6" width="4.2" height="4.6" rx=".8" fill="#9aa5b3" stroke="#4f5866" stroke-width=".6"/>
+<path d="M27.4 7 V27" stroke="#8a94a8" stroke-width="1" stroke-linecap="round"/>
+<rect x="25.6" y="16" width="7" height="2" fill="#4a7cf0"/>
+</g>
+<circle cx="42" cy="35" r="3.4" fill="#4f5866" stroke="#2b3140" stroke-width=".8"/>
+<circle cx="42" cy="35" r="1.4" fill="#9aa5b3"/>
+<path d="M33.6 44.6 C33 46 32 46.8 30.6 47.2" stroke="#fff" stroke-width=".8" fill="none"/>
+<path d="M38 24.6 C40.6 27 42 30 42.4 31" stroke="#fff" stroke-width="1.1" fill="none" stroke-linecap="round" opacity=".9"/>
+</g>
+<use href="#spark" transform="translate(13 22) scale(2.4)" fill="#ffd166"/>
+<use href="#spark" transform="translate(51 13) scale(1.8)" fill="#ffd166"/>
+</svg>

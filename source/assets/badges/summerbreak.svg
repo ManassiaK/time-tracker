@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="cone" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd28a"/><stop offset="1" stop-color="#d9903a"/></linearGradient>
+<clipPath id="cc"><path d="M19 32 H45 L33.6 58 C33 59.4 31 59.4 30.4 58 Z"/></clipPath>
+<radialGradient id="pink" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffd0e3"/><stop offset="1" stop-color="#ff6fa8"/></radialGradient>
+<radialGradient id="mint" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#d0ffe8"/><stop offset="1" stop-color="#3fcf8e"/></radialGradient>
+<radialGradient id="cherry" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#ff8a8a"/><stop offset="1" stop-color="#c2101e"/></radialGradient>
+</defs>
+<g filter="url(#sh)" transform="rotate(10 32 34)">
+<path d="M19 32 H45 L33.6 58 C33 59.4 31 59.4 30.4 58 Z" fill="url(#cone)" stroke="#a8601e" stroke-width="1" stroke-linejoin="round"/>
+<g clip-path="url(#cc)" stroke="#b8702a" stroke-width=".8"><path d="M14 32 L40 62 M20 30 L46 60 M26 28 L52 58 M8 34 L34 64"/><path d="M50 32 L24 62 M44 30 L18 60 M38 28 L12 58 M56 34 L30 64"/></g>
+<path d="M18 33 C17 28 20 25 24 25.6 C22 20 27 17 31 19 C31.4 15 37 14 40 17 C44 17 47 21 45.6 25 C48 27 47.6 31 46 33 C44 34.4 43 32 41.6 33.6 C41 35.4 41.4 38 39.4 38 C37.4 38 38 35 36 34.6 C33 34 31 35.6 28 34.6 C25 34 22.6 36 20.6 35 C19 34.4 18.4 34 18 33 Z" fill="url(#mint)" stroke="#1f8a5a" stroke-width=".9" stroke-linejoin="round"/>
+<g fill="#3a2a1a"><rect x="24" y="28" width="1.8" height=".9" rx=".4" transform="rotate(30 25 28.4)"/><rect x="34" y="30" width="1.8" height=".9" rx=".4" transform="rotate(-20 35 30.4)"/><rect x="40" y="27" width="1.8" height=".9" rx=".4" transform="rotate(50 41 27.4)"/><rect x="29" y="31.6" width="1.8" height=".9" rx=".4"/></g>
+<circle cx="32" cy="18" r="10.4" fill="url(#pink)" stroke="#c94a80" stroke-width=".9"/>
+<path d="M22.6 21 C23 24 25 26 26.6 25 C27.6 24.4 27.4 26.8 29 27 C30.6 27.2 30.4 24.6 32 24.6 C34 24.6 33.6 28.4 35.6 28 C37.4 27.6 36.4 24.6 38 24.6 C39.6 24.6 40.4 23.6 41.4 21" fill="url(#pink)" stroke="#c94a80" stroke-width=".8" stroke-linejoin="round"/>
+<ellipse cx="28" cy="13.4" rx="3" ry="1.8" fill="#fff" opacity=".6" transform="rotate(-30 28 13.4)"/>
+<path d="M35 7.6 C36 4 38.6 2.6 41.4 2.4" fill="none" stroke="#5a8a2a" stroke-width="1" stroke-linecap="round"/>
+<circle cx="34" cy="8.6" r="3.4" fill="url(#cherry)" stroke="#7a0a14" stroke-width=".7"/>
+<circle cx="33" cy="7.6" r=".9" fill="#fff" opacity=".8"/>
+</g>
+<use href="#spark" transform="translate(13 20) scale(2.4)" fill="#ffd166"/>
+<use href="#spark" transform="translate(52 44) scale(2)" fill="#ffd166"/>
+</svg>

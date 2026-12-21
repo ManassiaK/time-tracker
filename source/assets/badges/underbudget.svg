@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="pig" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#ffd0e0"/><stop offset=".7" stop-color="#ff8ab0"/><stop offset="1" stop-color="#e0588a"/></radialGradient>
+<radialGradient id="coin" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff1a8"/><stop offset="1" stop-color="#e0a21c"/></radialGradient>
+</defs>
+<ellipse cx="31" cy="56" rx="21" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<g fill="#e0588a" stroke="#a8305a" stroke-width=".8"><rect x="16" y="46" width="5.6" height="9" rx="2"/><rect x="36" y="46" width="5.6" height="9" rx="2"/></g>
+<path d="M10.6 35 C9 34 7 35 7.6 37 C8 38.6 10 38.4 10.6 37" fill="none" stroke="#e0588a" stroke-width="1.6" stroke-linecap="round"/>
+<ellipse cx="29" cy="37" rx="19" ry="14.4" fill="url(#pig)" stroke="#a8305a" stroke-width="1"/>
+<path d="M34.6 25.4 L37 17.6 L42.4 25 Z" fill="#ff8ab0" stroke="#a8305a" stroke-width=".8" stroke-linejoin="round"/>
+<g fill="#e0588a" stroke="#a8305a" stroke-width=".8"><rect x="21" y="45" width="5.6" height="10" rx="2"/><rect x="41" y="44" width="5.6" height="10.4" rx="2"/></g>
+<ellipse cx="49" cy="37.4" rx="5" ry="6" fill="#ff9ab8" stroke="#a8305a" stroke-width=".9"/>
+<ellipse cx="47.8" cy="36" rx=".9" ry="1.5" fill="#a8305a"/><ellipse cx="50.4" cy="36" rx=".9" ry="1.5" fill="#a8305a"/>
+<circle cx="41.4" cy="31" r="1.5" fill="#3a1a24"/><circle cx="41.9" cy="30.5" r=".5" fill="#fff"/>
+<ellipse cx="38" cy="38.6" rx="2.2" ry="1.2" fill="#ff6a9a" opacity=".6"/>
+<rect x="22" y="23" width="9" height="2" rx="1" fill="#a8305a"/>
+<path d="M15 30 C17 26 21 24 25 23.6" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".7"/>
+<g transform="translate(26.5 13)">
+<circle r="7" fill="url(#coin)" stroke="#a8730f" stroke-width=".9"/>
+<circle r="5" fill="none" stroke="#c98a14" stroke-width=".6"/>
+<text y="2.8" font-family="Segoe UI" font-weight="900" font-size="7.6" fill="#a8730f" text-anchor="middle">$</text>
+</g>
+</g>
+<use href="#spark" transform="translate(13 15) scale(2.2)" fill="#ffd166"/>
+<use href="#spark" transform="translate(40 10) scale(1.6)" fill="#ffd166"/>
+</svg>

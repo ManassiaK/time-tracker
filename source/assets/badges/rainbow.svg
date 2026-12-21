@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="cloud" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe7f2"/></radialGradient>
+</defs>
+<g filter="url(#sh)" fill="none" stroke-width="2.6">
+<path d="M8.4 44 A23.6 23.6 0 0 1 55.6 44" stroke="#ff4a4a"/>
+<path d="M11 44 A21 21 0 0 1 53 44" stroke="#ff9a2a"/>
+<path d="M13.6 44 A18.4 18.4 0 0 1 50.4 44" stroke="#ffd23f"/>
+<path d="M16.2 44 A15.8 15.8 0 0 1 47.8 44" stroke="#4cc35a"/>
+<path d="M18.8 44 A13.2 13.2 0 0 1 45.2 44" stroke="#2fb0e6"/>
+<path d="M21.4 44 A10.6 10.6 0 0 1 42.6 44" stroke="#4a6cf0"/>
+<path d="M24 44 A8 8 0 0 1 40 44" stroke="#a45af0"/>
+</g>
+<g filter="url(#sh)">
+<path d="M3.6 48 C3 44 6 41.6 9 42.4 C10 38.6 15.4 38 17.4 41.4 C20.6 40.6 23 43.4 22 46.4 C24 47.4 23.4 50.6 21 50.6 H6.6 C4.4 50.6 3.4 49.4 3.6 48 Z" fill="url(#cloud)" stroke="#a9b9cf" stroke-width=".8"/>
+<path d="M41.4 48 C40.8 44 43.8 41.6 46.8 42.4 C47.8 38.6 53.2 38 55.2 41.4 C58.4 40.6 60.8 43.4 59.8 46.4 C61.4 47.4 60.8 50.6 58.6 50.6 H44.4 C42.2 50.6 41.2 49.4 41.4 48 Z" fill="url(#cloud)" stroke="#a9b9cf" stroke-width=".8"/>
+</g>
+<use href="#spark" transform="translate(32 14) scale(2.4)" fill="#ffd166"/>
+<use href="#spark" transform="translate(48 15) scale(1.6)" fill="#ffd166"/>
+</svg>

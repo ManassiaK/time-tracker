@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="pump" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffb24a"/><stop offset=".7" stop-color="#ff7a14"/><stop offset="1" stop-color="#d94e08"/></radialGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#fffbd0"/><stop offset=".6" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff9a1a"/></radialGradient>
+<linearGradient id="stem" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7ab84a"/><stop offset="1" stop-color="#3a6a1c"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="56.6" rx="22" ry="2.4" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M30 17 C30 13 31 10 34 8 L36.6 9.6 C34.6 11.4 34 14 34.2 17.4 Z" fill="url(#stem)" stroke="#2a4a12" stroke-width=".8" stroke-linejoin="round"/>
+<path d="M34.4 12.4 C38 10.6 42 11.6 43.6 14 C41 15.6 37.4 15 34.4 12.4 Z" fill="#6fbf4a" stroke="#2f6a1c" stroke-width=".6"/>
+<path d="M32 18 C22 14 9 20 9 35 C9 48 20 55 32 55 C44 55 55 48 55 35 C55 20 42 14 32 18 Z" fill="url(#pump)" stroke="#a83e06" stroke-width="1"/>
+<g fill="none" stroke="#c9520a" stroke-width="1" opacity=".7"><path d="M24 19 C17 26 17 46 24 54"/><path d="M40 19 C47 26 47 46 40 54"/><path d="M32 18.4 V55"/></g>
+<path d="M16 26 C18 22 22 20 26 20" stroke="#ffd09a" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".8"/>
+<path d="M18 33 L24.6 26.6 L27.4 34.6 Z" fill="url(#glow)" stroke="#8a3404" stroke-width=".7" stroke-linejoin="round"/>
+<path d="M46 33 L39.4 26.6 L36.6 34.6 Z" fill="url(#glow)" stroke="#8a3404" stroke-width=".7" stroke-linejoin="round"/>
+<path d="M30 35 L32 38.4 L34 35 Z" fill="url(#glow)" stroke="#8a3404" stroke-width=".6" stroke-linejoin="round"/>
+<path d="M15.6 40 C20 47 44 47 48.4 40 C46 43 44 44 42 44.4 L40.6 42 L38.4 45 L35 45.6 L33.6 43 L31 46 L27.6 45.4 L25.6 42.4 L23.4 44.8 C20 44 17.6 42.6 15.6 40 Z" fill="url(#glow)" stroke="#8a3404" stroke-width=".7" stroke-linejoin="round"/>
+</g>
+<use href="#spark" transform="translate(52 13) scale(2.4)" fill="#b07cff"/>
+<use href="#spark" transform="translate(12 13) scale(1.8)" fill="#b07cff"/>
+</svg>

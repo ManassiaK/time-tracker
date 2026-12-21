@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="tag" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6a5e"/><stop offset="1" stop-color="#c2201c"/></linearGradient>
+<linearGradient id="bell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4c0"/><stop offset="1" stop-color="#ffc23c"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="57.4" rx="13" ry="1.8" fill="url(#ground)"/>
+<g filter="url(#sh)" transform="rotate(-6 32 30)">
+<path d="M20 10 C20 7.6 21.6 6 24 6 H40 C42.4 6 44 7.6 44 10 V52 C44 54.4 42.4 56 40 56 H24 C21.6 56 20 54.4 20 52 Z M32 9.4 A5 5 0 1 0 32.01 9.4 Z" fill="url(#tag)" fill-rule="evenodd" stroke="#7a1410" stroke-width="1"/>
+<path d="M22.6 11 V50" stroke="#ffb0a8" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+<path d="M32 22 C28 22 26.4 25 26.4 28.4 V32.6 L24.6 35 H39.4 L37.6 32.6 V28.4 C37.6 25 36 22 32 22 Z" fill="url(#bell)" stroke="#a8601a" stroke-width=".8" stroke-linejoin="round"/>
+<circle cx="32" cy="36.6" r="1.8" fill="#ffc23c" stroke="#a8601a" stroke-width=".7"/>
+<circle cx="32" cy="21.4" r="1.1" fill="#ffc23c" stroke="#a8601a" stroke-width=".5"/>
+<path d="M24.6 22.6 L39.4 38.6" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>
+<path d="M24.6 22.6 L39.4 38.6" stroke="#7a1410" stroke-width="1.8" stroke-linecap="round"/>
+<text x="32" y="45" font-family="Segoe UI" font-weight="900" font-size="5" fill="#fff" text-anchor="middle">DO NOT</text>
+<text x="32" y="51" font-family="Segoe UI" font-weight="900" font-size="5" fill="#fff" text-anchor="middle">DISTURB</text>
+</g>
+</svg>

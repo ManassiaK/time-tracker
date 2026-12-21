@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b07a4a"/><stop offset="1" stop-color="#6b4024"/></linearGradient>
+<linearGradient id="snow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d6e6f8"/></linearGradient>
+<g id="flake" stroke="#7fb0f0" stroke-width=".9" stroke-linecap="round"><path d="M0 -3 V3 M-2.6 -1.5 L2.6 1.5 M-2.6 1.5 L2.6 -1.5"/></g>
+</defs>
+<g filter="url(#sh)">
+<path d="M5 50 C14 45 50 45 59 50 C58 54 54 57 50 58 H14 C10 57 6 54 5 50 Z" fill="url(#snow)" stroke="#a9c3e0" stroke-width=".8"/>
+<path d="M14 48 C14 36 24 28 36 28 C48 28 56 35 56 43 C56 48 52 51 46 51 H20 C16 51 14 50 14 48 Z" fill="url(#fur)" stroke="#4a2a14" stroke-width="1"/>
+<path d="M20 35 C25 30 32 28.6 38 29.6" stroke="#d6a274" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".8"/>
+<path d="M24 31 C30 27 42 26.6 50 32 C46 31 44 32.4 42 32 C38 30.4 34 33 30 32 C27.6 31.6 26 32 24 31 Z" fill="url(#snow)" stroke="#a9c3e0" stroke-width=".6"/>
+<circle cx="18" cy="43" r="9" fill="url(#fur)" stroke="#4a2a14" stroke-width="1"/>
+<circle cx="12.6" cy="35.6" r="3" fill="url(#fur)" stroke="#4a2a14" stroke-width=".8"/><circle cx="12.6" cy="35.6" r="1.4" fill="#e0a8a0"/>
+<circle cx="22.6" cy="34.6" r="3" fill="url(#fur)" stroke="#4a2a14" stroke-width=".8"/><circle cx="22.6" cy="34.6" r="1.4" fill="#e0a8a0"/>
+<ellipse cx="15" cy="47" rx="5" ry="3.6" fill="#e8c49a"/>
+<ellipse cx="13.6" cy="45.2" rx="1.8" ry="1.2" fill="#2b1a0c"/>
+<path d="M14.6 41.6 q1.6 1.2 3.2 0 M19.6 42 q1.6 1.2 3.2 0" fill="none" stroke="#2b1a0c" stroke-width=".9" stroke-linecap="round"/>
+<path d="M23 50.6 C25 48 30 48 32 50.6" fill="url(#fur)" stroke="#4a2a14" stroke-width=".8"/>
+<ellipse cx="21" cy="46" rx="1.8" ry="1" fill="#e08a8a" opacity=".5"/>
+</g>
+<g fill="none" stroke="#6f86e8" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M27 22 h3 l-3 3.4 h3"/><path d="M33 15 h2.4 l-2.4 2.8 h2.4"/></g>
+<use href="#flake" transform="translate(46 15) scale(1.2)"/><use href="#flake" transform="translate(16 18)"/><use href="#flake" transform="translate(54 26) scale(.9)"/><use href="#flake" transform="translate(41 22) scale(.7)"/>
+</svg>

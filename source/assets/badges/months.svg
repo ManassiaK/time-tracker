@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="page" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e8ef"/></linearGradient>
+<g id="card"><rect x="-5" y="-27" width="10" height="27" rx="2" fill="url(#page)" stroke="#9aa5b3" stroke-width=".6"/><path d="M-5 -21 V-25 a2 2 0 0 1 2 -2 H3 a2 2 0 0 1 2 2 V-21 Z" fill="currentColor"/><g fill="#c3cbd6"><rect x="-3.4" y="-18" width="2" height="1.6" rx=".3"/><rect x="-.9" y="-18" width="2" height="1.6" rx=".3"/><rect x="1.6" y="-18" width="2" height="1.6" rx=".3"/><rect x="-3.4" y="-14.6" width="2" height="1.6" rx=".3"/><rect x="-.9" y="-14.6" width="2" height="1.6" rx=".3"/><rect x="1.6" y="-14.6" width="2" height="1.6" rx=".3"/></g></g>
+</defs>
+<ellipse cx="32" cy="55" rx="14" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)" transform="translate(32 51) scale(1.14)">
+<use href="#card" transform="rotate(-60)" color="#4a7cf0"/>
+<use href="#card" transform="rotate(-49.1)" color="#2fb0e6"/>
+<use href="#card" transform="rotate(-38.2)" color="#22b07d"/>
+<use href="#card" transform="rotate(-27.3)" color="#6fd36a"/>
+<use href="#card" transform="rotate(-16.4)" color="#ffd23f"/>
+<use href="#card" transform="rotate(-5.5)" color="#ffb020"/>
+<use href="#card" transform="rotate(5.5)" color="#ff8a2a"/>
+<use href="#card" transform="rotate(16.4)" color="#ff5a3c"/>
+<use href="#card" transform="rotate(27.3)" color="#e0382d"/>
+<use href="#card" transform="rotate(38.2)" color="#ff5aa0"/>
+<use href="#card" transform="rotate(49.1)" color="#b05ae0"/>
+<use href="#card" transform="rotate(60)" color="#7c6cf0"/>
+<circle r="3.2" fill="#ffd166" stroke="#a8730f" stroke-width=".8"/>
+<circle r="1.1" fill="#a8730f"/>
+</g>
+</svg>

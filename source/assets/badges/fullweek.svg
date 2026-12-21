@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="tray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fa6c8"/><stop offset="1" stop-color="#4f6386"/></linearGradient>
+<g id="lid"><rect x="-3.3" y="-13.4" width="6.6" height="13.4" rx="1.8" fill="currentColor" stroke="#2b2f38" stroke-width=".55" stroke-opacity=".5"/><path d="M-2 -12 H2" stroke="#fff" stroke-width=".8" stroke-linecap="round" opacity=".7"/></g>
+<g id="well"><rect x="-3" y="0" width="6" height="8" rx="1.4" fill="#2e3a52"/><use href="#star5" transform="translate(0 4.4) scale(2.2)" fill="#ffd166"/></g>
+</defs>
+<ellipse cx="32" cy="50.6" rx="25" ry="2.4" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<use href="#lid" transform="translate(11 31) rotate(-8)" color="#ff5a4e"/>
+<use href="#lid" transform="translate(18 31) rotate(-5)" color="#ff9a2a"/>
+<use href="#lid" transform="translate(25 31) rotate(-2)" color="#ffd23f"/>
+<use href="#lid" transform="translate(32 31)" color="#4cc35a"/>
+<use href="#lid" transform="translate(39 31) rotate(2)" color="#2fb0e6"/>
+<use href="#lid" transform="translate(46 31) rotate(5)" color="#7c6cf0"/>
+<use href="#lid" transform="translate(53 31) rotate(8)" color="#ff5aa0"/>
+<rect x="6" y="30.4" width="52" height="17.6" rx="3.4" fill="url(#tray)" stroke="#34445f" stroke-width="1"/>
+<path d="M8.6 32.4 H55.4" stroke="#c4d2e6" stroke-width=".9" stroke-linecap="round" opacity=".8"/>
+<use href="#well" transform="translate(11 34.6)"/><use href="#well" transform="translate(18 34.6)"/><use href="#well" transform="translate(25 34.6)"/><use href="#well" transform="translate(32 34.6)"/><use href="#well" transform="translate(39 34.6)"/><use href="#well" transform="translate(46 34.6)"/><use href="#well" transform="translate(53 34.6)"/>
+</g>
+<g font-family="Segoe UI" font-weight="700" font-size="6" fill="#fff" text-anchor="middle">
+<text x="11" y="26" transform="rotate(-8 11 24)">M</text><text x="18" y="26" transform="rotate(-5 18 24)">T</text><text x="25" y="26">W</text><text x="32" y="26">T</text><text x="39" y="26">F</text><text x="46" y="26" transform="rotate(5 46 24)">S</text><text x="53" y="26" transform="rotate(8 53 24)">S</text>
+</g>
+</svg>

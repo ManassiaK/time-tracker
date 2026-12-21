@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="pin" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff7a6a"/><stop offset="1" stop-color="#c2201c"/></radialGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset="1" stop-color="#e0a21c"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="57" rx="9" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M32 57 C28 49 18 42 18 32 C18 24 24.4 18 32 18 C39.6 18 46 24 46 32 C46 42 36 49 32 57 Z" fill="url(#pin)" stroke="#7a1410" stroke-width="1"/>
+<circle cx="32" cy="32" r="7.6" fill="#fff" stroke="#9a2620" stroke-width=".7"/>
+<use href="#star5" transform="translate(32 32.6) scale(5.4)" fill="#ffc23c" stroke="#d98a10" stroke-width=".12"/>
+<path d="M22 26 C24 22 27 20.4 30 20" stroke="#ffc0b8" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".85"/>
+<path d="M20.6 18.4 L19 6.6 L25.4 12 L32 4 L38.6 12 L45 6.6 L43.4 18.4 Z" fill="url(#gold)" stroke="#a8730f" stroke-width=".9" stroke-linejoin="round"/>
+<rect x="20.2" y="16.4" width="23.6" height="3.4" rx="1.2" fill="url(#gold)" stroke="#a8730f" stroke-width=".8"/>
+<circle cx="32" cy="12.6" r="1.6" fill="#e0233c"/><circle cx="25" cy="14.4" r="1.2" fill="#2fb0e6"/><circle cx="39" cy="14.4" r="1.2" fill="#22b07d"/>
+<circle cx="19" cy="6.6" r="1.1" fill="#ffe9a0" stroke="#a8730f" stroke-width=".4"/><circle cx="32" cy="4" r="1.1" fill="#ffe9a0" stroke="#a8730f" stroke-width=".4"/><circle cx="45" cy="6.6" r="1.1" fill="#ffe9a0" stroke="#a8730f" stroke-width=".4"/>
+</g>
+</svg>

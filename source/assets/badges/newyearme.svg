@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<clipPath id="disc"><circle cx="32" cy="32" r="27.5"/></clipPath>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151a4a"/><stop offset="1" stop-color="#3a2a7a"/></linearGradient>
+<g id="burst"><g stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M0 -3 V-9"/><path d="M2.1 -2.1 L6.4 -6.4"/><path d="M3 0 H9"/><path d="M2.1 2.1 L6.4 6.4"/><path d="M0 3 V9"/><path d="M-2.1 2.1 L-6.4 6.4"/><path d="M-3 0 H-9"/><path d="M-2.1 -2.1 L-6.4 -6.4"/></g><g fill="currentColor"><circle cx="0" cy="-11" r="1.1"/><circle cx="7.8" cy="-7.8" r="1.1"/><circle cx="11" cy="0" r="1.1"/><circle cx="7.8" cy="7.8" r="1.1"/><circle cx="0" cy="11" r="1.1"/><circle cx="-7.8" cy="7.8" r="1.1"/><circle cx="-11" cy="0" r="1.1"/><circle cx="-7.8" cy="-7.8" r="1.1"/></g><circle r="1.6" fill="#fff"/></g>
+</defs>
+<g filter="url(#sh)">
+<g clip-path="url(#disc)">
+<rect width="64" height="64" fill="url(#sky)"/>
+<g fill="#fff" opacity=".7"><circle cx="12" cy="20" r=".5"/><circle cx="50" cy="46" r=".5"/><circle cx="20" cy="44" r=".4"/><circle cx="54" cy="14" r=".5"/></g>
+<path d="M27 62 C27 50 26 38 25 27" fill="none" stroke="#ffd166" stroke-width="1" stroke-dasharray="1.6 1.8" opacity=".7"/>
+<path d="M44 62 C44 54 44 46 44.6 39" fill="none" stroke="#ff8ac0" stroke-width="1" stroke-dasharray="1.6 1.8" opacity=".7"/>
+<use href="#burst" transform="translate(25 23) scale(1.25)" color="#ffd166"/>
+<use href="#burst" transform="translate(44.6 33) scale(.95)" color="#ff6fa8"/>
+<use href="#burst" transform="translate(44 15) scale(.6)" color="#5ad0ff"/>
+<use href="#burst" transform="translate(15 42) scale(.55)" color="#7be08a"/>
+<path d="M0 54 L8 50 L12 53 L18 49 L24 52 L30 47 L36 51 L42 48 L48 52 L56 49 L64 52 V64 H0 Z" fill="#0d1030"/>
+</g>
+<circle cx="32" cy="32" r="27.5" fill="none" stroke="#0d1030" stroke-width="1"/>
+</g>
+</svg>

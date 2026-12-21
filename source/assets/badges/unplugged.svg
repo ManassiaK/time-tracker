@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="plug" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c3cbd6"/></linearGradient>
+<linearGradient id="prong" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset="1" stop-color="#d9981c"/></linearGradient>
+<linearGradient id="plate" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe5ee"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="56" rx="22" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="39" y="14" width="18" height="30" rx="4" fill="url(#plate)" stroke="#97a3b2" stroke-width="1"/>
+<rect x="42.4" y="17.6" width="11.2" height="22.8" rx="3" fill="#eef1f5" stroke="#c3cbd6" stroke-width=".7"/>
+<rect x="44.4" y="22" width="2" height="5" rx=".6" fill="#2b2f38"/><rect x="49.6" y="22" width="2" height="5" rx=".6" fill="#2b2f38"/>
+<path d="M46.4 33 a1.6 1.6 0 0 1 3.2 0 V35 H46.4 Z" fill="#2b2f38"/>
+<path d="M14 36 C8 40 6 46 10 50 C14 54 20 50 18 46 C16 42 22 40 26 44 C30 48 28 54 34 54" fill="none" stroke="#4a5262" stroke-width="2.6" stroke-linecap="round"/>
+<g transform="rotate(-22 22 28)">
+<rect x="23.6" y="23.4" width="7" height="1.8" rx=".7" fill="url(#prong)" stroke="#8a5a0c" stroke-width=".4"/>
+<rect x="23.6" y="29.4" width="7" height="1.8" rx=".7" fill="url(#prong)" stroke="#8a5a0c" stroke-width=".4"/>
+<path d="M12 21 H22 C23.6 21 24.6 22 24.6 23.6 V31 C24.6 32.6 23.6 33.6 22 33.6 H12 C10.4 33.6 9.4 32.6 9.4 31 V23.6 C9.4 22 10.4 21 12 21 Z" fill="url(#plug)" stroke="#6f7a8a" stroke-width=".9"/>
+<path d="M9.4 25 H5.6 C4.6 25 4 25.6 4 26.6 V28 C4 29 4.6 29.6 5.6 29.6 H9.4" fill="#9aa5b3" stroke="#6f7a8a" stroke-width=".7"/>
+<path d="M11 23.6 H22" stroke="#fff" stroke-width="1" stroke-linecap="round"/>
+<g stroke="#9aa5b3" stroke-width=".6"><path d="M13 26 V30"/><path d="M15 26 V30"/><path d="M17 26 V30"/></g>
+</g>
+</g>
+<g stroke="#f29d38" stroke-width="1.6" stroke-linecap="round"><path d="M34 16 L36 19.4"/><path d="M33 26 L36.6 26"/><path d="M33.6 34.6 L36 32"/></g>
+<g fill="none" stroke="#6f86e8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9 h3 l-3 3.4 h3"/><path d="M19 4.6 h2.2 l-2.2 2.6 h2.2"/></g>
+</svg>
