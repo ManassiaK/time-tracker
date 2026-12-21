@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#bfe0ff" stop-opacity=".8"/><stop offset="1" stop-color="#bfe0ff" stop-opacity="0"/></radialGradient>
+<g id="ray"><path d="M0 0 V-10" stroke="#6f7a8a" stroke-width=".7"/><circle cy="-10.6" r="1.6" fill="#fff" stroke="#7d8794" stroke-width=".5"/></g>
+<g id="seed"><path d="M0 0 V-5" stroke="#6f7a8a" stroke-width=".6"/><path d="M-2 -6 L0 -5 L2 -6 M0 -5 V-7" stroke="#6f7a8a" stroke-width=".6" fill="none"/><ellipse cy=".8" rx=".6" ry="1" fill="#8a6a3a"/></g>
+</defs>
+<circle cx="27" cy="25" r="17" fill="url(#glow)"/>
+<circle cx="27" cy="25" r="14.4" fill="#cfe6ff"/>
+<path d="M30 56 C31 46 29 38 27 28" fill="none" stroke="#3a9a3a" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M29.4 46 C25 44 22 46 21 49 C24 50 27.4 49 29.4 46 Z" fill="#5ac04a"/>
+<g transform="translate(27 25)">
+<use href="#ray" transform="rotate(0)"/><use href="#ray" transform="rotate(24)"/><use href="#ray" transform="rotate(48)"/><use href="#ray" transform="rotate(72)"/><use href="#ray" transform="rotate(96)"/><use href="#ray" transform="rotate(120)"/><use href="#ray" transform="rotate(144)"/><use href="#ray" transform="rotate(168)"/><use href="#ray" transform="rotate(192)"/><use href="#ray" transform="rotate(216)"/><use href="#ray" transform="rotate(240)"/><use href="#ray" transform="rotate(264)"/><use href="#ray" transform="rotate(288)"/><use href="#ray" transform="rotate(312)"/><use href="#ray" transform="rotate(336)"/>
+<circle r="2.6" fill="#c8a060"/>
+</g>
+<use href="#seed" transform="translate(45 18) rotate(30)"/>
+<use href="#seed" transform="translate(50 28) rotate(50)"/>
+<use href="#seed" transform="translate(44 34) rotate(70)"/>
+<use href="#spark" transform="translate(52 12) scale(2.4)" fill="#ffd23f"/>
+<use href="#spark" transform="translate(12 42) scale(1.6)" fill="#ffd23f"/>
+</svg>

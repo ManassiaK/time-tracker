@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<clipPath id="c"><circle cx="32" cy="32" r="27.5"/></clipPath>
+<radialGradient id="sky" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#2a2a6a"/><stop offset="1" stop-color="#07081e"/></radialGradient>
+<radialGradient id="pl" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffb88a"/><stop offset="1" stop-color="#b8401a"/></radialGradient>
+<linearGradient id="page" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e8ef"/></linearGradient>
+</defs>
+<g clip-path="url(#c)">
+<rect width="64" height="64" fill="url(#sky)"/>
+<g fill="#fff"><circle cx="12" cy="20" r=".7"/><circle cx="20" cy="12" r=".5"/><circle cx="28" cy="22" r=".6"/><circle cx="52" cy="36" r=".7"/><circle cx="46" cy="50" r=".5"/><circle cx="16" cy="32" r=".5"/><circle cx="38" cy="8" r=".6"/><circle cx="54" cy="44" r=".4"/></g>
+<circle cx="22" cy="46" r="13" fill="url(#pl)"/>
+<ellipse cx="22" cy="46" rx="21" ry="4.4" fill="none" stroke="#ffe0b0" stroke-width="1.6" transform="rotate(-16 22 46)" opacity=".9"/>
+<path d="M9.4 42 C14 38 26 38 34.4 42" stroke="#fff" stroke-width="0" fill="none"/>
+<circle cx="44" cy="44" r="3.4" fill="#c3cbd6"/>
+<path d="M8 10 L22 18" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+</g>
+<circle cx="32" cy="32" r="27.5" fill="none" stroke="#07081e" stroke-width="1"/>
+<g filter="url(#sh)">
+<rect x="34" y="13" width="16" height="16" rx="1.8" fill="url(#page)" stroke="#5b6472" stroke-width=".8"/>
+<path d="M34 18 V14.8 C34 13.8 34.8 13 35.8 13 H48.2 C49.2 13 50 13.8 50 14.8 V18 Z" fill="#e0233c"/>
+<text x="42" y="17.1" font-family="Segoe UI" font-weight="900" font-size="3.8" fill="#fff" text-anchor="middle">MAY</text>
+<text x="42" y="27.2" font-family="Segoe UI" font-weight="900" font-size="9.4" fill="#2b3140" text-anchor="middle">4</text>
+</g>
+<use href="#star5" transform="translate(28 27) scale(2.4)" fill="#ffd23f"/>
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0302a"/><stop offset="1" stop-color="#8a0a10"/></linearGradient>
+<linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffa090"/><stop offset="1" stop-color="#f0483a"/></linearGradient>
+<radialGradient id="led" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#e0ffe0"/><stop offset=".4" stop-color="#3cf07a"/><stop offset="1" stop-color="#3cf07a" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse cx="32" cy="50" rx="23" ry="2.2" fill="url(#ground)"/>
+<g stroke="#e0302a" stroke-width="2" stroke-linecap="round"><path d="M10 20 L6.6 16.6"/><path d="M8 27 H4"/><path d="M54 20 L57.4 16.6"/><path d="M56 27 H60"/><path d="M32 13 V8.4"/></g>
+<g filter="url(#sh)">
+<rect x="10" y="22" width="44" height="25" rx="4.4" fill="url(#side)" stroke="#5a0408" stroke-width="1"/>
+<rect x="12" y="23" width="40" height="18" rx="3.4" fill="url(#top)"/>
+<path d="M18.6 32.6 L22 28.6 L25.4 32.6 H23.4 V35.6 H20.6 V32.6 Z" fill="#fff" stroke="#5a0408" stroke-width=".8" stroke-linejoin="round"/>
+<text x="38" y="35" font-family="Segoe UI" font-weight="900" font-size="8" fill="#fff" stroke="#8a0a10" stroke-width=".3" text-anchor="middle">CAPS</text>
+<path d="M14 25.4 H40" stroke="#ffd6d0" stroke-width="1.1" stroke-linecap="round"/>
+<circle cx="47.6" cy="27.4" r="3.6" fill="url(#led)"/>
+<circle cx="47.6" cy="27.4" r="1.2" fill="#c8ffd8"/>
+</g>
+</svg>

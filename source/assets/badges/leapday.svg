@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="page" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e8edf3"/></linearGradient>
+<linearGradient id="head" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b07cff"/><stop offset="1" stop-color="#6a2ad8"/></linearGradient>
+</defs>
+<path d="M11 47 C13 18 51 18 53 47" fill="none" stroke="#3cc46a" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 2.4"/>
+<path d="M49.6 44.4 L53 48 L55.6 43.6" fill="none" stroke="#3cc46a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="32" cy="53.6" rx="16" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="20" y="27" width="24" height="24" rx="2.4" fill="url(#page)" stroke="#8d97a5" stroke-width=".9"/>
+<path d="M20 33.6 V29.4 C20 28 21 27 22.4 27 H41.6 C43 27 44 28 44 29.4 V33.6 Z" fill="url(#head)"/>
+<text x="32" y="32.4" font-family="Segoe UI" font-weight="900" font-size="4.8" fill="#fff" text-anchor="middle">FEB</text>
+<text x="32" y="47.6" font-family="Segoe UI" font-weight="900" font-size="13" fill="#3a1a88" text-anchor="middle">29</text>
+<g fill="#5b6472"><rect x="25" y="24.6" width="2" height="5" rx="1"/><rect x="37" y="24.6" width="2" height="5" rx="1"/></g>
+</g>
+<use href="#star5" transform="translate(32 15) scale(3.4)" fill="#ffc23c"/>
+</svg>

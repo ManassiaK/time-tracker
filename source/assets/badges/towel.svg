@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ac8ff"/><stop offset="1" stop-color="#2a7ad8"/></linearGradient>
+<linearGradient id="y" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#f0a818"/></linearGradient>
+<radialGradient id="pl" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#d0a8ff"/><stop offset="1" stop-color="#6a2ad8"/></radialGradient>
+</defs>
+<ellipse cx="31" cy="52" rx="23" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M13 32 H50 C52 32 53 33 53 35 V46 C53 48 52 49 50 49 H15 C11 49 9 46 9 42 V39 C9 35 11 32 13 32 Z" fill="url(#b)" stroke="#0f3a80" stroke-width=".9"/>
+<g fill="#fff" opacity=".9"><rect x="40" y="32" width="2.4" height="17"/><rect x="44.6" y="32" width="2.4" height="17"/></g>
+<path d="M13 32 C10 34 10 46 14 49" fill="none" stroke="#0f3a80" stroke-width=".8" opacity=".6"/>
+<path d="M15 21 H45 C47 21 48 22 48 24 V31 H15 C12.4 31 11 29.4 11 27 V25 C11 22.6 12.4 21 15 21 Z" fill="url(#y)" stroke="#8a5a0c" stroke-width=".9"/>
+<g fill="#ff7a5a" opacity=".9"><rect x="36" y="21" width="2" height="10"/><rect x="40" y="21" width="2" height="10"/></g>
+<path d="M17 23.4 H32" stroke="#fffbe0" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M18 34.4 H34" stroke="#d6f0ff" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M53 38 L56.4 40" stroke="#8d97a5" stroke-width=".7"/>
+<rect x="52.4" y="39" width="7" height="5.6" rx="1" fill="#fff" stroke="#8d97a5" stroke-width=".7" transform="rotate(14 56 42)"/>
+<text x="55.8" y="43.4" font-family="Segoe UI" font-weight="900" font-size="3.6" fill="#2b3140" text-anchor="middle" transform="rotate(14 56 42)">42</text>
+<circle cx="25" cy="14" r="5" fill="url(#pl)"/>
+<ellipse cx="25" cy="14" rx="9" ry="2" fill="none" stroke="#ffd23f" stroke-width="1.2" transform="rotate(-14 25 14)"/>
+</g>
+</svg>

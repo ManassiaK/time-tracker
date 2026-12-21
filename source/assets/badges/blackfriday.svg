@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="tag" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a5060"/><stop offset="1" stop-color="#0a0c12"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset="1" stop-color="#e0a018"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="50" rx="22" ry="2.2" fill="url(#ground)"/>
+<path d="M14 26 C10 20 12 13 18 12" fill="none" stroke="#c98a14" stroke-width="1.2" stroke-linecap="round"/>
+<g filter="url(#sh)" transform="rotate(-14 32 32)">
+<path d="M10 32 L20 22 H52 C53.6 22 54.6 23 54.6 24.6 V39.4 C54.6 41 53.6 42 52 42 H20 Z" fill="url(#tag)" stroke="#000" stroke-width="1" stroke-linejoin="round"/>
+<path d="M12.6 32 L21 23.6 H51.4 C52.4 23.6 53 24.2 53 25.2 V38.8 C53 39.8 52.4 40.4 51.4 40.4 H21 Z" fill="none" stroke="url(#gold)" stroke-width=".7" stroke-dasharray="1.6 1.2"/>
+<circle cx="18.4" cy="32" r="2.2" fill="#fff6dc" stroke="#c98a14" stroke-width=".8"/>
+<text x="37" y="36.6" font-family="Segoe UI" font-weight="900" font-size="11" fill="url(#gold)" text-anchor="middle">-50%</text>
+</g>
+<use href="#spark" transform="translate(50 14) scale(2.6)" fill="#ffc23c"/>
+<use href="#spark" transform="translate(44 50) scale(1.6)" fill="#ffc23c"/>
+</svg>

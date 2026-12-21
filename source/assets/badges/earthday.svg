@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="sea" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#8ad8ff"/><stop offset="1" stop-color="#1a6ac0"/></radialGradient>
+<linearGradient id="land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ae06a"/><stop offset="1" stop-color="#2a8a2a"/></linearGradient>
+<linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9ae86a"/><stop offset="1" stop-color="#2a8a2a"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="55" rx="16" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M32 22 V13" stroke="#2a8a2a" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M32 16 C28 10 22 10 19.6 13 C22 17 28 18 32 16 Z" fill="url(#leaf)" stroke="#1f6a1f" stroke-width=".8"/>
+<path d="M32 14 C35 8 41 7 44.4 9.6 C42 14 36.6 16 32 14 Z" fill="url(#leaf)" stroke="#1f6a1f" stroke-width=".8"/>
+<circle cx="32" cy="37" r="16" fill="url(#sea)" stroke="#0f3a80" stroke-width="1"/>
+<g fill="url(#land)" stroke="#1f6a1f" stroke-width=".7"><path d="M20 30 C22 25.6 29 25 30.4 29 C31.6 32.4 27.6 36 24 35 C21 34.4 19.4 32.4 20 30 Z"/><path d="M34 39 C36 34 43 34 45.4 38 C46.6 42.4 42 47 37.6 46 C34.4 45.2 33 42 34 39 Z"/><path d="M24 43 C26 41 29.6 42 29.6 45 C28.6 47.4 25.6 47.4 24.4 45.6 Z"/><path d="M36 25 C38 23.6 42 24.6 42.4 27 C40.4 28.6 37 28.4 36 25 Z"/></g>
+<path d="M21 29 C22.4 25.6 25.6 23 29 22.4" stroke="#fff" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".7"/>
+</g>
+<path d="M50 44 C48.6 42 46 42.6 46 44.8 C46 46.6 48 47.6 50 49.6 C52 47.6 54 46.6 54 44.8 C54 42.6 51.4 42 50 44 Z" fill="#ff5a8a" stroke="#a81a4a" stroke-width=".6"/>
+</svg>

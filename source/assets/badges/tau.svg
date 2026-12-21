@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8a050"/><stop offset="1" stop-color="#a8601a"/></linearGradient>
+<radialGradient id="top" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffd890"/><stop offset="1" stop-color="#e0943a"/></radialGradient>
+<radialGradient id="top2" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffb0c0"/><stop offset="1" stop-color="#c2304a"/></radialGradient>
+<g id="pie"><path d="M-20 0 V5 C-20 10 -11 13 0 13 C11 13 20 10 20 5 V0 Z" fill="url(#side)" stroke="#6a3410" stroke-width=".9"/><ellipse rx="20" ry="8.4" fill="url(#top)" stroke="#6a3410" stroke-width=".9"/><ellipse rx="20" ry="8.4" fill="none" stroke="#c87a2a" stroke-width="2.2" stroke-dasharray="2.2 1.6"/></g>
+</defs>
+<ellipse cx="34" cy="55" rx="22" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<use href="#pie" transform="translate(24 28) scale(.72)"/>
+<g transform="translate(24 28) scale(.72)"><ellipse rx="15" ry="6" fill="url(#top2)"/><g stroke="#8a1a2a" stroke-width="1.6" stroke-linecap="round"><path d="M-8 -2 L-4 -1"/><path d="M4 1 L8 0"/><path d="M-2 2.6 L2 3"/></g></g>
+<use href="#pie" transform="translate(37 40) scale(.82)"/>
+<text x="0" y="0" font-family="Cambria Math, Times New Roman, serif" font-weight="700" font-size="20" fill="#b0101e" text-anchor="middle" transform="translate(37 44.6) scale(1.1 .58)">τ</text>
+</g>
+<text x="50" y="22" font-family="Segoe UI" font-weight="900" font-size="9" fill="#e0233c" text-anchor="middle" transform="rotate(12 50 19)">×2</text>
+</svg>

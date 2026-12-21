@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7accff"/><stop offset="1" stop-color="#d6f0ff"/></linearGradient>
+<linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14184a"/><stop offset="1" stop-color="#3a3a8a"/></linearGradient>
+<radialGradient id="sun" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff1a0"/><stop offset="1" stop-color="#ffa51c"/></radialGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset="1" stop-color="#c98a14"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="55" rx="16" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M32 12 A20 20 0 0 0 32 52 Z" fill="url(#day)"/>
+<path d="M32 12 A20 20 0 0 1 32 52 Z" fill="url(#night)"/>
+<g stroke="#ffb020" stroke-width="1.4" stroke-linecap="round" transform="translate(22.6 29)"><path d="M0 -7.6 V-6"/><path d="M0 6 V7.6"/><path d="M-7.6 0 H-6"/><path d="M-5.4 -5.4 L-4.2 -4.2"/><path d="M-5.4 5.4 L-4.2 4.2"/><path d="M5.4 -5.4 L4.2 -4.2"/><path d="M5.4 5.4 L4.2 4.2"/></g>
+<circle cx="22.6" cy="29" r="4.4" fill="url(#sun)"/>
+<path d="M19 43 C19 40.6 21.6 39.6 23.4 40.6 C24.4 38.6 28 38.6 28.6 41 C30.6 41 31.4 43 30 44.4 H20.4 C19.6 44.4 19 43.8 19 43 Z" fill="#fff"/>
+<path d="M42 21.4 A7 7 0 1 0 47.6 33.4 A5.6 5.6 0 1 1 42 21.4 Z" fill="#fff3b0"/>
+<g fill="#fff"><circle cx="38" cy="40" r=".8"/><circle cx="45" cy="44" r=".7"/><circle cx="37" cy="18" r=".6"/><circle cx="48" cy="38" r=".6"/></g>
+<circle cx="32" cy="32" r="20" fill="none" stroke="url(#gold)" stroke-width="2.4"/>
+<path d="M32 12 V52" stroke="url(#gold)" stroke-width="1.2"/>
+</g>
+</svg>
