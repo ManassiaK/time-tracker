@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9995a"/><stop offset="1" stop-color="#8a5226"/></linearGradient>
+<linearGradient id="in" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a3a14"/><stop offset="1" stop-color="#8a5226"/></linearGradient>
+<path id="tee" d="M-4 -5 L-1.6 -6 C-1 -4.8 1 -4.8 1.6 -6 L4 -5 L5.8 -1.8 L3.6 -.8 V7 H-3.6 V-.8 L-5.8 -1.8 Z"/>
+</defs>
+<ellipse cx="32" cy="54.6" rx="20" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="14" y="12" width="36" height="41" rx="2.4" fill="url(#wood)" stroke="#4a2410" stroke-width="1"/>
+<rect x="16.6" y="16.6" width="30.8" height="23" fill="url(#in)"/>
+<path d="M16.6 19 H47.4" stroke="#c3cbd6" stroke-width="1.2"/>
+<g stroke="#e8edf3" stroke-width=".8" fill="none"><path d="M20 19 V21 M25.4 19 V21 M30.8 19 V21 M36.2 19 V21 M41.6 19 V21"/></g>
+<g stroke="#14181f" stroke-width=".6" stroke-opacity=".5" stroke-linejoin="round">
+<use href="#tee" transform="translate(20 27.6)" fill="#ff4a5a"/>
+<use href="#tee" transform="translate(25.4 27.6)" fill="#ffa03a"/>
+<use href="#tee" transform="translate(30.8 27.6)" fill="#ffd83a"/>
+<use href="#tee" transform="translate(36.2 27.6)" fill="#3cc46a"/>
+<use href="#tee" transform="translate(41.6 27.6)" fill="#3a8aff"/>
+<use href="#tee" transform="translate(44.8 29) scale(.7)" fill="#a45aff"/>
+</g>
+<path d="M14 14.6 H50" stroke="#f6c88a" stroke-width="1" stroke-linecap="round" opacity=".8"/>
+<rect x="16.6" y="41.6" width="30.8" height="4.6" rx="1" fill="url(#wood)" stroke="#4a2410" stroke-width=".7"/>
+<rect x="16.6" y="47.2" width="30.8" height="4.6" rx="1" fill="url(#wood)" stroke="#4a2410" stroke-width=".7"/>
+<g fill="#ffd166" stroke="#8a5a0c" stroke-width=".4"><circle cx="32" cy="43.9" r="1"/><circle cx="32" cy="49.5" r="1"/></g>
+</g>
+</svg>

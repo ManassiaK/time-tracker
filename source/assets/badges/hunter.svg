@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9995a"/><stop offset="1" stop-color="#8a5226"/></linearGradient>
+<radialGradient id="gold" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ffe9a0"/><stop offset="1" stop-color="#d9900c"/></radialGradient>
+<radialGradient id="silver" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8d97a5"/></radialGradient>
+<radialGradient id="bronze" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ffc89a"/><stop offset="1" stop-color="#b0602a"/></radialGradient>
+<pattern id="mesh" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 H3.2 M0 0 V3.2" stroke="#8d97a5" stroke-width=".5"/></pattern>
+</defs>
+<ellipse cx="34" cy="55" rx="20" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M10 54 L27 33" stroke="#4a2410" stroke-width="4.4" stroke-linecap="round"/>
+<path d="M10 54 L27 33" stroke="url(#wood)" stroke-width="3" stroke-linecap="round"/>
+<path d="M25 27 C25 40 33 50 44 50 C53 50 55.4 41 52 30 Z" fill="#fff" fill-opacity=".8" stroke="#8d97a5" stroke-width=".8" stroke-linejoin="round"/>
+<path d="M25 27 C25 40 33 50 44 50 C53 50 55.4 41 52 30 Z" fill="url(#mesh)" opacity=".7"/>
+<g><path d="M33.6 33 L36 38.6 M39.4 33 L37 38.6" stroke="#2f7fe0" stroke-width="2.2"/><circle cx="36.5" cy="42.4" r="5" fill="url(#gold)" stroke="#8a5a0c" stroke-width=".8"/><use href="#star5" transform="translate(36.5 42.6) scale(2.4)" fill="#fff6c0"/></g>
+<g><path d="M42.6 31.4 L44.8 36 M47.6 31.4 L45.4 36" stroke="#e0233c" stroke-width="2"/><circle cx="45.1" cy="39.4" r="4.2" fill="url(#silver)" stroke="#5b6472" stroke-width=".8"/></g>
+<ellipse cx="38.6" cy="28.4" rx="14" ry="5.6" fill="none" stroke="#e0233c" stroke-width="2.6" transform="rotate(10 38.6 28.4)"/>
+<g transform="rotate(-20 22 15)"><path d="M19.6 8 L21.4 12.6 M24.6 8 L22.6 12.6" stroke="#22a050" stroke-width="1.8"/><circle cx="22" cy="16" r="3.8" fill="url(#bronze)" stroke="#7a3a10" stroke-width=".7"/></g>
+</g>
+<g stroke="#f29d38" stroke-width="1.4" stroke-linecap="round"><path d="M16 22 L13 24.6"/><path d="M19 24 L17.6 27.4"/></g>
+</svg>

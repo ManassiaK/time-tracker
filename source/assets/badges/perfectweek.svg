@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9ae06a"/><stop offset="1" stop-color="#2a8a2a"/></linearGradient>
+<linearGradient id="star" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#ffc23c"/><stop offset="1" stop-color="#d98a0c"/></linearGradient>
+<ellipse id="lf" rx="4.4" ry="1.9"/>
+</defs>
+<ellipse cx="32" cy="55" rx="16" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M29 51 C18 47 12 37 14 24 M35 51 C46 47 52 37 50 24" fill="none" stroke="#2a6a1a" stroke-width="1.4" stroke-linecap="round"/>
+<g fill="url(#leaf)" stroke="#1f6a1f" stroke-width=".5">
+<use href="#lf" transform="translate(24 49) rotate(-20)"/><use href="#lf" transform="translate(19 45.4) rotate(-42)"/><use href="#lf" transform="translate(15.6 40) rotate(-62)"/><use href="#lf" transform="translate(14 34) rotate(-80)"/><use href="#lf" transform="translate(14.4 27.6) rotate(-98)"/>
+<use href="#lf" transform="translate(40 49) rotate(20)"/><use href="#lf" transform="translate(45 45.4) rotate(42)"/><use href="#lf" transform="translate(48.4 40) rotate(62)"/><use href="#lf" transform="translate(50 34) rotate(80)"/><use href="#lf" transform="translate(49.6 27.6) rotate(98)"/>
+</g>
+<use href="#star5" transform="translate(32 33) scale(15)" fill="url(#star)" stroke="#a8600a" stroke-width=".06"/>
+<text x="32" y="39.4" font-family="Segoe UI" font-weight="900" font-size="14" fill="#fff" stroke="#a8600a" stroke-width=".8" text-anchor="middle" paint-order="stroke">7</text>
+</g>
+</svg>

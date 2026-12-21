@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="swirl" gradientUnits="userSpaceOnUse" x1="12" y1="12" x2="52" y2="52"><stop offset="0" stop-color="#5ab0ff"/><stop offset="1" stop-color="#a45aff"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#ffc23c"/><stop offset="1" stop-color="#b8780c"/></linearGradient>
+<radialGradient id="face" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e8e0cc"/></radialGradient>
+</defs>
+<path d="M32 33 C32 29 36 28 38 31 C41 35 37 41 31 41 C24 41 21 34 24 28 C28 20 40 19 45 27 C50 35 45 47 33 49 C20 51 11.6 41 13.6 29 C15.6 17 28 9.6 40 11.6" fill="none" stroke="url(#swirl)" stroke-width="2.6" stroke-linecap="round" opacity=".75"/>
+<ellipse cx="31" cy="55" rx="14" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M42 41 C48 44 52 48 50 53" fill="none" stroke="url(#gold)" stroke-width="1.6" stroke-dasharray="2 1" stroke-linecap="round"/>
+<circle cx="31" cy="20.6" r="2.4" fill="none" stroke="url(#gold)" stroke-width="1.6"/>
+<rect x="29" y="22" width="4" height="3.4" rx="1" fill="url(#gold)" stroke="#7a4a0a" stroke-width=".6"/>
+<circle cx="31" cy="37" r="13" fill="url(#gold)" stroke="#7a4a0a" stroke-width="1"/>
+<circle cx="31" cy="37" r="10.4" fill="url(#face)" stroke="#8a5a0c" stroke-width=".7"/>
+<g stroke="#2b3140" stroke-width="1.1" stroke-linecap="round"><path d="M31 28.4 V30"/><path d="M31 44 V45.6"/><path d="M22.4 37 H24"/><path d="M38 37 H39.6"/></g>
+<path d="M31 37 V31.4 M31 37 L35.4 39.6" stroke="#2b3140" stroke-width="1.4" stroke-linecap="round"/>
+<circle cx="31" cy="37" r="1.2" fill="#e0233c"/>
+<path d="M22 31 C23.4 28.6 25.6 27.4 28 27" stroke="#fff6c0" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+</g>
+<path d="M46.4 18 A8 8 0 0 0 40 13.6" fill="none" stroke="#e0233c" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M42.6 11.4 L39.4 13.6 L42.4 16.2" fill="none" stroke="#e0233c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

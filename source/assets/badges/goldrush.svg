@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="cart" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d97a5"/><stop offset="1" stop-color="#3a4255"/></linearGradient>
+<radialGradient id="au" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff3a0"/><stop offset=".5" stop-color="#ffc23c"/><stop offset="1" stop-color="#b8780c"/></radialGradient>
+</defs>
+<path d="M10 53 H54" stroke="#8a5226" stroke-width="1.6" stroke-linecap="round"/>
+<g filter="url(#sh)">
+<g fill="url(#au)" stroke="#8a5a0c" stroke-width=".8" stroke-linejoin="round">
+<path d="M20 25 L23 18.6 L29 18 L30 22 L26 25 Z"/><path d="M36 22 L39 15.4 L44.4 16.4 L45 21 L41 23.4 Z"/>
+<path d="M14 31 L17 24 L23 22 L27 27 L25 31 Z"/><path d="M24 31 L26 23 L31 19.4 L37 21 L38.4 27 L35 31 Z"/><path d="M34 31 L37 24 L43 22 L47.6 26 L50 31 Z"/>
+</g>
+<path d="M10 30 H54 L50 46 H14 Z" fill="url(#cart)" stroke="#14181f" stroke-width="1" stroke-linejoin="round"/>
+<path d="M11.4 34 H52.6" stroke="#2b3140" stroke-width="1"/>
+<g fill="#c3cbd6"><circle cx="15" cy="32" r=".8"/><circle cx="49" cy="32" r=".8"/><circle cx="17" cy="43" r=".8"/><circle cx="47" cy="43" r=".8"/></g>
+<path d="M13 31.6 H40" stroke="#c3cbd6" stroke-width="1" stroke-linecap="round" opacity=".8"/>
+<circle cx="21" cy="48" r="4.4" fill="#2b3140" stroke="#0d1016" stroke-width=".8"/><circle cx="21" cy="48" r="1.6" fill="#8d97a5"/>
+<circle cx="43" cy="48" r="4.4" fill="#2b3140" stroke="#0d1016" stroke-width=".8"/><circle cx="43" cy="48" r="1.6" fill="#8d97a5"/>
+</g>
+<use href="#spark" transform="translate(30 12) scale(2.4)" fill="#fff6c0"/>
+<use href="#spark" transform="translate(48 14) scale(1.6)" fill="#ffc23c"/>
+<use href="#spark" transform="translate(14 18) scale(1.8)" fill="#ffc23c"/>
+</svg>

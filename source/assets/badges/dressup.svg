@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="face" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#f0e0c0"/></radialGradient>
+<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9995a"/><stop offset="1" stop-color="#8a5226"/></linearGradient>
+<linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7fb"/><stop offset="1" stop-color="#8d97a5"/></linearGradient>
+</defs>
+<ellipse cx="30" cy="55" rx="15" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<circle cx="30" cy="37" r="15.6" fill="#fff" stroke="#8d97a5" stroke-width=".7"/>
+<g fill="none" stroke-width="5">
+<path d="M30 24 A13 13 0 0 1 41.26 30.5" stroke="#ff4a5a"/>
+<path d="M41.26 30.5 A13 13 0 0 1 41.26 43.5" stroke="#ffa03a"/>
+<path d="M41.26 43.5 A13 13 0 0 1 30 50" stroke="#ffd83a"/>
+<path d="M30 50 A13 13 0 0 1 18.74 43.5" stroke="#3cc46a"/>
+<path d="M18.74 43.5 A13 13 0 0 1 18.74 30.5" stroke="#3a8aff"/>
+<path d="M18.74 30.5 A13 13 0 0 1 30 24" stroke="#a45aff"/>
+</g>
+<circle cx="30" cy="37" r="10.4" fill="url(#face)"/>
+<use href="#star5" transform="translate(30 37.6) scale(6)" fill="#ffc23c" stroke="#a8600a" stroke-width=".12"/>
+<g transform="translate(40 28) rotate(-45)">
+<rect x="9" y="-1.8" width="10" height="3.6" rx="1.6" fill="url(#wood)" stroke="#4a2410" stroke-width=".6"/>
+<rect x="6" y="-2.6" width="3.4" height="5.2" fill="url(#metal)" stroke="#4f5866" stroke-width=".5"/>
+<path d="M0 0 C1.6 -2.6 3.6 -3 6 -2.6 V2.6 C3.6 3 1.6 2.6 0 0 Z" fill="#ff4a8a" stroke="#a81a4a" stroke-width=".6"/>
+</g>
+</g>
+<use href="#spark" transform="translate(13 17) scale(2)" fill="#ff7ab0"/>
+</svg>

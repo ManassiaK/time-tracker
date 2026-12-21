@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="case" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ac8bc"/><stop offset="1" stop-color="#127068"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="54.4" rx="21" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M26 23 V17.6 C26 16.2 27 15.2 28.4 15.2 H35.6 C37 15.2 38 16.2 38 17.6 V23" fill="none" stroke="#2b3140" stroke-width="2.4"/>
+<rect x="12" y="23" width="40" height="26" rx="4" fill="url(#case)" stroke="#0a4a44" stroke-width="1"/>
+<g fill="#0a4a44" opacity=".55"><rect x="20" y="23" width="2.4" height="26"/><rect x="41.6" y="23" width="2.4" height="26"/></g>
+<circle cx="18" cy="48.6" r="2.2" fill="#2b3140"/><circle cx="46" cy="48.6" r="2.2" fill="#2b3140"/>
+<circle cx="19" cy="31" r="4.4" fill="#e0233c" stroke="#fff" stroke-width=".9"/>
+<use href="#star5" transform="translate(19 31.2) scale(2.6)" fill="#fff"/>
+<g transform="rotate(12 39 30)"><rect x="33" y="26" width="12" height="8" rx="1.4" fill="#ff7ab0" stroke="#fff" stroke-width=".9"/><text x="39" y="32.4" font-family="Segoe UI" font-weight="900" font-size="6" fill="#fff" text-anchor="middle">!</text></g>
+<circle cx="45" cy="42" r="4" fill="#ffd23f" stroke="#fff" stroke-width=".9"/>
+<circle cx="45" cy="42" r="1.8" fill="#ff9a1c"/>
+<g transform="rotate(-10 26 42)"><rect x="20" y="38" width="12" height="7.6" rx="1.4" fill="#2f7fe0" stroke="#fff" stroke-width=".9"/><path d="M23 42 L29 41 M26.6 39.6 L28 41.2 L26.6 43" stroke="#fff" stroke-width="1" fill="none" stroke-linecap="round"/></g>
+<circle cx="33" cy="37.6" r="3" fill="#3cc46a" stroke="#fff" stroke-width=".8"/>
+<path d="M15 25.4 H30" stroke="#8af0e6" stroke-width="1.2" stroke-linecap="round" opacity=".8"/>
+</g>
+</svg>

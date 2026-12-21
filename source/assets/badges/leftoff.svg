@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="frame" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4a5a5a"/><stop offset="1" stop-color="#1a2424"/></linearGradient>
+<linearGradient id="brass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe0a0"/><stop offset="1" stop-color="#b8780c"/></linearGradient>
+<radialGradient id="glass" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#fff6c0"/><stop offset="1" stop-color="#ffd27a" stop-opacity=".6"/></radialGradient>
+<radialGradient id="fl" cx=".5" cy=".85" r=".9"><stop offset="0" stop-color="#fffbe0"/><stop offset=".4" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff6a1c"/></radialGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffc83a" stop-opacity=".55"/><stop offset="1" stop-color="#ffc83a" stop-opacity="0"/></radialGradient>
+</defs>
+<circle cx="32" cy="32" r="22" fill="url(#glow)"/>
+<ellipse cx="32" cy="54.6" rx="14" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M27 13 C27 7.6 37 7.6 37 13" fill="none" stroke="url(#frame)" stroke-width="2"/>
+<path d="M24 19 L27 13 H37 L40 19 Z" fill="url(#frame)" stroke="#0a1010" stroke-width=".8" stroke-linejoin="round"/>
+<rect x="22" y="19" width="20" height="2.6" rx="1" fill="url(#brass)" stroke="#6a4a0a" stroke-width=".6"/>
+<rect x="23.4" y="21.6" width="17.2" height="22" fill="url(#glass)"/>
+<path d="M32 26 C35.6 30 37.4 33.4 37.4 36.6 C37.4 40 35 42 32 42 C29 42 26.6 40 26.6 36.6 C26.6 33.4 28.4 30 32 26 Z" fill="url(#fl)"/>
+<path d="M32 33 C33.4 35 34 36.4 34 37.6 C34 39 33.2 40 32 40 C30.8 40 30 39 30 37.6 C30 36.4 30.6 35 32 33 Z" fill="#fffbe6"/>
+<g stroke="url(#frame)" stroke-width="2"><path d="M23.4 21.6 V43.6"/><path d="M40.6 21.6 V43.6"/></g>
+<path d="M32 21.6 V24" stroke="#1a2424" stroke-width="1"/>
+<rect x="21" y="43.6" width="22" height="3" rx="1" fill="url(#brass)" stroke="#6a4a0a" stroke-width=".6"/>
+<path d="M23 46.6 H41 L39 51 H25 Z" fill="url(#frame)" stroke="#0a1010" stroke-width=".8" stroke-linejoin="round"/>
+<path d="M25.6 24 V40" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+</g>
+</svg>

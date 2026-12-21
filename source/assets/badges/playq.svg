@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="cab" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9a6aff"/><stop offset="1" stop-color="#4a1aa8"/></linearGradient>
+<linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2050"/><stop offset="1" stop-color="#0a0e28"/></linearGradient>
+<linearGradient id="mq" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff5aa0"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#2fd0e6"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="55.4" rx="17" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M19 10 H45 V54 H19 Z" fill="url(#cab)" stroke="#2a0a68" stroke-width="1" stroke-linejoin="round"/>
+<rect x="20" y="11" width="24" height="5.6" rx="1" fill="url(#mq)"/>
+<rect x="21" y="18" width="22" height="16" rx="1.6" fill="url(#scr)" stroke="#0a0e28" stroke-width=".8"/>
+<text x="32" y="29.4" font-family="Consolas, monospace" font-weight="700" font-size="8" fill="#ffd23f" text-anchor="middle">1P</text>
+<g fill="#ff5aa0"><rect x="24" y="20.4" width="1.6" height="1.6"/><rect x="38.4" y="20.4" width="1.6" height="1.6"/></g>
+<rect x="28" y="31" width="8" height="1" fill="#2fd0e6"/>
+<path d="M19 34.6 H45 L48 41 H16 Z" fill="#e0233c" stroke="#6a0414" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M24 37.4 V34" stroke="#2b3140" stroke-width="1.4"/>
+<circle cx="24" cy="33.6" r="2" fill="#2b3140"/>
+<circle cx="35" cy="38" r="1.5" fill="#ffd23f"/><circle cx="39" cy="38" r="1.5" fill="#2fd0e6"/><circle cx="43" cy="38" r="1.5" fill="#3cc46a"/>
+<rect x="28.6" y="45" width="6.8" height="5" rx="1" fill="#2a0a68"/>
+<rect x="30.6" y="46.2" width="2.8" height=".9" rx=".4" fill="#ffd23f"/>
+<path d="M21 13 V52" stroke="#c9a8ff" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+</g>
+</svg>

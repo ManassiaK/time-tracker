@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="pig" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ffd0e0"/><stop offset="1" stop-color="#f07aa8"/></radialGradient>
+<linearGradient id="coin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#ffc23c"/><stop offset="1" stop-color="#c27a0a"/></linearGradient>
+</defs>
+<ellipse cx="31" cy="54.4" rx="20" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<g fill="#e0609a" stroke="#a82a5a" stroke-width=".8"><rect x="17" y="44" width="5" height="8" rx="2"/><rect x="38" y="44" width="5" height="8" rx="2"/></g>
+<path d="M48 35 C52 34 53 30 50.4 29.4 C49 29 48.6 31 50 31.4" fill="none" stroke="#a82a5a" stroke-width="1.2" stroke-linecap="round"/>
+<ellipse cx="31" cy="36" rx="18" ry="13" fill="url(#pig)" stroke="#a82a5a" stroke-width="1"/>
+<path d="M19 26 L18 18.6 L25.4 23.4 Z" fill="#f07aa8" stroke="#a82a5a" stroke-width=".8" stroke-linejoin="round"/>
+<ellipse cx="12.4" cy="37" rx="4" ry="5" fill="#f490b8" stroke="#a82a5a" stroke-width=".9"/>
+<g fill="#a82a5a"><ellipse cx="11.4" cy="35.6" rx=".7" ry="1.1"/><ellipse cx="13.4" cy="35.6" rx=".7" ry="1.1"/></g>
+<circle cx="20.6" cy="31" r="1.4" fill="#3a1424"/>
+<rect x="28" y="23.4" width="9" height="2" rx="1" fill="#a82a5a"/>
+<path d="M24 28 C26 25.4 30 24 34 24.4" stroke="#fff" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".7"/>
+<circle cx="35" cy="12.6" r="6.6" fill="url(#coin)" stroke="#8a5a0c" stroke-width=".9"/>
+<text x="35" y="15" font-family="Segoe UI" font-weight="900" font-size="6" fill="#8a5a0c" text-anchor="middle">XP</text>
+</g>
+<use href="#spark" transform="translate(46 9) scale(1.8)" fill="#ffc23c"/>
+</svg>

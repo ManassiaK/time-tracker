@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="ok" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#7ae09a"/><stop offset="1" stop-color="#1a9a4a"/></radialGradient>
+<linearGradient id="sh1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<g id="fold" stroke-linejoin="round"><path d="M0 3 C0 1.4 1.4 0 3 0 H10 L12.6 3 H25 C26.6 3 28 4.4 28 6 V20 C28 21.6 26.6 23 25 23 H3 C1.4 23 0 21.6 0 20 Z" fill="currentColor" stroke="#14181f" stroke-width=".8" stroke-opacity=".55"/><rect x="0" y="6" width="28" height="17" rx="3" fill="url(#sh1)"/><circle cx="21.6" cy="15.4" r="4.4" fill="url(#ok)" stroke="#0f6a30" stroke-width=".7"/><path d="M19.4 15.6 L21 17.2 L24 13.8" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</defs>
+<ellipse cx="34" cy="53" rx="18" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<use href="#fold" transform="translate(14 13) scale(.86)" color="#5ab0f0"/>
+<use href="#fold" transform="translate(19.4 21.6) scale(.86)" color="#a47cff"/>
+<use href="#fold" transform="translate(24.8 30.2) scale(.86)" color="#ff7ab0"/>
+</g>
+</svg>
