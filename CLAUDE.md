@@ -40,7 +40,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 .\test.bat
 ```
 - About 13 s. Builds `core.dll` + `tests.exe` and `app.dll` + `uitests.exe` with `/warnaserror+`, then runs the core tests, the
-  window tests in two halves (`pages`, `rest`) and the pictures side by side (`tests\run.cs`, which prints each one's time);
+  window tests in two halves (`pages`, `rest`) and the pictures side by side (`tests\run.cs`, which prints each one's time and runs them on a Windows desktop that is never shown, at below-normal priority: the user games on this PC, and a shown window, even off-screen, takes the focus; never start `uitests.exe`, `look.exe` or a tool's exe directly);
   exit 0 only if all of them pass (`ALL n CHECKS PASSED`). **Keep it fast** (the user asked): the rules are in `docs/TESTS.md`.
   Checks that need a bigger screen print `SKIP:` (`Skip(what, why)`, never to hide a real failure).
   Delete `build\` afterwards. A CS0108 means a member named like a `Control` member (`Paint`, `Layout`): rename it.
@@ -61,7 +61,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   compiles whenever an SDK is installed. Call batch files by path (`%~dp0x.bat`): this machine sets `NoDefaultCurrentDirectoryInExePath`.
 - From a tool shell call them from **PowerShell** (`cmd //c` from Git Bash fails). In Git Bash csc's `/flags` become paths.
 - Dev tools (`source\tools`, never shipped, output in `tools\out\`): `.\tools\tools.bat shots | look | sim | glyphs | counts | video | icons | pepper | art`
-  (usage at the top of `tools.bat`). Use them instead of scratch programs; `shots` is how to look at the UI. `video` makes
+  (usage at the top of `tools.bat`; the ones with windows run through `tests\run.cs` too). Use them instead of scratch programs; `shots` is how to look at the UI. `video` makes
   a ~20 s demo MP4 on made-up data with the `ffmpeg.exe` on PATH (winget's Gyan.FFmpeg; `TIMETRACKER_FFMPEG` or an argument
   overrides; PNG frames without one). The `release` skill makes one per release and puts it on the page when it publishes.
 - Shell gotchas: no Python. For exact multi-line edits from Git Bash, a perl script that reads the file raw and replaces

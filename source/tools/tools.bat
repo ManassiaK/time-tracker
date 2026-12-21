@@ -31,6 +31,7 @@ set WF=/r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.
 set RES=/resource:assets\site-icons.bin,TimeTracker.site-icons.bin
 if exist assets\pepper.png set RES=%RES% /resource:assets\pepper.png,TimeTracker.pepper.png
 if exist assets\badge-art.bin set RES=%RES% /resource:assets\badge-art.bin,TimeTracker.badge-art.bin
+set HIDE=
 set TOOL=%1
 if "%TOOL%"=="" goto :usage
 rem the rest of the line as typed (cmd would split "ctrl,alt" at the comma)
@@ -52,12 +53,16 @@ goto :usage
 :app
 "%CSC%" /nologo /target:library /out:%BIN%\app.dll %RES% %WF% src\*.cs || goto :fail
 "%CSC%" /nologo /out:%BIN%\%TOOL%.exe /r:%BIN%\app.dll %WF% tools\%TOOL%.cs || goto :fail
+"%CSC%" /nologo /out:%BIN%\run.exe tests\run.cs || goto :fail
+set HIDE=1
 goto :go
 
 :look
 rem look.cs renders with shots.cs, so they build together
 "%CSC%" /nologo /target:library /out:%BIN%\app.dll %RES% %WF% src\*.cs || goto :fail
 "%CSC%" /nologo /main:Look /out:%BIN%\look.exe /r:%BIN%\app.dll %WF% tools\look.cs tools\shots.cs || goto :fail
+"%CSC%" /nologo /out:%BIN%\run.exe tests\run.cs || goto :fail
+set HIDE=1
 goto :go
 
 :core
@@ -67,7 +72,13 @@ goto :go
 :go
 if not exist tools\out\%TOOL% mkdir tools\out\%TOOL%
 if /i "%TOOL%"=="video" call :ffmpeg
+if defined HIDE goto :hidden
 %BIN%\%TOOL%.exe tools\out\%TOOL% %ARGS% || goto :fail
+exit /b 0
+
+:hidden
+rem the tools with windows run on a desktop that is never shown (tests\run.cs), never over the user's work
+%BIN%\run.exe --one %BIN%\%TOOL%.exe tools\out\%TOOL% %ARGS% || goto :fail
 exit /b 0
 
 :ffmpeg

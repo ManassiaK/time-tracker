@@ -27,7 +27,8 @@ rem the dev tools (tools\tools.bat) must keep compiling as the app changes
 rem "test.bat ci" is what GitHub runs after every push: everything must compile and the core tests must pass. The window
 rem tests and the pictures depend on the screen, and its machines have a small one, so there they are reported, not counted.
 if /i "%1"=="ci" goto :ci
-rem side by side (tests\run.cs): the core tests, the window tests in two halves, and every view as a picture, compared
+rem side by side (tests\run.cs, on a desktop of their own that is never shown, at below-normal priority: their windows
+rem must not take the focus from what the user is doing): the core tests, the window tests in two halves, and every view as a picture, compared
 rem pixel for pixel with the reference in tools\out\look\base (tools\tools.bat look)
 build\run.exe "build\tests.exe" "build\uitests.exe pages" "build\uitests.exe rest" "build\look.exe tools\out\look" || goto :fail
 echo All tests passed.
