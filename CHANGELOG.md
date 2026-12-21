@@ -3,6 +3,15 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.20.5
+- A new look, after Google's apps: Google's own font (built in, nothing to install), Google's colours in light and dark,
+  and the summary, chart and app list on rounded cards.
+- A bar down the left of the window takes you around: Home, Insights, Tools, Progress and Settings, plus Update when
+  one is waiting. It lights up the page you are on, and replaces the row of buttons at the bottom.
+- Round letters for apps without an icon, rounded buttons and switches, and arrow icons for what went up or down, in
+  the window and in the tray's quick glance.
+- Badges: every badge has a hand-drawn picture of its own, on a new medal in its tier's colour.
+
 ## 2026.12.20.4
 - Website icons: websites show their own icon, as in a browser tab: in the app list when you open a browser's sites,
   on Sites & docs and in Limits. The icons are built in, nothing is downloaded; a site without one shows its letter.

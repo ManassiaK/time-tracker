@@ -24,6 +24,7 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
+            E("2026.12.20.5", "A new look, after Google's apps: Google's font, rounded cards and a bar on the left to get around. And every badge now has a hand-drawn picture of its own."),
             E("2026.12.20.4", "Websites now show their own icons, and apps sharper ones that stay after you uninstall them. Time Tracker also knows hundreds more programs and websites by name."),
             E("2026.12.20.3", "Time Tracker is lighter in the background: two minutes after you close the window, it gives the window's memory back to Windows. Task Manager shows less than half of what it did."),
             E("2026.12.20.2", "Settings > Data now says it plainly: forgetting old window titles never takes away your time per website, which is kept for good like your time per app."),
