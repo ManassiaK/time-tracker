@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5468"/><stop offset="1" stop-color="#14181f"/></linearGradient>
+<linearGradient id="drum" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa5b3"/><stop offset=".25" stop-color="#ffffff"/><stop offset=".75" stop-color="#ffffff"/><stop offset="1" stop-color="#9aa5b3"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98a14"/><stop offset=".25" stop-color="#ffe680"/><stop offset=".75" stop-color="#ffe680"/><stop offset="1" stop-color="#c98a14"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="47" rx="24" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="7.4" y="24" width="49.2" height="17" rx="3" fill="url(#panel)" stroke="#0a0c12" stroke-width="1"/>
+<rect x="9.60" y="27" width="3.9" height="11" rx=".6" fill="url(#gold)"/>
+<text x="11.55" y="34.8" font-family="Consolas, monospace" font-weight="700" font-size="6.4" fill="#1a1e28" text-anchor="middle">1</text>
+<rect x="14.10" y="27" width="3.9" height="11" rx=".6" fill="url(#gold)"/>
+<text x="16.05" y="34.8" font-family="Consolas, monospace" font-weight="700" font-size="6.4" fill="#1a1e28" text-anchor="middle">8</text>
+<rect x="18.60" y="27" width="3.9" height="11" rx=".6" fill="url(#drum)"/>
+<text x="20.55" y="34.8" font-family="Consolas, monospace" font-weight="700" font-size="6.4" fill="#1a1e28" text-anchor="middle">0</text>
+<rect x="23.10" y="27" width="3.9" height="11" rx=".6" fill="url(#drum)"/>
+<text x="25.05" y="34.8" font-family="Consolas, monospace" font-weight="700" font-size="6.4" fill="#1a1e28" text-anchor="middle">0</text>
+<rect x="27.60" y="27" width="3.9" height="11" rx=".6" fill="url(#drum)"/>
+<text x="29.55" y="34.8" font-family="Consolas, monospace" font-weight="700" font-size="6.4" fill="#1a1e28" text-anchor="middle">0</text>
+<rect x="32.10" y="27" width="3.9" height="11" rx=".6" fill="url(#drum)"/>
+<text x="34.05" y="34.8" font-family="Consolas, monospace" font-weight="700" font-size="6.4" fill="#1a1e28" text-anchor="middle">0</text>
+<rect x="36.60" y="27" width="3.9" height="11" rx=".6" fill="url(#drum)"/>
+<text x="38.55" y="34.8" font-family="Consolas, monospace" font-weight="700" font-size="6.4" fill="#1a1e28" text-anchor="middle">0</text>
+<rect x="41.10" y="27" width="3.9" height="11" rx=".6" fill="url(#drum)"/>
+<text x="43.05" y="34.8" font-family="Consolas, monospace" font-weight="700" font-size="6.4" fill="#1a1e28" text-anchor="middle">0</text>
+<rect x="45.60" y="27" width="3.9" height="11" rx=".6" fill="url(#drum)"/>
+<text x="47.55" y="34.8" font-family="Consolas, monospace" font-weight="700" font-size="6.4" fill="#1a1e28" text-anchor="middle">0</text>
+<rect x="50.10" y="27" width="3.9" height="11" rx=".6" fill="url(#drum)"/>
+<text x="52.05" y="34.8" font-family="Consolas, monospace" font-weight="700" font-size="6.4" fill="#1a1e28" text-anchor="middle">0</text>
+</g>
+<g><rect x="14" y="14" width="2.6" height="1.6" rx=".4" fill="#ff5aa0" transform="rotate(30 15 15)"/><rect x="47" y="13" width="2.6" height="1.6" rx=".4" fill="#2fb0e6" transform="rotate(-25 48 14)"/><rect x="25" y="10" width="2.6" height="1.6" rx=".4" fill="#3cc46a" transform="rotate(40 26 11)"/><rect x="38" y="17" width="2.6" height="1.6" rx=".4" fill="#a45aff" transform="rotate(-35 39 18)"/><circle cx="20" cy="19" r="1" fill="#ffb020"/><circle cx="33" cy="15" r="1" fill="#ff5aa0"/></g>
+<use href="#spark" transform="translate(52 20) scale(2.4)" fill="#ffc23c"/>
+<use href="#spark" transform="translate(11 19) scale(1.8)" fill="#ffc23c"/>
+</svg>

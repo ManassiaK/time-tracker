@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5468"/><stop offset="1" stop-color="#14181f"/></linearGradient>
+<linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0a0a"/><stop offset="1" stop-color="#2a0e0e"/></linearGradient>
+</defs>
+<path d="M18 9 A8 8 0 1 0 26.6 21.4 A6.2 6.2 0 1 1 18 9 Z" fill="#ffd23f" stroke="#c98a14" stroke-width=".7"/>
+<g fill="#ffc23c" stroke="#c98a14" stroke-width=".25"><use href="#star5" transform="translate(44 12) scale(2)"/><use href="#star5" transform="translate(52 20) scale(1.4)"/><use href="#star5" transform="translate(34 9) scale(1.2)"/></g>
+<ellipse cx="32" cy="52" rx="23" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M12 26 C12 23.8 13.8 22 16 22 H48 C50.2 22 52 23.8 52 26 V44 C52 46.2 50.2 48 48 48 H16 C13.8 48 12 46.2 12 44 Z" fill="url(#body)" stroke="#0a0c12" stroke-width="1"/>
+<rect x="15.4" y="25.4" width="33.2" height="19.2" rx="2" fill="url(#scr)"/>
+<text x="32" y="40.4" font-family="Consolas, monospace" font-weight="700" font-size="13" fill="#ff3a3a" text-anchor="middle">3:33</text>
+<text x="32" y="40.4" font-family="Consolas, monospace" font-weight="700" font-size="13" fill="none" stroke="#ff8a8a" stroke-width=".3" text-anchor="middle" opacity=".7">3:33</text>
+<text x="45.6" y="29.6" font-family="Segoe UI" font-weight="800" font-size="3.2" fill="#ff6a6a" text-anchor="middle">AM</text>
+<g fill="#2b3140"><rect x="16" y="48" width="5" height="3" rx="1"/><rect x="43" y="48" width="5" height="3" rx="1"/></g>
+</g>
+</svg>

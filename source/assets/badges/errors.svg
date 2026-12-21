@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="glass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity=".85"/><stop offset=".5" stop-color="#e8f4fb" stop-opacity=".4"/><stop offset="1" stop-color="#c3dced" stop-opacity=".7"/></linearGradient>
+<linearGradient id="lid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8b070"/><stop offset="1" stop-color="#9a5a1a"/></linearGradient>
+<radialGradient id="er" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ff8a7a"/><stop offset="1" stop-color="#c2101e"/></radialGradient>
+<g id="x"><circle r="4" fill="url(#er)" stroke="#7a0a14" stroke-width=".6"/><path d="M-1.6 -1.6 L1.6 1.6 M1.6 -1.6 L-1.6 1.6" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/></g>
+</defs>
+<ellipse cx="32" cy="55" rx="16" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M19 19 H45 V22 C48 24 49 27 49 31 V48 C49 51 47 53 44 53 H20 C17 53 15 51 15 48 V31 C15 27 16 24 19 22 Z" fill="#f8fbfd" stroke="#7d8794" stroke-width="1"/>
+<use href="#x" transform="translate(21 47)"/><use href="#x" transform="translate(29.4 48)"/><use href="#x" transform="translate(38 47.4)"/><use href="#x" transform="translate(44 46) scale(.8)"/>
+<use href="#x" transform="translate(25 39.4)"/><use href="#x" transform="translate(33.6 40) rotate(20)"/><use href="#x" transform="translate(42 38.6)"/>
+<use href="#x" transform="translate(20 32) scale(.85)"/><use href="#x" transform="translate(29 31.4)"/><use href="#x" transform="translate(38 31) rotate(-15)"/>
+<path d="M19 19 H45 V22 C48 24 49 27 49 31 V48 C49 51 47 53 44 53 H20 C17 53 15 51 15 48 V31 C15 27 16 24 19 22 Z" fill="url(#glass)" stroke="#5b6472" stroke-width="1"/>
+<rect x="17" y="12.4" width="30" height="7.4" rx="2" fill="url(#lid)" stroke="#5a3008" stroke-width=".9"/>
+<g stroke="#5a3008" stroke-width=".5" opacity=".6"><path d="M21 12.4 V19.8"/><path d="M25 12.4 V19.8"/><path d="M29 12.4 V19.8"/><path d="M33 12.4 V19.8"/><path d="M37 12.4 V19.8"/><path d="M41 12.4 V19.8"/></g>
+<path d="M18.6 28 V45" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".9"/>
+</g>
+</svg>

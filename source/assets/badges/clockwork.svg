@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="brass" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".6" stop-color="#e0a030"/><stop offset="1" stop-color="#8a5210"/></radialGradient>
+<radialGradient id="cop" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ffc8a0"/><stop offset=".6" stop-color="#d0703a"/><stop offset="1" stop-color="#7a3010"/></radialGradient>
+<linearGradient id="key" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fb"/><stop offset="1" stop-color="#7d8794"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="55.6" rx="18" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<circle cx="43" cy="26" r="7.6" fill="none" stroke="#7a3010" stroke-width="3" stroke-dasharray="2.4 2.6"/>
+<circle cx="43" cy="26" r="6.6" fill="url(#cop)" stroke="#5a2008" stroke-width=".8"/>
+<circle cx="43" cy="26" r="2" fill="#fff3e0" stroke="#5a2008" stroke-width=".6"/>
+<circle cx="28" cy="38" r="13.4" fill="none" stroke="#8a5210" stroke-width="3.6" stroke-dasharray="3.2 3.18"/>
+<circle cx="28" cy="38" r="12" fill="url(#brass)" stroke="#5a3008" stroke-width=".9"/>
+<circle cx="28" cy="38" r="7" fill="none" stroke="#8a5210" stroke-width="1"/>
+<g stroke="#8a5210" stroke-width="1.6"><path d="M28 31 V45"/><path d="M21 38 H35"/></g>
+<circle cx="28" cy="38" r="2.6" fill="#fff3d0" stroke="#5a3008" stroke-width=".7"/>
+<path d="M28 35.4 L18 18" stroke="url(#key)" stroke-width="2.4" stroke-linecap="round"/>
+<g transform="rotate(-30 16 15)"><ellipse cx="11" cy="15" rx="5" ry="3.4" fill="url(#key)" stroke="#4f5866" stroke-width=".8"/><ellipse cx="21" cy="15" rx="5" ry="3.4" fill="url(#key)" stroke="#4f5866" stroke-width=".8"/><circle cx="16" cy="15" r="1.8" fill="url(#key)" stroke="#4f5866" stroke-width=".7"/></g>
+</g>
+</svg>

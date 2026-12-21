@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs><linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<radialGradient id="badge" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ff8a7a"/><stop offset="1" stop-color="#c2101e"/></radialGradient></defs>
+<ellipse cx="32" cy="52" rx="20" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="12" y="13" width="40" height="35" rx="3" fill="#2b3140" stroke="#0d1016" stroke-width="1"/>
+<rect x="14.2" y="15.2" width="4.4" height="4.4" rx="1" fill="#ff5a5a"/>
+<rect x="19.5" y="15.2" width="4.4" height="4.4" rx="1" fill="#3a8aff"/>
+<rect x="24.8" y="15.2" width="4.4" height="4.4" rx="1" fill="#ffd23f"/>
+<rect x="30.1" y="15.2" width="4.4" height="4.4" rx="1" fill="#ff5aa0"/>
+<rect x="35.4" y="15.2" width="4.4" height="4.4" rx="1" fill="#2ad0c0"/>
+<rect x="40.7" y="15.2" width="4.4" height="4.4" rx="1" fill="#ffa03a"/>
+<rect x="46.0" y="15.2" width="4.4" height="4.4" rx="1" fill="#a45aff"/>
+<rect x="14.2" y="20.5" width="4.4" height="4.4" rx="1" fill="#3cc46a"/>
+<rect x="19.5" y="20.5" width="4.4" height="4.4" rx="1" fill="#ff5a5a"/>
+<rect x="24.8" y="20.5" width="4.4" height="4.4" rx="1" fill="#3a8aff"/>
+<rect x="30.1" y="20.5" width="4.4" height="4.4" rx="1" fill="#ffd23f"/>
+<rect x="35.4" y="20.5" width="4.4" height="4.4" rx="1" fill="#ff5aa0"/>
+<rect x="40.7" y="20.5" width="4.4" height="4.4" rx="1" fill="#2ad0c0"/>
+<rect x="46.0" y="20.5" width="4.4" height="4.4" rx="1" fill="#ffa03a"/>
+<rect x="14.2" y="25.8" width="4.4" height="4.4" rx="1" fill="#a45aff"/>
+<rect x="19.5" y="25.8" width="4.4" height="4.4" rx="1" fill="#3cc46a"/>
+<rect x="24.8" y="25.8" width="4.4" height="4.4" rx="1" fill="#ff5a5a"/>
+<rect x="30.1" y="25.8" width="4.4" height="4.4" rx="1" fill="#3a8aff"/>
+<rect x="35.4" y="25.8" width="4.4" height="4.4" rx="1" fill="#ffd23f"/>
+<rect x="40.7" y="25.8" width="4.4" height="4.4" rx="1" fill="#ff5aa0"/>
+<rect x="46.0" y="25.8" width="4.4" height="4.4" rx="1" fill="#2ad0c0"/>
+<rect x="14.2" y="31.1" width="4.4" height="4.4" rx="1" fill="#ffa03a"/>
+<rect x="19.5" y="31.1" width="4.4" height="4.4" rx="1" fill="#a45aff"/>
+<rect x="24.8" y="31.1" width="4.4" height="4.4" rx="1" fill="#3cc46a"/>
+<rect x="30.1" y="31.1" width="4.4" height="4.4" rx="1" fill="#ff5a5a"/>
+<rect x="35.4" y="31.1" width="4.4" height="4.4" rx="1" fill="#3a8aff"/>
+<rect x="40.7" y="31.1" width="4.4" height="4.4" rx="1" fill="#ffd23f"/>
+<rect x="46.0" y="31.1" width="4.4" height="4.4" rx="1" fill="#ff5aa0"/>
+<rect x="14.2" y="36.4" width="4.4" height="4.4" rx="1" fill="#2ad0c0"/>
+<rect x="19.5" y="36.4" width="4.4" height="4.4" rx="1" fill="#ffa03a"/>
+<rect x="24.8" y="36.4" width="4.4" height="4.4" rx="1" fill="#a45aff"/>
+<rect x="30.1" y="36.4" width="4.4" height="4.4" rx="1" fill="#3cc46a"/>
+<rect x="35.4" y="36.4" width="4.4" height="4.4" rx="1" fill="#ff5a5a"/>
+<rect x="40.7" y="36.4" width="4.4" height="4.4" rx="1" fill="#3a8aff"/>
+<rect x="46.0" y="36.4" width="4.4" height="4.4" rx="1" fill="#ffd23f"/>
+<rect x="14.2" y="41.7" width="4.4" height="4.4" rx="1" fill="#ff5aa0"/>
+<rect x="19.5" y="41.7" width="4.4" height="4.4" rx="1" fill="#2ad0c0"/>
+<rect x="24.8" y="41.7" width="4.4" height="4.4" rx="1" fill="#ffa03a"/>
+<rect x="30.1" y="41.7" width="4.4" height="4.4" rx="1" fill="#a45aff"/>
+<rect x="35.4" y="41.7" width="4.4" height="4.4" rx="1" fill="#3cc46a"/>
+<rect x="40.7" y="41.7" width="4.4" height="4.4" rx="1" fill="#ff5a5a"/>
+<rect x="46.0" y="41.7" width="4.4" height="4.4" rx="1" fill="#3a8aff"/>
+<rect x="12" y="13" width="40" height="16" rx="3" fill="url(#gl)"/>
+</g>
+<g filter="url(#sh)"><circle cx="47" cy="45" r="9" fill="url(#badge)" stroke="#fff" stroke-width="1.6"/><text x="47" y="49" font-family="Segoe UI" font-weight="900" font-size="10.4" fill="#fff" text-anchor="middle">42</text></g>
+</svg>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ad0a0"/><stop offset="1" stop-color="#1a7a5a"/></linearGradient>
+<radialGradient id="face" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e8ef"/></radialGradient>
+<linearGradient id="arr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb84a"/><stop offset="1" stop-color="#e0601a"/></linearGradient>
+</defs>
+<ellipse cx="29" cy="56" rx="16" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<circle cx="29" cy="36" r="17" fill="url(#rim)" stroke="#0f4a3a" stroke-width="1"/>
+<circle cx="29" cy="36" r="13.6" fill="url(#face)"/>
+<g stroke="#2b3140" stroke-width="1.2" stroke-linecap="round"><path d="M29 23.6 V25.6"/><path d="M29 46.4 V48.4"/><path d="M16.6 36 H18.6"/><path d="M39.4 36 H41.4"/></g>
+<g fill="#9aa5b3"><circle cx="35.2" cy="25.3" r=".8"/><circle cx="39.7" cy="29.8" r=".8"/></g>
+<path d="M29 36 L35 32.4" stroke="#2b3140" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M29 36 V26" stroke="#2b3140" stroke-width="1.6" stroke-linecap="round"/>
+<circle cx="29" cy="36" r="1.4" fill="#e0233c"/>
+<path d="M33 15 C41 13 48 17 51 24" fill="none" stroke="url(#arr)" stroke-width="3" stroke-linecap="round"/>
+<path d="M47 23.4 L51.6 26 L53.4 20.8" fill="none" stroke="#e0601a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="38" y="6.6" width="15" height="8.4" rx="4.2" fill="#e0601a" stroke="#fff" stroke-width="1.2"/>
+<text x="45.5" y="13.2" font-family="Segoe UI" font-weight="900" font-size="6.4" fill="#fff" text-anchor="middle">+1h</text>
+</g>
+</svg>

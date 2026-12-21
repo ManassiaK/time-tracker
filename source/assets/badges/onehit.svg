@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="st" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#fff6b0"/><stop offset=".6" stop-color="#ffc23c"/><stop offset="1" stop-color="#e08a0c"/></radialGradient>
+<linearGradient id="tr" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc23c"/><stop offset="1" stop-color="#ffc23c" stop-opacity="0"/></linearGradient>
+<linearGradient id="tr2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7ab0"/><stop offset="1" stop-color="#ff7ab0" stop-opacity="0"/></linearGradient>
+</defs>
+<path d="M36 26 L10 50 L13 53 L40 31 Z" fill="url(#tr)"/>
+<path d="M33 22 L9 40 L10.6 42.6 L36 27 Z" fill="url(#tr2)"/>
+<path d="M42 33 L22 54 L25 55.6 L44 37 Z" fill="url(#tr2)" opacity=".7"/>
+<g filter="url(#sh)">
+<use href="#star5" transform="translate(41 25) scale(14)" fill="url(#st)" stroke="#a8600a" stroke-width=".07" stroke-linejoin="round"/>
+<text x="41" y="31.6" font-family="Segoe UI" font-weight="900" font-size="14" fill="#a8400a" text-anchor="middle">1</text>
+</g>
+<g fill="#ffc23c" opacity=".6"><use href="#star5" transform="translate(16 46) scale(1.4)"/><use href="#star5" transform="translate(12 38) scale(1)"/></g>
+</svg>

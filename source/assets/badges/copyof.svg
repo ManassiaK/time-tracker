@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e6edf7"/></linearGradient>
+<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ac8ff"/><stop offset="1" stop-color="#4a8ae8"/></linearGradient>
+<path id="pg" d="M-12 -16 H6 L12 -10 V16 H-12 Z" stroke-linejoin="round"/>
+</defs>
+<ellipse cx="32" cy="55" rx="16" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<use href="#pg" transform="translate(31 34) scale(1.22)" fill="url(#a)" stroke="#1f4a9a" stroke-width=".8"/>
+<path d="M38.3 14.5 V21.8 H45.6" fill="#cfe0f8" stroke="#1f4a9a" stroke-width="1" stroke-linejoin="round"/>
+<use href="#pg" transform="translate(32 37) scale(.82)" fill="url(#b)" stroke="#1f4a9a" stroke-width="1.2"/>
+<use href="#pg" transform="translate(32.6 39) scale(.55)" fill="url(#a)" stroke="#1f4a9a" stroke-width="1.6"/>
+<use href="#pg" transform="translate(33 40.4) scale(.36)" fill="url(#b)" stroke="#1f4a9a" stroke-width="2.4"/>
+<use href="#pg" transform="translate(33.3 41.3) scale(.23)" fill="url(#a)" stroke="#1f4a9a" stroke-width="3.6"/>
+<use href="#pg" transform="translate(33.5 41.9) scale(.14)" fill="#1f4a9a"/>
+</g>
+</svg>

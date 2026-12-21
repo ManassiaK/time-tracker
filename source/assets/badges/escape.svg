@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ae09a"/><stop offset="1" stop-color="#1a8a4a"/></linearGradient>
+<linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eafff0"/><stop offset="1" stop-color="#a8ecc0"/></linearGradient>
+<linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8edf3"/><stop offset="1" stop-color="#6f7a8a"/></linearGradient>
+<g id="link"><rect x="-5" y="-2.6" width="10" height="5.2" rx="2.6" fill="none" stroke="#4f5866" stroke-width="2.8"/><rect x="-5" y="-2.6" width="10" height="5.2" rx="2.6" fill="none" stroke="url(#steel)" stroke-width="1.8"/></g>
+</defs>
+<ellipse cx="32" cy="50" rx="18" ry="2" fill="url(#ground)"/>
+<use href="#link" transform="translate(13 41) rotate(-30)"/>
+<use href="#link" transform="translate(9.4 33) rotate(-70)"/>
+<use href="#link" transform="translate(51 41) rotate(30)"/>
+<use href="#link" transform="translate(54.6 33) rotate(70)"/>
+<g filter="url(#sh)">
+<rect x="18" y="22" width="28" height="25" rx="4.4" fill="url(#side)" stroke="#0f5a2a" stroke-width="1"/>
+<rect x="20" y="23" width="24" height="18.4" rx="3.4" fill="url(#top)"/>
+<text x="32" y="36.4" font-family="Segoe UI" font-weight="900" font-size="9" fill="#0f5a2a" text-anchor="middle">Esc</text>
+</g>
+<g stroke="#f29d38" stroke-width="1.8" stroke-linecap="round"><path d="M16 23 L12 19"/><path d="M48 23 L52 19"/><path d="M32 18 V13"/></g>
+<g fill="#ffd23f"><use href="#spark" transform="translate(22 14) scale(1.6)"/><use href="#spark" transform="translate(43 13) scale(1.4)"/></g>
+</svg>
