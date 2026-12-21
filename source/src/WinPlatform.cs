@@ -251,7 +251,13 @@ namespace TimeTracker
 
         public static Sample SampleForeground()
         {
-            IntPtr hwnd = GetForegroundWindow();
+            return SampleWindow(GetForegroundWindow());
+        }
+
+        /// <summary>What one window says (SampleForeground's work): the tests sample a window of their own with it, since
+        /// nothing is in front on the hidden desktop they run on (tests\run.cs).</summary>
+        public static Sample SampleWindow(IntPtr hwnd)
+        {
             if (hwnd == IntPtr.Zero) return null;
             string path, exe = ExeOf(hwnd, out path);
             if (exe == null) return null;

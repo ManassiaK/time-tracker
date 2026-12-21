@@ -210,8 +210,11 @@ static partial class UiTests
             bool secret = true;
             for (int i = 0; i < 40 && secret; i++) { Application.DoEvents(); secret = WinBrowser.Read(h, "", true).Private; }
             Check(!secret, "browser window: one without a browser's frame is left to its title");
+            // nothing is in front on the hidden desktop the tests run on (tests\run.cs): this window stands in
+            if (s == null) s = WinPlatform.SampleWindow(h);
         }
         NoThrow(() => WinBrowser.Read(IntPtr.Zero, null, true), "browser window: no window");
+        Check(s != null, "the window in front, or one of the tests' own, can be sampled");
         if (s != null)
         {
             Check(s.Exe.Length > 0 && s.Exe == s.Exe.ToLowerInvariant(), "foreground exe is lower-case: " + s.Exe);
