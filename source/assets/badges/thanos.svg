@@ -1,22 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 <defs>
-<linearGradient id="plank" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8b070"/><stop offset="1" stop-color="#9a5a1a"/></linearGradient>
-<linearGradient id="case" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a9aff"/><stop offset="1" stop-color="#1a4ab0"/></linearGradient>
-<linearGradient id="pad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffa860"/><stop offset="1" stop-color="#d0601a"/></linearGradient>
-<linearGradient id="ful" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c3cbd6"/><stop offset="1" stop-color="#5b6472"/></linearGradient>
+<linearGradient id="or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb070"/><stop offset="1" stop-color="#e0601a"/></linearGradient>
+<linearGradient id="bl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6aaaff"/><stop offset="1" stop-color="#1a4ab0"/></linearGradient>
 </defs>
-<ellipse cx="32" cy="52" rx="16" ry="2" fill="url(#ground)"/>
+<ellipse cx="32" cy="55" rx="16" ry="2" fill="url(#ground)"/>
 <g filter="url(#sh)">
-<path d="M32 37 L24 51 H40 Z" fill="url(#ful)" stroke="#2b3140" stroke-width="1" stroke-linejoin="round"/>
-<rect x="8" y="34" width="48" height="3.6" rx="1.4" fill="url(#plank)" stroke="#5a3008" stroke-width=".9"/>
-<rect x="28.6" y="34.8" width="6.8" height="2" rx="1" fill="#c8ffd8" stroke="#1a7a3a" stroke-width=".5"/>
-<circle cx="32" cy="35.8" r=".7" fill="#1a9a4a"/>
-<path d="M15.4 24 V22 C15.4 20.8 16.4 20 17.4 20 H21.6 C22.6 20 23.6 20.8 23.6 22 V24" fill="none" stroke="#0f2a80" stroke-width="1.6"/>
-<rect x="11" y="23.6" width="17" height="10.4" rx="1.6" fill="url(#case)" stroke="#0f2a80" stroke-width=".9"/>
-<rect x="18" y="26.6" width="3" height="2.4" rx=".5" fill="#ffd23f" stroke="#8a5a0c" stroke-width=".4"/>
-<path d="M38.4 26 H51.6 C54 26 55 28 55 30.4 C55 33 53.6 34 52 34 C50.6 34 50 33 49 32 H41 C40 33 39.4 34 38 34 C36.4 34 35 33 35 30.4 C35 28 36 26 38.4 26 Z" fill="url(#pad)" stroke="#8a3a0a" stroke-width=".9" stroke-linejoin="round"/>
-<path d="M39.4 28.4 V31.2 M38 29.8 H40.8" stroke="#fff" stroke-width="1" stroke-linecap="round"/>
-<g fill="#fff"><circle cx="50" cy="28.8" r=".9"/><circle cx="51.8" cy="30.6" r=".9"/></g>
+<circle cx="32" cy="32" r="20" fill="url(#or)" stroke="#2b3140" stroke-width="1.2"/>
+<path d="M32 12 A20 20 0 0 0 32 52 A10 10 0 0 0 32 32 A10 10 0 0 1 32 12 Z" fill="url(#bl)"/>
+<circle cx="32" cy="32" r="20" fill="none" stroke="#2b3140" stroke-width="1.2"/>
+<g fill="#fff">
+<path d="M27.4 19.6 H36.6 C38.2 19.6 39 21 39 22.6 C39 24.4 38 25.2 36.8 25.2 C35.8 25.2 35.4 24.4 34.6 23.8 H29.4 C28.6 24.4 28.2 25.2 27.2 25.2 C26 25.2 25 24.4 25 22.6 C25 21 25.8 19.6 27.4 19.6 Z"/>
+<rect x="26.8" y="39.4" width="10.4" height="7" rx="1.2"/>
 </g>
-<g stroke="#9aa5b3" stroke-width="1.2" stroke-linecap="round"><path d="M14 42 H22"/><path d="M42 42 H50"/></g>
+<path d="M30 39.4 V38.2 C30 37.6 30.4 37.2 31 37.2 H33 C33.6 37.2 34 37.6 34 38.2 V39.4" fill="none" stroke="#fff" stroke-width="1.1"/>
+<g fill="#e0601a"><path d="M28 21.6 V23 M27.3 22.3 H28.7" stroke="#e0601a" stroke-width=".7"/><circle cx="35.6" cy="21.8" r=".6"/><circle cx="36.8" cy="23" r=".6"/></g>
+<rect x="31" y="41.6" width="2" height="1.4" rx=".3" fill="#1a4ab0"/>
+<path d="M17 24 C18.6 19.6 22 16.4 26 15" stroke="#d6e8ff" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+</g>
 </svg>
