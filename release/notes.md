@@ -1,13 +1,18 @@
-- Closing the window no longer shows the "Still tracking in the background" notification. Time Tracker goes on counting from the tray as before, and the other notifications are unchanged.
+- A new look, after Google's apps: Google's own font (built in, nothing to install), Google's colours in light and dark, and the summary, chart and app list on rounded cards.
+- A bar down the left of the window takes you around: Home, Insights, Tools, Progress and Settings, plus Update when one is waiting. It replaces the row of buttons at the bottom.
+- Round letters for apps without an icon, rounded buttons and switches, and arrow icons for what went up or down, in the window and in the tray's quick glance.
+- Badges: every badge has a hand-drawn picture of its own, on a new medal in its tier's colour.
 
-New in 2026.12.17, if you skipped it:
+Also new since 2026.12.17.2:
 
-- Private windows: pages you open in a Chrome Incognito window are left out again. Chrome's window title doesn't say that it is private, so they were recorded like any other page. Guest windows are left out the same way. Pages recorded before this update stay in your data.
-- Websites: in Chrome, Edge and similar browsers they are now read from the address bar instead of guessed from the tab title, so far fewer end up under "Other sites" and website limits miss less time. Only the site's name is kept, never the full address. Firefox still uses the tab title.
-- Progress: your player card shows your newest badges and is a little shorter. Today's quests are one small row, and the quests and rewards slide out of the way as you scroll down into the badges.
-- Progress: the badge list starts with "Recently earned", the badges you got last, with what each was for and when.
-- New badges: the card in the window tells more: the tier, how long it took, the next goal, and how much of the collection you have.
-- Settings opens in about half the time.
+- Websites show their own icons, as in a browser tab, and apps get sharper icons that stay after you uninstall them. The icons are built in: nothing is downloaded.
+- Time Tracker knows 580 websites and over 1,200 programs by name, and games that go by a code name get their real names.
+- Lighter in the background: two minutes after you close the window, Time Tracker gives its memory back to Windows. Task Manager shows less than half of what it did.
+- Your data is safer: every save is forced onto the disk, deleting data saves a copy first, and backups go back a year (every day for two weeks, then one a week, then one a month).
+- Settings > Data: a "Summary for other apps" switch, off unless you turn it on, saves your time per game, app, project and website to a file three times a day, for a program of your own to read. Nothing is sent.
+- Settings > Data: forgetting old window titles never takes away your time per website.
+- Progress: hover over anything on your player card for more about it.
+- Settings: the rows of a tab scroll properly when the window is too small for all of them.
 
 Already installed? Open Settings > General and click "Update now" (it appears within a day), or download the setup file below and run it. Your tracked time and settings are kept.
 
