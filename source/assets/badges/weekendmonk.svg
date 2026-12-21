@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="pet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe0ee"/><stop offset="1" stop-color="#f06aa8"/></linearGradient>
+<linearGradient id="pet2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc8e0"/><stop offset="1" stop-color="#d9408a"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe680" stop-opacity=".7"/><stop offset="1" stop-color="#ffe680" stop-opacity="0"/></radialGradient>
+<linearGradient id="pad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ad05a"/><stop offset="1" stop-color="#2a8a3a"/></linearGradient>
+<g id="cal"><rect x="-7" y="-7" width="14" height="14" rx="1.6" fill="#fff" stroke="#8d97a5" stroke-width=".7"/><rect x="-7" y="-7" width="14" height="4.4" rx="1.6" fill="currentColor"/><rect x="-7" y="-4.2" width="14" height="1.6" fill="currentColor"/></g>
+</defs>
+<circle cx="32" cy="38" r="17" fill="url(#glow)"/>
+<g filter="url(#sh)">
+<use href="#cal" transform="translate(20 21) rotate(-10)" color="#2f7fe0"/>
+<text x="20.4" y="25.6" font-family="Segoe UI" font-weight="900" font-size="5" fill="#2b3140" text-anchor="middle" transform="rotate(-10 20 21)">SAT</text>
+<use href="#cal" transform="translate(44 21) rotate(10)" color="#e0233c"/>
+<text x="44" y="25.6" font-family="Segoe UI" font-weight="900" font-size="5" fill="#2b3140" text-anchor="middle" transform="rotate(10 44 21)">SUN</text>
+<ellipse cx="32" cy="50" rx="20" ry="4.4" fill="url(#pad)" stroke="#1f6a2a" stroke-width=".8"/>
+<path d="M32 50 L44 46.4" stroke="#1f6a2a" stroke-width=".8"/>
+<path d="M32 49 C24 49 16 46 13.6 40 C20 40 26 43 32 49 Z" fill="url(#pet2)" stroke="#a82a6a" stroke-width=".7"/>
+<path d="M32 49 C40 49 48 46 50.4 40 C44 40 38 43 32 49 Z" fill="url(#pet2)" stroke="#a82a6a" stroke-width=".7"/>
+<path d="M32 49 C25 46 20 40 21 32 C26 35 30 41 32 49 Z" fill="url(#pet)" stroke="#a82a6a" stroke-width=".7"/>
+<path d="M32 49 C39 46 44 40 43 32 C38 35 34 41 32 49 Z" fill="url(#pet)" stroke="#a82a6a" stroke-width=".7"/>
+<path d="M32 49 C27.6 44 27 37 32 29 C37 37 36.4 44 32 49 Z" fill="url(#pet)" stroke="#a82a6a" stroke-width=".7"/>
+<path d="M32 32 C30.6 35 30.4 39 31 42" stroke="#fff" stroke-width="1" fill="none" stroke-linecap="round" opacity=".8"/>
+</g>
+</svg>

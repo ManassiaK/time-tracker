@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a060"/><stop offset="1" stop-color="#8a5226"/></linearGradient>
+<linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5ae8"/><stop offset="1" stop-color="#4a22a8"/></linearGradient>
+<linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ead8ff"/><stop offset="1" stop-color="#b48cff"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="55.4" rx="15" ry="2" fill="url(#ground)"/>
+<g stroke="#5b6472" stroke-width=".7"><path d="M17.4 13 L21.4 35.6"/><path d="M46.6 13 L42.6 35.6"/><path d="M32 20 V34"/></g>
+<g filter="url(#sh)">
+<rect x="15" y="11" width="34" height="3.6" rx="1.8" fill="url(#wood)" stroke="#4a2410" stroke-width=".8"/>
+<rect x="30.2" y="5.6" width="3.6" height="15" rx="1.8" fill="url(#wood)" stroke="#4a2410" stroke-width=".8"/>
+<g transform="rotate(-5 32 42)">
+<rect x="18" y="34" width="28" height="17" rx="3.6" fill="url(#side)" stroke="#2a1068" stroke-width="1"/>
+<rect x="20" y="35" width="24" height="11.6" rx="2.6" fill="url(#top)"/>
+<text x="32" y="43.6" font-family="Segoe UI" font-weight="900" font-size="7.4" fill="#2a1068" text-anchor="middle">Ctrl</text>
+<path d="M22 36.6 H33" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".8"/>
+</g>
+<g fill="#5b6472"><circle cx="17.4" cy="13" r=".9"/><circle cx="46.6" cy="13" r=".9"/><circle cx="32" cy="20" r=".9"/></g>
+</g>
+</svg>

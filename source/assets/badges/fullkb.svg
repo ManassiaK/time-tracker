@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="rgb" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="54" y2="0"><stop offset="0" stop-color="#ff3a4a"/><stop offset=".18" stop-color="#ff9a2a"/><stop offset=".34" stop-color="#ffe03a"/><stop offset=".5" stop-color="#3cd06a"/><stop offset=".66" stop-color="#2ad0e0"/><stop offset=".82" stop-color="#3a7aff"/><stop offset="1" stop-color="#b04aff"/></linearGradient>
+<linearGradient id="kb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4255"/><stop offset="1" stop-color="#14181f"/></linearGradient>
+<pattern id="keys" x="10.2" y="25.6" width="3.6" height="3.6" patternUnits="userSpaceOnUse"><rect x=".3" y=".3" width="3" height="3" rx=".6" fill="#fff"/></pattern>
+<mask id="km"><rect x="10.2" y="25.6" width="43.2" height="14.4" fill="url(#keys)"/><rect x="21" y="40.6" width="22" height="3" rx=".7" fill="#fff"/><rect x="10.5" y="40.6" width="3" height="3" rx=".6" fill="#fff"/><rect x="14.1" y="40.6" width="3" height="3" rx=".6" fill="#fff"/><rect x="46.9" y="40.6" width="3" height="3" rx=".6" fill="#fff"/><rect x="50.5" y="40.6" width="3" height="3" rx=".6" fill="#fff"/></mask>
+</defs>
+<ellipse cx="32" cy="38" rx="28" ry="12" fill="url(#rgb)" opacity=".22"/>
+<ellipse cx="32" cy="50" rx="25" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="7.6" y="23" width="48.8" height="23.4" rx="3.2" fill="url(#kb)" stroke="#0d1016" stroke-width="1"/>
+<rect x="10" y="25.4" width="44" height="18.6" fill="url(#rgb)" mask="url(#km)"/>
+<path d="M10 24.4 H54" stroke="#6a7488" stroke-width=".8" stroke-linecap="round"/>
+</g>
+<use href="#spark" transform="translate(14 15) scale(2)" fill="#ff9a2a"/>
+<use href="#spark" transform="translate(50 14) scale(2.4)" fill="#3a7aff"/>
+<use href="#spark" transform="translate(32 12) scale(1.6)" fill="#3cd06a"/>
+</svg>

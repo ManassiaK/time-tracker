@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="tom" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#ff8a6a"/><stop offset=".55" stop-color="#e8281c"/><stop offset="1" stop-color="#9a0e0a"/></radialGradient>
+<linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ad04a"/><stop offset="1" stop-color="#2f7a1c"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="55.4" rx="18" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<path d="M32 20 C44 18 53 25 53 36 C53 47 44 53 32 53 C20 53 11 47 11 36 C11 25 20 18 32 20 Z" fill="url(#tom)" stroke="#6a0a04" stroke-width="1"/>
+<path d="M11.6 35 C18 40 46 40 52.4 35" fill="none" stroke="#8a0a08" stroke-width="1.2"/>
+<g stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".9"><path d="M16 36.6 V38.4"/><path d="M20 37.6 V40"/><path d="M24 38.2 V40"/><path d="M28 38.6 V41"/><path d="M36 38.6 V41"/><path d="M40 38.2 V40"/><path d="M44 37.6 V40"/><path d="M48 36.6 V38.4"/></g>
+<path d="M30.4 34.2 H33.6 L32 37.6 Z" fill="#14181f"/>
+<path d="M18 26 C20 23 24 21.4 28 21.4" stroke="#ffc0b0" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".8"/>
+<path d="M32 21.6 L23.6 18 L29 18.4 L25.4 13.4 L30.8 16.6 L32 11.6 L33.2 16.6 L38.6 13.4 L35 18.4 L40.4 18 Z" fill="url(#leaf)" stroke="#1f5a10" stroke-width=".7" stroke-linejoin="round"/>
+<path d="M32 15 C32 12 33 10 35.4 9" stroke="url(#leaf)" stroke-width="2" fill="none" stroke-linecap="round"/>
+</g>
+</svg>

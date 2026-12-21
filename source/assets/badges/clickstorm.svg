@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="cloud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d97a5"/><stop offset="1" stop-color="#4a5468"/></linearGradient>
+<path id="cur" d="M0 0 V11 L2.8 8.4 L4.8 12.8 L6.6 12 L4.6 7.6 H8.4 Z"/>
+</defs>
+<g filter="url(#sh)">
+<g fill="#fff" stroke="#14181f" stroke-width=".9" stroke-linejoin="round">
+<use href="#cur" transform="translate(14 31) rotate(-10)"/>
+<use href="#cur" transform="translate(41 34) rotate(8)"/>
+<use href="#cur" transform="translate(25 40) rotate(-4)"/>
+<use href="#cur" transform="translate(46 46) rotate(-12) scale(.8)"/>
+<use href="#cur" transform="translate(17 45) rotate(12) scale(.8)"/>
+</g>
+<path d="M34 28 L27 40 H32.6 L29 52 L40 36 H34 L38 28 Z" fill="#ffd23f" stroke="#c27a0a" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M14 30 C9 30 7.6 25 10.4 22.4 C10 17 16 14 20 16.6 C22 10.6 31 9 35 14 C38.6 11 45.6 12.4 46.6 18 C52 17.6 55.4 22.4 53 26.6 C52 29 50 30 47.6 30 Z" fill="url(#cloud)" stroke="#2b3140" stroke-width="1" stroke-linejoin="round"/>
+<path d="M16 20 C18 18 21 18 23 19.6 M30 15 C32.6 13.6 35.4 14.4 36.6 16.4" stroke="#c3cbd6" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+</g>
+<g stroke="#ffb020" stroke-width="1.4" stroke-linecap="round"><path d="M23 39 L21 37"/><path d="M40 33 L41 31"/><path d="M50 44 L52 43"/></g>
+</svg>

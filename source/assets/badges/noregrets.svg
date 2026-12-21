@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8bca4"/><stop offset="1" stop-color="#8a7e66"/></linearGradient>
+<linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f0e2"/><stop offset="1" stop-color="#ddd2bc"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="50" rx="22" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="12" y="27" width="40" height="20" rx="4.4" fill="url(#side)" stroke="#5a5040" stroke-width="1"/>
+<rect x="14" y="28" width="36" height="14" rx="3.4" fill="url(#top)"/>
+<path d="M22 35 L26.6 30.6 H41.4 V39.4 H26.6 Z" fill="none" stroke="#5a5040" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M31 32.8 L35.4 37.2 M35.4 32.8 L31 37.2" stroke="#5a5040" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<g stroke="#6f7a8a" stroke-width=".6" fill="none" opacity=".85">
+<path d="M12.6 27.4 L30 27.4"/><path d="M12.6 27.4 L28 35"/><path d="M12.6 27.4 L22 41"/><path d="M12.6 27.4 L12.6 44"/>
+<path d="M17 27.4 C17.4 29 17 30.4 16.4 29.6 C15.6 31 14.6 31.6 12.6 31.6"/>
+<path d="M22 27.4 C22.4 29.6 21.6 31.6 20.6 32 C19.6 34 17 35.6 12.6 36"/>
+<path d="M27 27.4 C27 30 26 32.6 24.6 33.6 C23.4 36.6 19.4 39 12.6 40.4"/>
+<path d="M52 41 L44 47 M52 41 L52 47 M52 41 L48 47"/><path d="M49 43.4 C49.8 44.4 50.6 44.6 52 44.4"/>
+</g>
+<path d="M44 8 V21" stroke="#8d97a5" stroke-width=".6"/>
+<g fill="#2b2f38" stroke="#2b2f38" stroke-width=".8" stroke-linecap="round"><path d="M41 21 L39.4 19 M41 23 L39 23 M41.4 25 L39.6 26.6 M47 21 L48.6 19 M47 23 L49 23 M46.6 25 L48.4 26.6" fill="none"/><ellipse cx="44" cy="23.6" rx="2.8" ry="3.2"/><circle cx="44" cy="20.4" r="1.8"/></g>
+<g fill="#fff"><circle cx="43.3" cy="20.2" r=".5"/><circle cx="44.7" cy="20.2" r=".5"/></g>
+</svg>

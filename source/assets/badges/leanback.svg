@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="lea" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0a060"/><stop offset="1" stop-color="#8a4a1a"/></linearGradient>
+<linearGradient id="lea2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0b878"/><stop offset="1" stop-color="#a86028"/></linearGradient>
+</defs>
+<ellipse cx="30" cy="52" rx="24" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="20" y="44" width="28" height="4" rx="1.4" fill="#3a2a1a"/>
+<path d="M22 48 L20 51 M46 48 L48 51" stroke="#3a2a1a" stroke-width="2" stroke-linecap="round"/>
+<g transform="rotate(16 42 40)"><rect x="35" y="12" width="13" height="30" rx="5.6" fill="url(#lea)" stroke="#5a2a0a" stroke-width="1"/><path d="M38 16 V34" stroke="#f6c88a" stroke-width="1.2" stroke-linecap="round" opacity=".7"/></g>
+<g transform="rotate(-14 16 37)"><rect x="5.6" y="32" width="14" height="6.4" rx="3.2" fill="url(#lea2)" stroke="#5a2a0a" stroke-width=".9"/></g>
+<rect x="15" y="34" width="33" height="10" rx="4.6" fill="url(#lea2)" stroke="#5a2a0a" stroke-width="1"/>
+<rect x="22" y="29" width="23" height="8" rx="4" fill="url(#lea)" stroke="#5a2a0a" stroke-width="1"/>
+<path d="M25 31 H40" stroke="#f6c88a" stroke-width="1.2" stroke-linecap="round" opacity=".8"/>
+</g>
+<g font-family="Segoe UI" font-weight="900" fill="#6a7aff" text-anchor="middle"><text x="25" y="25" font-size="8">Z</text><text x="17.6" y="18.4" font-size="6.2">z</text><text x="12.4" y="13.4" font-size="4.6">z</text></g>
+</svg>

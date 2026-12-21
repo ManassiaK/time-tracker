@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="kb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8edf3"/><stop offset="1" stop-color="#aab4c0"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#ffc23c"/><stop offset="1" stop-color="#e0a018"/></linearGradient>
+<pattern id="kp" x="10.6" y="31.6" width="3.4" height="3.4" patternUnits="userSpaceOnUse"><rect x=".3" y=".3" width="2.8" height="2.8" rx=".5" fill="#fff" stroke="#8d97a5" stroke-width=".3"/></pattern>
+<linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fb"/><stop offset="1" stop-color="#9aa5b3"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe680" stop-opacity=".7"/><stop offset="1" stop-color="#ffe680" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse cx="25" cy="26" rx="18" ry="10" fill="url(#glow)"/>
+<ellipse cx="30" cy="50.6" rx="24" ry="2.2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<rect x="8" y="29" width="35" height="18" rx="2.8" fill="url(#kb)" stroke="#5b6472" stroke-width=".9"/>
+<rect x="10.6" y="31.6" width="30.6" height="10.2" fill="url(#kp)"/>
+<rect x="17" y="42.4" width="17" height="2.8" rx=".6" fill="#fff" stroke="#8d97a5" stroke-width=".3"/>
+<ellipse cx="25.6" cy="20" rx="11" ry="3.2" fill="none" stroke="url(#gold)" stroke-width="2.6"/>
+<path d="M46 34 C46 30.6 48 28.6 50.4 28.6 C52.8 28.6 54.8 30.6 54.8 34 V39 C54.8 42 52.8 44 50.4 44 C48 44 46 42 46 39 Z" fill="url(#m)" stroke="#5b6472" stroke-width=".8"/>
+<path d="M46.2 34 H54.6 M50.4 28.6 V34" stroke="#8d97a5" stroke-width=".7"/>
+<circle cx="50.4" cy="36.4" r="7" fill="none" stroke="#e0233c" stroke-width="2"/>
+<path d="M45.4 31.4 L55.4 41.4" stroke="#e0233c" stroke-width="2"/>
+</g>
+</svg>

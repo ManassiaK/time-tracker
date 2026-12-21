@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ab0f0"/><stop offset="1" stop-color="#bfe6ff"/></linearGradient>
+<linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ad06a"/><stop offset="1" stop-color="#2a8a3a"/></linearGradient>
+<linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9c2cd"/><stop offset="1" stop-color="#7d8794"/></linearGradient>
+<linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe5ec"/></linearGradient>
+<clipPath id="pic"><rect x="14" y="15" width="36" height="25" rx="1.4"/></clipPath>
+</defs>
+<ellipse cx="32" cy="55" rx="16" ry="2" fill="url(#ground)"/>
+<g filter="url(#sh)">
+<g clip-path="url(#pic)">
+<rect x="14" y="15" width="36" height="25" fill="url(#sky)"/>
+<circle cx="22" cy="22" r="3.4" fill="#ffd23f"/>
+<path d="M14 40 L24 28 L30 34 L38 24 L50 36 V40 Z" fill="url(#hill)" stroke="#1f6a2a" stroke-width=".7" stroke-linejoin="round"/>
+<path d="M36 26.4 L38 24 L40.4 26.6 L38.6 26 Z" fill="#fff"/>
+</g>
+<g fill="none" stroke="#2b3140" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 18 V12 H17"/><path d="M47 12 H53 V18"/><path d="M53 37 V43 H47"/><path d="M17 43 H11 V37"/></g>
+<rect x="21" y="45" width="22" height="10" rx="2.8" fill="url(#side)" stroke="#5b6472" stroke-width=".8"/>
+<rect x="22.6" y="45.6" width="18.8" height="6.4" rx="2" fill="url(#top)"/>
+<text x="32" y="50.6" font-family="Segoe UI" font-weight="900" font-size="4.6" fill="#2b3140" text-anchor="middle">PrtSc</text>
+</g>
+<use href="#spark" transform="translate(50 12) scale(4.6)" fill="#ffd23f" stroke="#e08a0c" stroke-width=".12"/>
+<use href="#spark" transform="translate(50 12) scale(2)" fill="#fff"/>
+</svg>
