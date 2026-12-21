@@ -22,6 +22,7 @@ namespace TimeTracker
         public int GamesPos;
         public List<Quest> Quests = new List<Quest>();   // the last day's
         public QuestPast QuestPast = new QuestPast();      // the last two weeks, for the quests' goals (CoreQuests.cs)
+        public bool NewQuestBook;                          // a day with the 2026-12 quests was applied
 
         public long Xp { get { return TimeXp + QuestXp + BadgeXp + FocusXp + StreakXp; } }
 
@@ -53,6 +54,7 @@ namespace TimeTracker
             double recentGames = 0;
             foreach (double g in GamesWindow) recentGames += g;
             Quests = Game.QuestsFor(f, recentGames >= Game.GamerSeconds, sites, keys, DayLevel >= Game.BonusQuestLevel, f.NewQuests ? QuestPast.Basis() : null);
+            if (f.NewQuests) NewQuestBook = true;
             int done = 0, mainDone = 0, mainCount = 0;
             foreach (Quest q in Quests)
             {
@@ -147,6 +149,8 @@ namespace TimeTracker
             {
                 if (fam.Input && !showTypist && Keys <= 0) continue;   // key counting is off and never was on
                 if (fam.Hidden != null && !Earned.ContainsKey(fam.Id + "|1") && fam.Hidden(this)) continue;   // can't be earned here (or any more)
+                bool retired = fam.Retired != null && fam.Retired(this);
+                if (retired && !Earned.ContainsKey(fam.Id + "|1")) continue;   // what it counts is gone, and none was earned
                 double m = fam.Env && Env == null ? 0 : fam.Metric(this);
                 for (int t = 0; t < fam.Tiers.Length; t++)
                 {
@@ -158,7 +162,7 @@ namespace TimeTracker
                         Id = id, Family = fam.Id, Name = fam.Name, Glyph = fam.Glyph, Art = fam.Id, Text = fam.Describe(fam.Tiers[t]),
                         Section = fam.Section, Secret = fam.Secret, NoDate = fam.Env, Input = fam.Input,
                         Tier = tier, Target = fam.Tiers[t], Progress = Math.Max(0, Math.Min(m, fam.Tiers[t])), IsTime = fam.IsTime,
-                        EarnedDay = day, Xp = Game.TierXp[tier]
+                        EarnedDay = day, Xp = Game.TierXp[tier], Retired = retired
                     };
                     if (day == null && fam.Decoy != null)
                     {

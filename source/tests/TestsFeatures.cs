@@ -111,7 +111,8 @@ static partial class T
     }
 
     // ------------------------------------------------------------------ new features
-    static Service Svc(UsageStore st, DateTime today) { return new Service(st, MakeTracker(st), () => today); }
+    // the quests' clock (deadlines, "new quests in") is set off today: the real one would make a test depend on the date it runs
+    static Service Svc(UsageStore st, DateTime today) { return new Service(st, MakeTracker(st), () => today) { Clock = () => today.AddYears(-1) }; }
 
     static void TestCategories()
     {

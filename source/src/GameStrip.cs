@@ -239,12 +239,12 @@ namespace TimeTracker
             return new Rectangle(i * (w + gap), 0, w, ClientSize.Height);
         }
 
-        /// <summary>A click on this quest does something: it can be swapped, or (the focus quest) a session started.</summary>
+        /// <summary>A click on this quest does something: it can be swapped for another.</summary>
         public bool Clickable(int i)
         {
             if (i < 0 || i >= _quests.Count) return false;
             Quest q = _quests[i];
-            return !q.Done && (q.Swappable && !_swapUsed || q.Id == "focus" && !q.Missed);
+            return !q.Done && q.Swappable && !_swapUsed;
         }
 
         public string TipFor(int i)
@@ -258,8 +258,7 @@ namespace TimeTracker
             if (q.Swapped) sb.Append("\nSwapped in today");
             if (q.Done) return sb.ToString();
             bool swap = q.Swappable && !_swapUsed;
-            if (q.Id == "focus" && !q.Missed) sb.Append(swap ? "\nClick to start a focus session, or to swap it" : "\nClick to start a focus session");
-            else if (swap) sb.Append("\nClick to swap it for another quest (one swap a day)");
+            if (swap) sb.Append("\nClick to swap it for another quest (one swap a day)");
             else if (_swapUsed && !q.Swapped) sb.Append("\nToday's swap is used: a new one comes tomorrow");
             return sb.ToString();
         }
@@ -336,17 +335,13 @@ namespace TimeTracker
                 Color back = BoxColor(i);
                 UI.FillRound(g, r.X, r.Y, r.Width, r.Height, 12, back);
                 GamePaint.QuestBadge(g, new RectangleF(r.Left + pad, r.Top + (r.Height - d) / 2f, d, d), q, back);
-                int x = r.Left + pad + d + gap, right = x + room, py = y + bh + Theme.Px(2);
+                int x = r.Left + pad + d + gap, py = y + bh + Theme.Px(2);
                 TextRenderer.DrawText(g, full ? q.Text : q.Short, Theme.Base, new Rectangle(x, y, room, bh), q.Missed ? Theme.Muted : Theme.Fg,
                                       GamePaint.Flags | TextFormatFlags.EndEllipsis);
                 // what's left of a time quest is shorter than "3h 05m of 4h" (the ring shows how far it is; the hover text has both)
                 string prog = q.IsTime && !q.Done && !q.Missed ? Game.Span(Math.Max(60, q.Target - q.Progress)) + " to go" : q.ProgressText;
-                string xp = "+" + q.Xp + " XP";
-                int xw = Width1(g, xp, Theme.Small);
-                if (q.Bonus && Width1(g, "Bonus · " + prog, Theme.Small) + Theme.Px(8) + xw <= room) prog = "Bonus · " + prog;
+                if (q.Bonus && Width1(g, "Bonus · " + prog, Theme.Small) <= room) prog = "Bonus · " + prog;   // the XP is in the heading and the hover text
                 Color c = q.Done ? Theme.Good : Theme.Muted;
-                if (Width1(g, prog, Theme.Small) + Theme.Px(8) + xw <= room)   // a narrow box keeps the progress; the hover text has it all
-                    TextRenderer.DrawText(g, xp, Theme.Small, new Point(right - xw, py), c, GamePaint.Flags);
                 TextRenderer.DrawText(g, prog, Theme.Small, new Rectangle(x, py, room, sh), c, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             }
         }

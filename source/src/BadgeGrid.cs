@@ -150,7 +150,7 @@ namespace TimeTracker
             {
                 FamilyView f = _families[i];
                 Badge n = f.Next;
-                if (f.Secret || f.NoDate || n == null || n.Fraction <= 0 || n.Fraction >= 1) continue;
+                if (f.Secret || f.NoDate || n == null || n.Retired || n.Fraction <= 0 || n.Fraction >= 1) continue;
                 near.Add(i);
             }
             near.Sort((a, b) => _families[b].Next.Fraction.CompareTo(_families[a].Next.Fraction));
@@ -406,6 +406,7 @@ namespace TimeTracker
                 else if (!(b.Tier == Game.SpecialTier && b.Target <= 1)) sb.Append(" (" + b.ProgressText + ")");
                 sb.Append("  +").Append(Game.Num(b.Xp)).Append(" XP");
             }
+            if (f.Next != null && f.Next.Retired) sb.Append("\nIt stops here: the quests changed, and what it counts isn't given any more.");
             return sb.ToString();
         }
 

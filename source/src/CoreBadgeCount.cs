@@ -289,12 +289,12 @@ namespace TimeTracker
             int mainCount = 0, mainDone = 0;   // the bonus quest (level 30+) isn't needed for a clean sweep
             foreach (Quest q in Quests) if (!q.Bonus) { mainCount++; if (q.Done) mainDone++; }
             If(mainCount > 0 && mainDone == mainCount, "sweep");
-            if (Quests.Count >= 3)
-            {
-                If(Quests[0].Done, "workq");
-                If(Quests[1].Done, "playq");
-                If(Quests[2].Done, "habitq");
-            }
+            bool workDone = false, playDone = false, habitDone = false;   // a day each, whatever the place (the 2026-12 book has two habits)
+            foreach (Quest q in Quests)
+                if (!q.Bonus && q.Done) { if (q.Kind == "work") workDone = true; else if (q.Kind == "play") playDone = true; else if (q.Kind == "habit") habitDone = true; }
+            If(workDone, "workq");
+            If(playDone, "playq");
+            If(habitDone, "habitq");
             if (Run == 0 && runBefore >= 7) _lostBig = true;
             if (_lostBig && Run == 3 && runBefore == 2) { Inc("comebackkid"); _lostBig = false; }
             if (used)   // back after 3+ days with the PC off, and the paused streak goes on

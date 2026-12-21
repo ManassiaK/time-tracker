@@ -749,7 +749,7 @@ static partial class UiTests
                     bool icons = true;
                     foreach (string icon in Game.QuestIcons()) if (!Icons.Has(icon)) { icons = false; Console.WriteLine("no icon: " + icon); }
                     Check(icons, "every quest has its icon");
-                    Check(pd.QuestNote.Text.StartsWith("All three"), "the quests' heading says what all three bring: " + pd.QuestNote.Text);
+                    Check(pd.QuestNote.Text.Contains(" XP each") || pd.QuestNote.Text.StartsWith("All three done"), "the quests' heading says what they bring: " + pd.QuestNote.Text);
                     Check(pd.XpDetails.Contains("a minute") && pd.XpDetails.Contains("Badges"), "the XP note keeps its numbers in the hover text");
                     BadgeGrid bg = pd.BadgeControl;
                     Check(bg.Families.Count > 100, "Progress has a card per achievement (" + bg.Families.Count + ")");

@@ -53,32 +53,40 @@ gives the steps for a new badge, and `release` for shipping a build.
   announces numbers calls `GetGame`.
 
 ## XP, quests, streaks
-- Numbers (all in `CoreGame.cs`): 1 XP/min (Work ×2); quests 50–75, +50 for all three; badge tiers 25/50/100/250/500/750/1000, special 50
+- Numbers (all in `CoreGame.cs`): 1 XP/min (Work ×2); quests 50 (the first book's `work3h` and `focus` 75), +50 for all three; badge tiers 25/50/100/250/500/750/1000, special 50
   (`TierXp`, by `Family.TierOf`); focus 2 XP/min; streak 3/7/30/100 days = 50/150/750/2500. `XpForLevel(n) = 100(n-1) + 25(n-1)(n-2)`.
 - Streak: a day counts with 1+ quest; a freeze per 7 days (max `FreezeMaxFor(level)`: 2, more at 25/60) covers a missed day; today never breaks it, and a day with under a minute tracked (`Game.StreakDaySeconds`: the PC was off) is skipped: no gain, no loss, no freeze used.
 - Quests are picked from the date (`Game.Hash`), never random, so a day's quests are stable and checkable later. The user wants
   games treated as neutral: the games quest rewards playing over an hour; don't add "play less" quests.
-- A day has one Work quest, one for play or variety (games on two days in three for a gamer), one habit, and the bonus
-  from level 30. Two books (`CoreQuests.cs`): days before settings.ini `quests_from` keep the first one exactly (ids, goals,
-  XP, picks and their order), so past XP, levels and badges never move. `Service.QuestsFrom` sets it once: today on a fresh
-  install, else tomorrow, so today's quests don't change under you. It is in the replay's cache key; `DayFacts.NewQuests`
-  says which book a day uses, and the second salts its hashes with `|2`. Never change the first book.
-- The second book (2026-12): Work `work` (90% of your usual Work), `workplus` (your usual + 30 min, 75 XP), `deep` (your usual
-  longest stretch, 75 XP from an hour), `morning`, `afternoon` (after 2 PM); variety `apps5`, `sites5`, `allround` (15 min in
-  3 categories, not System or Other); habits `focus`, `early` (by the half hour after you usually start), `break`, `lunch`
-  (30 min away, leaving 11 AM-2 PM), `breaks3`, `keys` (80% of your usual). The usual comes from `QuestBasis`: medians of
-  the last 14 days kept in `GameRun.QuestPast` (part of the replay, so a day's goals depend only on the days before it),
-  each needing 3 days, else the plain goal; each goal is rounded and clamped (the numbers are in its `QuestDef`).
-- Deadlines: `QuestDef.Closes` (morning at noon, early at its goal, lunch at 2:30 PM). `Service.QuestClock` marks today's
-  closed, undone ones `Missed` and fills `GameState.QuestSecondsLeft` ("New quests in 6h"), from `Service.Clock` (tests set it).
-- One swap a day: a click on a quest on Progress (`ProgressPage.FillQuestMenu`; the focus quest also offers a quick session)
-  calls `Service.SwapQuest(index)`, which stores the milestone; `QuestsFor` then puts another quest of that place's pool,
-  not already on the list, in its place (`Hash(day|swap)`), keeping the bonus flag. Never a done quest; `Quest.Swappable`
-  says another is free, `GameState.SwapUsed` that today's swap is spent.
-- Adding a quest: a `QuestDef` in the second book's pools (`WorkBook2`, `Variety`, `Habits`), a Material icon in `Icons.cs`
-  (a UI test checks each), plus any new `DayFacts` field filled in `Service.Facts`. Its short name (`Quest.Short`, 16 letters
-  at most, a test checks) is for the row on Progress: four boxes side by side at the window's normal size, where a longer
-  name gets cut. New kinds count toward Quest Tourist.
+- Two books (`CoreQuests.cs`): days before settings.ini `quests_from` keep the first one exactly (ids, goals, XP, picks and
+  their order), so past XP, levels and badges never move. `Service.QuestsFrom` sets it once: today on a fresh install, else
+  tomorrow, so today's quests don't change under you. It is in the replay's cache key; `DayFacts.NewQuests` says which book a
+  day uses, and the second salts its hashes with `|2`. Never change the first book: a Work quest, one for play or variety
+  (games on two days in three for a gamer), a habit (`focus`, `early`, `break`, `keys`).
+- The second book (2026-12; the user asked for no Work or focus quests, and for it to be streamlined): one for play or
+  variety (`games1h` as above, `apps5`, `sites5`, `allround`: 15 min in 3 categories, not System or Other), a break
+  (`break` 15 min, `breaks3` three of 10 min) and a habit (`early`: by the half hour after you usually start, 3 PM at the
+  latest; `keys`: 80% of your usual), then the bonus from level 30 (any of them not picked). All 50 XP (the bonus 25), so
+  the boxes don't show XP: the heading says it once. The usual comes from `QuestBasis`: medians of the last 14 days kept in
+  `GameRun.QuestPast` (part of the replay, so a day's goals depend only on the days before it), each needing 3 days, else
+  the plain goal. Dropped on the way: goals for Work, deep Work, Work before noon / after 2 PM, beat-your-usual, the focus
+  quest and a lunch break (a late riser could never do it).
+- The quest badges count by `Quest.Kind` (work, play, habit), a day each, never the bonus. `workq` (Work Quest Master) is
+  `RetireWhen` the second book starts (`GameRun.NewQuestBook`): not listed unless earned, its earned tiers kept and counted
+  like any other (Gold Rush...), the rest marked `Badge.Retired` (out of the closest row, its hover text says it stops).
+  Quest Tourist's tiers (3/5/6/7 kinds) fit the second book's 8 kinds (lowered from 4/7/9/11: lowering is safe, raising
+  takes badges away).
+- Deadlines: `QuestDef.Closes` (early at its goal; the first book's morning at noon and early at 10 AM). `Service.QuestClock`
+  marks today's closed, undone ones `Missed` and fills `GameState.QuestSecondsLeft` ("New quests in 6h"), from
+  `Service.Clock` (the tests' `Svc` sets it off today; a test that wants it sets its own).
+- One swap a day: a click on a quest on Progress (`ProgressPage.FillQuestMenu`) calls `Service.SwapQuest(index)`, which
+  stores the milestone; `QuestsFor` then puts another quest of that place's pool, not already on the list, in its place
+  (`Hash(day|swap)`), keeping the bonus flag. Never a done quest; `Quest.Swappable` says another is free,
+  `GameState.SwapUsed` that today's swap is spent.
+- Adding a quest: a `QuestDef` in the second book's pools (`Variety`, `Rest`, `Habits` with `v2`), a Material icon in
+  `Icons.cs` (a UI test checks each), plus any new `DayFacts` field filled in `Service.Facts`. Its short name (`Quest.Short`,
+  16 letters at most, a test checks) is for the row on Progress: four boxes side by side at the window's normal size, where
+  a longer name gets cut. A new kind counts toward Quest Tourist: check its pace (`tools.bat sim`).
 
 ## Badges
 - Badges live in `CoreBadges.cs` (287 families, 887 badges, 43 secret, 12 `Sections`). `TestDocs` fails until that line and
@@ -114,7 +122,8 @@ gives the steps for a new badge, and `release` for shipping a build.
 - In `Track`, anything that can still change before the day ends (a clean finish, limits, the time of day) waits for `!today`.
 - Family flags: `Meta` (`AboutBadges`: counts other badges, checked in a second pass; `Counted()` keeps the section/gold+/secret
   tallies), `Hidden` (`HideWhen`: not listed while it can't be earned, e.g. no DST here, or the Epoch moment has passed; skipped
-  in meta counts), `Decoy` (`Prank`: shows a fake name/glyph/target until earned).
+  in meta counts), `Retired` (`RetireWhen`: what it counts is gone; not listed unless earned, but counted like any other),
+  `Decoy` (`Prank`: shows a fake name/glyph/target until earned).
 - A new collection on `GameRun` must be copied in `CloneBadgeState`/`Clone()`. `GameRun.FamTiers` is the next tier per family
   (faster than `Earned` lookups); clone it too.
 - Title flags (`tf` stats) exist only from the 2026-12 update: `UsageRow` has no title, so they can't be rebuilt from history.

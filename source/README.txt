@@ -81,8 +81,8 @@ NOTIFICATIONS
 
 
 LEVELS, QUESTS AND BADGES (OPTIONAL)
-  A small game sits at the top of the window: a streak flame, your level and three quests a day,
-  with goals that follow your usual day (click one on Progress to swap it, once a day).
+  A small game sits at the top of the window: a streak flame, your level and three quests a day:
+  one for play, a break and a daily habit (click one on Progress to swap it, once a day).
   Using the PC earns XP, Work counts double, and there are 864 badges in 282 families to collect.
   Click the level for details, rewards, your player card and the badges you earned last. It never
   interrupts you, and nothing changes if you ignore it. Confetti can be turned off in Settings.

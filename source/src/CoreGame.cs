@@ -14,6 +14,7 @@ namespace TimeTracker
         public bool Secret;               // shown as "???" until earned
         public bool NoDate;               // earned from your setup (an app renamed...), not on a day of history
         public bool Input;                // needs key / mouse counting (hidden when it is off)
+        public bool Retired;              // what it counts is gone (Work quests): the tiers not earned yet stay so
         public int Tier;                  // 1 bronze, 2 silver, 3 gold, 4 platinum, 5 diamond, 6 special (one-off badges)
         public double Target, Progress;   // Progress stops at Target
         public bool IsTime;

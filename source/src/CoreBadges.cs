@@ -27,6 +27,7 @@ namespace TimeTracker
             public Func<GameRun, bool> Hidden;  // true = can't be earned here (no clock changes, a date gone by): not listed unless earned
             public string[] Decoy;              // a prank: name, glyph and text shown until it's earned
             public bool Spicy;                  // about spicy content: hidden until you have some (Spice)
+            public Func<GameRun, bool> Retired; // true = what it counts is gone (Work quests): not listed unless earned, but counted like any other
             /// <summary>The tier number for colours and XP: 1 bronze ... 5 diamond, 6 master, 7 legend, or SpecialTier for a one-off.</summary>
             public int TierOf(int index) { return Special ? SpecialTier : index + 1; }
         }
@@ -56,6 +57,7 @@ namespace TimeTracker
         static Family Env(Family f) { f.Env = true; return f; }
         static Family AboutBadges(Family f) { f.Meta = true; return f; }
         static Family HideWhen(Family f, Func<GameRun, bool> hidden) { f.Hidden = hidden; return f; }
+        static Family RetireWhen(Family f, Func<GameRun, bool> retired) { f.Retired = retired; return f; }
         static Family Prank(Family f, string name, string glyph, string text) { f.Decoy = new[] { name, glyph, text }; return f; }
         /// <summary>A spicy badge (CoreSpicy.cs): not listed until its counter has some spicy content.</summary>
         static Family Spice(Family f, string counter = "spicy") { f.Spicy = true; f.Hidden = r => r.Get(counter) <= 0; return f; }
@@ -338,7 +340,8 @@ namespace TimeTracker
             F("Progress", "perfectweek", "Perfect Week", "starfill", C(1, 4, 12, 20, 26, 52), t => "Quests Monday to Sunday, no freeze, " + Weeks(t), M("perfectweek")),
             F("Progress", "perfectmonth", "Perfect Month", "calendar", C(1, 2, 3, 4, 12), t => "A quest every day of a month, " + Times(t, "month"), M("perfectmonth")),
             F("Progress", "fourbyfour", "4×4", "grid", C(4, 8, 12, 16, 104), t => "Quests 4+ days a week, " + Num(t) + " weeks running", M("fourbyfour")),
-            F("Progress", "workq", "Work Quest Master", "briefcase", C(25, 100, 150, 250, 500), t => "Finish " + Times(t, "Work quest"), M("workq")),
+            RetireWhen(F("Progress", "workq", "Work Quest Master", "briefcase", C(25, 100, 150, 250, 500), t => "Finish " + Times(t, "Work quest"), M("workq")),
+                r => r.NewQuestBook),   // the 2026-12 quests have no Work quests
             F("Progress", "playq", "Player One", "game", C(25, 100, 150, 250, 500), t => "Finish " + Times(t, "play or variety quest"), M("playq")),
             F("Progress", "habitq", "Habit Former", "checklist", C(25, 100, 150, 250, 500), t => "Finish " + Times(t, "habit quest"), M("habitq")),
             F("Progress", "levelup", "Level Up", "trend", C(10, 25, 50, 75, 100, 150), t => "Reach level " + Num(t), r => LevelFor(r.Xp)),
@@ -348,7 +351,7 @@ namespace TimeTracker
             F("Progress", "pb", "Personal Best", "starfill", C(1, 5, 7, 10, 15), t => "Beat a personal record " + Times(t, "time"), M("pb")),
             F("Progress", "comebackkid", "Comeback Kid", "recycle", C(1, 3, 5, 10, 25), t => "A 3-day streak after losing 7+, " + Times(t, "time"), M("comebackkid")),
             One("Progress", "icecold", "Ice Cold", "thermo", "Hold 2 streak freezes at once", r => r.Get("freezes"), 2),
-            F("Progress", "questtourist", "Quest Tourist", "compass", C(4, 7, 9, 11), t => "Finish " + Num(t) + " different kinds of quest", M("questkinds")),
+            F("Progress", "questtourist", "Quest Tourist", "compass", C(3, 5, 6, 7), t => "Finish " + Num(t) + " different kinds of quest", M("questkinds")),
             F("Progress", "overachiever", "Overachiever", "starfill", C(10, 50, 100, 250, 500), t => "Finish the bonus quest " + Times(t, "time"), M("bonusq")),
             AboutBadges(F("Progress", "goldrush", "Gold Rush", "ribbon", C(25, 50, 100, 180, 250), t => Num(t) + " badges at gold or better", r => r.GoldPlus)),
             AboutBadges(F("Progress", "secretagent", "Secret Agent", "eye", C(3, 5, 10, 15, 20), t => "Find " + Times(t, "secret badge"), r => r.SecretsFound)),

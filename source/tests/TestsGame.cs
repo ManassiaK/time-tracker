@@ -678,6 +678,7 @@ static partial class T
 
         // perks from history: more freezes from level 25, the bonus quest from the day after level 30
         var st2 = new UsageStore(NewDir());
+        st2.EditSettings(x => x.QuestsFrom = "2999-01-01");   // the first book: its Work quests keep these Work-only days' streak going
         DateTime today2 = new DateTime(2026, 10, 1);
         var svc2 = new Service(st2, MakeTracker(st2), () => today2);
         int prevLevel = 1, bonusFrom = -1, maxFreezes = 0;
@@ -976,6 +977,7 @@ static partial class T
         Eq(0, st7.GetSettings().GameLevel, "clearing all data starts the game over, quietly");
 
         var st8 = new UsageStore(NewDir());
+        st8.EditSettings(x => x.QuestsFrom = "2999-01-01");   // with the new book Work Quest Master isn't listed (TestQuests)
         var svc8 = Svc(st8, new DateTime(2026, 11, 5));
         var allBadges = svc8.GetGame().Badges;
         Eq(Game.BadgeCount - (TimeZoneInfo.Local.SupportsDaylightSavingTime ? 0 : 1) - Game.SpicyBadgeCount, allBadges.Count, "every badge with key counting on");

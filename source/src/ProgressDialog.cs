@@ -400,8 +400,7 @@ namespace TimeTracker
 
             // one plain line; the numbers are in its hover text
             var note = DialogUi.Note("XP comes from time at the PC, quests, badges, focus and streaks. Hover for the numbers.", Theme.Px(560));
-            XpDetails = "1 XP a minute at the PC (Work 2)\nQuests: 50–75 each, all three +" + Game.AllQuestsBonus
-                + ". Their goals follow your usual day, and you can swap one a day (click it)."
+            XpDetails = "1 XP a minute at the PC (Work 2)\nQuests: 50 each, all three +" + Game.AllQuestsBonus + ". You can swap one a day: click it."
                 + "\nBadges: " + Game.TierXp[1] + "–" + Game.TierXp[Game.TopTier] + " (one-offs " + Game.TierXp[Game.SpecialTier] + ")"
                 + "\nFocus sessions: " + Game.FocusXpPerMinute + " a minute\nStreaks of 3, 7, 30 and 100 days: a bonus. A day with a quest done keeps your streak."
                 + "\nLevels unlock looks (Customize…), more streak freezes and, from level " + Game.BonusQuestLevel + ", an optional bonus quest.";
@@ -564,7 +563,12 @@ namespace TimeTracker
                     + (s.BonusQuest != null && s.BonusQuest.Done ? " · bonus done" : "");
                 bool all = s.MainQuestCount > 0 && s.QuestsDoneToday == s.MainQuestCount;
                 string left = GamePaint.QuestsLeft(s);
-                _questNote.Text = (all ? "All three done: +" : "All three: +") + Game.AllQuestsBonus + " XP" + (left != null ? " · " + left : "");
+                // what they're worth, once for the row (the boxes don't repeat it; their hover text has it)
+                int lo = int.MaxValue, hi = 0;
+                foreach (Quest q in s.Quests) if (!q.Bonus) { lo = Math.Min(lo, q.Xp); hi = Math.Max(hi, q.Xp); }
+                string worth = hi == 0 ? "" : all ? "All three done: +" + Game.AllQuestsBonus + " XP"
+                             : "+" + (lo == hi ? lo.ToString() : lo + "–" + hi) + " XP each · all three +" + Game.AllQuestsBonus;
+                _questNote.Text = worth + (left != null ? (worth.Length > 0 ? " · " : "") + left : "");
                 _questNote.ForeColor = all ? Theme.Good : Theme.Muted;
                 _badges.SetBadges(s.Badges, App.Svc.Today);
                 _badgeHead.Text = "Badges · " + s.BadgesEarned + " of " + s.Badges.Count;
@@ -573,7 +577,7 @@ namespace TimeTracker
             catch (Exception ex) { Log.Error("progress refresh failed", ex); }
         }
 
-        /// <summary>A click on a quest: swap it for another (once a day), or for the focus quest start a session.</summary>
+        /// <summary>A click on a quest: swap it for another, once a day.</summary>
         void QuestMenu(int index, Point at)
         {
             if (FillQuestMenu(index)) _questMenu.Show(_quests, at);
@@ -589,17 +593,7 @@ namespace TimeTracker
             _questMenu.Items.CopyTo(olds, 0);
             _questMenu.Items.Clear();
             foreach (ToolStripItem old in olds) old.Dispose();
-            if (q.Id == "focus" && !q.Done && !q.Missed)
-            {
-                bool running = App.Svc.Focus != null;
-                var focus = new ToolStripMenuItem(running ? "A focus session is running" : "Start a " + Service.QuickFocusMinutes + "-minute focus session") { Enabled = !running };
-                focus.Click += delegate
-                {
-                    App.Guard(delegate { App.Svc.StartFocus(Service.QuickFocusMinutes, Service.DefaultDistractions, DateTime.Now); App.RefreshAll(false, true); Fill(); });
-                };
-                _questMenu.Items.Add(focus);
-            }
-            if (q.Swappable && !s.SwapUsed)
+            if (!q.Done && q.Swappable && !s.SwapUsed)
             {
                 var swap = new ToolStripMenuItem("Swap for another quest (one swap a day)");
                 swap.Click += delegate { App.Guard(delegate { App.Svc.SwapQuest(index); App.RefreshAll(false, true); Fill(); }); };
