@@ -161,6 +161,7 @@ static partial class UiTests
         Run(TestControls);
         Run(TestShapes);
         Run(TestHoverCard);
+        Run(TestMotion);
         Run(TestMainWindow);
         Run(TestGameWindow);
         Run(TestPages);
@@ -179,6 +180,7 @@ static partial class UiTests
         Run(TestControls);      // the dark theme draws with different colours, and the smallest size with the least room
         Run(TestShapes);
         Run(TestHoverCard);
+        Run(TestMotion);
         Run(TestSmallWindow);
         Run(TestScale);
         CheckAllRan(typeof(UiTests));
@@ -718,6 +720,132 @@ static partial class UiTests
             Eq(null, list.TipAt(new Point(r0.Right - 10, r0.Top + r0.Height / 2)), "not over the time beside it");
             Eq(null, list.TipAt(new Point(r1.Left + 10, r1.Top + r1.Height / 2)), "nor for one that fits");
         }
+    }
+
+    // ------------------------------------------------------------------ motion: Google's springs
+    static double _t;   // the clock of a test that steps motion itself
+
+    /// <summary>Let things move, on a clock that only goes on when the test says so.</summary>
+    static void Moving(Action a)
+    {
+        _t = 0;
+        Motion.Clock = () => _t; Theme.Animate = true;
+        PageFade.Picture = (f, r) => { var b = new Bitmap(r.Width, r.Height); using (Graphics g = Graphics.FromImage(b)) g.Clear(Color.Fuchsia); return b; };
+        try { a(); }
+        finally { Steps(2); Theme.Animate = false; Motion.Tick(); Motion.Clock = Motion.Real; PageFade.Picture = PageFade.FromScreen; }
+    }
+
+    /// <summary>That many seconds of motion, in steps of a screen's picture.</summary>
+    static void Steps(double seconds)
+    {
+        Motion.Tick();   // the first step of a new one only starts it
+        for (double end = _t + seconds; _t < end - 1e-9 && Motion.Count > 0; ) { _t = Math.Min(end, _t + 1 / 60.0); Motion.Tick(); }
+    }
+
+    static Bitmap Shot(Control c) { var b = new Bitmap(c.Width, c.Height); c.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); return b; }
+    static bool Same(Bitmap a, Bitmap b) { int[] x = Pixels(a), y = Pixels(b); for (int i = 0; i < x.Length; i++) if (x[i] != y[i]) return false; return x.Length == y.Length; }
+
+    static void TestMotion()
+    {
+        // the springs: against a simulation in tiny steps, and the same however the time is cut up
+        foreach (Spring s in new[] { Spring.FastSpatial, Spring.DefaultSpatial, Spring.SlowSpatial, Spring.FastEffects, Spring.DefaultEffects, Spring.SlowEffects })
+        {
+            string name = "spring " + s.Damping + "/" + s.Stiffness;
+            double x = -1, v = 3, x1 = -1, v1 = 3, x2 = -1, v2 = 3, most = -1;
+            const double dt = 1e-6;
+            for (int i = 0; i < 50000; i++) { v += (-s.Stiffness * x - 2 * s.Damping * Math.Sqrt(s.Stiffness) * v) * dt; x += v * dt; }
+            s.After(0.05, ref x1, ref v1);
+            for (int i = 0; i < 10; i++) s.After(0.005, ref x2, ref v2);
+            Check(Math.Abs(x - x1) < 1e-3 && Math.Abs(v - v1) < 0.05, name + " moves as a spring does: " + x + " and " + x1);
+            Check(Math.Abs(x1 - x2) < 1e-9 && Math.Abs(v1 - v2) < 1e-6, name + " doesn't depend on the steps");
+            x1 = -1; v1 = 0;
+            for (int i = 0; i < 100; i++) { s.After(0.01, ref x1, ref v1); most = Math.Max(most, x1); }
+            Check(Math.Abs(x1) < 1e-4 && most < (s.Damping < 1 ? 0.002 : 1e-9), name + " settles within a second, and is calm: " + most + " too far");
+        }
+
+        using (var host = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ClientSize = new Size(Theme.Px(400), Theme.Px(300)), BackColor = Theme.Bg })
+        {
+            var sw = new Toggle { Location = new Point(10, 10) };
+            var seg = new Segmented("One", "Two", "Three") { Location = new Point(10, 60) };
+            var rail = new RailButton("home", "Home") { Location = new Point(10, 120) };
+            var btn = (RoundButton)UI.MakeButton("Save", null, true); btn.Location = new Point(200, 10);
+            host.Controls.AddRange(new Control[] { sw, seg, rail, btn });
+
+            // each: what it looks like before, on the way and after; the end is exactly what it is without motion
+            Action<Control, string, Action, Action> goes = (c, what, there, back) =>
+            {
+                there(); Check(Motion.Count == 0, what + ": at once when nothing may move");
+                using (Bitmap still = Shot(c))
+                {
+                    back();
+                    using (Bitmap start = Shot(c))
+                    {
+                        Check(!Same(start, still), what + ": it looks different after");
+                        Moving(() =>
+                        {
+                            there();
+                            Check(Motion.Count > 0, what + " moves");
+
+                            Steps(0.034);
+                            using (Bitmap b = Shot(c)) Check(!Same(b, start) && !Same(b, still), what + " is on its way");
+                            Steps(0.6);
+                            Check(Motion.Count == 0, what + " is there in half a second");
+                            using (Bitmap b = Shot(c)) Check(Same(b, still), what + " ends as it is without motion");
+                        });
+                        back();
+                    }
+                }
+            };
+            sw.Checked = true;
+            Check(Motion.Count == 0, "nothing moves before it can be seen");
+            sw.Checked = false;
+            host.Show(); Application.DoEvents();
+            goes(sw, "a switch", () => sw.Checked = true, () => sw.Checked = false);
+            goes(rail, "the side menu's pill", () => rail.Active = true, () => rail.Active = false);
+            goes(btn, "a pressed button", () => Mouse(btn, "Down", 5, 5, MouseButtons.Left), () => Mouse(btn, "Up", 5, 5, MouseButtons.Left));
+
+            Moving(() =>
+            {
+                // half way over and back again: it turns round without a jump
+                var m = new Motion(host, Spring.FastSpatial);
+                m.To(1); Steps(0.04);
+                double at = m.Value; Check(at > 0.1 && at < 0.95, "on the way: " + at);
+                m.To(0); Motion.Tick(); _t += 0.001; Motion.Tick();
+                Check(m.Value > at, "a new target keeps the speed it had: " + at + " then " + m.Value);
+                Steps(1); Check(m.Value == 0 && !m.Moving, "and it gets there");
+                m.To(1); Motion.Tick(); _t += 5; Motion.Tick();
+                Check(m.Moving && m.Value < 1, "after a long wait it still moves, it doesn't jump");
+                m.Jump(0);
+                m.Kick(10); Steps(0.03); Check(m.Value > 0.05, "a push swings it out");
+                Steps(1); Check(m.Value == 0, "and it comes back");
+                m.To(1); host.Hide(); Motion.Tick();
+                Check(m.Value == 1 && Motion.Count == 0, "what can't be seen is there at once");
+                host.Show();
+
+                // the hover card grows out of the mouse while it fades in, and fades out
+                HoverTip.Live = true;
+                Func<Control, bool> over = HoverTip.Over; HoverTip.Over = c => true;
+                try
+                {
+                    var text = new HoverText("3 PM", "19m").Add("Code", "14m", Theme.Accent);
+                    Size full = HoverTip.SizeOf(text);
+                    HoverTip.Now(sw, text);
+                    Form w = HoverTip.Window;
+                    Check(Motion.SolidOf(w) < 0.01 && w.Width < full.Width && w.Width > full.Width / 2, "the card starts small and unseen: " + w.Size + " of " + full);
+                    Steps(0.03);
+                    Check(Motion.SolidOf(w) > 0.1 && w.Width < full.Width, "then it comes");
+                    Steps(0.5);
+                    Check(Motion.SolidOf(w) == 1 && w.Size == full && Motion.Count == 0, "all of it: " + w.Size);
+                    using (Bitmap b = Shot(w)) Check(HasColour(b, Theme.Accent), "with its text and dots");
+                    HoverTip.Off(sw);
+                    Check(HoverTip.Window == null && !w.IsDisposed, "it is no longer the card, but still there");
+                    Steps(0.02); Check(Motion.SolidOf(w) < 1, "fading");
+                    Steps(0.5); Check(w.IsDisposed, "and gone");
+                }
+                finally { HoverTip.Live = false; HoverTip.Over = over; }
+            });
+        }
+        Check(Motion.Count == 0, "nothing is left moving");
     }
 
     static int Ink(string icon)

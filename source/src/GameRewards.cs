@@ -528,7 +528,7 @@ namespace TimeTracker
                 App.RefreshGame();
                 App.RefreshProgress();
                 Fill();
-                if (kind == "confetti" && App.Svc.Celebrate && Visible)
+                if (kind == "confetti" && App.Svc.Celebrate && Visible && Theme.Animate)
                 {
                     // a quick preview over this window
                     var c = new ConfettiForm(RectangleToScreen(ClientRectangle), Environment.TickCount, key, GamePaint.Xp);

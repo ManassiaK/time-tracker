@@ -764,6 +764,7 @@ static partial class UiTests
                 finally { Theme.Animate = false; }
                 form.PickRange("today"); Application.DoEvents();
             }, "chart animation");
+            NoThrow(() => CheckPageMotion(form), "pages and folding move");
 
             // the gaps in the timeline say what they were
             NoThrow(() =>
@@ -812,6 +813,53 @@ static partial class UiTests
     }
 
     /// <summary>The same checks for a page that is up already (opened from a menu, say).</summary>
+    /// <summary>Pages fade through, the chart folds in steps; and with Windows' animations off nothing of it happens.</summary>
+    static void CheckPageMotion(MainForm form)
+    {
+        form.ShowProgress(); Check(PageFade.Current == null, "without motion a page is there at once"); form.HideProgress();
+        float open = form.ChartRowHeight;
+        form.SetChartFolded(true); Check(Motion.Count == 0 && form.ChartRowHeight == 0, "and so is the folded chart");
+        form.SetChartFolded(false); Eq(open, form.ChartRowHeight, "and the open one");
+        Moving(() =>
+        {
+            int windows = Application.OpenForms.Count;
+            Form active = Form.ActiveForm;
+            form.ShowProgress();
+            PageFade f = PageFade.Current;
+            Check(f != null && form.ProgressShowing, "Progress is there, under a picture of the page before");
+            if (f == null) return;
+            Check(form.RectangleToScreen(form.ClientRectangle).Contains(f.Bounds) && f.Width > form.ClientSize.Width / 2, "over the part that changes: " + f.Bounds);
+            Check(Form.ActiveForm == active, "it doesn't take the focus");
+            using (Bitmap b = Shot(f)) Check(HasColour(b, Color.Fuchsia), "it starts as that picture");
+            Eq(1.0, Motion.SolidOf(f), "solid");
+            Steps(0.07);
+            using (Bitmap b = Shot(f)) Check(!HasColour(b, Color.Fuchsia) && HasColour(b, Theme.Window) && !f.IsDisposed, "it fades into the ground");
+            Steps(0.05); Check(Motion.SolidOf(f) < 0.9, "then the new page comes through");
+            Steps(0.6); Check(f.IsDisposed && PageFade.Current == null && Application.OpenForms.Count == windows, "and it is gone");
+            form.Open("records");
+            f = PageFade.Current; Check(f != null, "from page to page");
+            Steps(0.07);
+            using (Bitmap b = Shot(f))
+                Check(b.GetPixel(1, 1).ToArgb() == Color.Fuchsia.ToArgb() && b.GetPixel(b.Width / 2, b.Height / 2).ToArgb() == Theme.Bg.ToArgb(), "their card stays, only what is on it fades");
+            form.ClosePages();
+            Check(PageFade.Current == null && !form.PageShowing, "a second change on the way is there at once");
+            form.ClosePages();
+            Check(PageFade.Current == null, "nothing to close, nothing to fade");
+
+            form.SetChartFolded(true);
+            Eq(open, form.ChartRowHeight, "folding starts from the open chart");
+            Steps(0.05); float mid = form.ChartRowHeight;
+            Check(mid > 0 && mid < open, "goes down: " + mid);
+            form.SetChartFolded(false);
+            Check(form.ChartRowHeight < open, "and back up from there");
+            Steps(1); Eq(open, form.ChartRowHeight, "to where it was");
+            Eq(null, form.RootLayoutProblem(), "with every row in its place");
+            form.SetChartFolded(true); Steps(1); Eq(0f, form.ChartRowHeight, "folded all the way");
+            form.SetChartFolded(false); Steps(1);
+        });
+        Check(form.ChartRowHeight == open && form.Chart.Full == 0, "the chart is as it was");
+    }
+
     static void CheckPage(MainForm form, Form p)
     {
         string name = p.GetType().Name;

@@ -49,6 +49,15 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   `AutoEllipsis` (a `ClipLabel` says what is cut off; `SimpleList` and `AppList` do it themselves), and no line of text that
   changes with the mouse: tests fail for the first three. Only the tray icon's text is Windows' own: the taskbar draws it.
 
+- **What moves is on one of Google's springs** (`Motion.cs`; the calm set, nothing bounces). A control has a `Motion` per thing
+  that moves, calls `To(target)` and paints from `Value`/`Part`: never a timer of its own. Where something is and how big it is:
+  a `Spatial` spring (`Fast`: switches, buttons, the rail's pill, the hover card; `Default`: the chart, bars, folding). Colour and
+  fading: an `Effects` spring. Hover highlights are there at once, numbers don't roll, menus just open. `Motion.Possible`
+  is false with Windows' "Animation effects" off (`Theme.Animate`), and for a control that can't be seen: then `To` jumps, so the end
+  must look exactly like the control without motion. One timer runs only while something moves.
+- **From page to page goes through `MainForm.ChangePage`**: the old page fades out, then the new one in (`PageFade`, a picture of the
+  old page over the window). Changes inside a change count as one, and one that comes while a fade runs is there at once.
+
 ## The window and its pages
 - **The window may not exist** (the user asked: heavy while open, minimal in the background). Closing it hides it and
   calls `MainForm.ClosedToTray` (hiding while closing raises no `VisibleChanged`); two minutes later
@@ -130,6 +139,7 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   (paints under the last row of a ListView: Windows draws column lines there), `ThemedCheckList`, `RoundTextBox`,
   `ThemedCombo`, `BlockRow`, `BlockGrid`, the `UI` factory and its drawing helpers (`UI.FillBar`: chart bars,
   `UI.FillRound`, `UI.FillBlock`: rounded blocks; use them instead of `FillRectangle`).
+- **`Motion.cs`**: What makes things move: `Spring` (Google's), `Motion` (a number on a spring), `PageFade` (from page to page).
 - **`HoverTip.cs`**: The hover card: `HoverText`/`HoverRow` (what it says), `HoverTip` (when and where it shows; `Live` is off in
   tests and pictures, which read `TextOn`/`CardOn`), `ClipLabel`. Pictures: `main-hover`, `hover` (every kind of card).
 - **`SlimScroll.cs`**: The app's scrollbars, a thin thumb and no track: `SlimLook` (the drawing, `Gutter` = the width

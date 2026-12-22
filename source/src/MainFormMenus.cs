@@ -300,12 +300,12 @@ namespace TimeTracker
         {
             if (e.Make == null) { e.Run(this); return; }
             string key = "__" + e.Id + "__";
-            if (!over)
+            ChangePage(delegate
             {
                 Form d;
-                ClosePages(_dialogs.TryGetValue(key, out d) && !d.IsDisposed ? DialogPage.Of(d) : null);
-            }
-            OpenSingle(key, () => e.Make(this));
+                if (!over) ClosePages(_dialogs.TryGetValue(key, out d) && !d.IsDisposed ? DialogPage.Of(d) : null);
+                OpenSingle(key, () => e.Make(this));
+            });
         }
 
         // shortcuts for the dialogs opened from other places (tray, settings, the app list, Progress)
@@ -358,7 +358,31 @@ namespace TimeTracker
         /// <summary>The dialog shown as the top page; null for none or for Progress.</summary>
         public Form TopDialog { get { DialogPage p = TopPage as DialogPage; return p != null ? p.Dialog : null; } }
 
-        void PushPage(Control page)
+        int _changing;
+
+        /// <summary>Change what lies under the header, with Google's fade through from the one to the other. Changes inside
+        /// each other are one.</summary>
+        void ChangePage(Action change)
+        {
+            if (_changing > 0) { change(); return; }
+            Control before = TopPage;
+            Rectangle body = RectangleToClient(_root.RectangleToScreen(new Rectangle(0, _hdr.Bottom, _root.Width, _root.Height - _hdr.Bottom)));
+            PageFade fade = PageFade.Begin(this, body);
+            _changing++;
+            bool done = false;
+            try { change(); done = true; }
+            finally
+            {
+                _changing--;
+                if (fade != null && (!done || TopPage == before)) fade.Dispose();   // the same page as before
+            }
+            if (fade != null && !fade.IsDisposed)
+                fade.Go(before != null && PageShowing ? RectangleToClient(_pageHost.RectangleToScreen(_pageHost.ClientRectangle)) : Rectangle.Empty);
+        }
+
+        void PushPage(Control page) { ChangePage(delegate { Push(page); }); }
+
+        void Push(Control page)
         {
             if (_pageHost == null)
             {
@@ -381,7 +405,9 @@ namespace TimeTracker
         }
 
         /// <summary>Take a page away (wherever it is in the stack) and show what was under it.</summary>
-        public void PopPage(Control page)
+        public void PopPage(Control page) { if (_pages.Contains(page)) ChangePage(delegate { Pop(page); }); }
+
+        void Pop(Control page)
         {
             if (!_pages.Remove(page)) return;
             _root.SuspendLayout();
@@ -414,34 +440,43 @@ namespace TimeTracker
         public void SwitchPage(DialogPage page, string id)
         {
             if (!_pages.Contains(page)) return;
-            Open(id, true);
-            if (TopPage != page) ClosePage(page);
+            ChangePage(delegate
+            {
+                Open(id, true);
+                if (TopPage != page) ClosePage(page);
+            });
         }
 
         /// <summary>Back to the tracked time, or down to one page that should stay.</summary>
         public void ClosePages(Control keep = null)
         {
-            foreach (Control p in new List<Control>(_pages)) if (p != keep) ClosePage(p);
+            if (_pages.Exists(p => p != keep)) ChangePage(delegate { foreach (Control p in new List<Control>(_pages)) if (p != keep) ClosePage(p); });
         }
 
         /// <summary>Show a dialog as a page; one that is already open comes to the top.</summary>
         public void ShowDialogPage(Form f)
         {
-            DialogPage page = DialogPage.Of(f);
-            if (page == null) page = new DialogPage(this, f);
-            PushPage(page);
-            page.Start();
+            ChangePage(delegate
+            {
+                DialogPage page = DialogPage.Of(f);
+                if (page == null) page = new DialogPage(this, f);
+                PushPage(page);
+                page.Start();
+            });
         }
 
         public void ShowProgress()
         {
-            if (_progress == null) _progress = new ProgressPage(this) { Visible = false };
-            bool again = _pages.Contains(_progress);
-            ClosePages(_progress);
-            _progress.Fill();
-            PushPage(_progress);
-            if (!again) _progress.ToTop();   // it opens on the quests, wherever the badges were left
-            _progress.BackButton.Select();
+            ChangePage(delegate
+            {
+                if (_progress == null) _progress = new ProgressPage(this) { Visible = false };
+                bool again = _pages.Contains(_progress);
+                ClosePages(_progress);
+                _progress.Fill();
+                PushPage(_progress);
+                if (!again) { _progress.ToTop(); _progress.GrowIn(); }   // it opens on the quests, wherever the badges were left
+                _progress.BackButton.Select();
+            });
         }
 
         public void HideProgress() { if (_progress != null) PopPage(_progress); }

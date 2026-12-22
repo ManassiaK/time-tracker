@@ -25,6 +25,8 @@ For Claude. Read this before writing or changing a test. How to run them is in `
   the event (real mouse messages don't reach a hidden desktop). `TestSettingsPage` has a table of every switch and drop-down on
   Settings: a new row fails until it is in there. A message box (`Msg.Show`) fails the test unless it is pressed inside
   `Boxes(answer, () => ...)`, which returns its text; `boxDefault` is the button Enter presses (a question that deletes: No).
+- Motion is off in the tests and pictures. `Moving(() => ...)` turns it on with a clock of its own, `Steps(seconds)` moves it on
+  (`TestMotion`, `CheckPageMotion`). `tools.bat shots dark 90 motion` writes every movement picture by picture.
 - `UiTestsGame.cs`: the game's strip, Progress, badges, rewards, confetti. `UiTestsStart.cs`: `Program.Main` itself on a throwaway folder (`--data`), in a process
   of its own: welcome, tray menu, the window freed and built again, a new size, each notification's click, Quit. It prints where
   the app is when it hangs.

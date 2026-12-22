@@ -22,12 +22,16 @@ namespace TimeTracker
         public event Action Clicked;
         public GameState State { get { return _s; } }
         public bool Animating { get { return _anim.Enabled; } }
+        readonly Motion _xp, _flame;   // the XP bar's fill, and how much larger the flame is than usual
+        const double FlameKick = 19.8;   // makes the flame almost half as large again
 
         public GameStrip()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Cursor = Cursors.Hand;
             TabStop = false;
+            _xp = new Motion(this, Spring.DefaultSpatial);
+            _flame = new Motion(this, Spring.SlowSpatial);
             _anim.Tick += delegate
             {
                 if (_animClock.Elapsed.TotalMilliseconds >= AnimMs) { _anim.Stop(); _popFlame = _popLevel = false; }
@@ -51,15 +55,18 @@ namespace TimeTracker
             if (old != null && s != null)
             {
                 if (s.TodayCounts && !old.TodayCounts) Pop(true, false);
-                if (s.Level > old.Level) Pop(false, true);
+                if (s.Level > old.Level) { Pop(false, true); _xp.Run(0, s.LevelFraction); }
             }
+            if (s != null) { if (old == null) _xp.Jump(s.LevelFraction); else _xp.To(s.LevelFraction); }
             Layout2();
             Invalidate();
         }
 
         public void Pop(bool flame, bool level)
         {
+            if (!Motion.Possible(this)) return;
             _popFlame |= flame; _popLevel |= level;
+            if (flame) _flame.Kick(FlameKick);
             _animClock.Restart();
             _anim.Start();
         }
@@ -104,7 +111,7 @@ namespace TimeTracker
             int h = ClientSize.Height;
 
             // flame + streak number
-            float bounce = _popFlame ? (float)(Math.Sin(Math.PI * Math.Min(1, t * 1.6)) * 0.45) : 0;
+            float bounce = _flame.F;
             float fw = Theme.Px(16) * (1 + bounce), fh = Theme.Px(20) * (1 + bounce);
             int tier = Game.FlameTier(Math.Max(_s.Streak, _s.TodayCounts ? 1 : 0));
             if (tier >= 2) { fw *= 1.08f; fh *= 1.08f; }
@@ -122,7 +129,7 @@ namespace TimeTracker
                 Color c = Theme.Blend(Theme.Good, Theme.Bg, 1 - t);
                 Size p = TextRenderer.MeasureText(g, "+1", Theme.BaseBold, Size.Empty, GamePaint.Flags);
                 if (alpha > 10)
-                    TextRenderer.DrawText(g, "+1", Theme.BaseBold, new Point(_flameZone.Right - p.Width / 2, (int)(h / 2 - p.Height - t * Theme.Px(6)) + Theme.Px(6)), c, GamePaint.Flags);
+                    TextRenderer.DrawText(g, "+1", Theme.BaseBold, new Point(_flameZone.Right - p.Width / 2, (int)(h / 2 - p.Height - (1 - Math.Pow(1 - t, 3)) * Theme.Px(6)) + Theme.Px(6)), c, GamePaint.Flags);
             }
 
             // level pill + XP bar
@@ -133,7 +140,7 @@ namespace TimeTracker
             if (!_compact)
             {
                 int bh = Theme.Px(6);
-                GamePaint.BarXp(g, new RectangleF(pr.Right + Theme.Px(8), (h - bh) / 2f, Theme.Px(64), bh), _s.LevelFraction);
+                GamePaint.BarXp(g, new RectangleF(pr.Right + Theme.Px(8), (h - bh) / 2f, Theme.Px(64), bh), _xp.Part);
             }
 
             // quest dots

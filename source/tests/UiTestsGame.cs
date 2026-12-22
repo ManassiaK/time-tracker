@@ -50,7 +50,8 @@ static partial class UiTests
         }
         CheckHeaderFits(form);
         gs.Pop(true, false);
-        Check(gs.Animating, "today counting pops the flame");
+        Check(!gs.Animating && Motion.Count == 0, "the flame stays still when Windows' animations are off");
+        Moving(() => { gs.Pop(true, false); Check(gs.Animating && Motion.Count > 0, "today counting pops the flame"); });
     }
 
     /// <summary>Progress is a page of this window, not a second window to close.</summary>
@@ -358,6 +359,7 @@ static partial class UiTests
             typeof(MainForm).GetMethod("ShowNews", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(form, null);
         ConfettiForm cf = burst();
         Check(form.PendingNews == 0 && cf != null && cf.NewsLines.Contains(news[0].Title), "and shows once you are back at the window");
+        Check(cf != null && cf.Pieces == 0, "only the card: nothing flies when Windows' animations are off");
         if (cf != null) { cf.Close(); Application.DoEvents(); }
         svc.SetCelebrate(false);
         form.Celebrate(news);

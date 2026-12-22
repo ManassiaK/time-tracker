@@ -20,7 +20,12 @@ namespace TimeTracker
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             TabStop = false;
             Height = PreferredHeight();
+            _xp = new Motion(this, Spring.SlowSpatial);
         }
+
+        readonly Motion _xp;   // how full the ring and the bar are
+        /// <summary>The page opens: the ring and the bar fill up from nothing.</summary>
+        public void GrowIn() { if (_state != null) _xp.Run(0, _state.LevelFraction); }
 
         public PlayerCard Card { get { return _card; } }
         /// <summary>The card frame (a Reward key of kind "frame", checked against the level).</summary>
@@ -45,6 +50,7 @@ namespace TimeTracker
         public void SetCard(PlayerCard card, GameState state)
         {
             _card = card; _state = state;
+            if (state != null) _xp.To(state.LevelFraction);
             if (_tipKey != null) HoverTip.Set(this, TipFor(_tipKey));   // filled again every few seconds: the card under the mouse follows
             Invalidate();
         }
@@ -56,7 +62,7 @@ namespace TimeTracker
         protected override void OnPaint(PaintEventArgs e)
         {
             _zones.Clear();
-            PaintCard(e.Graphics, new Rectangle(0, 0, ClientSize.Width, ClientSize.Height), Theme.Bg, _zones);
+            PaintCard(e.Graphics, new Rectangle(0, 0, ClientSize.Width, ClientSize.Height), Theme.Bg, _zones, _xp.Part);
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -132,14 +138,14 @@ namespace TimeTracker
             {
                 Graphics g = buf.Graphics;
                 g.Clear(Theme.Bg);
-                PaintCard(g, new Rectangle(Theme.Px(12), Theme.Px(12), w - Theme.Px(24), h - Theme.Px(24)), Theme.Bg, null);
+                PaintCard(g, new Rectangle(Theme.Px(12), Theme.Px(12), w - Theme.Px(24), h - Theme.Px(24)), Theme.Bg, null, _state != null ? _state.LevelFraction : 0);
                 buf.Render(to);
             }
             return bmp;
         }
 
         /// <summary>Draws the card; zones, when given, gets where each part with hover text went.</summary>
-        void PaintCard(Graphics g, Rectangle r, Color bg, List<KeyValuePair<Rectangle, string>> zones)
+        void PaintCard(Graphics g, Rectangle r, Color bg, List<KeyValuePair<Rectangle, string>> zones, double full)
         {
             using (var b = new SolidBrush(bg)) g.FillRectangle(b, r);
             if (_card == null || _state == null || r.Width < Theme.Px(200)) return;
@@ -164,7 +170,7 @@ namespace TimeTracker
             int D = Theme.Px(88), th = Theme.Px(8);
             var ring = new RectangleF(box.Left + pad + th / 2f, box.Top + VPad + th / 2f, D - th, D - th);
             using (var track = new Pen(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.16 : 0.10), th)) g.DrawEllipse(track, ring);
-            float sweep = (float)(360 * _state.LevelFraction);
+            float sweep = (float)(360 * full);
             if (sweep > 0.5f)
                 using (Pen arc = GamePaint.XpPen(ring, th))
                 {
@@ -194,7 +200,7 @@ namespace TimeTracker
             TextRenderer.DrawText(g, xp, Theme.Small, new Rectangle(x0, y, right - x0 - tsz.Width - Theme.Px(8), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             TextRenderer.DrawText(g, today, Theme.Small, new Point(right - tsz.Width, y), Theme.Good, GamePaint.Flags);
             y += sh + Theme.Px(5);
-            GamePaint.BarXp(g, new RectangleF(x0, y, right - x0, BarH), _state.LevelFraction);
+            GamePaint.BarXp(g, new RectangleF(x0, y, right - x0, BarH), full);
             y += BarH + Gap;
 
             // stats: streak, hours, top app, badges
@@ -528,6 +534,9 @@ namespace TimeTracker
         }
 
         /// <summary>Back to the top, as the page opens.</summary>
+        /// <summary>The page has just opened.</summary>
+        public void GrowIn() { _card.GrowIn(); }
+
         public void ToTop()
         {
             _badges.ScrollOffset = 0;
@@ -624,15 +633,18 @@ namespace TimeTracker
     public sealed class MilestoneBar : Control
     {
         double _total; int _prev, _next;
+        readonly Motion _full;
+        bool _new = true;   // not painted yet: it fills up from nothing
 
         public MilestoneBar()
         {
+            _full = new Motion(this, Spring.SlowSpatial);
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             TabStop = false;
             Height = TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height + Theme.Px(12);
         }
 
-        public void Set(double total, int prev, int next) { _total = total; _prev = prev; _next = next; Invalidate(); }
+        public void Set(double total, int prev, int next) { _total = total; _prev = prev; _next = next; _full.To(Fraction); Invalidate(); }
 
         public string Caption { get { return _next > 0 ? "Next milestone: " + Game.Num(_next) + " hours" : "Every milestone passed (" + Game.Num(_prev) + " hours)"; } }
         public string Detail { get { return _next > 0 ? Fmt.Dur(_total) + " of " + Game.Num(_next) + "h" : Fmt.Dur(_total); } }
@@ -642,12 +654,13 @@ namespace TimeTracker
         {
             Graphics g = e.Graphics;
             g.Clear(Theme.Bg);
+            if (_new) { _new = false; _full.Run(0, Fraction); }
             int sh = TextRenderer.MeasureText(g, "Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height;
             Size ds = TextRenderer.MeasureText(g, Detail, Theme.Small, Size.Empty, GamePaint.Flags);
             int W = ClientSize.Width;
             TextRenderer.DrawText(g, Caption, Theme.Small, new Rectangle(0, 0, Math.Max(0, W - ds.Width - Theme.Px(8)), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             TextRenderer.DrawText(g, Detail, Theme.Small, new Point(W - ds.Width, 0), Theme.Muted, GamePaint.Flags);
-            GamePaint.Bar(g, new RectangleF(0, sh + Theme.Px(5), Math.Max(1, W - 1), Theme.Px(5)), Fraction, _next > 0 ? Theme.Accent : GamePaint.TierColor(3));
+            GamePaint.Bar(g, new RectangleF(0, sh + Theme.Px(5), Math.Max(1, W - 1), Theme.Px(5)), _full.Part, _next > 0 ? Theme.Accent : GamePaint.TierColor(3));
         }
     }
 }

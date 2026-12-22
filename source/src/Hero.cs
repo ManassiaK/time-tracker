@@ -53,7 +53,15 @@ namespace TimeTracker
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer
                      | ControlStyles.ResizeRedraw, true);
             TabStop = false;
+            _slide = new Motion(this, Spring.DefaultSpatial, 1);
         }
+
+        // the category bar goes over to another period's: every category from where it was, a new one from nothing
+        readonly Motion _slide;
+        Dictionary<string, RectangleF> _was = new Dictionary<string, RectangleF>(), _is = new Dictionary<string, RectangleF>();
+
+        /// <summary>The parts are another period's: move the bar there from what it shows now.</summary>
+        public void Slide() { _was = _is; _slide.Run(0, 1); }
 
         /// <summary>The height this control needs at the current theme scale.</summary>
         public static int PreferredHeightNow()
@@ -186,6 +194,7 @@ namespace TimeTracker
             double total = 0;
             foreach (SplitPart p in Parts) total += p.Seconds;
             _partRects.Clear();
+            _is = new Dictionary<string, RectangleF>();
             if (total <= 0) UI.FillRound(g, track.X, track.Y, track.Width, track.Height, 6, Theme.Surface2);
             else
             {
@@ -197,8 +206,15 @@ namespace TimeTracker
                     Color c = Parts[i].Color;
                     int focus = _hover >= 0 ? _hover : Selected;
                     if (focus >= 0 && focus != i) c = Theme.Blend(c, Theme.Bg, 0.40);
-                    float bw = w - (i < Parts.Count - 1 ? pgap : 0);
-                    if (bw > 0.5f) UI.FillRound(g, x, by, bw, bh, Math.Min(6f, bw / 2f / Theme.S), c);
+                    float bx = x, bw = w - (i < Parts.Count - 1 ? pgap : 0);
+                    if (_slide.Moving)
+                    {
+                        RectangleF was;
+                        if (!_was.TryGetValue(Parts[i].Name, out was)) was = new RectangleF(bx + bw / 2, by, 0, bh);
+                        bx = _slide.Between(was.X, bx); bw = _slide.Between(was.Width, bw);
+                    }
+                    _is[Parts[i].Name] = new RectangleF(bx, by, bw, bh);
+                    if (bw > 0.5f) UI.FillRound(g, bx, by, bw, bh, Math.Min(6f, bw / 2f / Theme.S), c);
                     x += w;
                 }
             }
@@ -319,6 +335,7 @@ namespace TimeTracker
         readonly string[] _items;
         int _selected, _hot = -1, _down = -1;
         readonly List<Rectangle> _rects = new List<Rectangle>();
+        readonly Motion[] _round, _tint, _press;   // per piece: into a pill and its colour when chosen, squarer when pressed
 
         /// <summary>Raised when the user picks a segment (not when Selected is set in code).</summary>
         public event Action<int> Picked;
@@ -326,6 +343,13 @@ namespace TimeTracker
         public Segmented(params string[] items)
         {
             _items = items;
+            _round = new Motion[items.Length]; _tint = new Motion[items.Length]; _press = new Motion[items.Length];
+            for (int i = 0; i < items.Length; i++)
+            {
+                _round[i] = new Motion(this, Spring.FastSpatial, i == 0 ? 1 : 0);
+                _tint[i] = new Motion(this, Spring.FastEffects, i == 0 ? 1 : 0);
+                _press[i] = new Motion(this, Spring.FastSpatial);
+            }
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer
                      | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
             Font = Theme.Base;
@@ -336,7 +360,20 @@ namespace TimeTracker
         public int Selected
         {
             get { return _selected; }
-            set { if (value != _selected) { _selected = value; Invalidate(); } }
+            set
+            {
+                if (value == _selected) return;
+                _selected = value;
+                for (int i = 0; i < _items.Length; i++) { _round[i].To(i == value); _tint[i].To(i == value); }
+                Invalidate();
+            }
+        }
+
+        void Press(int i)
+        {
+            _down = i;
+            for (int k = 0; k < _items.Length; k++) _press[k].To(k == i);
+            Invalidate();
         }
 
         public int Count { get { return _items.Length; } }
@@ -367,10 +404,10 @@ namespace TimeTracker
             {
                 Rectangle r = _rects[i];
                 bool sel = i == _selected;
-                Color fill = sel ? Theme.Accent : Theme.Surface2, ink = sel ? Theme.AccentText : Theme.Fg;
+                Color ink = Theme.Blend(Theme.AccentText, Theme.Fg, _tint[i].Part), fill = Theme.Blend(Theme.Accent, Theme.Surface2, _tint[i].Part);
                 if (i == _hot) fill = Theme.Blend(ink, fill, i == _down ? 0.12 : 0.08);
                 // a piece under a pressed mouse gets its inner corners squarer, as Google's do
-                float round = r.Height / 2f, inner = sel ? round : (i == _down ? 4 : 8) * Theme.S;
+                float round = r.Height / 2f, inner = Math.Min(round, _round[i].Between(_press[i].Between(8, 4) * Theme.S, round));
                 float left = i == 0 ? round : inner, right = i == _rects.Count - 1 ? round : inner;
                 using (GraphicsPath p = UI.Corners(r, left, right, right, left))
                 using (var br = new SolidBrush(fill)) g.FillPath(br, p);
@@ -385,7 +422,7 @@ namespace TimeTracker
             g.SmoothingMode = SmoothingMode.Default;
             g.PixelOffsetMode = PixelOffsetMode.Default;
             for (int i = 0; i < _rects.Count; i++)
-                TextRenderer.DrawText(g, _items[i], Theme.BaseBold, _rects[i], i == _selected ? Theme.AccentText : Theme.Fg,
+                TextRenderer.DrawText(g, _items[i], Theme.BaseBold, _rects[i], Theme.Blend(Theme.AccentText, Theme.Fg, _tint[i].Part),
                                       Flags | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
         }
 
@@ -398,19 +435,18 @@ namespace TimeTracker
             if (h != _hot) { _hot = h; Invalidate(); }
         }
 
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hot = _down = -1; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hot = -1; Press(-1); }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
             int i = At(e.Location);
             if (e.Button != MouseButtons.Left || i < 0) return;
-            _down = i;
-            Invalidate();
+            Press(i);
             Pick(i);
         }
 
-        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); _down = -1; Invalidate(); }
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); Press(-1); }
 
         /// <summary>Select a segment as if the user clicked it (raises Picked).</summary>
         public void Pick(int i)

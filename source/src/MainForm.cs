@@ -59,7 +59,7 @@ namespace TimeTracker
         /// <summary>On a short screen or a large size setting, shrink the chart before the app list disappears.</summary>
         void FitChart()
         {
-            if (_fittingChart || _root == null) return;
+            if (_fittingChart || _root == null || _foldTo >= 0) return;
             _fittingChart = true;
             try
             {
@@ -80,8 +80,47 @@ namespace TimeTracker
         public void SetChartFolded(bool folded)
         {
             _chartFolded = folded;
+            float from = _root != null ? _root.RowStyles[_chartRow].Height : 0;
+            EndFold();
             ApplyFold();
+            MoveFold(from);
             try { _svc.SetChartFolded(folded); } catch (Exception ex) { Log.Error("saving chart fold failed", ex); }
+        }
+
+        // the chart folds and opens in steps: its row goes to the height ApplyFold gave it, the chart in it is cut off rather
+        // than squashed, and what lies below moves along
+        Motion _foldWay;
+        float _foldTo = -1;   // where the row is going, -1 when it isn't
+
+        public float ChartRowHeight { get { return _root.RowStyles[_chartRow].Height; } }   // for tests
+
+        void MoveFold(float from)
+        {
+            if (!Motion.Possible(_root) || PageShowing) return;
+            float to = _root.RowStyles[_chartRow].Height;
+            if (Math.Abs(from - to) < 1) return;
+            if (_foldWay == null) _foldWay = new Motion(_root, Spring.DefaultSpatial, 0, FoldStep);
+            _foldTo = to;
+            int pad = Theme.Px(4);
+            _chart.Margin = new Padding(Theme.Px(CardPad), pad, Theme.Px(CardPad), 0);
+            _chart.Full = (int)Math.Max(from, to) - pad;
+            _foldWay.Run(from, to);
+        }
+
+        void FoldStep()
+        {
+            if (_foldTo < 0) return;
+            if (!_foldWay.Moving) { EndFold(); ApplyFold(); return; }
+            _root.RowStyles[_chartRow].Height = Math.Max(0, _foldWay.F);
+        }
+
+        void EndFold()
+        {
+            if (_foldTo < 0) return;
+            _root.RowStyles[_chartRow].Height = _foldTo;
+            _foldTo = -1;
+            _chart.Full = 0;
+            _foldWay.Jump(_foldWay.Target);
         }
 
         void ApplyFold()
@@ -110,6 +149,7 @@ namespace TimeTracker
         public AppList ListControl { get { return _list; } }   // for tests
         public ContextMenuStrip RowMenu { get { return _menu; } }   // for tests
         public string StatusText { get { return _status.Text; } }   // for tests
+        public void FlipPause() { _pause.Checked = !_pause.Checked; }   // for pictures: without asking for how long
         public string ListHintText { get { return _listHint.Text; } }   // for tests
         public TimelineControl TimelineStrip { get { return _timeline; } }   // for tests
 

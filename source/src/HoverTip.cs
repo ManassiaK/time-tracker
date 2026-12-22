@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
@@ -141,7 +142,7 @@ namespace TimeTracker
             _timer.Interval = WatchMs;   // from here on it only looks whether the mouse is still there
             if (_window == null) _window = new TipWindow();
             Point at = Cursor.Position;
-            _window.Say(_text, Place(SizeOf(_text), at, Screen.FromPoint(at).WorkingArea));
+            _window.Say(_text, Place(SizeOf(_text), at, Screen.FromPoint(at).WorkingArea), at);
         }
 
         /// <summary>Nothing under the mouse on this control any more.</summary>
@@ -168,7 +169,7 @@ namespace TimeTracker
         static void CloseWindow()
         {
             if (_window == null) return;
-            _window.Dispose();
+            _window.GoAway();
             _window = null;
             _hidden = DateTime.UtcNow;
         }
@@ -271,14 +272,22 @@ namespace TimeTracker
         // a heading over lines, or with a value, is bold; a card of one line isn't
         static Font FontOf(HoverText t, int i) { return i > 0 ? Theme.Small : t.Rows.Count > 0 || t.Head.Value != null ? Theme.BaseBold : Theme.Base; }
 
-        /// <summary>The card as a window: over everything, never in the way of the mouse or the keyboard.</summary>
+        /// <summary>The card as a window: over everything, never in the way of the mouse or the keyboard. It comes as Google's
+        /// do: from four fifths of its size, at the mouse, while it fades in; and it fades out.</summary>
         sealed class TipWindow : Form
         {
+            const double Small = 0.8;
             HoverText _say;
-            bool _rounded;
+            bool _rounded, _leaving;
+            readonly Motion _size, _solid;
+            Rectangle _full;       // where it is, or will be once it has grown
+            Point _mouse;
+            Bitmap _picture;       // the card while it grows
 
             public TipWindow()
             {
+                _size = new Motion(this, Spring.FastSpatial, 1, Step);
+                _solid = new Motion(this, Spring.FastEffects, 1, Step);
                 AutoScaleMode = AutoScaleMode.None;
                 FormBorderStyle = FormBorderStyle.None;
                 StartPosition = FormStartPosition.Manual;
@@ -295,7 +304,7 @@ namespace TimeTracker
                 get
                 {
                     CreateParams cp = base.CreateParams;
-                    cp.ExStyle |= 0x08000000 | 0x80 | 0x8;   // WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST
+                    cp.ExStyle |= Motion.Layered | 0x08000000 | 0x80 | 0x8;   // WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST
                     cp.ClassStyle |= 0x20000;                // CS_DROPSHADOW
                     return cp;
                 }
@@ -308,13 +317,61 @@ namespace TimeTracker
                 if (_rounded) Theme.EdgeColor(Handle, HoverTip.Edge);
             }
 
-            public void Say(HoverText text, Rectangle at)
+            public void Say(HoverText text, Rectangle at, Point mouse)
             {
-                _say = text;
+                _say = text; _full = at; _mouse = mouse;
                 AccessibleName = text.ToString();
+                if (Visible) { _size.Jump(1); NoPicture(); Bounds = at; Invalidate(); return; }   // from one thing to the next: at once
                 Bounds = at;
-                if (!Visible) Show();
+                Show();   // a layered window is not seen before its first Motion.Solid
+                if (!Motion.Possible(this)) { Motion.Solid(this, 1); return; }
+                _picture = PictureOf(text, at.Size);
+                _size.Run(Small, 1);
+                _solid.Run(0, 1);
+            }
+
+            /// <summary>Fade out and be gone.</summary>
+            public void GoAway()
+            {
+                _leaving = true;
+                if (Motion.Possible(this)) _solid.To(0); else Dispose();
+            }
+
+            void Step()
+            {
+                if (IsDisposed || Disposing) return;
+                Motion.Solid(this, _solid.Part);
+                if (_leaving) { if (!_solid.Moving) Dispose(); return; }
+                double part = _size.Moving ? Math.Min(1, _size.Value) : 1;
+                if (part >= 1) NoPicture();
+                int w = (int)Math.Round(_full.Width * part), h = (int)Math.Round(_full.Height * part);
+                double fx = Math.Max(0, Math.Min(1, (_mouse.X - _full.X) / (double)_full.Width)), fy = Math.Max(0, Math.Min(1, (_mouse.Y - _full.Y) / (double)_full.Height));
+                Bounds = new Rectangle(_full.X + (int)Math.Round((_full.Width - w) * fx), _full.Y + (int)Math.Round((_full.Height - h) * fy), w, h);
                 Invalidate();
+                Update();
+            }
+
+            void NoPicture() { if (_picture != null) { _picture.Dispose(); _picture = null; } }
+
+            /// <summary>The card in its own size, for shrinking: letters can't be drawn in between two sizes.</summary>
+            static Bitmap PictureOf(HoverText text, Size size)
+            {
+                var b = new Bitmap(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+                // through a buffer, as on screen: Windows draws text with ragged edges straight onto a picture
+                using (Graphics to = Graphics.FromImage(b))
+                using (BufferedGraphics buf = BufferedGraphicsManager.Current.Allocate(to, new Rectangle(Point.Empty, size)))
+                {
+                    buf.Graphics.Clear(HoverTip.Back);
+                    HoverTip.Paint(buf.Graphics, text, Point.Empty);
+                    buf.Render(to);
+                }
+                return b;
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing) NoPicture();
+                base.Dispose(disposing);
             }
 
             protected override void WndProc(ref Message m)
@@ -326,7 +383,14 @@ namespace TimeTracker
             protected override void OnPaint(PaintEventArgs e)
             {
                 e.Graphics.Clear(HoverTip.Back);
-                if (_say != null) HoverTip.Paint(e.Graphics, _say, Point.Empty);
+                if (_picture != null)
+                {
+                    e.Graphics.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                    e.Graphics.PixelOffsetMode = PixelOffsetMode.Half;
+                    e.Graphics.DrawImage(_picture, ClientRectangle);
+                    e.Graphics.PixelOffsetMode = PixelOffsetMode.Default;
+                }
+                else if (_say != null) HoverTip.Paint(e.Graphics, _say, Point.Empty);
                 if (!_rounded)   // Windows 10: square, as the menus are there
                     using (var pen = new Pen(HoverTip.Edge)) e.Graphics.DrawRectangle(pen, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
             }

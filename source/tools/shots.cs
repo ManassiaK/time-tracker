@@ -95,6 +95,7 @@ static class Shots
                     }
                     HoverTip.Off(f.Chart);
                 }
+                if (_only != null && Array.IndexOf(_only, "motion") >= 0) saved += Moves(f);   // only when asked for: a few hundred pictures
                 if (Want("hover")) { saved++; using (Bitmap b = Cards(f, svc)) Write("hover", b); }
                 if (Want("main-header")) { saved++; using (Bitmap b = Grab(f)) using (Bitmap c = b.Clone(new Rectangle(0, 0, b.Width, Math.Max(1, b.Height / 6)), b.PixelFormat)) Write("main-header", c); }
                 if (Want("main-folded")) { f.SetChartFolded(true); Application.DoEvents(); saved += Save("main-folded", f); f.SetChartFolded(false); Application.DoEvents(); }
@@ -266,6 +267,98 @@ static class Shots
         Bitmap inside = b.Clone(r, b.PixelFormat);
         b.Dispose();
         return inside;
+    }
+
+    /// <summary>Everything that moves, one after the other, as pictures of 1/60 second in motion\, with motion\frames.txt
+    /// (how long each stays) for: ffmpeg -f concat -i frames.txt -vf "fps=60,crop=trunc(iw/2)*2:trunc(ih/2)*2" -pix_fmt yuv420p motion.mp4</summary>
+    static int Moves(MainForm f)
+    {
+        string dir = Path.Combine(_out, "motion");
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        Directory.CreateDirectory(dir);
+        var list = new List<string>();
+        double t = 0; int n = 0;
+        Form tip = null; Point tipAt = Point.Empty;   // the hover card's window, and how far it is from where the picture has it
+        Point inside = f.PointToScreen(Point.Empty);
+        inside = new Point(inside.X - f.Left, inside.Y - f.Top);
+        Action<double> frame = seconds =>
+        {
+            using (var whole = new Bitmap(f.Width, f.Height))
+            {
+                f.DrawToBitmap(whole, new Rectangle(0, 0, f.Width, f.Height));
+                using (Bitmap b = whole.Clone(new Rectangle(inside, f.ClientSize), whole.PixelFormat))
+                {
+                    Point o = f.PointToScreen(Point.Empty);
+                    if (PageFade.Current != null) Lay(b, PageFade.Current, PageFade.Current.Left - o.X, PageFade.Current.Top - o.Y);
+                    if (tip != null && !tip.IsDisposed) Lay(b, tip, tip.Left + tipAt.X, tip.Top + tipAt.Y);
+                    b.Save(Path.Combine(dir, n.ToString("0000") + ".png"), ImageFormat.Png);
+                }
+            }
+            list.Add("file '" + n.ToString("0000") + ".png'"); list.Add("duration " + seconds.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture));
+            n++;
+        };
+        // one thing happens, moves, and stays a moment
+        Action<Action> play = what =>
+        {
+            what(); Application.DoEvents();
+            for (Motion.Tick(); Motion.Count > 0; Motion.Tick()) { frame(1 / 60.0); t += 1 / 60.0; Application.DoEvents(); }
+            Application.DoEvents();
+            frame(0.7);
+        };
+        PageFade.Picture = (w, r) =>
+        {
+            using (var whole = new Bitmap(w.Width, w.Height))
+            {
+                w.DrawToBitmap(whole, new Rectangle(0, 0, w.Width, w.Height));
+                return whole.Clone(new Rectangle(inside.X + r.X, inside.Y + r.Y, r.Width, r.Height), whole.PixelFormat);
+            }
+        };
+        Func<Control, bool> over = HoverTip.Over;
+        Theme.Animate = true; Motion.Clock = () => t; HoverTip.Live = true; HoverTip.Over = c => true;
+        try
+        {
+            frame(0.7);
+            play(() => f.PickRange("7"));
+            play(() => f.PickRange("today"));
+            Point at = Point.Empty;
+            for (int x = 0; x < f.Chart.Width && at.IsEmpty; x += 2) { MoveOver(f.Chart, x, f.Chart.Height / 2); if (HoverTip.TextOn(f.Chart).StartsWith("3:00")) at = new Point(x + 4, f.Chart.Height / 2); }
+            HoverText card = HoverTip.CardOn(f.Chart);
+            play(() =>
+            {
+                HoverTip.Now(f.Chart, card); tip = HoverTip.Window;
+                Size size = HoverTip.SizeOf(card);
+                Point real = HoverTip.Place(size, Cursor.Position, Screen.FromPoint(Cursor.Position).WorkingArea).Location;
+                Point want = HoverTip.Place(size, f.PointToClient(f.Chart.PointToScreen(at)), f.ClientRectangle).Location;
+                tipAt = new Point(want.X - real.X, want.Y - real.Y);
+            });
+            play(() => HoverTip.Off(f.Chart));
+            play(() => f.ShowProgress());
+            play(() => f.Open("calendar"));
+            play(() => f.ClosePages());
+            play(() => f.SetChartFolded(true));
+            play(() => f.SetChartFolded(false));
+            play(() => f.FlipPause());
+            play(() => f.FlipPause());
+        }
+        finally { Theme.Animate = false; Motion.Clock = Motion.Real; HoverTip.Live = false; HoverTip.Over = over; PageFade.Picture = PageFade.FromScreen; }
+        list.Add(list[list.Count - 2]);   // ffmpeg wants the last one twice
+        File.WriteAllLines(Path.Combine(dir, "frames.txt"), list.ToArray());
+        return n;
+    }
+
+    /// <summary>A window that lies over the main one, as solid as it is.</summary>
+    static void Lay(Bitmap b, Form w, int x, int y)
+    {
+        using (var p = new Bitmap(w.Width, w.Height))
+        {
+            w.DrawToBitmap(p, new Rectangle(0, 0, p.Width, p.Height));
+            using (Graphics g = Graphics.FromImage(b))
+            using (var a = new ImageAttributes())
+            {
+                a.SetColorMatrix(new ColorMatrix { Matrix33 = (float)Motion.SolidOf(w) });
+                g.DrawImage(p, new Rectangle(x, y, p.Width, p.Height), 0, 0, p.Width, p.Height, GraphicsUnit.Pixel, a);
+            }
+        }
     }
 
     static void MoveOver(Control c, int x, int y)

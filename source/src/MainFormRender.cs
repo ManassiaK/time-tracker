@@ -68,7 +68,7 @@ namespace TimeTracker
                 HourAxis axis = _svc.GetHourAxis(data);   // the chart and the timeline must share one axis
                 _chart.Axis = axis;
                 _timeline.Axis = axis;
-                _chart.SetData(view, _slots);
+                if (_chart.SetData(view, _slots)) { _hero.Slide(); _timeline.Grow(); _list.GrowBars(); }
                 _chart.Selected = sel;
                 RenderFilterHint();
                 ShowHint();
@@ -193,8 +193,10 @@ namespace TimeTracker
             List<GameEvent> news = new List<GameEvent>(_pendingNews);
             _pendingNews.Clear();
             if (!_svc.Celebrate || !Visible || WindowState == FormWindowState.Minimized) return;
+            if (!Theme.Animate && news.Count == 0) return;
             var c = new ConfettiForm(RectangleToScreen(ClientRectangle), Environment.TickCount, _svc.GetLook(_gameState ?? _svc.GetGame()).Confetti, GamePaint.Xp);
             c.SetNews(news);
+            if (!Theme.Animate) c.Still();   // the card says what you earned, nothing flies
             c.FormClosed += delegate { c.Dispose(); };
             c.Show(this);
             _game.Pop(false, true);

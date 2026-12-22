@@ -155,7 +155,7 @@ gives the steps for a new badge, and `release` for shipping a build.
   (`MainForm.AddMilestones`; so `RenderGame` runs before `RenderList`). Ring colour by hours (`Service.MedalHours`: 10 bronze,
   20 silver, 50 gold, 100 platinum, 200 diamond = `TierColor(5)`). Dropped when the name would get under 90 px.
 - `ConfettiForm`: magenta `TransparencyKey` (so no anti-aliasing), click-through and no-activate, shown with `Show(this)` over the
-  main form; only when `Celebrate` is on. `MainForm.Celebrate(events)` holds the burst (`_pendingNews`) until the window is in
+  main form; only when `Celebrate` is on, and only the card (`Still()`) when Windows' animations are off. `MainForm.Celebrate(events)` holds the burst (`_pendingNews`) until the window is in
   front (`InFront`: active, or one of its dialogs is), checked on `OnActivated` (400 ms later) and in `Poll`; it never brings the
   window forward. `SetNews` adds a card with what was earned (up to 3 events + "+N more", each with its medal or level pill; the first
   badge large, with its `Details`), up for `NewsSeconds`; a window too short for it gets fewer lines.

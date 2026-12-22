@@ -84,9 +84,12 @@ namespace TimeTracker
     {
         readonly string _icon;
         bool _active, _over, _down, _tonal;
+        readonly Motion _wide, _tint;   // the pill opens from its middle while its colour comes
 
         public RailButton(string icon, string text)
         {
+            _wide = new Motion(this, Spring.FastSpatial);
+            _tint = new Motion(this, Spring.DefaultEffects);
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             _icon = icon;
             Text = text;
@@ -104,10 +107,12 @@ namespace TimeTracker
         public string Icon { get { return _icon; } }
 
         /// <summary>Lit: the item for what is showing.</summary>
-        public bool Active { get { return _active; } set { if (_active != value) { _active = value; Invalidate(); } } }
+        public bool Active { get { return _active; } set { if (_active != value) { _active = value; Light(); } } }
 
         /// <summary>Always on its pill, in the secondary container colour: an item that asks to be clicked (Update).</summary>
-        public bool Tonal { get { return _tonal; } set { _tonal = value; Invalidate(); } }
+        public bool Tonal { get { return _tonal; } set { _tonal = value; Light(); } }
+
+        void Light() { _wide.To(_active || _tonal); _tint.To(_active || _tonal); Invalidate(); }
 
         protected override void OnMouseEnter(EventArgs e) { _over = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { _over = _down = false; Invalidate(); base.OnMouseLeave(e); }
@@ -122,10 +127,15 @@ namespace TimeTracker
             Size pill = Pill;
             float px = (Width - pill.Width) / 2f;
             bool lit = _active || _tonal;
-            Color fill = lit ? Theme.AccentSoft : back;
-            Color ink = lit ? Theme.AccentSoftText : Theme.Muted;
-            if (_over || _down) fill = Theme.Blend(lit ? Theme.AccentSoftText : Theme.Fg, fill, _down ? 0.12 : 0.08);
-            if (fill != back) UI.FillRound(g, px, 0, pill.Width, pill.Height, pill.Height / 2f / Theme.S, fill);
+            double tint = _tint.Part, state = _down ? 0.12 : _over ? 0.08 : 0;
+            Color ink = Theme.Blend(Theme.AccentSoftText, Theme.Muted, tint);
+            if (tint < 1 && state > 0) UI.FillRound(g, px, 0, pill.Width, pill.Height, pill.Height / 2f / Theme.S, Theme.Blend(Theme.Fg, back, state));
+            if (tint > 0)
+            {
+                float w = Math.Max(pill.Height, pill.Width * _wide.F);
+                UI.FillRound(g, (Width - w) / 2f, 0, w, pill.Height, pill.Height / 2f / Theme.S,
+                             Theme.Blend(Theme.Blend(Theme.AccentSoftText, Theme.AccentSoft, state), Theme.Blend(Theme.Fg, back, state), tint));
+            }
             // Google's menus: only the item that is showing has its icon filled in
             string icon = !lit && Icons.Has(_icon + "_outline") ? _icon + "_outline" : _icon;
             Icons.DrawCentred(g, icon, Width / 2f, pill.Height / 2f, Theme.Px(24), ink);
@@ -139,7 +149,7 @@ namespace TimeTracker
             }
             Font f = _active ? Theme.SmallBold : Theme.Small;
             TextRenderer.DrawText(g, Text, f, new Rectangle(0, pill.Height + Theme.Px(4), Width, Height - pill.Height - Theme.Px(4)),
-                                  _active ? Theme.Fg : Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                                  Theme.Blend(Theme.Fg, Theme.Muted, _active ? tint : 0), TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
         }
     }
 

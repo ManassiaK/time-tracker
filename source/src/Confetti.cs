@@ -236,6 +236,9 @@ namespace TimeTracker
             _timer.Tick += delegate { Step(); };
         }
 
+        /// <summary>No pieces, only the card with the news: when Windows' "Animation effects" are off.</summary>
+        public void Still() { _pieces.Clear(); }
+
         protected override bool ShowWithoutActivation { get { return true; } }
 
         protected override CreateParams CreateParams

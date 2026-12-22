@@ -87,6 +87,26 @@ namespace TimeTracker
         public Func<string, string, Bitmap> IconFor;       // exe, name -> icon or letter badge (cached by the owner)
         public Func<string, Bitmap> SiteIconFor;           // a website's name -> its icon or letter badge (cached by the owner)
         readonly Label _empty = new Label();
+        // the bars under the names grow to another period's, with the chart's
+        Motion _grow;
+        public void GrowBars()
+        {
+            if (_grow == null) _grow = new Motion(this, Spring.DefaultSpatial, 1, PaintBars);
+            _grow.Run(0, 1);
+        }
+
+        void PaintBars()
+        {
+            for (int i = 0; i < Items.Count; i++)
+            {
+                Rectangle r = Items[i].Bounds;
+                if (r.Top > ClientSize.Height) break;
+                if (r.Bottom > 0) Invalidate(new Rectangle(0, r.Bottom - BarSpace, Columns[0].Width, BarSpace));
+            }
+        }
+
+        double Grown(double share) { return _grow != null && _grow.Moving ? share * _grow.Part : share; }
+
         int _hot = -1;   // expandable row under the mouse (highlighted, hand cursor)
 
         /// <summary>The row at a point in client coordinates, or null.</summary>
@@ -372,7 +392,7 @@ namespace TimeTracker
                 if (!row.MoreRow)
                 {
                     Color pc = ColorFor != null ? ColorFor(row.Parent) : Theme.Other;
-                    DrawShareBar(g, x, right - Theme.Px(16), b.Bottom - BarSpace, Theme.Px(3), row.Share, Theme.Blend(pc, back, 0.6));
+                    DrawShareBar(g, x, right - Theme.Px(16), b.Bottom - BarSpace, Theme.Px(3), Grown(row.Share), Theme.Blend(pc, back, 0.6));
                 }
             }
             else if (e.ColumnIndex == 0)
@@ -411,7 +431,7 @@ namespace TimeTracker
                 NoteCut(row, e.SubItem.Text, tr.Width);
                 TextRenderer.DrawText(g, e.SubItem.Text, Theme.Base, tr, fore, flags | TextFormatFlags.Left);
                 DrawPepperAfter(g, row, e.SubItem.Text, tr);
-                DrawShareBar(g, x, right - Theme.Px(16), b.Bottom - BarSpace, Theme.Px(4), row.Share, row.Ignored ? Theme.Muted : c);
+                DrawShareBar(g, x, right - Theme.Px(16), b.Bottom - BarSpace, Theme.Px(4), Grown(row.Share), row.Ignored ? Theme.Muted : c);
                 right = nameRight;   // the hint and chevron stop before the milestone
                 if (row.Expandable)
                 {

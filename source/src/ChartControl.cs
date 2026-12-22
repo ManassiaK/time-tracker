@@ -33,52 +33,38 @@ namespace TimeTracker
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer
                      | ControlStyles.ResizeRedraw, true);
             TabStop = false;
+            _grow = new Motion(this, Spring.DefaultSpatial, 1);
         }
 
-        public void SetData(Summary data, Dictionary<string, int> slots)
+        /// <summary>New numbers. True when they are of another period: then the bars grow, and what stands around the chart
+        /// (the category bar, the timeline, the list's bars) moves with them.</summary>
+        public bool SetData(Summary data, Dictionary<string, int> slots)
         {
             Data = data; Slots = slots ?? new Dictionary<string, int>();
             _hover = -1;
-            Grow();
+            bool other = Another();
+            if (other) _grow.Run(0, 1);
             Invalidate();
+            return other;
         }
 
+        /// <summary>Paint as if it were this high, cut off at the bottom (0: as it is): while it folds, or its bars would be
+        /// squashed on the way.</summary>
+        public int Full;
+
         // ---- the bars grow in when another period is shown (not on the refresh every few seconds)
-        const double GrowMs = 280;
         string _shown;
-        double _grown = 1;
-        int _growFrom;
-        Timer _growing;
+        readonly Motion _grow;
 
-        public bool Growing { get { return _grown < 1; } }   // for tests
+        public bool Growing { get { return _grow.Moving; } }   // for tests
 
-        void Grow()
+        bool Another()
         {
             Summary d = Data;
             string key = d == null || d.Buckets.Count == 0 ? "" : d.Kind + d.Buckets[0].Key + d.Buckets[d.Buckets.Count - 1].Key + d.Start;
             bool other = _shown != null && key != _shown;
             _shown = key;
-            if (!other || !Theme.Animate || !Visible || !IsHandleCreated) return;
-            if (_growing == null)
-            {
-                _growing = new Timer { Interval = 15 };
-                _growing.Tick += delegate
-                {
-                    double t = Math.Min(1, unchecked(Environment.TickCount - _growFrom) / GrowMs);
-                    _grown = 1 - Math.Pow(1 - t, 3);   // fast, then settling
-                    if (t >= 1) { _grown = 1; _growing.Stop(); }
-                    Invalidate();
-                };
-            }
-            _growFrom = Environment.TickCount;
-            _grown = 0;
-            _growing.Start();
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing && _growing != null) _growing.Dispose();
-            base.Dispose(disposing);
+            return other;
         }
 
         const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
@@ -90,7 +76,8 @@ namespace TimeTracker
             _hasLayout = false;
             Summary d = Data;
             float S = Theme.S;
-            int W = ClientSize.Width, H = ClientSize.Height;
+            int W = ClientSize.Width, H = Math.Max(Full, ClientSize.Height);
+            double grown = _grow.Value;
             if (W < 60 || d == null) return;
 
             if (d.Total <= 0)
@@ -195,10 +182,10 @@ namespace TimeTracker
                 double acc = 0, all = 0;
                 var parts = new List<KeyValuePair<int, double>>();
                 foreach (var kv in bySlot) if (y(0) - y(kv.Value) >= 0.5f) { parts.Add(kv); all += kv.Value; }
-                float barTop = y(all * _grown), tall = y(0) - barTop;
+                float barTop = y(all * grown), tall = y(0) - barTop;
                 for (int k = 0; k < parts.Count; k++)
                 {
-                    float y0 = y(acc * _grown), y1 = y((acc + parts[k].Value) * _grown);
+                    float y0 = y(acc * grown), y1 = y((acc + parts[k].Value) * grown);
                     acc += parts[k].Value;
                     float gap = k < parts.Count - 1 && bw > 4 && y0 - y1 > 2 * S ? Math.Max(1f, S / 2) : 0;
                     UI.FillBar(g, cx - bw / 2, y1 + gap, bw, y0 - y1 - gap, Theme.SlotColor(parts[k].Key), barTop, tall);

@@ -18,7 +18,7 @@ The UI rule: every UI change is checked in **light and dark, at 90%** (the user 
 2. **Names**: `main`, `main-hover` (the hover card on a bar), `hover` (every kind of hover card), `main-header`, `main-folded`, `main-hour`, `main-games`, `main-expanded`, `main-7days`, `main-alltime`, `main-early` (a day two hours old), `main-pastday`, `main-categories`, `dlg-trends-apps`,
    `menu-*`, `glance`, `progress`, `progress-badges` (scrolled), `card`, `grid-top`, `grid-secret`, `grid-bottom`, `confetti`, `confetti-news`, and `dlg-<id>` for every
    dialog row in `src\DialogCatalog.cs` (`dlg-games`, `dlg-breaks`, `dlg-screens`...), plus `dlg-app`, `dlg-settings` and
-   `dlg-recap`.
+   `dlg-recap`. Only when named: `motion`, everything that moves as pictures of 1/60 s in `motion\` (the ffmpeg line is at `Moves` in `shots.cs`).
 3. **Read only the PNGs you need** (each costs tokens): the changed view, light and dark.
 4. **Look for**: text cut off or ellipsized too early, overlaps, controls off the edge, wasted space,
    colours that vanish in dark (hard-coded `Color.Black`/`White` instead of `Theme.*`), icons or fonts not scaled

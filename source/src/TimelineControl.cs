@@ -27,7 +27,12 @@ namespace TimeTracker
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer
                      | ControlStyles.ResizeRedraw, true);
             TabStop = false;
+            _grow = new Motion(this, Spring.DefaultSpatial, 1);
         }
+
+        readonly Motion _grow;
+        /// <summary>Another day: its stretches open from their middle, with the chart's bars.</summary>
+        public void Grow() { _grow.Run(0, 1); }
 
         public void SetSegments(List<Segment> segs)
         {
@@ -149,6 +154,7 @@ namespace TimeTracker
             {
                 Segment s = _segs[i];
                 float x0 = X(s.Start), x1 = Math.Max(X(s.End), x0 + 1);
+                if (_grow.Moving) { float mid = (x0 + x1) / 2, half = Math.Max(0.5f, (x1 - x0) / 2 * _grow.F); x0 = mid - half; x1 = mid + half; }
                 Color c = ColorFor != null ? ColorFor(s) : Theme.Other;
                 if (i == _hover) c = Theme.Blend(c, Theme.Fg, 0.75);
                 UI.FillRound(g, x0, top, x1 - x0, h, Math.Min(round, (x1 - x0) / 2f / Theme.S), c);
