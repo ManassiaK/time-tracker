@@ -151,6 +151,7 @@ static class Video
         foreach (ListViewItem it in _f.ListControl.Items)
         {
             var row = it.Tag as AppRow;
+            if (row != null && row.Exe == exe && it.Bounds.Bottom * 1.2 > _f.ListControl.Height) throw new InvalidOperationException(exe + " is too far down the list to click in the video");
             if (row != null && row.Exe == exe) return ToClient(_f.ListControl, new Point(it.Bounds.Left + Theme.Px(150), it.Bounds.Top + it.Bounds.Height / 2));
         }
         return new PointF(_base.Width / 2f, _base.Height * 0.75f);
@@ -382,7 +383,7 @@ static class Video
                     if (h != 12) plan.Add(new KeyValuePair<int, string>(h, h == start ? "outlook.exe" : h == start + 4 ? "teams.exe" : h % 3 == 0 ? "excel.exe" : rnd.Next(5) == 0 ? "notion.exe" : "code.exe"));
                 plan.Add(new KeyValuePair<int, string>(12, "chrome.exe"));
             }
-            else for (int h = 11; h < 15; h++) plan.Add(new KeyValuePair<int, string>(h, rnd.Next(3) == 0 ? "chrome.exe" : "vlc.exe"));
+            else for (int h = 11; h < 15; h++) plan.Add(new KeyValuePair<int, string>(h, (back == 0 && h == 12) || rnd.Next(3) == 0 ? "chrome.exe" : "vlc.exe"));
             for (int h = 19; h < (weekend ? 24 : 22); h++) plan.Add(new KeyValuePair<int, string>(h, rnd.Next(3) == 0 ? "kartrush.exe" : "starfall.exe"));
             plan.Add(new KeyValuePair<int, string>(18, "discord.exe"));
             plan.Add(new KeyValuePair<int, string>(17, "spotify.exe"));
@@ -392,6 +393,7 @@ static class Video
                 int h = kv.Key;
                 if (back == 0 && (h > lastHour || (h < 4 && now.Hour >= 4))) continue;
                 double secs = kv.Value == "code.exe" ? 2400 + rnd.Next(1100) : 900 + rnd.Next(2400);
+                if (back == 0 && kv.Value == "chrome.exe") secs = 3500;   // near the top of the list, whatever weekday it is: the video opens it
                 if (back == 0 && h == lastHour) secs = Math.Min(secs, Math.Max(60, now.Minute * 60));
                 st.AddUsage(d, h, kv.Value, "", secs);
                 double s0 = (h < 4 ? h + 24 : h) * 3600 + rnd.Next(300);
