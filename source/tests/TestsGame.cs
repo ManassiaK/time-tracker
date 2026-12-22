@@ -187,6 +187,26 @@ static partial class T
                 Check(found, "docs: " + name + " is in the file map of CLAUDE.md or a docs\\*.md");
             }
         }
+        // the web page: every file it names is there, every file there is used, and Download gives the newest release
+        string site = Path.Combine(top, "site"), page = Path.Combine(site, "index.html");
+        if (File.Exists(page))
+        {
+            string html = File.ReadAllText(page), used = html + File.ReadAllText(Path.Combine(site, "style.css"));
+            var missing = new List<string>(); var unused = new List<string>();
+            foreach (System.Text.RegularExpressions.Match t in System.Text.RegularExpressions.Regex.Matches(used, @"(?:src=""|href=""|url\()([\w./-]+\.\w+)"))
+                if (!File.Exists(Path.Combine(site, t.Groups[1].Value))) missing.Add(t.Groups[1].Value);
+            foreach (string path in Directory.GetFiles(site, "*.*", SearchOption.AllDirectories))
+            {
+                string name = path.Substring(site.Length + 1).Replace('\\', '/');
+                if (name != "index.html" && name != ".nojekyll" && name != "fonts/OFL.txt" && !used.Contains(name)) unused.Add(name);
+            }
+            Eq("", string.Join(", ", missing.ToArray()), "site: every picture, font and script the page names is there");
+            Eq("", string.Join(", ", unused.ToArray()), "site: no file the page doesn't use");
+            int gets = System.Text.RegularExpressions.Regex.Matches(html, @"class=""btn[^""]* get""").Count;
+            Check(gets >= 2 && gets == System.Text.RegularExpressions.Regex.Matches(html,
+                  @"class=""btn[^""]* get"" href=""https://github\.com/ManassiaK/time-tracker/releases/latest/download/TimeTrackerSetup\.exe""").Count,
+                  "site: every Download button gives the newest release's setup");
+        }
         // UI rule (CLAUDE.md): a control placed directly in the main window's _root is never hidden, or every row below it
         // shifts up. The UI tests check the states they visit (RootLayoutProblem); this catches code paths they don't reach.
         string mainForm = Path.Combine(src, "MainForm.cs");

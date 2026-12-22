@@ -22,6 +22,8 @@ rem   tools.bat art [names]                      the badges' pictures: assets\ba
 rem                                              assets\badge-art.bin (built into the exe); review sheets in tools\out\art
 rem   tools.bat pepper [write]                   draw the spicy pepper (every size, in colour and as the medals' mask): sheets
 rem                                              in tools\out\pepper; write: also assets\pepper.png, built into the exe
+rem   tools.bat site [folder]                    the web page's pictures (..\site\img\dark and light), from the accepted ones in
+rem                                              tools\out\look\base or that folder; needs ffmpeg (as video does)
 rem Output goes to tools\out\<tool>\ (ignored by git). Fake data in temp folders only: never your real data.
 setlocal
 cd /d "%~dp0.."
@@ -47,6 +49,7 @@ if /i "%TOOL%"=="pepper" goto :app
 if /i "%TOOL%"=="art"    goto :app
 if /i "%TOOL%"=="look"   goto :look
 if /i "%TOOL%"=="update" goto :update
+if /i "%TOOL%"=="site"   goto :site
 if /i "%TOOL%"=="sim"    goto :core
 if /i "%TOOL%"=="counts" goto :core
 if /i "%TOOL%"=="sign"   goto :core
@@ -96,8 +99,21 @@ if not defined FF for %%p in (ffmpeg.exe) do set "FF=%%~$PATH:p"
 if defined FF (set ARGS="%FF%" %ARGS%) else echo No ffmpeg.exe found: writing PNG frames. Install it (winget install Gyan.FFmpeg) or set TIMETRACKER_FFMPEG.
 exit /b 0
 
+:site
+rem lossless WebP: under half a PNG's size, and every pixel the app drew
+set "FROM=%~2"
+if "%FROM%"=="" set "FROM=tools\out\look\base"
+set ARGS=
+call :ffmpeg
+if not defined FF goto :fail
+for %%t in (dark light) do for %%n in (main main-expanded glance card dlg-trends dlg-rhythm dlg-games dlg-calls) do (
+  "%FF%" -y -loglevel error -i "%FROM%\%%t-90\%%n.png" -c:v libwebp -lossless 1 -compression_level 6 -quality 100 "..\site\img\%%t\%%n.webp" || goto :fail
+)
+echo The web page has the pictures from %FROM%.
+exit /b 0
+
 :usage
-echo Usage: tools.bat shots^|look^|sim^|glyphs^|counts^|video^|sign^|update^|icons^|pepper^|art [args]   (see the top of tools\tools.bat)
+echo Usage: tools.bat shots^|look^|site^|sim^|glyphs^|counts^|video^|sign^|update^|icons^|pepper^|art [args]   (see the top of tools\tools.bat)
 exit /b 1
 
 :fail

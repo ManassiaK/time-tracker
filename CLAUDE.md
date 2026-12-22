@@ -44,9 +44,10 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   copies then update themselves: only with the user's yes for that release. What isn't published reaches nobody. Versions
   are dates (`2026.12.3`, a second one that day `.2`). The user's own copy is the top-level `TimeTracker.exe`, never
   installed: they quit it and copy the new one over it.
-- The web page is `site\` (https://manassiak.github.io/time-tracker/): `index.html`, `site\img` (from
-  `tools\out\look\base`, `light-90` and `dark-90`, after `look accept`) and `demo.mp4` (the published release's); made-up
-  data only. Keep its claims true. After a change: commit, push, `git subtree push --prefix site origin gh-pages`.
+- The web page is `site\` (https://manassiak.github.io/time-tracker/), in the app's own look, dark first: plain HTML, CSS and
+  JS, no libraries, nothing loaded from elsewhere but the version number (GitHub's API). Its pictures (`.\tools\tools.bat site`,
+  after `look accept`) and `demo.mp4` show the **published** release, on made-up data. Keep its claims true to that one.
+  After a change: commit, push, `git subtree push --prefix site origin gh-pages`.
 
 ## Build and test (PowerShell, in `source\`)
 ```powershell
@@ -63,7 +64,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 - CS0108 means a member named like a `Control` member (`Paint`, `Layout`): rename it.
 - `.\build.bat` writes `source\dist\TimeTracker.exe` and the identical `TimeTrackerSetup.exe` (no tests).
   `build-roslyn.bat` is the backup build (the .NET SDK's compiler, still C# 5), checked by `test.bat` when an SDK is there.
-- Dev tools instead of scratch programs: `.\tools\tools.bat shots | look | update | sim | glyphs | counts | video | icons | pepper | art | sign`
+- Dev tools instead of scratch programs: `.\tools\tools.bat shots | look | site | update | sim | glyphs | counts | video | icons | pepper | art | sign`
   (usage at the top of `tools.bat`, output in `tools\out\`). `shots` is how to look at the UI.
 
 Shell traps on this PC:

@@ -39,7 +39,8 @@ Run from `C:\Users\manas\OneDrive\Desktop\TimeTracker\source` in PowerShell (`Se
    `curl -sL https://github.com/ManassiaK/time-tracker/releases/latest/download/version.txt` must show `<v>`.
    Installed copies offer the update within a day. Do not rebuild between the build and this step: every build has a
    different hash. In the same step bring the public wording in line with what the download now does: `README.md` and
-   `site\index.html`, and copy this build's demo video, `source\tools\out\video\TimeTracker-demo.mp4`, over
+   `site\index.html` (its version and size come from GitHub by themselves), run `.\tools\tools.bat site` for its pictures (look at
+   the page in dark and light afterwards), and copy this build's demo video, `source\tools\out\video\TimeTracker-demo.mp4`, over
    `site\demo.mp4` (the page plays that one file; when step 5 found no ffmpeg, leave the old one). If its size changed
    (`ffprobe`, or the file's details in Explorer), set the `width` and `height` of the page's `<video>` to match, and
    keep the sentence under "Watch it for 20 seconds" true to what the video shows. Commit, push, then
