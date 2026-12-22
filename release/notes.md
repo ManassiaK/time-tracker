@@ -1,30 +1,28 @@
-- Quests: a simpler set, from the day after you update. Each day has one quest for play or variety (an hour of games, 5 apps, 5 websites or 15 minutes in 3 categories), one break (15 minutes, or three of 10 minutes) and one daily habit (start the PC by your usual time, or type about your usual number of keys). No more Work or focus quests. The day you update and every day before keep their quests, so your XP, level and badges stay as they are.
-- Quests: each has its own picture in a ring that fills as you go, and turns green with a check when it's done; the dots at the top of the window fill the same way. Every quest is worth 50 XP, said once above the row.
-- Quests: click one on Progress to swap it for another, once a day. A quest with a time ("start by 9 AM") says when it closes, and Progress says when the next quests come.
-- Badges: Work Quest Master stops with the Work quests. You keep the tiers you earned, and it no longer shows if you never earned one. Quest Tourist now asks for up to 7 kinds of quest (from 11).
+- Chart: a day's chart and timeline now fit the hours you used. Hours without any fold up into a thin strip, and the hour in progress grows as it passes. Settings > Display > "Fit the chart to your hours" turns it off.
+- Look: closer to Google's apps, dark mode first. Switches are button groups with a filled choice, lists and settings lie on rounded blocks, and depth comes from lighter tones instead of lines.
+- Movement: switches, buttons, the side bar, pages, the chart and the progress bars move on Google's springs. Buttons ripple and get squarer under a click. Nothing moves when "Animation effects" is off in Windows.
+- Hover: everything the mouse explains is one card in the app's own look, instead of Windows' tooltips. The calendar's lists the biggest category first, and "How you earn XP" is a small table.
+- Setup: install, update and remove look like the app. It can bring your tracked time along from another PC, repair an install, or go back to its version, and it no longer freezes while it works. If you delete your tracked time while removing, it goes to the Recycle Bin.
+- Updates: "Update now" gets the newest version even if it came out after the daily check, needs no more clicks, and opens Time Tracker again. A copy you run from a folder of your own is updated where it is.
+- Your data: a restore cut off by a power cut no longer leaves half your data: the next start offers to bring it back. Deleting and restoring stop and say so when the safety copy can't be complete. Forgetting old window titles asks first and keeps a copy.
+- Counting: a maximized window no longer counts as full-screen, a quiet minute in a video isn't time away, keys aren't counted while paused, "Until I resume" lasts over a restart, and an app that updates itself into a new folder stays one app.
+- Numbers: a running week, month or year is compared with the one before up to the same time of day, averages only use days that were recorded, and dates from another year say which year.
+- Limits: a limit notice isn't repeated after a restart, and the limits streak starts with your first limit.
+- Notifications: the weekly recap, app milestones, and levels and badges each have a switch in Settings.
+- Fixed: on the first day of use the app kept a processor core busy while its window was open. Launchers (Epic, EA, Battle.net) are no longer listed as games in Year in review. The saved player card has smooth text in light mode.
 
-New in 2026.12.20.6, if you skipped it:
+Also new since 2026.12.20.7 (from 2026.12.22, which was not published here):
 
-- Fixed: the round and outlined buttons (Back, the arrows beside the day, "Save card as image..." and the others) showed scraps of other parts of the window around them. They now show what is behind them, and the keyboard's focus ring around them is no longer cut off at the edges.
+- Backups: a restore that can't finish (a file in use, a full disk) now leaves your data as it was. Before, files could be missing from the data folder.
+- Backups: Undo no longer adds time a second time after you restore a backup or delete all data. After restoring an older backup, apps get their names and icons back without a restart, and the backup's own settings apply at once.
+- Timeline: removing a stretch of time also takes away the project time that went with it.
+- Reports: today is compared with yesterday up to this time of day, not with all of yesterday. A year's busiest day also counts apps you no longer track, as its total does.
+- Quests: a swap late in the day gives a quest you can still do, not one whose time has passed.
+- Websites: Edge titles such as "Tips and Tricks - Reddit and 3 more pages" keep their site's name.
+- Window: when Windows switches between light and dark while the window is minimized, it stays minimized. A maximized window opened from the tray after minimizing is maximized again.
+- Updates: a check made while offline is tried again in an hour, not a day later.
+- Time no longer goes to the wrong app when Windows gives a closed program's id to another one, and an error while adding up your XP can't count days twice.
 
-New in 2026.12.20.5, if you skipped it:
-
-- A new look, after Google's apps: Google's own font (built in, nothing to install), Google's colours in light and dark, and the summary, chart and app list on rounded cards.
-- A bar down the left of the window takes you around: Home, Insights, Tools, Progress and Settings, plus Update when one is waiting. It replaces the row of buttons at the bottom.
-- Round letters for apps without an icon, rounded buttons and switches, and arrow icons for what went up or down, in the window and in the tray's quick glance.
-- Badges: every badge has a hand-drawn picture of its own, on a new medal in its tier's colour.
-
-Also new since 2026.12.17.2, if you skipped 2026.12.20.5:
-
-- Websites show their own icons, as in a browser tab, and apps get sharper icons that stay after you uninstall them. The icons are built in: nothing is downloaded.
-- Time Tracker knows 580 websites and over 1,200 programs by name, and games that go by a code name get their real names.
-- Lighter in the background: two minutes after you close the window, Time Tracker gives its memory back to Windows. Task Manager shows less than half of what it did.
-- Your data is safer: every save is forced onto the disk, deleting data saves a copy first, and backups go back a year (every day for two weeks, then one a week, then one a month).
-- Settings > Data: a "Summary for other apps" switch, off unless you turn it on, saves your time per game, app, project and website to a file three times a day, for a program of your own to read. Nothing is sent.
-- Settings > Data: forgetting old window titles never takes away your time per website.
-- Progress: hover over anything on your player card for more about it.
-- Settings: the rows of a tab scroll properly when the window is too small for all of them.
-
-Already installed? Open Settings > General and click "Update now" (it appears within a day), or download the setup file below and run it. Your tracked time and settings are kept.
+Already installed? Open Settings > General and click "Update now" (it appears within a day), or download the setup file below and run it. This one time the setup asks for two more clicks (Update, then Open Time Tracker); from the next version on, one click does it all. Your tracked time and settings are kept.
 
 Windows may warn that the file is not code-signed: click "More info", then "Run anyway".
