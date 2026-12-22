@@ -49,20 +49,29 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   `AutoEllipsis` (a `ClipLabel` says what is cut off; `SimpleList` and `AppList` do it themselves), and no line of text that
   changes with the mouse: tests fail for the first three. Only the tray icon's text is Windows' own: the taskbar draws it.
 
-- **What moves is on one of Google's springs** (`Motion.cs`; the calm set, nothing bounces). A control has a `Motion` per thing
-  that moves, calls `To(target)` and paints from `Value`/`Part`: never a timer of its own. Where something is and how big it is:
-  a `Spatial` spring (`Fast`: switches, buttons, the rail's pill, the hover card; `Default`: the chart, bars, folding). Colour and
-  fading: an `Effects` spring. Hover highlights are there at once, numbers don't roll, menus just open. `Motion.Possible`
+- **What moves is on one of Google's springs** (`Motion.cs`; the calm "standard" set, nothing bounces). A control has a `Motion` per
+  thing that moves, calls `To(target)` and paints from `Value`/`Part`: never a timer of its own. Where something is and how big it is:
+  a `Spatial` spring (`Fast`: switches, button groups, the rail's pill, the hover card, which leaves the way it came; `Default`: the
+  chart, the list's bars, folding with its chevron). Colour and fading: an `Effects` spring. Progress bars (XP, milestones):
+  `Spring.Progress`. Hover highlights are there at once, numbers don't roll, menus just open. `Motion.Possible`
   is false with Windows' "Animation effects" off (`Theme.Animate`), and for a control that can't be seen: then `To` jumps, so the end
   must look exactly like the control without motion. One timer runs only while something moves.
+- **Where Google's numbers come from** (checked in December 2026; look there before changing one): the springs and which part takes
+  which in androidx `compose/material3` (`Switch.kt`, `ToggleButton.kt`, `Button.kt`, `NavigationRail.kt`, `Tooltip.kt`,
+  `ProgressIndicator.kt`, `tokens/StandardMotionTokens.kt`, `tokens/StateLayerTokens.kt`), the ripple's times in material-web
+  `ripple/internal/ripple.ts`, the pages in material-components-android `transition/` (`MaterialFadeThrough`, `MaterialSharedAxis`),
+  when to use which on m3.material.io (Motion > Transitions). The app's own: the flame, the level's glow, confetti.
 - **Everything that is a button has a `Press`** (`Press.cs`; the user asked for Google's ripple and squeeze): `Down(point)`, `Up()`,
   `Leave()` with the mouse, `Clicked()` in `OnClick` (the keyboard's wave comes from the middle), `Paint` over its colour and under
   its text, `Corner(usual, pressed)` for its shape. Only buttons and the pieces of a `Segmented` change shape; the side menu, the
   level, switches, filled drop-downs and quest boxes only wave. Rows, charts and menus don't.
 - **Nothing in the header moves when the status text changes** (the user saw it): what fits beside it depends on the window's
   width alone (`FitHeader`).
-- **From page to page goes through `MainForm.ChangePage`**: the old page fades out, then the new one in (`PageFade`, a picture of the
-  old page over the window). Changes inside a change count as one, and one that comes while a fade runs is there at once.
+- **From page to page goes through `MainForm.ChangePage(way, change)`** (`PageFade`, a picture of the old page over the window):
+  `Way.Top`, another part of the app (the rail, its menus, a group's pills): the old page fades out, then the new one in.
+  `Way.Forward`, one step deeper (`ShowDialogPage`, `Open(id, true)`), and `Way.Back` from there: both also slide 30 px. What slides is
+  a picture of the new page, taken once it is all in place, so its bars are full at once. Changes inside a change count as one, and
+  one that comes while a fade runs is there at once.
 
 ## The window and its pages
 - **The window may not exist** (the user asked: heavy while open, minimal in the background). Closing it hides it and

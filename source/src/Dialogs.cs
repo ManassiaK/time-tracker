@@ -81,8 +81,7 @@ namespace TimeTracker
             _body.Resize += delegate { Fit(); };
             f.FormClosed += delegate
             {
-                _body.Controls.Remove(f);   // the dialog disposes itself; the page goes without it
-                app.PopPage(this);
+                app.PopPage(this, delegate { _body.Controls.Remove(f); });   // the dialog disposes itself; the page goes without it
             };
         }
 

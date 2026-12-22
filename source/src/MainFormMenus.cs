@@ -300,7 +300,7 @@ namespace TimeTracker
         {
             if (e.Make == null) { e.Run(this); return; }
             string key = "__" + e.Id + "__";
-            ChangePage(delegate
+            ChangePage(over ? Way.Forward : Way.Top, delegate
             {
                 Form d;
                 if (!over) ClosePages(_dialogs.TryGetValue(key, out d) && !d.IsDisposed ? DialogPage.Of(d) : null);
@@ -359,15 +359,19 @@ namespace TimeTracker
         public Form TopDialog { get { DialogPage p = TopPage as DialogPage; return p != null ? p.Dialog : null; } }
 
         int _changing;
+        Way _where;                                              // how the change that is on goes
+        readonly List<Control> _deeper = new List<Control>();    // the pages that were one step deeper: closing one is a step back
 
-        /// <summary>Change what lies under the header, with Google's fade through from the one to the other. Changes inside
-        /// each other are one.</summary>
-        void ChangePage(Action change)
+        /// <summary>Change what lies under the header, with Google's transition from the one to the other: another part of the app
+        /// (the rail and its menus), one step deeper (a row, a button on a page) or back. Changes inside each other are one, and
+        /// the outer one says which.</summary>
+        void ChangePage(Way where, Action change)
         {
             if (_changing > 0) { change(); return; }
+            _where = where;
             Control before = TopPage;
             Rectangle body = RectangleToClient(_root.RectangleToScreen(new Rectangle(0, _hdr.Bottom, _root.Width, _root.Height - _hdr.Bottom)));
-            PageFade fade = PageFade.Begin(this, body);
+            PageFade fade = PageFade.Begin(this, body, where);
             _changing++;
             bool done = false;
             try { change(); done = true; }
@@ -377,10 +381,10 @@ namespace TimeTracker
                 if (fade != null && (!done || TopPage == before)) fade.Dispose();   // the same page as before
             }
             if (fade != null && !fade.IsDisposed)
-                fade.Go(before != null && PageShowing ? RectangleToClient(_pageHost.RectangleToScreen(_pageHost.ClientRectangle)) : Rectangle.Empty);
+                fade.Go(before != null && PageShowing ? RectangleToClient(_pageHost.RectangleToScreen(_pageHost.ClientRectangle)) : Rectangle.Empty, _root);
         }
 
-        void PushPage(Control page) { ChangePage(delegate { Push(page); }); }
+        void PushPage(Control page) { ChangePage(Way.Forward, delegate { Push(page); }); }
 
         void Push(Control page)
         {
@@ -397,6 +401,8 @@ namespace TimeTracker
             foreach (Control p in _pages) if (p != page) p.Visible = false;
             _pages.Remove(page);
             _pages.Add(page);
+            _deeper.Remove(page);
+            if (_where == Way.Forward) _deeper.Add(page);
             if (page.Parent != _pageHost) { page.Dock = DockStyle.Fill; _pageHost.Controls.Add(page); }
             page.Visible = true;
             _pageHost.Visible = true;
@@ -404,12 +410,18 @@ namespace TimeTracker
             UpdateRail();
         }
 
-        /// <summary>Take a page away (wherever it is in the stack) and show what was under it.</summary>
-        public void PopPage(Control page) { if (_pages.Contains(page)) ChangePage(delegate { Pop(page); }); }
+        /// <summary>Take a page away (wherever it is in the stack) and show what was under it. <paramref name="first"/> is what the
+        /// page itself has to do then: not before, or the picture of it that fades out is an empty one.</summary>
+        public void PopPage(Control page, Action first = null)
+        {
+            if (!_pages.Contains(page)) { if (first != null) first(); return; }
+            ChangePage(_deeper.Contains(page) ? Way.Back : Way.Top, delegate { if (first != null) first(); Pop(page); });
+        }
 
         void Pop(Control page)
         {
             if (!_pages.Remove(page)) return;
+            _deeper.Remove(page);
             _root.SuspendLayout();
             page.Visible = false;
             if (page != _progress) { _pageHost.Controls.Remove(page); page.Dispose(); }
@@ -440,23 +452,25 @@ namespace TimeTracker
         public void SwitchPage(DialogPage page, string id)
         {
             if (!_pages.Contains(page)) return;
-            ChangePage(delegate
+            bool deeper = _deeper.Contains(page);
+            ChangePage(Way.Top, delegate
             {
                 Open(id, true);
                 if (TopPage != page) ClosePage(page);
             });
+            if (deeper && TopPage != page && !_deeper.Contains(TopPage)) _deeper.Add(TopPage);   // it is as deep as the one it replaced
         }
 
         /// <summary>Back to the tracked time, or down to one page that should stay.</summary>
         public void ClosePages(Control keep = null)
         {
-            if (_pages.Exists(p => p != keep)) ChangePage(delegate { foreach (Control p in new List<Control>(_pages)) if (p != keep) ClosePage(p); });
+            if (_pages.Exists(p => p != keep)) ChangePage(Way.Top, delegate { foreach (Control p in new List<Control>(_pages)) if (p != keep) ClosePage(p); });
         }
 
-        /// <summary>Show a dialog as a page; one that is already open comes to the top.</summary>
-        public void ShowDialogPage(Form f)
+        /// <summary>Show a dialog as a page, one step deeper than what is showing; one that is already open comes to the top.</summary>
+        public void ShowDialogPage(Form f, Way where = Way.Forward)
         {
-            ChangePage(delegate
+            ChangePage(where, delegate
             {
                 DialogPage page = DialogPage.Of(f);
                 if (page == null) page = new DialogPage(this, f);
@@ -467,7 +481,7 @@ namespace TimeTracker
 
         public void ShowProgress()
         {
-            ChangePage(delegate
+            ChangePage(Way.Top, delegate
             {
                 if (_progress == null) _progress = new ProgressPage(this) { Visible = false };
                 bool again = _pages.Contains(_progress);
@@ -560,10 +574,10 @@ namespace TimeTracker
         public void OpenSettings()
         {
             Form d;
-            if (_dialogs.TryGetValue("__settings__", out d) && !d.IsDisposed) { ShowDialogPage(d); return; }
+            if (_dialogs.TryGetValue("__settings__", out d) && !d.IsDisposed) { ShowDialogPage(d, Way.Top); return; }
             var dlg = new SettingsDialog(this);
             RegisterDialog("__settings__", dlg);
-            ShowDialogPage(dlg);
+            ShowDialogPage(dlg, Way.Top);
         }
 
         /// <summary>Settings on the tab that has "Update now": the footer's "Update available" and a click on the update

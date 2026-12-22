@@ -852,19 +852,61 @@ static partial class UiTests
             Check(Form.ActiveForm == active, "it doesn't take the focus");
             using (Bitmap b = Shot(f)) Check(HasColour(b, Color.Fuchsia), "it starts as that picture");
             Eq(1.0, Motion.SolidOf(f), "solid");
-            Steps(0.07);
+            Check(!f.Slides, "another part of the app doesn't slide");
+            Steps(0.05); Eq(1.0, Motion.SolidOf(f), "the old page goes first");
+            Steps(0.04);
             using (Bitmap b = Shot(f)) Check(!HasColour(b, Color.Fuchsia) && HasColour(b, Theme.Window) && !f.IsDisposed, "it fades into the ground");
-            Steps(0.05); Check(Motion.SolidOf(f) < 0.9, "then the new page comes through");
+            Steps(0.05); Check(Motion.SolidOf(f) < 0.6, "then the new page comes through");
             Steps(0.6); Check(f.IsDisposed && PageFade.Current == null && Application.OpenForms.Count == windows, "and it is gone");
             form.Open("records");
-            f = PageFade.Current; Check(f != null, "from page to page");
-            Steps(0.07);
+            f = PageFade.Current; Check(f != null && !f.Slides, "from page to page");
+            Steps(0.09);
             using (Bitmap b = Shot(f))
                 Check(b.GetPixel(1, 1).ToArgb() == Color.Fuchsia.ToArgb() && b.GetPixel(b.Width / 2, b.Height / 2).ToArgb() == Theme.Bg.ToArgb(), "their card stays, only what is on it fades");
             form.ClosePages();
             Check(PageFade.Current == null && !form.PageShowing, "a second change on the way is there at once");
             form.ClosePages();
             Check(PageFade.Current == null, "nothing to close, nothing to fade");
+
+            // one step deeper slides in from the right, a step back from the left; the edge of their card stays
+            Func<Color, bool> greenish = c => c.G > c.R + 40 && c.G > c.B + 40;
+            Func<Bitmap, int[]> green = b => { int l = -1, r = -1; for (int x = 0; x < b.Width; x++) if (greenish(b.GetPixel(x, b.Height / 2))) { if (l < 0) l = x; r = x; } return new[] { l, b.Width - 1 - r }; };
+            Action<string, Action, bool> slides = (what, go, forward) =>
+            {
+                Control dialog = form.TopDialog;
+                bool whole = true;
+                Func<Form, Rectangle, Bitmap> plain = PageFade.Picture;
+                PageFade.Picture = (w, r) => { whole = dialog == null || dialog.Visible && dialog.Parent != null; return plain(w, r); };
+                try { go(); }
+                finally { PageFade.Picture = plain; }
+                f = PageFade.Current;
+                Check(f != null && f.Slides, what + " slides");
+                Check(whole, what + ": the old page still has everything on it when it goes");
+                if (f == null || !f.Slides) return;
+                Application.DoEvents();
+                Steps(0.05); Eq(1.0, Motion.SolidOf(f), what + ": nothing under it shows");
+                Steps(0.06);
+                int[] was, now;
+                using (Bitmap b = Shot(f)) was = green(b);
+                Steps(0.05);
+                using (Bitmap b = Shot(f)) now = green(b);
+                int side = forward ? 0 : 1;   // the gap on that side closes, the other edge is cut off where the page ends
+                Check(was[side] > now[side] && now[side] >= 0 && was[1 - side] == now[1 - side], what + ": the new page comes from the " + (forward ? "right" : "left") + " (" + was[0] + ", " + was[1] + " then " + now[0] + ", " + now[1] + ")");
+                Steps(0.5);
+                Check(f.IsDisposed && PageFade.Current == null, what + ": and is there");
+            };
+            slides("an app from the list", () => form.OpenApp("code.exe"), true);
+            slides("closing it", () => form.ClosePage(form.TopPage), false);
+            form.ShowProgress(); Steps(1);
+            slides("a page opened on another", () => form.OpenRewards(), true);
+            slides("and back", () => form.ClosePage(form.TopPage), false);
+            form.HideProgress();
+            Check(PageFade.Current != null && !PageFade.Current.Slides, "a part of the app closes as it came");
+            Steps(1);
+            form.Open("calendar"); Steps(1);
+            slides("an app on it", () => form.OpenApp("code.exe"), true);
+            form.ClosePages(); Check(PageFade.Current != null && !PageFade.Current.Slides, "Home from down there is another part of the app");
+            Steps(1);
 
             form.SetChartFolded(true);
             Eq(open, form.ChartRowHeight, "folding starts from the open chart");

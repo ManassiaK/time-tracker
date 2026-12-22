@@ -313,6 +313,8 @@ static class Shots
                 return whole.Clone(new Rectangle(inside.X + r.X, inside.Y + r.Y, r.Width, r.Height), whole.PixelFormat);
             }
         };
+        // painted once before: a bar that fills up starts at its first paint, which on the hidden desktop is this one
+        PageFade.Under = (w, r) => { PageFade.Picture(w, r).Dispose(); Motion.Settle(w); return PageFade.Picture(w, r); };
         Func<Control, bool> over = HoverTip.Over;
         Theme.Animate = true; Motion.Clock = () => t; HoverTip.Live = true; HoverTip.Over = c => true;
         try
@@ -352,13 +354,16 @@ static class Shots
             if (back != null) click(back, back.Width / 2, back.Height / 2, null);
             play(() => f.Open("calendar"));
             play(() => f.ClosePages());
+            string app = ((AppRow)f.ListControl.Items[0].Tag).Exe;
+            play(() => f.OpenApp(app));
+            play(() => f.ClosePages());
             play(() => f.SetChartFolded(true));
             play(() => f.SetChartFolded(false));
             Control pause = Find(f, c => c is Toggle);
             click(pause, pause.Width / 4, pause.Height / 2, () => f.FlipPause());
             click(pause, pause.Width * 3 / 4, pause.Height / 2, () => f.FlipPause());
         }
-        finally { Theme.Animate = false; Motion.Clock = Motion.Real; HoverTip.Live = false; HoverTip.Over = over; PageFade.Picture = PageFade.FromScreen; }
+        finally { Theme.Animate = false; Motion.Clock = Motion.Real; HoverTip.Live = false; HoverTip.Over = over; PageFade.Picture = PageFade.FromScreen; PageFade.Under = PageFade.FromWindow; }
         list.Add(list[list.Count - 2]);   // ffmpeg wants the last one twice
         File.WriteAllLines(Path.Combine(dir, "frames.txt"), list.ToArray());
         return n;

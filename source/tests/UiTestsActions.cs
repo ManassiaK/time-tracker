@@ -651,6 +651,7 @@ static partial class UiTests
             Segmented range = Find<Segmented>(form).Find(s => s.Count == Period.All.Length);
             Mouse(range, "Move", range.Width - 5, range.Height / 2);
             Mouse(range, "Down", range.Width - 5, range.Height / 2, MouseButtons.Left);
+            Mouse(range, "Up", range.Width - 5, range.Height / 2, MouseButtons.Left);
             Eq("all", form.Mode, "a click on the last period picks it");
             Key(range, Keys.Left);
             Eq("30", form.Mode, "Left picks the one before");

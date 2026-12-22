@@ -21,7 +21,7 @@ namespace TimeTracker
         {
             _at = new Motion(this, Spring.FastSpatial);
             _tint = new Motion(this, Spring.FastEffects);
-            _press = new Press(this);
+            _press = new Press(this, Spring.FastSpatial);
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer
                      | ControlStyles.ResizeRedraw | ControlStyles.Selectable | ControlStyles.StandardClick, true);
             Size = new Size(Theme.Px(46), Theme.Px(26));
@@ -82,13 +82,13 @@ namespace TimeTracker
             }
             // the knob: small and grey when off, big with a tick when on; under the mouse a soft halo around it. A pressed
             // one swells in a wave of its own, and it slides over
-            float k = _at.Between(h * 0.5f + (_over && Enabled ? Theme.Px(2) : 0), h - Theme.Px(6));
+            float k = _at.Between(h * 0.5f, h - Theme.Px(6));
             k += (h - Theme.Px(3) - k) * (float)_press.Part;
             float kc = _at.Between(r.Left + h / 2f, r.Right - h / 2f), ky = r.Top + h / 2f, halo = h + Theme.Px(4);
             var round = new RectangleF(kc - halo / 2f, ky - halo / 2f, halo, halo);
             Color glow = _checked ? Theme.Accent : Theme.Fg;
-            if (_over && Enabled) using (var br = new SolidBrush(Color.FromArgb(_checked ? 40 : 26, glow))) g.FillEllipse(br, round);
-            using (GraphicsPath path = HeroPanel.Rounded(round, halo / 2f)) _press.Paint(g, path, round, Theme.Fg);
+            if (_over && Enabled) using (var br = new SolidBrush(Color.FromArgb(20, glow))) g.FillEllipse(br, round);   // 8%, as on buttons
+            using (GraphicsPath path = HeroPanel.Rounded(round, halo / 2f)) _press.Paint(g, path, round, glow);
             Color knob = Theme.Blend(Theme.AccentText, Theme.Outline, on);
             using (var br = new SolidBrush(knob)) g.FillEllipse(br, kc - k / 2f, ky - k / 2f, k, k);
             if (on > 0) Icons.DrawCentred(g, "check", kc, ky, k * 0.72f, Theme.Blend(Theme.Accent, knob, on));
@@ -160,7 +160,7 @@ namespace TimeTracker
 
     /// <summary>A Material 3 button, pill-shaped: outlined (the usual) or filled (UI.Style's selected). Colours come from the
     /// usual Button properties; a transparent BackColor is the colour behind it, and empty hover and press colours are
-    /// Material's state layers, the text colour at 8% and 12% over it. Without text it is an icon button: a chevron or
+    /// Material's state layers, the text colour at 8% and 10% over it. Without text it is an icon button: a chevron or
     /// a Material icon (<see cref="Icon"/>) on a round hover.</summary>
     public sealed class RoundButton : Button
     {
@@ -314,7 +314,7 @@ namespace TimeTracker
 
         public FoldSwitch()
         {
-            _turn = new Motion(this, Spring.FastSpatial, 1);
+            _turn = new Motion(this, Spring.DefaultSpatial, 1);   // with the chart it folds
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Font = Theme.Small;
             BackColor = Theme.Bg;
@@ -773,7 +773,7 @@ namespace TimeTracker
 
         public ThemedCombo()
         {
-            _press = new Press(this, PaintWave);
+            _press = new Press(this, null, PaintWave);
             FlatStyle = FlatStyle.Flat;
             DrawMode = DrawMode.OwnerDrawFixed;
             BackColor = Theme.Input;

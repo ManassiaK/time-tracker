@@ -12,7 +12,7 @@ namespace TimeTracker
     public sealed class Press
     {
         const double Grow = 0.45, In = 0.105, Out = 0.375, Least = 0.225;   // seconds: the wave's way, its coming and going, and how long it stays at least
-        const double Tint = 0.12, Enough = 0.75;                            // how strong it is, and how square a short click gets the corners
+        const double Tint = 0.10, Enough = 0.75;                            // how strong it is, and how square a short click gets the corners
 
         readonly Control _owner;
         readonly Action _changed;
@@ -20,12 +20,14 @@ namespace TimeTracker
         bool _held, _byMouse;
         PointF? _at;   // where the wave starts; null: the middle
 
+        /// <param name="shape">How its shape changes: a button's on DefaultEffects (null), without any bounce; a switch's and a
+        /// button group's on FastSpatial.</param>
         /// <param name="changed">What to do at every step; null paints the control again.</param>
-        public Press(Control owner, Action changed = null)
+        public Press(Control owner, Spring shape = null, Action changed = null)
         {
             _owner = owner;
             _changed = changed;
-            _shape = new Motion(owner, Spring.DefaultEffects, 0, Step);
+            _shape = new Motion(owner, shape ?? Spring.DefaultEffects, 0, Step);
             _wave = new Motion(owner, Grow, 0, Step);
             _seen = new Motion(owner, In, 0, Step);
         }
@@ -88,7 +90,7 @@ namespace TimeTracker
         public void Paint(Graphics g, GraphicsPath shape, RectangleF r, Color ink)
         {
             bool still = _held && _seen.Value == 0 && !_seen.Moving;
-            double seen = still ? 1 : _seen.Part, way = still ? 1 : Ease(_wave.Part);
+            double seen = still ? 1 : _seen.Part, way = still ? 1 : Easing.Standard(_wave.Part);
             int alpha = (int)Math.Round(255 * Tint * seen);
             if (alpha <= 0 || r.Width <= 0 || r.Height <= 0) return;
             Color full = Color.FromArgb(alpha, ink);
@@ -112,20 +114,6 @@ namespace TimeTracker
                     g.FillPath(b, shape);
                 }
             }
-        }
-
-        /// <summary>Google's standard easing, cubic-bezier(0.2, 0, 0, 1): off at once, then slower and slower.</summary>
-        public static double Ease(double t)
-        {
-            if (t <= 0) return 0;
-            if (t >= 1) return 1;
-            double lo = 0, hi = 1, s = t;
-            for (int i = 0; i < 24; i++)
-            {
-                s = (lo + hi) / 2;
-                if (0.6 * (1 - s) * (1 - s) * s + s * s * s < t) lo = s; else hi = s;
-            }
-            return 3 * (1 - s) * s * s + s * s * s;
         }
     }
 }

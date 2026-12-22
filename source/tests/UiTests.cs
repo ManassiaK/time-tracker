@@ -732,9 +732,10 @@ static partial class UiTests
     {
         _t = 0;
         Motion.Clock = () => _t; Theme.Animate = true;
-        PageFade.Picture = (f, r) => { var b = new Bitmap(r.Width, r.Height); using (Graphics g = Graphics.FromImage(b)) g.Clear(Color.Fuchsia); return b; };
+        Func<Color, Func<Form, Rectangle, Bitmap>> plain = c => (f, r) => { var b = new Bitmap(r.Width, r.Height); using (Graphics g = Graphics.FromImage(b)) g.Clear(c); return b; };
+        PageFade.Picture = plain(Color.Fuchsia); PageFade.Under = plain(Color.Lime);   // the old page, and the new one where it slides in
         try { a(); }
-        finally { Steps(2); Theme.Animate = false; Motion.Tick(); Motion.Clock = Motion.Real; PageFade.Picture = PageFade.FromScreen; }
+        finally { Steps(2); Theme.Animate = false; Motion.Tick(); Motion.Clock = Motion.Real; PageFade.Picture = PageFade.FromScreen; PageFade.Under = PageFade.FromWindow; }
     }
 
     /// <summary>That many seconds of motion, in steps of a screen's picture.</summary>
@@ -764,6 +765,26 @@ static partial class UiTests
             for (int i = 0; i < 100; i++) { s.After(0.01, ref x1, ref v1); most = Math.Max(most, x1); }
             Check(Math.Abs(x1) < 1e-4 && most < (s.Damping < 1 ? 0.002 : 1e-9), name + " settles within a second, and is calm: " + most + " too far");
         }
+
+        // Google's own numbers
+        Check(Spring.FastSpatial.Damping == 0.9 && Spring.FastSpatial.Stiffness == 1400 && Spring.DefaultSpatial.Stiffness == 700 && Spring.SlowSpatial.Stiffness == 300
+              && Spring.DefaultEffects.Damping == 1 && Spring.FastEffects.Stiffness == 3800 && Spring.DefaultEffects.Stiffness == 1600 && Spring.SlowEffects.Stiffness == 800
+              && Spring.Progress.Damping == 1 && Spring.Progress.Stiffness == 50, "Material's standard springs");
+        // a progress bar's is slower and never goes past
+        {
+            double x = -1, v = 0, y = -1, w = 0;
+            Spring.Progress.After(0.25, ref x, ref v); Spring.DefaultSpatial.After(0.25, ref y, ref w);
+            Check(x < -0.3 && Math.Abs(y) < 0.05, "a progress bar takes its time: " + x + " and " + y);
+            Spring.Progress.After(1, ref x, ref v);
+            Check(x <= 0 && x > -0.01, "and gets there: " + x);
+        }
+
+        // Google's curves
+        Check(Easing.Standard(0) == 0 && Easing.Standard(1) == 1 && Easing.Emphasized(0) == 0 && Easing.Emphasized(1) == 1, "a curve starts and ends where it should");
+        double last = 0;
+        for (int i = 1; i <= 100; i++) { double e = Easing.Emphasized(i / 100.0); if (e < last) Check(false, "the emphasized curve only goes up: " + i); last = e; }
+        Near(0.4, Easing.Emphasized(0.166666), "the emphasized curve bends where Google's does");
+        Check(Easing.Emphasized(0.08) < 0.08 && Easing.Emphasized(0.3) > 0.8, "a soft start, then off fast: " + Easing.Emphasized(0.08) + ", " + Easing.Emphasized(0.3));
 
         using (var host = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ClientSize = new Size(Theme.Px(400), Theme.Px(300)), BackColor = Theme.Bg })
         {
@@ -841,7 +862,7 @@ static partial class UiTests
                     using (Bitmap b = Shot(w)) Check(HasColour(b, Theme.Accent), "with its text and dots");
                     HoverTip.Off(sw);
                     Check(HoverTip.Window == null && !w.IsDisposed, "it is no longer the card, but still there");
-                    Steps(0.02); Check(Motion.SolidOf(w) < 1, "fading");
+                    Steps(0.034); Check(Motion.SolidOf(w) < 1 && w.Width < full.Width, "fading and shrinking, the way it came: " + w.Size);
                     Steps(0.5); Check(w.IsDisposed, "and gone");
                 }
                 finally { HoverTip.Live = false; HoverTip.Over = over; }
@@ -853,8 +874,8 @@ static partial class UiTests
     /// <summary>Google's press: squarer corners and a wave from the mouse, on everything that is a button.</summary>
     static void TestPress()
     {
-        for (int i = 0; i <= 10; i++) Check(TimeTracker.Press.Ease(i / 10.0) >= i / 10.0 && TimeTracker.Press.Ease(i / 10.0) <= 1, "the wave is off at once: " + TimeTracker.Press.Ease(i / 10.0));
-        Check(TimeTracker.Press.Ease(0) == 0 && TimeTracker.Press.Ease(1) == 1 && Math.Abs(TimeTracker.Press.Ease(0.5) - 0.9) < 0.05, "and slows down: " + TimeTracker.Press.Ease(0.5));
+        for (int i = 0; i <= 10; i++) Check(Easing.Standard(i / 10.0) >= i / 10.0 && Easing.Standard(i / 10.0) <= 1, "the wave is off at once: " + Easing.Standard(i / 10.0));
+        Check(Math.Abs(Easing.Standard(0.5) - 0.9) < 0.05, "and slows down: " + Easing.Standard(0.5));
 
         using (var host = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ClientSize = new Size(Theme.Px(500), Theme.Px(300)), BackColor = Theme.Bg })
         {
@@ -941,13 +962,17 @@ static partial class UiTests
                     int x = seg.Width / 2;
                     seg.Selected = 0; Steps(1);
                     Mouse(seg, "Down", x, 5, MouseButtons.Left); Steps(1);
-                    Eq(1, seg.Selected, "a press picks the piece");
+                    Eq(0, seg.Selected, "a press alone picks nothing");
+                    Mouse(seg, "Up", 5, 5, MouseButtons.Left); Steps(1);
+                    Eq(0, seg.Selected, "nor does letting go somewhere else");
+                    Mouse(seg, "Down", x, 5, MouseButtons.Left); Steps(1);
                     using (Bitmap held = Shot(seg))
                     {
                         Mouse(seg, "Up", x, 5, MouseButtons.Left); Steps(1);
+                        Eq(1, seg.Selected, "letting go on it does");
                         using (Bitmap b = Shot(seg))
                         {
-                            int left = 0; while (left < x && held.GetPixel(left, 1).ToArgb() == b.GetPixel(left, 1).ToArgb()) left++;   // where that piece begins
+                            int left = x; while (left > 0 && held.GetPixel(left - 1, seg.Height / 2).ToArgb() != Theme.Bg.ToArgb()) left--;   // where that piece begins
                             Check(held.GetPixel(left + Theme.Px(3), Theme.Px(3)).ToArgb() != Theme.Bg.ToArgb() && b.GetPixel(left + Theme.Px(3), Theme.Px(3)).ToArgb() == Theme.Bg.ToArgb(), "square while it is held, a pill after");
                         }
                     }

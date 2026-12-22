@@ -20,7 +20,7 @@ namespace TimeTracker
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             TabStop = false;
             Height = PreferredHeight();
-            _xp = new Motion(this, Spring.SlowSpatial);
+            _xp = new Motion(this, Spring.Progress);
         }
 
         readonly Motion _xp;   // how full the ring and the bar are
@@ -638,7 +638,7 @@ namespace TimeTracker
 
         public MilestoneBar()
         {
-            _full = new Motion(this, Spring.SlowSpatial);
+            _full = new Motion(this, Spring.Progress);
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             TabStop = false;
             Height = TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height + Theme.Px(12);

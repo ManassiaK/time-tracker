@@ -333,7 +333,7 @@ namespace TimeTracker
     public sealed class Segmented : Control
     {
         readonly string[] _items;
-        int _selected, _hot = -1;
+        int _selected, _hot = -1, _down = -1;
         readonly List<Rectangle> _rects = new List<Rectangle>();
         readonly Motion[] _round, _tint;   // per piece: into a pill and its colour when chosen
         readonly Press[] _press;
@@ -348,8 +348,8 @@ namespace TimeTracker
             for (int i = 0; i < items.Length; i++)
             {
                 _round[i] = new Motion(this, Spring.FastSpatial, i == 0 ? 1 : 0);
-                _tint[i] = new Motion(this, Spring.FastEffects, i == 0 ? 1 : 0);
-                _press[i] = new Press(this);
+                _tint[i] = new Motion(this, Spring.DefaultEffects, i == 0 ? 1 : 0);
+                _press[i] = new Press(this, Spring.FastSpatial);
             }
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer
                      | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
@@ -440,11 +440,18 @@ namespace TimeTracker
             base.OnMouseDown(e);
             int i = At(e.Location);
             if (e.Button != MouseButtons.Left || i < 0) return;
+            _down = i;
             _press[i].Down(e.Location);
-            Pick(i);
         }
 
-        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); foreach (Press p in _press) p.Up(); }
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            foreach (Press p in _press) p.Up();
+            int i = _down;
+            _down = -1;
+            if (i >= 0 && e.Button == MouseButtons.Left && At(e.Location) == i) Pick(i);   // let go on it, as any button
+        }
 
         /// <summary>Select a segment as if the user clicked it (raises Picked).</summary>
         public void Pick(int i)

@@ -135,7 +135,7 @@ namespace TimeTracker
             if (tint < 1 && state > 0) UI.FillRound(g, px, 0, pill.Width, pill.Height, pill.Height / 2f / Theme.S, Theme.Blend(Theme.Fg, back, state));
             if (tint > 0)
             {
-                float w = Math.Max(pill.Height, pill.Width * _wide.F);
+                float w = pill.Width * _wide.F;
                 UI.FillRound(g, (Width - w) / 2f, 0, w, pill.Height, pill.Height / 2f / Theme.S,
                              Theme.Blend(Theme.Blend(Theme.AccentSoftText, Theme.AccentSoft, state), Theme.Blend(Theme.Fg, back, state), tint));
             }

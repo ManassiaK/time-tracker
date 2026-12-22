@@ -31,7 +31,7 @@ namespace TimeTracker
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Cursor = Cursors.Hand;
             TabStop = false;
-            _xp = new Motion(this, Spring.DefaultSpatial);
+            _xp = new Motion(this, Spring.Progress);
             _flame = new Motion(this, Spring.SlowSpatial);
             _press = new Press(this);
             _anim.Tick += delegate

@@ -330,20 +330,23 @@ namespace TimeTracker
                 _solid.Run(0, 1);
             }
 
-            /// <summary>Fade out and be gone.</summary>
+            /// <summary>Go the way it came: smaller and fainter.</summary>
             public void GoAway()
             {
                 _leaving = true;
-                if (Motion.Possible(this)) _solid.To(0); else Dispose();
+                if (!Motion.Possible(this)) { Dispose(); return; }
+                if (_picture == null) _picture = PictureOf(_say, _full.Size);
+                _size.To(Small);
+                _solid.To(0);
             }
 
             void Step()
             {
                 if (IsDisposed || Disposing) return;
                 Motion.Solid(this, _solid.Part);
-                if (_leaving) { if (!_solid.Moving) Dispose(); return; }
-                double part = _size.Moving ? Math.Min(1, _size.Value) : 1;
-                if (part >= 1) NoPicture();
+                if (_leaving && !_solid.Moving) { Dispose(); return; }
+                double part = _size.Moving || _leaving ? Math.Min(1, _size.Value) : 1;
+                if (part >= 1 && !_leaving) NoPicture();
                 int w = (int)Math.Round(_full.Width * part), h = (int)Math.Round(_full.Height * part);
                 double fx = Math.Max(0, Math.Min(1, (_mouse.X - _full.X) / (double)_full.Width)), fy = Math.Max(0, Math.Min(1, (_mouse.Y - _full.Y) / (double)_full.Height));
                 Bounds = new Rectangle(_full.X + (int)Math.Round((_full.Width - w) * fx), _full.Y + (int)Math.Round((_full.Height - h) * fy), w, h);
