@@ -162,6 +162,7 @@ static partial class UiTests
         Run(TestShapes);
         Run(TestHoverCard);
         Run(TestMotion);
+        Run(TestPress);
         Run(TestMainWindow);
         Run(TestGameWindow);
         Run(TestPages);
@@ -181,6 +182,7 @@ static partial class UiTests
         Run(TestShapes);
         Run(TestHoverCard);
         Run(TestMotion);
+        Run(TestPress);
         Run(TestSmallWindow);
         Run(TestScale);
         CheckAllRan(typeof(UiTests));
@@ -846,6 +848,126 @@ static partial class UiTests
             });
         }
         Check(Motion.Count == 0, "nothing is left moving");
+    }
+
+    /// <summary>Google's press: squarer corners and a wave from the mouse, on everything that is a button.</summary>
+    static void TestPress()
+    {
+        for (int i = 0; i <= 10; i++) Check(TimeTracker.Press.Ease(i / 10.0) >= i / 10.0 && TimeTracker.Press.Ease(i / 10.0) <= 1, "the wave is off at once: " + TimeTracker.Press.Ease(i / 10.0));
+        Check(TimeTracker.Press.Ease(0) == 0 && TimeTracker.Press.Ease(1) == 1 && Math.Abs(TimeTracker.Press.Ease(0.5) - 0.9) < 0.05, "and slows down: " + TimeTracker.Press.Ease(0.5));
+
+        using (var host = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ClientSize = new Size(Theme.Px(500), Theme.Px(300)), BackColor = Theme.Bg })
+        {
+            var btn = (RoundButton)UI.MakeButton("A long enough button", null, true); btn.Location = new Point(10, 10);
+            var icon = (RoundButton)UI.MakeNavButton(true, null); icon.Location = new Point(10, 60);
+            var rail = new RailButton("home", "Home") { Location = new Point(10, 110) };
+            var sw = new Toggle { Location = new Point(200, 60) };
+            var seg = new Segmented("One", "Two", "Three") { Location = new Point(10, 200) };
+            var combo = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, Tonal = true, Location = new Point(200, 110), Width = Theme.Px(150) };
+            combo.Items.AddRange(new object[] { "First", "Second" }); combo.SelectedIndex = 0;
+            host.Controls.AddRange(new Control[] { btn, icon, rail, sw, seg, combo });
+            host.Show(); Application.DoEvents();
+            int clicks = 0; btn.Click += delegate { clicks++; };
+
+            // the same whether it moves or not once it is held, and as before once it is let go
+            Action<Control, int, int, string> press = (c, x, y, what) =>
+            {
+                using (Bitmap rest = Shot(c))
+                {
+                    Mouse(c, "Down", x, y, MouseButtons.Left);
+                    Check(Motion.Count == 0, what + ": nothing moves when nothing may");
+                    using (Bitmap held = Shot(c))
+                    {
+                        Check(!Same(rest, held), what + ": pressed, it looks it at once");
+                        Mouse(c, "Up", x, y, MouseButtons.Left);
+                        using (Bitmap b = Shot(c)) Check(Same(b, rest), what + ": let go, it is as before");
+                        Moving(() =>
+                        {
+                            Mouse(c, "Down", x, y, MouseButtons.Left);
+                            using (Bitmap b = Shot(c)) Check(Same(b, rest), what + ": the wave comes, it isn't there at once");
+                            Steps(0.08);
+                            using (Bitmap b = Shot(c)) Check(!Same(b, rest) && !Same(b, held), what + ": it is on its way");
+                            Steps(1);
+                            using (Bitmap b = Shot(c)) Check(Same(b, held) && Motion.Count == 0, what + ": held, it stays, and nothing runs");
+                            Mouse(c, "Up", x, y, MouseButtons.Left); Steps(0.1);
+                            using (Bitmap b = Shot(c)) Check(!Same(b, rest) && !Same(b, held), what + ": let go, it fades");
+                            Steps(1);
+                            using (Bitmap b = Shot(c)) Check(Same(b, rest) && Motion.Count == 0, what + ": and is gone");
+                        });
+                    }
+                }
+            };
+            press(btn, 5, btn.Height / 2, "a button");
+            press(icon, icon.Width / 2, 5, "an icon button");
+            press(rail, rail.Width / 2, 5, "an item of the side menu");
+            press(sw, 5, 5, "a switch");
+            press(seg, 5, 5, "a piece of the button group");
+
+            int mid = btn.Height / 2;
+            Func<Bitmap, int, int> at = (b, x) => b.GetPixel(x, Theme.Px(4)).ToArgb();
+            Color edge = Theme.BackOf(btn);
+            using (Bitmap rest = Shot(btn))
+            {
+                Check(rest.GetPixel(Theme.Px(3), Theme.Px(3)).ToArgb() != Theme.Accent.ToArgb(), "at rest a button's end is round");
+                Mouse(btn, "Down", 5, mid, MouseButtons.Left);
+                using (Bitmap b = Shot(btn)) Check(b.GetPixel(Theme.Px(3), Theme.Px(3)).ToArgb() != rest.GetPixel(Theme.Px(3), Theme.Px(3)).ToArgb() && b.GetPixel(0, 0).ToArgb() == edge.ToArgb(), "pressed it is squarer, not square");
+                Mouse(btn, "Up", 5, mid, MouseButtons.Left);
+                Moving(() =>
+                {
+                    int near = Theme.Px(24), far = btn.Width - Theme.Px(24);
+                    Mouse(btn, "Down", near, mid, MouseButtons.Left); Steps(0.05);
+                    using (Bitmap b = Shot(btn)) Check(at(b, near) != at(rest, near) && at(b, far) == at(rest, far), "the wave starts under the mouse");
+                    Steps(0.3);
+                    using (Bitmap b = Shot(btn)) Check(at(b, far) != at(rest, far), "and gets to the other end");
+                    Mouse(btn, "Up", near, mid, MouseButtons.Left); Steps(1);
+
+                    // a click too short to see still shows: the corners go most of the way, the wave stays its 0.2 seconds
+                    Mouse(btn, "Down", near, mid, MouseButtons.Left); Mouse(btn, "Up", near, mid, MouseButtons.Left);
+                    int corner = Theme.Px(3); bool square = false;
+                    for (int i = 0; i < 8; i++) { Steps(1 / 60.0); using (Bitmap b = Shot(btn)) square |= b.GetPixel(corner, corner).ToArgb() != rest.GetPixel(corner, corner).ToArgb(); }
+                    Check(square, "a short click squares the corners too");
+                    Steps(0.09);
+                    using (Bitmap b = Shot(btn)) Check(at(b, far) != at(rest, far), "and its wave gets across");
+                    Steps(1);
+
+                    // the keyboard: from the middle, once
+                    int was = clicks;
+                    btn.PerformClick(); Steps(0.06);
+                    using (Bitmap b = Shot(btn)) Check(clicks == was + 1 && at(b, btn.Width / 2) != at(rest, btn.Width / 2) && at(b, near) == at(rest, near), "a click of the keyboard waves from the middle");
+                    btn.Enabled = false; Steps(1); btn.Enabled = true;
+                    using (Bitmap b = Shot(btn)) Check(Same(b, rest) && Motion.Count == 0, "turned off on the way, nothing is left of it");
+
+                    // the piece you choose gets square first, and only then rounds into its pill
+                    int x = seg.Width / 2;
+                    seg.Selected = 0; Steps(1);
+                    Mouse(seg, "Down", x, 5, MouseButtons.Left); Steps(1);
+                    Eq(1, seg.Selected, "a press picks the piece");
+                    using (Bitmap held = Shot(seg))
+                    {
+                        Mouse(seg, "Up", x, 5, MouseButtons.Left); Steps(1);
+                        using (Bitmap b = Shot(seg))
+                        {
+                            int left = 0; while (left < x && held.GetPixel(left, 1).ToArgb() == b.GetPixel(left, 1).ToArgb()) left++;   // where that piece begins
+                            Check(held.GetPixel(left + Theme.Px(3), Theme.Px(3)).ToArgb() != Theme.Bg.ToArgb() && b.GetPixel(left + Theme.Px(3), Theme.Px(3)).ToArgb() == Theme.Bg.ToArgb(), "square while it is held, a pill after");
+                        }
+                    }
+
+                    // a drop-down in the button's colour: the open list keeps the mouse, so its wave ends by itself
+                    using (Bitmap closed = Shot(combo))
+                    {
+                        Mouse(combo, "Down", 20, 5, MouseButtons.Left); Steps(0.12);
+                        using (Bitmap b = Shot(combo)) Check(!Same(b, closed), "a filled drop-down waves");
+                        Steps(1);
+                        using (Bitmap b = Shot(combo)) Check(Same(b, closed) && Motion.Count == 0, "and calms down by itself");
+                    }
+                });
+            }
+
+            // the switch is as wide on as off
+            Func<Bitmap, int> width = b => { int l = -1, r = 0, y = b.Height / 2; for (int x = 0; x < b.Width; x++) if (b.GetPixel(x, y).ToArgb() != Theme.Bg.ToArgb()) { if (l < 0) l = x; r = x; } return r - l; };
+            using (Bitmap off = Shot(sw)) { sw.Checked = true; using (Bitmap on = Shot(sw)) Eq(width(off), width(on), "a switch is as wide on as off"); sw.Checked = false; }
+        }
+        Check(Motion.Count == 0, "nothing is left waving");
     }
 
     static int Ink(string icon)

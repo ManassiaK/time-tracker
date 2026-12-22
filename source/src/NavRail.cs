@@ -83,13 +83,15 @@ namespace TimeTracker
     public sealed class RailButton : Button
     {
         readonly string _icon;
-        bool _active, _over, _down, _tonal;
+        bool _active, _over, _tonal;
         readonly Motion _wide, _tint;   // the pill opens from its middle while its colour comes
+        readonly Press _press;          // its wave stays in the pill, which keeps its shape
 
         public RailButton(string icon, string text)
         {
             _wide = new Motion(this, Spring.FastSpatial);
             _tint = new Motion(this, Spring.DefaultEffects);
+            _press = new Press(this);
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             _icon = icon;
             Text = text;
@@ -115,9 +117,10 @@ namespace TimeTracker
         void Light() { _wide.To(_active || _tonal); _tint.To(_active || _tonal); Invalidate(); }
 
         protected override void OnMouseEnter(EventArgs e) { _over = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { _over = _down = false; Invalidate(); base.OnMouseLeave(e); }
-        protected override void OnMouseDown(MouseEventArgs e) { _down = true; Invalidate(); base.OnMouseDown(e); }
-        protected override void OnMouseUp(MouseEventArgs e) { _down = false; Invalidate(); base.OnMouseUp(e); }
+        protected override void OnMouseLeave(EventArgs e) { _over = false; _press.Leave(); Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) _press.Down(e.Location); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { _press.Up(); base.OnMouseUp(e); }
+        protected override void OnClick(EventArgs e) { _press.Clicked(); base.OnClick(e); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -127,7 +130,7 @@ namespace TimeTracker
             Size pill = Pill;
             float px = (Width - pill.Width) / 2f;
             bool lit = _active || _tonal;
-            double tint = _tint.Part, state = _down ? 0.12 : _over ? 0.08 : 0;
+            double tint = _tint.Part, state = _over ? 0.08 : 0;
             Color ink = Theme.Blend(Theme.AccentSoftText, Theme.Muted, tint);
             if (tint < 1 && state > 0) UI.FillRound(g, px, 0, pill.Width, pill.Height, pill.Height / 2f / Theme.S, Theme.Blend(Theme.Fg, back, state));
             if (tint > 0)
@@ -136,6 +139,10 @@ namespace TimeTracker
                 UI.FillRound(g, (Width - w) / 2f, 0, w, pill.Height, pill.Height / 2f / Theme.S,
                              Theme.Blend(Theme.Blend(Theme.AccentSoftText, Theme.AccentSoft, state), Theme.Blend(Theme.Fg, back, state), tint));
             }
+            var box = new RectangleF(px, 0, pill.Width, pill.Height);
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (GraphicsPath p = HeroPanel.Rounded(box, pill.Height / 2f)) _press.Paint(g, p, box, lit ? Theme.AccentSoftText : Theme.Fg);
+            g.SmoothingMode = SmoothingMode.Default; g.PixelOffsetMode = PixelOffsetMode.Default;
             // Google's menus: only the item that is showing has its icon filled in
             string icon = !lit && Icons.Has(_icon + "_outline") ? _icon + "_outline" : _icon;
             Icons.DrawCentred(g, icon, Width / 2f, pill.Height / 2f, Theme.Px(24), ink);

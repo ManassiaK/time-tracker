@@ -318,8 +318,20 @@ static class Shots
         try
         {
             frame(0.7);
-            play(() => f.PickRange("7"));
-            play(() => f.PickRange("today"));
+            // a click, as long as a real one (a Button clicks itself when the mouse goes up, other controls are told what to do)
+            Action<Control, int, int, Action> click = (c, x, y, does) =>
+            {
+                Raise(c, "OnMouseEnter", EventArgs.Empty);
+                Raise(c, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, x, y, 0));
+                Application.DoEvents(); Motion.Tick();
+                for (int i = 0; i < 6; i++) { frame(1 / 60.0); t += 1 / 60.0; Motion.Tick(); Application.DoEvents(); }
+                Raise(c, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 1, x, y, 0));
+                play(() => { if (does != null) does(); });
+                Raise(c, "OnMouseLeave", EventArgs.Empty);
+            };
+            var range = (Segmented)Find(f, c => c is Segmented);
+            click(range, (int)(range.Width * 0.38), range.Height / 2, null);
+            click(range, (int)(range.Width * 0.15), range.Height / 2, null);
             Point at = Point.Empty;
             for (int x = 0; x < f.Chart.Width && at.IsEmpty; x += 2) { MoveOver(f.Chart, x, f.Chart.Height / 2); if (HoverTip.TextOn(f.Chart).StartsWith("3:00")) at = new Point(x + 4, f.Chart.Height / 2); }
             HoverText card = HoverTip.CardOn(f.Chart);
@@ -332,18 +344,41 @@ static class Shots
                 tipAt = new Point(want.X - real.X, want.Y - real.Y);
             });
             play(() => HoverTip.Off(f.Chart));
-            play(() => f.ShowProgress());
+            var rail = (RailButton)Find(f, c => c is RailButton && c.Text == "Progress");
+            click(rail, rail.Width / 2, Theme.Px(16), null);
+            Control look = Find(f, c => c is RoundButton && c.Text == "Customise");
+            click(look, look.Width / 4, look.Height / 2, null);
+            Control back = Find(f, c => c is RoundButton && ((RoundButton)c).Arrow == Arrow.Left || c is RoundButton && ((RoundButton)c).Icon == "arrow_back");
+            if (back != null) click(back, back.Width / 2, back.Height / 2, null);
             play(() => f.Open("calendar"));
             play(() => f.ClosePages());
             play(() => f.SetChartFolded(true));
             play(() => f.SetChartFolded(false));
-            play(() => f.FlipPause());
-            play(() => f.FlipPause());
+            Control pause = Find(f, c => c is Toggle);
+            click(pause, pause.Width / 4, pause.Height / 2, () => f.FlipPause());
+            click(pause, pause.Width * 3 / 4, pause.Height / 2, () => f.FlipPause());
         }
         finally { Theme.Animate = false; Motion.Clock = Motion.Real; HoverTip.Live = false; HoverTip.Over = over; PageFade.Picture = PageFade.FromScreen; }
         list.Add(list[list.Count - 2]);   // ffmpeg wants the last one twice
         File.WriteAllLines(Path.Combine(dir, "frames.txt"), list.ToArray());
         return n;
+    }
+
+    static void Raise(Control c, string what, EventArgs e)
+    {
+        c.GetType().GetMethod(what, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(c, new object[] { e });
+    }
+
+    /// <summary>The first control that can be seen and fits.</summary>
+    static Control Find(Control inside, Predicate<Control> fits)
+    {
+        foreach (Control c in inside.Controls)
+        {
+            if (!c.Visible) continue;
+            Control found = fits(c) ? c : Find(c, fits);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     /// <summary>A window that lies over the main one, as solid as it is.</summary>

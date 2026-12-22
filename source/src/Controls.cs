@@ -14,13 +14,14 @@ namespace TimeTracker
     {
         bool _checked, _over;
         public event EventHandler CheckedChanged;
-        readonly Motion _at, _tint, _press;   // the knob's way across, the colours, and the knob under a pressed mouse
+        readonly Motion _at, _tint;   // the knob's way across, and the colours
+        readonly Press _press;
 
         public Toggle()
         {
             _at = new Motion(this, Spring.FastSpatial);
             _tint = new Motion(this, Spring.FastEffects);
-            _press = new Motion(this, Spring.FastSpatial);
+            _press = new Press(this);
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer
                      | ControlStyles.ResizeRedraw | ControlStyles.Selectable | ControlStyles.StandardClick, true);
             Size = new Size(Theme.Px(46), Theme.Px(26));
@@ -48,20 +49,20 @@ namespace TimeTracker
         /// <summary>What a click on it does (also for its label).</summary>
         public void Flip() { if (!_checked && AskOn != null) AskOn(); else Checked = !Checked; }
 
-        protected override void OnClick(EventArgs e) { base.OnClick(e); Flip(); Focus(); }
+        protected override void OnClick(EventArgs e) { _press.Clicked(); base.OnClick(e); Flip(); Focus(); }
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (e.KeyCode == Keys.Space) { Flip(); e.Handled = true; }
+            if (e.KeyCode == Keys.Space) { _press.Tap(null); Flip(); e.Handled = true; }
         }
 
         protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
         protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
         protected override void OnMouseEnter(EventArgs e) { _over = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { _over = false; _press.To(0); Invalidate(); base.OnMouseLeave(e); }
-        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) _press.To(1); base.OnMouseDown(e); }
-        protected override void OnMouseUp(MouseEventArgs e) { _press.To(0); base.OnMouseUp(e); }
+        protected override void OnMouseLeave(EventArgs e) { _over = false; _press.Leave(); Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) _press.Down(e.Location); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { _press.Up(); base.OnMouseUp(e); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -77,19 +78,17 @@ namespace TimeTracker
             using (GraphicsPath path = HeroPanel.Rounded(r, h / 2f))
             {
                 using (var br = new SolidBrush(Theme.Blend(Theme.Accent, Theme.Blend(Theme.Fg, behind, Theme.Dark ? 0.16 : 0.10), on))) g.FillPath(br, path);
-                if (on < 1) using (var pen = new Pen(Theme.Blend(Theme.Accent, Theme.Outline, on), line)) g.DrawPath(pen, path);
+                using (var pen = new Pen(Theme.Blend(Theme.Accent, Theme.Outline, on), line)) g.DrawPath(pen, path);   // on too: without it the switch got narrower
             }
             // the knob: small and grey when off, big with a tick when on; under the mouse a soft halo around it. A pressed
-            // one swells, and it slides over
+            // one swells in a wave of its own, and it slides over
             float k = _at.Between(h * 0.5f + (_over && Enabled ? Theme.Px(2) : 0), h - Theme.Px(6));
             k += (h - Theme.Px(3) - k) * (float)_press.Part;
-            float kc = _at.Between(r.Left + h / 2f, r.Right - h / 2f), ky = r.Top + h / 2f;
-            if (_over && Enabled)
-            {
-                float halo = h + Theme.Px(4);
-                using (var br = new SolidBrush(Color.FromArgb(_checked ? 40 : 26, _checked ? Theme.Accent : Theme.Fg)))
-                    g.FillEllipse(br, kc - halo / 2f, ky - halo / 2f, halo, halo);
-            }
+            float kc = _at.Between(r.Left + h / 2f, r.Right - h / 2f), ky = r.Top + h / 2f, halo = h + Theme.Px(4);
+            var round = new RectangleF(kc - halo / 2f, ky - halo / 2f, halo, halo);
+            Color glow = _checked ? Theme.Accent : Theme.Fg;
+            if (_over && Enabled) using (var br = new SolidBrush(Color.FromArgb(_checked ? 40 : 26, glow))) g.FillEllipse(br, round);
+            using (GraphicsPath path = HeroPanel.Rounded(round, halo / 2f)) _press.Paint(g, path, round, Theme.Fg);
             Color knob = Theme.Blend(Theme.AccentText, Theme.Outline, on);
             using (var br = new SolidBrush(knob)) g.FillEllipse(br, kc - k / 2f, ky - k / 2f, k, k);
             if (on > 0) Icons.DrawCentred(g, "check", kc, ky, k * 0.72f, Theme.Blend(Theme.Accent, knob, on));
@@ -165,12 +164,10 @@ namespace TimeTracker
     /// a Material icon (<see cref="Icon"/>) on a round hover.</summary>
     public sealed class RoundButton : Button
     {
-        bool _over, _down;
-        readonly Motion _press;   // a pressed button is squarer, as Google's are
+        bool _over;
+        readonly Press _press;
 
-        public RoundButton() { _press = new Motion(this, Spring.FastSpatial); }
-
-        void Press(bool down) { _down = down; if (!IconOnly) _press.To(down); Invalidate(); }
+        public RoundButton() { _press = new Press(this); }
 
         Arrow _arrow;
         string _icon;
@@ -209,10 +206,11 @@ namespace TimeTracker
         bool IconOnly { get { return Text.Length == 0 && (_arrow != Arrow.None || _icon != null); } }
 
         protected override void OnMouseEnter(EventArgs e) { _over = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { _over = false; Press(false); base.OnMouseLeave(e); }
-        protected override void OnMouseDown(MouseEventArgs e) { Press(true); base.OnMouseDown(e); }
-        protected override void OnMouseUp(MouseEventArgs e) { Press(false); base.OnMouseUp(e); }
-        protected override void OnEnabledChanged(EventArgs e) { _over = false; Press(false); base.OnEnabledChanged(e); }
+        protected override void OnMouseLeave(EventArgs e) { _over = false; _press.Leave(); Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) _press.Down(e.Location); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { _press.Up(); base.OnMouseUp(e); }
+        protected override void OnClick(EventArgs e) { _press.Clicked(); base.OnClick(e); }
+        protected override void OnEnabledChanged(EventArgs e) { _over = false; _press.Leave(); Invalidate(); base.OnEnabledChanged(e); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -224,10 +222,7 @@ namespace TimeTracker
             g.Clear(behind);
             if (BackColor.A < 255) PaintParent(g);   // a rounded panel's ends stay round under a see-through button
             Color back = BackColor.A == 255 ? BackColor : behind;
-            Color over = FlatAppearance.MouseOverBackColor, down = FlatAppearance.MouseDownBackColor;
-            if (over.IsEmpty) over = Theme.Blend(ForeColor, back, 0.08);
-            if (down.IsEmpty) down = Theme.Blend(ForeColor, back, 0.12);
-            Color fill = !Enabled ? back : _down ? down : _over ? over : back;
+            Color fill = Enabled && _over ? Theme.Blend(ForeColor, back, 0.08) : back;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Half;
             bool cue = Focused && ShowFocusCues;
@@ -239,17 +234,22 @@ namespace TimeTracker
                 // an icon button: no edge, a round state layer under the mouse
                 float d = Math.Min(Width, Height) - 1;
                 var circle = new RectangleF((Width - d) / 2f, (Height - d) / 2f, d, d);
-                if (fill != back) using (var b = new SolidBrush(fill)) g.FillEllipse(b, circle);
+                using (GraphicsPath path = HeroPanel.Rounded(circle, _press.Corner(d / 2f, Theme.Px(8))))
+                {
+                    if (fill != back) using (var b = new SolidBrush(fill)) g.FillPath(b, path);
+                    _press.Paint(g, path, circle, ForeColor);
+                }
                 if (cue) using (var pen = new Pen(Theme.Accent, ringW)) g.DrawEllipse(pen, RectangleF.Inflate(circle, -inset, -inset));
             }
             else
             {
                 float edge = FlatAppearance.BorderSize > 0 ? 0.5f : 0;   // an outline's pen is centred on its line
                 var box = new RectangleF(edge, edge, Width - 2 * edge, Height - 2 * edge);
-                float round = _press.Between(box.Height / 2f, Theme.Px(8));
+                float round = _press.Corner(box.Height / 2f, Theme.Px(8));
                 using (GraphicsPath path = HeroPanel.Rounded(box, round))
                 {
                     using (var b = new SolidBrush(fill)) g.FillPath(b, path);
+                    _press.Paint(g, path, box, ForeColor);
                     if (cue)
                     {
                         RectangleF rb = RectangleF.Inflate(box, -inset, -inset);
@@ -649,8 +649,6 @@ namespace TimeTracker
             b.ForeColor = selected ? Theme.AccentText : Theme.Accent;
             b.FlatAppearance.BorderColor = selected ? Theme.Accent : Theme.Outline;
             b.FlatAppearance.BorderSize = selected ? 0 : 1;
-            b.FlatAppearance.MouseOverBackColor = Color.Empty;    // RoundButton lays Material's state layers over it
-            b.FlatAppearance.MouseDownBackColor = Color.Empty;
         }
 
         /// <summary>A tonal button (Material's secondary container): quieter than a filled one, louder than an outlined one.</summary>
@@ -659,8 +657,6 @@ namespace TimeTracker
             b.BackColor = Theme.AccentSoft;
             b.ForeColor = Theme.AccentSoftText;
             b.FlatAppearance.BorderSize = 0;
-            b.FlatAppearance.MouseOverBackColor = Color.Empty;
-            b.FlatAppearance.MouseDownBackColor = Color.Empty;
         }
 
         public static Label MakeLabel(string text, Font font, Color color)
@@ -738,6 +734,7 @@ namespace TimeTracker
     {
         const int WM_PAINT = 0x000F, WM_PRINT = 0x0317, WM_PRINTCLIENT = 0x0318;
         bool _tonal, _over;
+        readonly Press _press;   // the filled pill is a button too
 
         /// <summary>A pill in the secondary container colour (Settings, a page's filter) instead of a form's box.</summary>
         public bool Tonal
@@ -762,8 +759,21 @@ namespace TimeTracker
         protected override void OnMouseLeave(EventArgs e) { _over = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
 
+        // the open list has the mouse from here on, so nothing tells when it is let go
+        protected override void OnMouseDown(MouseEventArgs e) { if (_tonal && e.Button == MouseButtons.Left) _press.Tap(e.Location); base.OnMouseDown(e); }
+
+        /// <summary>One step of the wave, painted at once and in one go: an ordinary repaint lets Windows draw the box first, which
+        /// would flicker.</summary>
+        void PaintWave()
+        {
+            if (!IsHandleCreated || !_tonal || DropDownStyle != ComboBoxStyle.DropDownList || Width < 4 || Height < 4) return;
+            using (Graphics g = Graphics.FromHwnd(Handle))
+            using (BufferedGraphics b = BufferedGraphicsManager.Current.Allocate(g, ClientRectangle)) { PaintChrome(b.Graphics); b.Render(g); }
+        }
+
         public ThemedCombo()
         {
+            _press = new Press(this, PaintWave);
             FlatStyle = FlatStyle.Flat;
             DrawMode = DrawMode.OwnerDrawFixed;
             BackColor = Theme.Input;
@@ -852,6 +862,7 @@ namespace TimeTracker
                 if (DropDownStyle == ComboBoxStyle.DropDownList)
                 {
                     g.FillRectangle(br, r);
+                    using (var box = new GraphicsPath()) { box.AddRectangle(r); _press.Paint(g, box, r, ForeColor); }
                     var tr = new Rectangle(r.X + Theme.FieldPad, r.Y, Math.Max(0, r.Width - 2 * Theme.FieldPad - (int)(2 * half)), r.Height);
                     if (SelectedIndex >= 0)
                         TextRenderer.DrawText(g, GetItemText(SelectedItem), Font, tr, ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |

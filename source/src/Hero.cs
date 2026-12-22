@@ -333,9 +333,10 @@ namespace TimeTracker
     public sealed class Segmented : Control
     {
         readonly string[] _items;
-        int _selected, _hot = -1, _down = -1;
+        int _selected, _hot = -1;
         readonly List<Rectangle> _rects = new List<Rectangle>();
-        readonly Motion[] _round, _tint, _press;   // per piece: into a pill and its colour when chosen, squarer when pressed
+        readonly Motion[] _round, _tint;   // per piece: into a pill and its colour when chosen
+        readonly Press[] _press;
 
         /// <summary>Raised when the user picks a segment (not when Selected is set in code).</summary>
         public event Action<int> Picked;
@@ -343,12 +344,12 @@ namespace TimeTracker
         public Segmented(params string[] items)
         {
             _items = items;
-            _round = new Motion[items.Length]; _tint = new Motion[items.Length]; _press = new Motion[items.Length];
+            _round = new Motion[items.Length]; _tint = new Motion[items.Length]; _press = new Press[items.Length];
             for (int i = 0; i < items.Length; i++)
             {
                 _round[i] = new Motion(this, Spring.FastSpatial, i == 0 ? 1 : 0);
                 _tint[i] = new Motion(this, Spring.FastEffects, i == 0 ? 1 : 0);
-                _press[i] = new Motion(this, Spring.FastSpatial);
+                _press[i] = new Press(this);
             }
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer
                      | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
@@ -369,12 +370,6 @@ namespace TimeTracker
             }
         }
 
-        void Press(int i)
-        {
-            _down = i;
-            for (int k = 0; k < _items.Length; k++) _press[k].To(k == i);
-            Invalidate();
-        }
 
         public int Count { get { return _items.Length; } }
 
@@ -405,12 +400,15 @@ namespace TimeTracker
                 Rectangle r = _rects[i];
                 bool sel = i == _selected;
                 Color ink = Theme.Blend(Theme.AccentText, Theme.Fg, _tint[i].Part), fill = Theme.Blend(Theme.Accent, Theme.Surface2, _tint[i].Part);
-                if (i == _hot) fill = Theme.Blend(ink, fill, i == _down ? 0.12 : 0.08);
-                // a piece under a pressed mouse gets its inner corners squarer, as Google's do
-                float round = r.Height / 2f, inner = Math.Min(round, _round[i].Between(_press[i].Between(8, 4) * Theme.S, round));
+                if (i == _hot) fill = Theme.Blend(ink, fill, 0.08);
+                // a piece under a pressed mouse gets its inner corners squarer, the chosen one too: only then it rounds into a pill
+                float round = r.Height / 2f, inner = _press[i].Corner(Math.Min(round, _round[i].Between(8 * Theme.S, round)), 4 * Theme.S);
                 float left = i == 0 ? round : inner, right = i == _rects.Count - 1 ? round : inner;
                 using (GraphicsPath p = UI.Corners(r, left, right, right, left))
-                using (var br = new SolidBrush(fill)) g.FillPath(br, p);
+                {
+                    using (var br = new SolidBrush(fill)) g.FillPath(br, p);
+                    _press[i].Paint(g, p, r, ink);
+                }
                 if (sel && Focused && ShowFocusCues)
                 {
                     float line = Math.Max(1.5f, 2 * Theme.S);
@@ -435,18 +433,18 @@ namespace TimeTracker
             if (h != _hot) { _hot = h; Invalidate(); }
         }
 
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hot = -1; Press(-1); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hot = -1; foreach (Press p in _press) p.Leave(); Invalidate(); }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
             int i = At(e.Location);
             if (e.Button != MouseButtons.Left || i < 0) return;
-            Press(i);
+            _press[i].Down(e.Location);
             Pick(i);
         }
 
-        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); Press(-1); }
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); foreach (Press p in _press) p.Up(); }
 
         /// <summary>Select a segment as if the user clicked it (raises Picked).</summary>
         public void Pick(int i)

@@ -39,7 +39,7 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>A number that moves to its target on one of Google's springs and has its control painted on the way; a new
+    /// <summary>A number that moves to its target on one of Google's springs (or evenly, in a set time) and has its control painted on the way; a new
     /// target on the way keeps the speed it has. It is there at once when nothing may move (<see cref="Theme.Animate"/>) or
     /// nobody could see it. All of them share one timer, which only runs while something moves.</summary>
     public sealed class Motion
@@ -56,6 +56,12 @@ namespace TimeTracker
             _owner = owner; _spring = spring; _changed = changed;
             _value = _target = value;
         }
+
+        /// <summary>One that goes evenly instead, from 0 to 1 in <paramref name="seconds"/>.</summary>
+        public Motion(Control owner, double seconds, double value = 0, Action changed = null) : this(owner, null, value, changed) { Seconds = seconds; }
+
+        /// <summary>How long an even one takes from 0 to 1.</summary>
+        public double Seconds;
 
         public double Value { get { return _value; } }
         public float F { get { return (float)_value; } }
@@ -146,6 +152,14 @@ namespace TimeTracker
             _last = now;
             if (dt <= 0) return;
             double off = _value - _target;
+            if (_spring == null)
+            {
+                double by = dt / Seconds;
+                if (Math.Abs(off) <= by) { Jump(_target); return; }
+                _value -= Math.Sign(off) * by;
+                Changed();
+                return;
+            }
             _spring.After(dt, ref off, ref _speed);
             if (Math.Abs(off) < Rest * _reach && Math.Abs(_speed) < RestSpeed * _reach) { Jump(_target); return; }
             _value = _target + off;

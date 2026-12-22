@@ -23,6 +23,7 @@ namespace TimeTracker
         public GameState State { get { return _s; } }
         public bool Animating { get { return _anim.Enabled; } }
         readonly Motion _xp, _flame;   // the XP bar's fill, and how much larger the flame is than usual
+        readonly Press _press;         // the level is the strip's button: a click anywhere waves there
         const double FlameKick = 19.8;   // makes the flame almost half as large again
 
         public GameStrip()
@@ -32,6 +33,7 @@ namespace TimeTracker
             TabStop = false;
             _xp = new Motion(this, Spring.DefaultSpatial);
             _flame = new Motion(this, Spring.SlowSpatial);
+            _press = new Press(this);
             _anim.Tick += delegate
             {
                 if (_animClock.Elapsed.TotalMilliseconds >= AnimMs) { _anim.Stop(); _popFlame = _popLevel = false; }
@@ -137,6 +139,9 @@ namespace TimeTracker
             float glow = _popLevel ? (float)Math.Sin(Math.PI * t) : 0;
             var pr = new Rectangle(_levelZone.Left, (h - pill.Height) / 2, pill.Width, pill.Height);
             GamePaint.Pill(g, pr, _s.Level, glow);
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (GraphicsPath p = HeroPanel.Rounded(pr, pr.Height / 2f)) _press.Paint(g, p, pr, Theme.AccentText);
+            g.SmoothingMode = SmoothingMode.Default; g.PixelOffsetMode = PixelOffsetMode.Default;
             if (!_compact)
             {
                 int bh = Theme.Px(6);
@@ -177,6 +182,14 @@ namespace TimeTracker
         public Rectangle LevelZone { get { return _levelZone; } }
         public Rectangle QuestZone { get { return _questZone; } }
 
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left) _press.Down(_levelZone.Contains(e.Location) ? e.Location : new Point(e.X < _levelZone.Left ? _levelZone.Left : _levelZone.Right, e.Y));
+        }
+        protected override void OnMouseUp(MouseEventArgs e) { _press.Up(); base.OnMouseUp(e); }
+        protected override void OnMouseLeave(EventArgs e) { _press.Leave(); base.OnMouseLeave(e); }
+
         protected override void OnMouseClick(MouseEventArgs e)
         {
             base.OnMouseClick(e);
@@ -192,8 +205,9 @@ namespace TimeTracker
     public sealed class QuestList : Control
     {
         List<Quest> _quests = new List<Quest>();
-        int _hover = -1;
+        int _hover = -1, _down = -1;
         bool _swapUsed;
+        readonly Press _press;   // the box _down, one that can be clicked
 
         /// <summary>A quest's box was clicked: its place in the list, and the point under the box to open a menu at.</summary>
         public event Action<int, Point> QuestClicked;
@@ -201,6 +215,7 @@ namespace TimeTracker
         public QuestList()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            _press = new Press(this);
             TabStop = false;
             Height = PreferredHeight();
         }
@@ -293,10 +308,19 @@ namespace TimeTracker
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
+            _press.Leave();
             if (_hover < 0) return;
             _hover = -1;
             Invalidate();
         }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            int at = At(e.Location);
+            if (Clickable(at)) { _down = at; _press.Down(e.Location); }
+        }
+        protected override void OnMouseUp(MouseEventArgs e) { _press.Up(); base.OnMouseUp(e); }
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
@@ -338,6 +362,12 @@ namespace TimeTracker
                 int y = r.Top + (r.Height - bh - sh - Theme.Px(2)) / 2;
                 Color back = BoxColor(i);
                 UI.FillRound(g, r.X, r.Y, r.Width, r.Height, 12, back);
+                if (i == _down)
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
+                    using (GraphicsPath p = HeroPanel.Rounded(r, 12 * Theme.S)) _press.Paint(g, p, r, Theme.Fg);
+                    g.SmoothingMode = SmoothingMode.Default; g.PixelOffsetMode = PixelOffsetMode.Default;
+                }
                 GamePaint.QuestBadge(g, new RectangleF(r.Left + pad, r.Top + (r.Height - d) / 2f, d, d), q, back);
                 int x = r.Left + pad + d + gap, py = y + bh + Theme.Px(2);
                 string name = full ? q.Text : q.Short;
