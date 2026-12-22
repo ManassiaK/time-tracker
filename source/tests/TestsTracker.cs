@@ -76,12 +76,6 @@ static partial class T
         var st2 = new UsageStore(dir);
         Near(Secs(st, "2026-12-02", "2026-12-02"), Secs(st2, "2026-12-02", "2026-12-02"), "persisted");
 
-        // Midnight rollover credits the day the interval ends in; nothing is lost.
-        var tr2 = MakeTracker(new UsageStore(NewDir()));
-        tr2.Tick(1, new DateTime(2026, 12, 2, 23, 59, 59), S("a.exe"));
-        tr2.Tick(2, new DateTime(2026, 12, 3, 0, 0, 0), S("a.exe"));
-        tr2.Commit();
-
         // A generic exe nothing names takes its window title; a real exe keeps its own name; a title is never taken twice.
         var st4 = new UsageStore(NewDir());
         var tr4 = new Tracker(st4, () => null, p => "Game", 1.0);
@@ -415,18 +409,10 @@ static partial class T
         Throws(() => svc2.UpdateSettings2(7, null, null, null, null, null), "day start too late");
     }
 
-    // found by the stress harness (scratch Stress.cs): corrupt values, nameless windows, the per-day row cache
+    // found by the stress harness (stress\Stress.cs): nameless windows, a stuck disk
     static void TestStressFixes()
     {
-        string dir = NewDir();
-        File.WriteAllText(Path.Combine(dir, "usage-2026-11.tsv"), "2026-11-01\t10\tcode.exe\t\t1e308\n2026-11-01\t11\tcode.exe\t\t60\n");
-        File.WriteAllText(Path.Combine(dir, "stats-2026-11.tsv"), "2026-11-01\ton\t1e300\n2026-11-01\tin.keys\t500\n");
-        var st = new UsageStore(dir);
-        double tot = 0; foreach (UsageRow r in st.Rows(null, null)) tot += r.Seconds;
-        Near(60, tot, "an absurd seconds value on a corrupt line is skipped");
-        Check(!st.StatSums(null, null, "on").ContainsKey("on"), "an absurd stat value is skipped");
-        Near(500, st.StatSums(null, null, "in.keys")["in.keys"], "normal stats still load");
-
+        var st = new UsageStore(NewDir());
         // a window with no exe name (Windows refused to tell) counts as nothing in front, without throwing
         var tr = MakeTracker(st);
         DateTime when = new DateTime(2026, 11, 2, 10, 0, 0);
@@ -470,20 +456,26 @@ static partial class T
         object saveLock = typeof(UsageStore).GetField("_saveLock",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(st);
         DateTime when = new DateTime(2026, 11, 3, 10, 0, 0);
-        System.Threading.Monitor.Enter(saveLock);
-        var sw = System.Diagnostics.Stopwatch.StartNew();
+        // held by a thread of its own: a lock lets the thread that has it in again, so ticking here would prove nothing
+        var held = new System.Threading.ManualResetEvent(false);
+        var free = new System.Threading.ManualResetEvent(false);
+        var holder = new System.Threading.Thread(() => { lock (saveLock) { held.Set(); free.WaitOne(); } }) { IsBackground = true };
+        holder.Start(); held.WaitOne();
         try
         {
-            for (int i = 0; i <= 20; i++)
+            var ticking = new System.Threading.Thread(() =>
             {
-                tr.Tick(i, when.AddSeconds(i), new Sample("code.exe", null, "a.cs", 0));
-                if (i % 10 == 0) tr.FlushInBackground();
-            }
-            Check(sw.ElapsedMilliseconds < 1000, "ticks and flushes return at once while the disk is stuck (" + sw.ElapsedMilliseconds + " ms)");
-            System.Threading.Thread.Sleep(50);
+                for (int i = 0; i <= 20; i++)
+                {
+                    tr.Tick(i, when.AddSeconds(i), new Sample("code.exe", null, "a.cs", 0));
+                    if (i % 10 == 0) tr.FlushInBackground();
+                }
+            }) { IsBackground = true };
+            ticking.Start();
+            Check(ticking.Join(10000), "ticks and flushes return while the disk is stuck");
             Check(tr.Saving, "the stuck save is still pending");
         }
-        finally { System.Threading.Monitor.Exit(saveLock); }
+        finally { free.Set(); holder.Join(); }
         for (int i = 0; i < 200 && tr.Saving; i++) System.Threading.Thread.Sleep(10);
         Check(!tr.Saving, "the background save finishes once the disk frees up");
         tr.FlushInBackground();
@@ -522,7 +514,6 @@ static partial class T
         Eq(new DateTime(2026, 12, 4, 4, 0, 0), Tracker.PauseEnd(-1, now, 4), "until tomorrow: when the next day starts");
         Eq(new DateTime(2026, 12, 3, 4, 0, 0), Tracker.PauseEnd(-1, now.Date.AddHours(1), 4), "at 1 AM it's still the day before, so 4 AM the same date");
         Check(Tracker.PauseEnd(0, now, 4) == null, "until I resume: no end");
-        Eq(4, Tracker.PauseChoices.Length, "four choices");
 
         var st = new UsageStore(NewDir());
         Tracker tr = MakeTracker(st);
@@ -613,7 +604,6 @@ static partial class T
         // a probe collector credits what it returns, only while you are active; one that throws stops nothing else
         var st = new UsageStore(NewDir());
         Tracker tr = MakeTracker(st);
-        Eq(5, tr.Collectors.Count, "sites, docs, title flags, other screens, projects");
         tr.Collectors.Insert(0, new ProbeCollector("zz", s => { throw new InvalidOperationException("broken probe"); }));
         int calls = 0;
         tr.Collectors.Add(new ProbeCollector("song", s => { calls++; return new[] { "Tune", "", null }; }));

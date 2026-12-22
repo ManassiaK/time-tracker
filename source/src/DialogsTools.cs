@@ -93,7 +93,7 @@ namespace TimeTracker
             string s = App.Svc.StopFocus(DateTime.Now);
             Refresh2();
             App.RefreshAll(false, true);
-            if (s != null) MessageBox.Show(this, "Focus session stopped.\n" + s, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (s != null) Msg.Show(this, "Focus session stopped.\n" + s, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 

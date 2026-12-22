@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-/// <summary>Runs programs side by side (test.bat: the core tests, the two halves of the window tests and the pictures),
+/// <summary>Runs programs side by side (test.bat: the core tests, the parts of the window tests and the pictures),
 /// so the tests take as long as the slowest one. Prints each one's output in one piece when it ends, with its time.
 /// Usage: run.exe "program args" "program args"...   Exit 1 when any of them failed.
 ///        run.exe --one program args...   (tools.bat: one program, the rest of the line as it was typed)

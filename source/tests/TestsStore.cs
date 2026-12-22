@@ -198,7 +198,7 @@ static partial class T
 
         var st2 = new UsageStore(dir);
         Near(150, Secs(st2, null, null), "reload total");
-        Near(30, Secs(st2, "2026-11-01", "2026-11-30") + 10, "range filter");
+        Near(20, Secs(st2, "2026-11-01", "2026-11-30"), "range filter");
         Eq("2026-11-30", st2.FirstDay(), "first day");
         Eq(1, st2.Titles("a.exe", null, null, 5).Count, "title kept with tabs/newlines flattened");
         Check(st2.Titles("a.exe", null, null, 5)[0].Title == "t ab c", "title sanitized");
@@ -210,10 +210,11 @@ static partial class T
         Near(150, Secs(st3, null, null), "corrupt rows ignored");
 
         // SetDayTotal: raise, lower, zero.
+        Func<int, double> hour = h => { double t = 0; foreach (UsageRow r in st3.Rows("2026-12-02", "2026-12-02")) if (r.Exe == "a.exe" && r.Hour == h) t += r.Seconds; return t; };
         st3.SetDayTotal("a.exe", "2026-12-02", 200);
-        Near(200, Secs(st3, "2026-12-02", "2026-12-02") - 30, "raise inserts the difference");
+        Near(100, hour(9), "raise: what was there stays"); Near(100, hour(12), "raise: the difference goes to noon");
         st3.SetDayTotal("a.exe", "2026-12-02", 50);
-        Near(50, Secs(st3, "2026-12-02", "2026-12-02") - 30, "lower scales down");
+        Near(25, hour(9), "lower: every hour shrinks alike"); Near(25, hour(12), "lower: the noon one too");
         st3.SetDayTotal("a.exe", "2026-12-02", 0);
         Near(30, Secs(st3, "2026-12-02", "2026-12-02"), "zero removes");
         st3.SetDayTotal("new.exe", "2026-12-01", 600);
@@ -440,7 +441,8 @@ static partial class T
         var st2 = new UsageStore(dir); st2.SetIdleMinutes(9); st2.Save();
         Eq(1, KeyCount(File.ReadAllText(ini), "future_thing"), "a kept setting isn't duplicated by later saves");
 
-        // a bad value for a known key is dropped, not kept as an extra line: every key written must be one Load knows
+        // a bad value for a known key isn't kept as an extra line: every key written must be one Load knows (that the value
+        // itself is ignored: TestSettingsOutOfRange)
         var full = new UsageStore(NewDir());
         full.EditSettings(s =>
         {
@@ -459,7 +461,7 @@ static partial class T
             File.WriteAllText(Path.Combine(d, "settings.ini"), k + "=?bad value?\n");
             var bad = new UsageStore(d);
             bad.SetIdleMinutes(3); bad.Save();
-            Check(KeyCount(File.ReadAllText(Path.Combine(d, "settings.ini")), k) <= 1, "a bad " + k + " is dropped, not kept twice");
+            Check(KeyCount(File.ReadAllText(Path.Combine(d, "settings.ini")), k) <= 1, "a bad " + k + " is not written twice");
         }
 
         // data from a newer build: read, never written

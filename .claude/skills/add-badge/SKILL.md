@@ -52,5 +52,5 @@ A badge on data the game already has is three edits and one test run; batch seve
    `source\README.txt`) and the "(F families, B badges, S secret" line in `docs/GAME.md`. `TestDocs` fails until they match.
 8. **Test**: a check in `TestsGame.cs` that a crafted day earns it (and one that doesn't), using `WorkDay` and a fake
    "today". Then `.\test.bat`.
-9. **Look**: `.\tools\tools.bat shots dark 200 grid` and check the card. If the idea came from `docs/BADGE-IDEAS.md`, remove it there (or note what changed).
+9. **Look**: `.\tools\tools.bat shots dark grid` and check the card. If the idea came from `docs/BADGE-IDEAS.md`, remove it there (or note what changed).
 10. Commit. If it goes to the user, use the `release` skill.

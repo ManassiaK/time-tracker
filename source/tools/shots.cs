@@ -8,7 +8,7 @@ using System.Windows.Forms;
 using TimeTracker;
 
 /// <summary>Screenshots of the app on fake data, for checking a UI change in each theme and size without opening it.
-/// Usage: shots.exe outDir [light,dark] [90,200] [name,name...]   Each theme and size runs in its own process.
+/// Usage: shots.exe outDir [light,dark] [90] [name,name...]   Each theme and size runs in its own process.
 /// Names match by prefix: "dlg" = every dialog, "grid" = the badge grid views, "main" = the main window ones.</summary>
 static class Shots
 {
@@ -23,7 +23,7 @@ static class Shots
         if (args.Length >= 4 && args[1] == "--one") return One(args[0], args[2], int.Parse(args[3]), args.Length > 4 ? args[4] : "");
         string outDir = args[0];
         string[] themes = (args.Length > 1 ? args[1] : "light,dark").Split(',');
-        string[] scales = (args.Length > 2 ? args[2] : "90,200").Split(',');
+        string[] scales = (args.Length > 2 ? args[2] : "90").Split(',');
         string only = args.Length > 3 ? args[3] : "";
         string self = Process.GetCurrentProcess().MainModule.FileName;
         int failed = 0;

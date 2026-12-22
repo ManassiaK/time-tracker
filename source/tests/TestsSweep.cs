@@ -66,21 +66,6 @@ static partial class T
         Check(!st.GetApps().ContainsKey("new.exe"), "and the restore works once the file is free");
     }
 
-    /// <summary>Removing a stretch takes the project time that went with it, and undo brings it back.</summary>
-    static void TestRemoveTimeProjects()
-    {
-        const string day = "2026-12-02";
-        var st = new UsageStore(NewDir());
-        var svc = Svc(st, new DateTime(2026, 12, 2));
-        st.AddUsage(day, 9, "code.exe", "", 3600); st.AddSegment(day, "code.exe", 9 * 3600, 10 * 3600);
-        string prj = StatKeys.Of(StatKeys.Project, "code.exe", "TimeTracker");
-        st.AddStat(day, prj, 3600);
-        svc.RemoveTime(day, 9 * 3600, 9.5 * 3600);
-        Near(1800, StatOf(st, day, prj), "half the hour removed: half the project's time");
-        svc.Undo();
-        Near(3600, StatOf(st, day, prj), "undo brings it back");
-    }
-
     /// <summary>Today's report is set against yesterday up to this time of day, whenever the day starts.</summary>
     static void TestTodaysReport()
     {

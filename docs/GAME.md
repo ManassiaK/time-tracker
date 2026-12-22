@@ -198,4 +198,4 @@ gives the steps for a new badge, and `release` for shipping a build.
 - Game tests are in `tests\TestsGame.cs`. `WorkDay(st, day, hours)` writes a day that passes every Work quest; use a mutable
   "today" closure for rollovers. `GameFingerprint` compares two game states (`TestGameResume`).
 - UI: `GameStrip.FlameZone`/`LevelZone`/`QuestZone` + `TipAt(p)` stand in for hover; `ConfettiForm.Step()` runs frames headless.
-  Screenshots: `tools.bat shots dark 200 progress,grid,card,confetti`.
+  Screenshots: `tools.bat shots dark progress,grid,card,confetti`.

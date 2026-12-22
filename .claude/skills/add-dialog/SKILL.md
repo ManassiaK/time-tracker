@@ -36,5 +36,5 @@ the UI test that builds and paints it, and the `dlg-<id>` picture. Nothing else 
    it is opened there, and only there. The data comes from `SampleWindow`.
 5. **README**: a line under MORE FEATURES (`Insights > My thing   ...`). Then copy `README.txt` over `source\README.txt`.
 6. **Pictures**: `.\test.bat` reports the new `dlg-myid` (and the changed `menu-insights`) as differing. Look at them
-   (the `screenshots` skill: dark-200 and light-90 first). Only once they're right, run `.\tools\tools.bat look accept`.
+   (the `screenshots` skill: light and dark at 90%). Only once they're right, run `.\tools\tools.bat look accept`.
 7. If it's a new `src` file, add it to the file map in CLAUDE.md (`TestDocs` fails otherwise). Commit.

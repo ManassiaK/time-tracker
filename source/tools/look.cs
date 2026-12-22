@@ -9,11 +9,10 @@ using System.Windows.Forms;
 using TimeTracker;
 
 /// <summary>Picture comparison: renders every view shots.cs knows (main window states, menus, glance, Progress, badge
-/// grid, confetti, every dialog) in light at 90% and dark at 200%, on fake data and a fixed day, and compares each
+/// grid, confetti, every dialog) in light and in dark, at 90%, on fake data and a fixed day, and compares each
 /// one with the reference picture from last time, pixel for pixel.
 /// Usage: look.exe outDir              compare (test.bat runs this); exit 1 if any picture changed
 ///        look.exe outDir accept [names]  make the current pictures the reference (all, or names by prefix: main,dlg-app)
-///        look.exe outDir all [accept [names]]   the same for all four: light and dark, each at 90% and 200%
 /// outDir\base\   the reference pictures, plus screen.txt (the DPI they were made at). Local only, never in git: about
 ///                10 MB, rewritten by every UI change, and only valid for this screen's DPI. pixels.txt next to the
 ///                pictures holds a hash of each one's pixels, so an unchanged picture is never read or written.
@@ -23,8 +22,9 @@ using TimeTracker;
 /// Compiled together with shots.cs (/main:Look).</summary>
 static class Look
 {
-    // test.bat: each theme and each size once. All four take twice as long and seldom show anything these two don't.
-    static readonly string[] Usual = { "light-90", "dark-200" }, All = { "light-90", "dark-200", "light-200", "dark-90" };
+    // One size is enough: every size comes from the same numbers (Theme.Px, Theme.Pt). 90% fits any screen, so these pictures
+    // don't depend on which monitor is on, and they are the ones the web page shows (site\img).
+    static readonly string[] Combos = { "light-90", "dark-90" };
     static readonly DateTime Day = new DateTime(2026, 11, 18);   // a Wednesday: fixed, so dates and "vs before" never move
 
     [STAThread]
@@ -40,18 +40,16 @@ static class Look
             return code;
         }
         string outDir = Path.GetFullPath(args[0]);
-        int at = 1;
-        string[] combos = Usual;
-        if (args.Length > at && args[at] == "all") { combos = All; at++; }
-        bool accept = args.Length > at && args[at] == "accept";
-        string[] only = accept && args.Length > at + 1 ? args[at + 1].Split(',') : new string[0];
+        bool accept = args.Length > 1 && args[1] == "accept";
+        if (args.Length > 1 && !accept) { Console.WriteLine("look.exe outDir [accept [names]]   not: " + args[1]); return 1; }
+        string[] only = accept && args.Length > 2 ? args[2].Split(',') : new string[0];
         string baseDir = Path.Combine(outDir, "base"), nowDir = Path.Combine(outDir, "now"), diffDir = Path.Combine(outDir, "diff");
         foreach (string d in new[] { nowDir, diffDir }) { if (Directory.Exists(d)) Directory.Delete(d, true); Directory.CreateDirectory(d); }
 
         // render: one process per theme and size, in parallel
         string self = Process.GetCurrentProcess().MainModule.FileName;
         var procs = new List<KeyValuePair<string, Process>>();
-        foreach (string combo in combos)
+        foreach (string combo in Combos)
         {
             var psi = new ProcessStartInfo(self, "\"" + Path.Combine(nowDir, combo) + "\" --one " + combo.Replace('-', ' ') + " \"" + Path.Combine(baseDir, combo) + "\"")
             { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
@@ -92,7 +90,7 @@ static class Look
             string what = Compare(basePng, nowPng, Path.Combine(diffDir, rel.Replace('\\', '-')));
             if (what == null) same++; else problems.Add("CHANGED: " + rel + ": " + what);
         }
-        foreach (string combo in combos)
+        foreach (string combo in Combos)
         {
             string dir = Path.Combine(baseDir, combo);
             if (!Directory.Exists(dir)) continue;

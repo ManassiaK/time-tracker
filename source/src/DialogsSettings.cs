@@ -381,7 +381,7 @@ namespace TimeTracker
             if (!int.TryParse(_idle.Text.Trim(), System.Globalization.NumberStyles.Integer, Fmt.Inv, out v) || v < 0 || v > 240)
             {
                 _idle.Text = _idleSaved.ToString(Fmt.Inv);
-                MessageBox.Show(this, "Enter a whole number of minutes (0 to 240).", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Msg.Show(this, "Enter a whole number of minutes (0 to 240).", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             if (v != _idleSaved) Save(v, null, null);
@@ -401,7 +401,7 @@ namespace TimeTracker
 
         void ClearAll()
         {
-            if (MessageBox.Show(this, "Delete ALL recorded usage?\n\n" + DialogUi.BeforeDeleteNote, "Delete all data",
+            if (Msg.Show(this, "Delete ALL recorded usage?\n\n" + DialogUi.BeforeDeleteNote, "Delete all data",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             try { App.Svc.ClearAll(); App.RefreshAll(true, false); }
             catch (Exception ex) { Fail(ex); }

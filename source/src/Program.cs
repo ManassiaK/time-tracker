@@ -88,7 +88,7 @@ namespace TimeTracker
             if (store.ReadOnly)
             {
                 Log.Info("data is from a newer version: read-only");
-                try { MessageBox.Show(UsageStore.ReadOnlyText + "\n\nData folder: " + dir, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Warning); } catch { }
+                try { Msg.Show(null, UsageStore.ReadOnlyText + "\n\nData folder: " + dir, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Warning); } catch { }
             }
 
             // theme and size come after the store: the size is a saved setting
@@ -598,13 +598,13 @@ namespace TimeTracker
             DateTime now = DateTime.UtcNow;
             if ((now - _lastErrorBox).TotalSeconds < 60) return;
             _lastErrorBox = now;
-            try { MessageBox.Show("Something went wrong:\n" + ex.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            try { Msg.Show(null, "Something went wrong:\n" + ex.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             catch { }
         }
 
         static void Fatal(string message)
         {
-            try { MessageBox.Show(message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error); } catch { }
+            try { Msg.Show(null, message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error); } catch { }
         }
     }
 }

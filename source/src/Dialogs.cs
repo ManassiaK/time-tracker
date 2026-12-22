@@ -257,9 +257,9 @@ namespace TimeTracker
         protected void Fail(Exception ex)
         {
             UserException ue = ex as UserException;
-            if (ue != null) { MessageBox.Show(this, ue.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            if (ue != null) { Msg.Show(this, ue.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
             Log.Error("dialog action failed", ex);
-            MessageBox.Show(this, "Something went wrong:\n" + ex.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Msg.Show(this, "Something went wrong:\n" + ex.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         protected static TableLayoutPanel Grid(int cols)
@@ -738,7 +738,7 @@ namespace TimeTracker
         void SetTime()
         {
             string day = _day.Text.Trim(), text = _dur.Text.Trim();
-            if (text.Length == 0) { MessageBox.Show(this, "Enter a time, for example 1h 30m.", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            if (text.Length == 0) { Msg.Show(this, "Enter a time, for example 1h 30m.", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
             try
             {
                 App.Svc.SetUsage(_exe, day, text);
@@ -755,10 +755,10 @@ namespace TimeTracker
             DateTime d;
             if (!Fmt.TryParseDay(day, out d))
             {
-                MessageBox.Show(this, "Bad day \"" + day + "\". Use YYYY-MM-DD.", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Msg.Show(this, "Bad day \"" + day + "\". Use YYYY-MM-DD.", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            if (MessageBox.Show(this, "Delete " + _detail.Name + " time on " + Fmt.DayLabel(d, true) + "?", "Delete day",
+            if (Msg.Show(this, "Delete " + _detail.Name + " time on " + Fmt.DayLabel(d, true) + "?", "Delete day",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             try { App.Svc.DeleteUsage(_exe, day); _dur.Text = ""; Changed(); }
             catch (Exception ex) { Fail(ex); }
@@ -772,7 +772,7 @@ namespace TimeTracker
 
         void DeleteAll()
         {
-            if (MessageBox.Show(this, "Delete ALL recorded time for " + _detail.Name + "?\n\n" + DialogUi.BeforeDeleteNote, "Delete data",
+            if (Msg.Show(this, "Delete ALL recorded time for " + _detail.Name + "?\n\n" + DialogUi.BeforeDeleteNote, "Delete data",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             try { App.Svc.DeleteUsage(_exe, null); App.RefreshAll(true, false); Close(); }
             catch (Exception ex) { Fail(ex); }

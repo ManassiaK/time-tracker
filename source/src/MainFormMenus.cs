@@ -249,7 +249,7 @@ namespace TimeTracker
         {
             AppRow r = _list.SelectedRow;
             if (r == null || r.IsDetail) return;
-            if (MessageBox.Show(this, "Delete ALL recorded time for " + r.Name + "?\n\n" + DialogUi.BeforeDeleteNote, "Delete data",
+            if (Msg.Show(this, "Delete ALL recorded time for " + r.Name + "?\n\n" + DialogUi.BeforeDeleteNote, "Delete data",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             Guard(delegate { _svc.DeleteUsage(r.Exe, null); RefreshAll(true, false); });
         }
@@ -257,11 +257,11 @@ namespace TimeTracker
         public void Guard(Action a)
         {
             try { a(); }
-            catch (UserException ex) { MessageBox.Show(this, ex.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information); }
+            catch (UserException ex) { Msg.Show(this, ex.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information); }
             catch (Exception ex)
             {
                 Log.Error("action failed", ex);
-                MessageBox.Show(this, "Something went wrong:\n" + ex.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Msg.Show(this, "Something went wrong:\n" + ex.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -327,7 +327,7 @@ namespace TimeTracker
             catch (Exception ex)
             {
                 Log.Error("open report failed", ex);
-                MessageBox.Show(this, "Couldn't open the report:\n" + ex.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Msg.Show(this, "Couldn't open the report:\n" + ex.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -573,7 +573,7 @@ namespace TimeTracker
                 try { File.WriteAllText(dlg.FileName, _svc.ExportCsv(), new UTF8Encoding(true)); _svc.NoteExported(); }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(owner, ex.Message, "Export failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Msg.Show(owner, ex.Message, "Export failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }

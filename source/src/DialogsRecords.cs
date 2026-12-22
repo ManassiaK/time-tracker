@@ -116,8 +116,8 @@ namespace TimeTracker
         void Save()
         {
             var c = _target.SelectedItem as Choice;
-            if (c == null) { MessageBox.Show(this, "Pick an app, website or category first.", "Time Tracker"); return; }
-            if (_dur.Text.Trim().Length == 0) { MessageBox.Show(this, "Type a time, for example 2h or 45m.", "Time Tracker"); return; }
+            if (c == null) { Msg.Show(this, "Pick an app, website or category first.", "Time Tracker"); return; }
+            if (_dur.Text.Trim().Length == 0) { Msg.Show(this, "Type a time, for example 2h or 45m.", "Time Tracker"); return; }
             try { App.Svc.SetLimit(c.Key, _dur.Text.Trim(), LimitScope.Each[Math.Max(0, _scope.Selected)]); Reload(); App.RefreshAll(false, false); }
             catch (Exception ex) { Fail(ex); }
         }
@@ -370,9 +370,9 @@ namespace TimeTracker
 
         void Restore()
         {
-            if (_list.SelectedItems.Count == 0) { MessageBox.Show(this, "Pick a backup first.", "Time Tracker"); return; }
+            if (_list.SelectedItems.Count == 0) { Msg.Show(this, "Pick a backup first.", "Time Tracker"); return; }
             string name = (string)_list.SelectedItems[0].Tag;
-            if (MessageBox.Show(this, "Replace ALL current data with this backup?\n\n" + Label(name) + "\n\n" +
+            if (Msg.Show(this, "Replace ALL current data with this backup?\n\n" + Label(name) + "\n\n" +
                                       "Your current data will be saved as a \"before restore\" copy first.", "Restore backup",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             try
@@ -380,7 +380,7 @@ namespace TimeTracker
                 App.CloseOtherDialogs(this);
                 App.Svc.RestoreBackup(name);
                 App.RefreshAll(true, false);
-                MessageBox.Show(this, "Restored.", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Msg.Show(this, "Restored.", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 App.Svc.SettingsRestored();   // last: another window size builds the window again
             }
             catch (Exception ex) { Fail(ex); }

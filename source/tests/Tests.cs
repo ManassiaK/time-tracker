@@ -86,7 +86,8 @@ static partial class T
         Run(TestLimits);
         Run(TestTidyHistory);
         Run(TestQuarterBars);
-        Run(TestRecapRecords);
+        Run(TestRecap);
+        Run(TestRecords);
         Run(TestBackups);
         Run(TestBackupsKept);
         Run(TestExtract);
@@ -127,7 +128,24 @@ static partial class T
         Run(TestCallsAndSound);
         Run(TestRemoveTime);
         Run(TestRestoreIsWhole);
-        Run(TestRemoveTimeProjects);
+        Run(TestRemoveTimeStats);
+        Run(TestWeekendLimits);
+        Run(TestActiveStreak);
+        Run(TestAfterMidnight);
+        Run(TestRecapAcrossYears);
+        Run(TestSummaryBuckets);
+        Run(TestTrendNotes);
+        Run(TestFocusStops);
+        Run(TestPlaySessionEdges);
+        Run(TestRhythmEdges);
+        Run(TestYearReview);
+        Run(TestDayRollover);
+        Run(TestFailedSaves);
+        Run(TestFailedBackups);
+        Run(TestRestoreStuck);
+        Run(TestClockEdges);
+        Run(TestSettingsOutOfRange);
+        Run(TestStreakMinute);
         Run(TestTodaysReport);
         Run(TestEdgePages);
         Run(TestLateSwap);
@@ -178,6 +196,10 @@ static partial class T
         Eq("12m", Fmt.Dur(12 * 60 + 20), "Dur 12m");
         Eq("3h 05m", Fmt.Dur(3 * 3600 + 5 * 60), "Dur 3h05");
         Eq("0s", Fmt.Dur(-4), "Dur negative");
+        Eq("1h 00m", Fmt.Dur(3599.6), "Dur rounds before it splits"); Eq("2,031h 05m", Fmt.Dur(2031 * 3600 + 300), "Dur thousands");
+        Eq("+1h 00m x", Fmt.Delta(7200, 3600, "x"), "Delta: more"); Eq("\u221230m x", Fmt.Delta(0, 1800, "x"), "Delta: less");
+        Eq("About the same x", Fmt.Delta(3659, 3600, "x"), "Delta: under a minute"); Eq("", Fmt.Delta(0, 0, "x"), "Delta: nothing at all");
+        Eq("abc\u2026", Fmt.Clip("abcdef", 4), "Clip");
         Eq("20m", Fmt.DurShort(1200), "DurShort minutes");
         Eq("1h", Fmt.DurShort(3600), "DurShort a whole hour");
         Eq("1h 30m", Fmt.DurShort(5400), "DurShort hours and minutes");
@@ -192,11 +214,10 @@ static partial class T
 
         double unit; List<double> ticks; double top; bool hours;
         Fmt.NiceTicks(0, out unit, out ticks, out top, out hours);
-        Check(ticks.Count >= 2 && top > 0, "NiceTicks zero still has an axis");
+        Check(!hours && top == 1 && ticks.Count == 2, "NiceTicks: zero still has an axis, 0 and 1 minute");
         Fmt.NiceTicks(10 * 3600, out unit, out ticks, out top, out hours);
-        Check(hours && top >= 10, "NiceTicks 10h in hours");
-        Check(ticks.Count <= 6, "NiceTicks not too many ticks");
+        Check(hours && top == 12 && ticks.Count == 5, "NiceTicks: 10 h = every 3 hours to 12");
         Fmt.NiceTicks(348 * 3600, out unit, out ticks, out top, out hours);
-        Check(ticks.Count <= 6 && top >= 348, "NiceTicks for hundreds of hours");
+        Check(hours && top == 400 && ticks.Count == 5, "NiceTicks: 348 h = every 100 to 400");
     }
 }

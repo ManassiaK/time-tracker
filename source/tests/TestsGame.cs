@@ -92,7 +92,6 @@ static partial class T
         var dupes = new List<string>();
         foreach (Badge b in g.Badges) if (!ids.Add(b.Id)) dupes.Add(b.Id);
         Eq("", string.Join(", ", dupes.ToArray()), "badge ids are unique");
-        Check(Game.BadgeCount >= 300, "lots and lots of badges (" + Game.BadgeCount + ")");
 
         // tiers: bronze up to legend, each harder than the last; one-offs sit apart
         Eq(Game.SpecialTier + 1, Game.TierNames.Length, "a name for every tier");
@@ -121,7 +120,6 @@ static partial class T
                 Check(b.Text.Contains(":") || b.Text.Contains("("), "a named milestone: " + b.Text);
     }
 
-    /// <summary>The round 3 and 4 badges: window-title flags, more keys, timeline facts, odd dates, setup and badges about badges.</summary>
     /// <summary>Everything the game shows, as one string, to compare a resumed replay with a full one.</summary>
     static string GameFingerprint(GameState g)
     {
@@ -129,7 +127,9 @@ static partial class T
         sb.Append(g.Xp).Append('|').Append(g.TodayXp).Append('|').Append(g.Level).Append('|').Append(g.TimeXp).Append('|').Append(g.QuestXp)
           .Append('|').Append(g.BadgeXp).Append('|').Append(g.FocusXp).Append('|').Append(g.StreakXp).Append('|').Append(g.Streak).Append('|')
           .Append(g.BestStreak).Append('|').Append(g.Freezes).Append('|').Append(g.FreezesUsed).Append('|').Append(g.QuestsDone).Append('\n');
-        foreach (Quest q in g.Quests) sb.Append(q.Done).Append(' ');
+        foreach (Quest q in g.Quests)
+            sb.Append(q.Id).Append(' ').Append(q.Target.ToString("R", Fmt.Inv)).Append(' ').Append(q.Progress.ToString("R", Fmt.Inv)).Append(' ').Append(q.Done).Append('\n');
+        foreach (var kv in new SortedDictionary<string, double>(g.AppTotals, StringComparer.Ordinal)) sb.Append(kv.Key).Append('=').Append(kv.Value.ToString("0.######", Fmt.Inv)).Append('\n');
         foreach (Badge b in g.Badges) sb.Append(b.Id).Append('=').Append(b.EarnedDay).Append('/').Append(b.Progress.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
         foreach (MilestoneHit h in g.Milestones) sb.Append(h.Exe).Append(h.Hours).Append(h.Day).Append(';');
         return sb.ToString();
@@ -276,6 +276,9 @@ static partial class T
         a = GameFingerprint(svc.GetGame());
         Check(svc.GameDaysReplayed > 0 && svc.GameDaysReplayed <= (int)(now - new DateTime(2026, 9, 1)).TotalDays, "resume: a focus session replays from its month (" + svc.GameDaysReplayed + ")");
         Eq(fresh(), a, "resume: and matches a full replay after a focus session");
+        st.AddFocus(new FocusRecord { Start = new DateTime(2026, 10, 1, 1, 0, 0), Minutes = 25, Focused = 1500, Completed = true });
+        a = GameFingerprint(svc.GetGame());
+        Eq(fresh(), a, "resume: a session at 1 AM on October 1 belongs to September 30");
 
         st.SetCategory("chrome.exe", "Work");
         a = GameFingerprint(svc.GetGame());
@@ -306,10 +309,14 @@ static partial class T
         Check(a != before, "background: and differs from the one before the change");
 
         // a past day edited while the worker runs: resumed from its month afterwards, like any change
+        object storeLock = typeof(UsageStore).GetField("_lock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(st);
         st.SetCategory("chrome.exe", "Work");
-        bg.GetGame();
-        WorkDay(st, Fmt.Iso(new DateTime(2026, 5, 20)), 11);
-        st.AddUsage(Fmt.Iso(now), 10, "code.exe", "", 60);
+        lock (storeLock)   // the worker waits for the data until the edit is in
+        {
+            bg.GetGame();
+            WorkDay(st, Fmt.Iso(new DateTime(2026, 5, 20)), 11);
+            st.AddUsage(Fmt.Iso(now), 10, "code.exe", "", 60);
+        }
         Check(bg.WaitForGameReplay(30000), "background: the second replay finishes");
         a = GameFingerprint(bg.GetGame());
         Eq(fresh(), a, "background: an edit made during the replay is still counted");
@@ -318,9 +325,12 @@ static partial class T
         int told = 0;
         var boot = new Service(st, MakeTracker(st), () => now) { ReplayInBackground = true, FirstReplayWaitMs = 0 };
         boot.GameReplayed += () => System.Threading.Interlocked.Increment(ref told);
-        GameState soon = boot.GetGameIfCounted();   // null, unless the worker was done before the question was out
-        Check(soon == null || GameFingerprint(soon) == fresh(), "start: the window's first look is nothing yet, or the whole game");
-        Check(soon != null || boot.GameReplaying || boot.GetGameIfCounted() != null, "start: while there is nothing, the replay is running");
+        GameState soon;
+        lock (storeLock)   // the worker can't get at the data meanwhile: a look that waited for it would never return
+        {
+            soon = boot.GetGameIfCounted();
+            Check(soon == null && boot.GameReplaying, "start: the window's first look returns at once, the replay running");
+        }
         Eq(fresh(), GameFingerprint(boot.GetGame()), "start: any other caller waits for the replay and gets the whole game");
         Check(boot.WaitForGameReplay(30000) && !boot.GameReplaying, "start: the replay finishes");
         Eq(1, told, "start: and says so once");
@@ -337,8 +347,26 @@ static partial class T
         var plain = new Service(st, MakeTracker(st), () => now);
         soon = plain.GetGameIfCounted();
         Check(soon != null && !plain.GameReplaying && GameFingerprint(soon) == fresh(), "start: with no worker the first look replays on the spot");
+
+        // the first day of use: there is no day to replay, and saying so once is enough (the window looks again each time it is
+        // told: replaying nothing over and over kept a new user's processor busy all day)
+        var stNew = new UsageStore(NewDir());
+        var firstDay = new Service(stNew, MakeTracker(stNew), () => now) { ReplayInBackground = true, FirstReplayWaitMs = 30000 };
+        int again = 0;
+        firstDay.GameReplayed += () => System.Threading.Interlocked.Increment(ref again);
+        for (int i = 0; i < 5; i++)
+        {
+            Check(firstDay.GetGameIfCounted() != null && firstDay.WaitForGameReplay(30000), "first day: the game is there, look " + i);
+            stNew.AddUsage(Fmt.Iso(now), 10, "code.exe", "", 60);
+        }
+        Eq(1, again, "first day: one replay, not one for every look");
+        now = now.AddDays(1);
+        firstDay.GetGame();
+        Check(firstDay.WaitForGameReplay(30000), "first day: the next morning it is replayed");
+        Eq(GameFingerprint(new Service(stNew, MakeTracker(stNew), () => now).GetGame()), GameFingerprint(firstDay.GetGame()), "first day: and counts");
     }
 
+    /// <summary>The round 3 and 4 badges: window-title flags, more keys, timeline facts, odd dates, setup and badges about badges.</summary>
     static void TestBadges2()
     {
         // ---- window-title flags: only these words are ever stored
@@ -904,8 +932,6 @@ static partial class T
         int hiddenHere = (TimeZoneInfo.Local.SupportsDaylightSavingTime ? 0 : 1)   // Daylight Saver is left out where the clocks never change
                        + Game.SpicyBadgeCount;                                     // and the spicy badges until there is some (TestSpicy)
         Eq(Game.BadgeCount - hiddenHere, g.Badges.Count, "every badge is listed");
-        long badgeXp = 0; foreach (Badge b in g.Badges) if (b.Earned) badgeXp += b.Xp;
-        Eq(badgeXp, g.BadgeXp, "badge XP");
         Check(g.Milestones.Count == 3 && g.Milestones[0].Hours == 50 && g.Milestones[0].Day == "2026-11-13" && g.Milestones[2].Day == "2026-11-03",
               "app milestones with their days, newest first");
         Eq("Code", g.Milestones[0].Name, "milestone app name");

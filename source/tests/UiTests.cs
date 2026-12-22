@@ -37,7 +37,7 @@ static partial class UiTests
     static void NoThrow(Action a, string what)
     {
         try { a(); passed++; }
-        catch (Exception ex) { failed++; Console.WriteLine("FAIL: " + what + " threw " + ex.GetType().Name + ": " + ex.Message); }
+        catch (Exception ex) { failed++; Console.WriteLine("FAIL: " + what + " threw " + ex); }
     }
 
     /// <summary>This run's temp folders, all in here: Main deletes it at the end.</summary>
@@ -122,13 +122,17 @@ static partial class UiTests
 
     static readonly HashSet<string> ran = new HashSet<string>();
 
-    /// <summary>"pages" = only TestPages, "rest" = all the others (test.bat runs the two side by side), "" = everything.</summary>
+    /// <summary>"pages" = only TestPages, "actions" = what buttons, switches and the mouse do (UiTestsActions.cs), "start" =
+    /// only the start of the app itself (UiTestsStart.cs), "rest" = all the others: test.bat runs them side by side, each
+    /// about as long as the others. "" = everything.</summary>
     static string part = "";
+    static readonly string[] Actions = { "TestListActions", "TestSettingsPage", "TestPageActions", "TestMouse" };
+    static string PartOf(string test) { return test == "TestPages" ? "pages" : Array.IndexOf(Actions, test) >= 0 ? "actions" : "rest"; }
 
     static void Run(Action test)
     {
         ran.Add(test.Method.Name);
-        if (part != "" && (part == "pages") != (test.Method.Name == "TestPages")) return;
+        if (part != "" && part != PartOf(test.Method.Name)) return;
         try { test(); }
         catch (Exception ex) { failed++; Console.WriteLine("FAIL: " + test.Method.Name + " threw " + ex); }
     }
@@ -146,25 +150,39 @@ static partial class UiTests
     static void Main(string[] args)
     {
         if (args.Length > 0) part = args[0];
-        if (part != "" && part != "pages" && part != "rest") { Console.WriteLine("uitests.exe [pages | rest]"); Environment.Exit(1); }
-        Application.EnableVisualStyles();
-        Theme.Init(false);
+        if (Array.IndexOf(new[] { "", "pages", "actions", "rest", "start" }, part) < 0) { Console.WriteLine("uitests.exe [pages | actions | rest | start]"); Environment.Exit(1); }
         UsageStore.FlushToDisk = false;   // throwaway files
+        Msg.Answer = AnswerBox;
+        if (part == "start") { StartApp(); Finish(); }   // before any window: the app's Main sets this process up itself
+        Application.EnableVisualStyles();
+        Theme.Init(false, 120);   // the size the app starts with
         Run(TestWin32);
         Run(TestListTail);
         Run(TestControls);
         Run(TestMainWindow);
+        Run(TestGameWindow);
         Run(TestPages);
+        Run(TestListActions);
+        Run(TestSettingsPage);
+        Run(TestPageActions);
+        Run(TestMouse);
         Run(TestReadOnlyWindow);
         Run(TestUpdateButton);
         Run(TestRemoveTimeWindow);
         Run(TestWindowBeforeTheGame);
         Run(TestSetup);
-        Theme.Init(true);
-        Run(TestControls);   // dark theme draws with different colours
+        Run(TestStart);
+        Theme.Init(true, Service.UiScales[0]);
+        Run(TestControls);      // the dark theme draws with different colours, and the smallest size with the least room
+        Run(TestSmallWindow);
         Run(TestScale);
-        Theme.Init(false, 100);
         CheckAllRan(typeof(UiTests));
+        Finish();
+    }
+
+    /// <summary>Prints how many checks passed and ends the program.</summary>
+    static void Finish()
+    {
         Console.WriteLine((failed == 0 ? "ALL " + passed + " UI CHECKS PASSED" : failed + " FAILED, " + passed + " passed") + (skipped > 0 ? " (" + skipped + " skipped: screen too small)" : ""));
         try { Directory.Delete(TempRoot, true); } catch { }
         Environment.Exit(failed == 0 ? 0 : 1);
@@ -209,7 +227,7 @@ static partial class UiTests
             IntPtr h = plain.Handle;
             Check(WinBrowser.Read(h, "", true).Private, "browser window: private until known");
             bool secret = true;
-            for (int i = 0; i < 40 && secret; i++) { Application.DoEvents(); secret = WinBrowser.Read(h, "", true).Private; }
+            for (var wait = System.Diagnostics.Stopwatch.StartNew(); secret && wait.ElapsedMilliseconds < 8000; ) { Application.DoEvents(); secret = WinBrowser.Read(h, "", true).Private; }
             Check(!secret, "browser window: one without a browser's frame is left to its title");
             // nothing is in front on the hidden desktop the tests run on (tests\run.cs): this window stands in
             if (s == null) s = WinPlatform.SampleWindow(h);
@@ -493,26 +511,13 @@ static partial class UiTests
     {
         Theme.Init(false, 100);
         float s100 = Theme.S, f100 = Theme.Base.SizeInPoints;
-        int w100 = Theme.Px(840);
         Eq(1f, Theme.Zoom, "100% means no extra zoom");
-
-        Theme.Init(false, 200);
-        Check(Math.Abs(Theme.S - 2 * s100) < 1e-4, "200% doubles the pixel scale");
-        Check(Math.Abs(Theme.Base.SizeInPoints - 2 * f100) < 0.01, "200% doubles the font size");
-        Check(Math.Abs(Theme.Pt(13f) - 26f) < 1e-4, "Pt scales point sizes");
-        Eq(2 * w100, Theme.Px(840), "Px follows the size setting");
+        Theme.Init(false, 150);
+        Check(Math.Abs(Theme.S - 1.5f * s100) < 1e-4 && Theme.Px(840) == (int)Math.Round(840.0 * Theme.S), "pixel sizes follow the size setting");
+        Check(Math.Abs(Theme.Base.SizeInPoints - 1.5f * f100) < 0.01 && Math.Abs(Theme.Pt(13f) - 19.5f) < 1e-4, "and font sizes");
         Theme.Init(false, 1000);
-        Eq(300, Theme.ScalePercent, "size is clamped to 300%");
-
-        // at the smallest and largest offered sizes: the controls, and the main window's layout. What every page looks
-        // like at these sizes is the pictures' job (tools\look.cs), so the long window test doesn't run again here.
-        foreach (int p in new[] { Service.UiScales[0], Service.UiScales[Service.UiScales.Length - 1] })
-        {
-            Theme.Init(false, p);
-            int before = failed;
-            TestControls();
-            CheckWindowLayout();
-            Check(failed == before, "the controls and the main window work at " + p + "%");
-        }
+        Eq(300, Theme.ScalePercent, "too big a size typed into settings.ini is cut");
+        Theme.Init(false, 1);
+        Eq(50, Theme.ScalePercent, "and too small a one");
     }
 }

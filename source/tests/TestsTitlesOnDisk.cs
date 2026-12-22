@@ -10,7 +10,8 @@ using TimeTracker;
 static partial class T
 {
     /// <summary>Three years of made-up use, a day in three, saved to a new folder: titles on most rows, some rule
-    /// categories, a timeline and stats. The newest month is 2026-12, so 2024-01 to 2025-11 go to disk: 23 months.</summary>
+    /// categories, and a timeline and stats in the months the edits below touch (every file is copied over and over: that is
+    /// what takes the time). The newest month is 2026-12, so 2024-01 to 2025-11 go to disk: 23 months.</summary>
     static string OldTitlesData()
     {
         string dir = NewDir();
@@ -22,16 +23,20 @@ static partial class T
         {
             string day = Fmt.Iso(d);
             double at = 9 * 3600;
+            bool all = Array.IndexOf(new[] { "2024-05", "2024-08", "2024-09", "2025-02", "2025-04", "2026-12" }, day.Substring(0, 7)) >= 0;
             for (int i = 0; i < 14; i++)
             {
                 string exe = exes[rnd.Next(exes.Length)];
                 w.AddUsage(day, 9 + rnd.Next(10), exe, rnd.Next(6) == 0 ? "" : "window " + rnd.Next(25), rnd.Next(5) == 0 ? "Work" : "", 10 + rnd.Next(900) + rnd.Next(1000) / 1000.0);
                 double len = 30 + rnd.Next(600);
-                w.AddSegment(day, exe, at, at + len);
+                if (all) w.AddSegment(day, exe, at, at + len);
                 at += len + 5 + rnd.Next(60);
-                w.AddStat(day, "site" + sep + exe + sep + "site" + rnd.Next(9), 1 + rnd.Next(600));
+                string site = "site" + sep + exe + sep + "site" + rnd.Next(9);
+                double secs = 1 + rnd.Next(600);
+                if (all) w.AddStat(day, site, secs);
             }
-            w.AddStat(day, "on", 30000 + rnd.Next(20000));
+            double on = 30000 + rnd.Next(20000);
+            if (all) w.AddStat(day, "on", on);
         }
         for (int i = 1; i <= 5; i++) w.AddUsage("2023-11-0" + i, 10, "code.exe", "", 600);   // a month from before titles were on
         w.Save();
@@ -41,7 +46,7 @@ static partial class T
     static string CopyData(string from)
     {
         string to = NewDir();
-        foreach (string f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)));
+        System.Threading.Tasks.Parallel.ForEach(Directory.GetFiles(from), f => File.Copy(f, Path.Combine(to, Path.GetFileName(f))));
         return to;
     }
 
@@ -89,18 +94,21 @@ static partial class T
         return null;
     }
 
-    /// <summary>One edit, made to a store with everything in memory and to one with its old titles on disk, each on its
-    /// own copy of the data: the rows, the answers about titles and the saved files must come out the same.</summary>
     static int editReads;   // usage files the last SameAfter edit read back
 
-    static UsageStore SameAfter(string data, string what, Action<UsageStore> edit)
+    /// <summary>Two copies of the data: a store with everything in memory and one with its old titles on disk.</summary>
+    static UsageStore[] Pair(string data) { return new[] { new UsageStore(CopyData(data), int.MaxValue), new UsageStore(CopyData(data)) }; }
+
+    /// <summary>One edit, made to both stores of a pair: the rows, the answers about titles and the saved files must come out
+    /// the same. Copying and loading the data is the slow part, so edits that can follow each other share a pair.</summary>
+    static UsageStore SameAfter(UsageStore[] pair, string what, Action<UsageStore> edit)
     {
-        string a = CopyData(data), b = CopyData(data);
-        var whole = new UsageStore(a, int.MaxValue);
-        var lean = new UsageStore(b);
+        UsageStore whole = pair[0], lean = pair[1];
+        string a = whole.Dir, b = lean.Dir;
         Check(lean.MonthsOnDisk > 0, what + ": starts with months on disk");
+        int read = lean.TitleFilesRead;
         edit(whole); edit(lean);
-        editReads = lean.TitleFilesRead;
+        editReads = lean.TitleFilesRead - read;
         SameText(RowText(whole, null, null), RowText(lean, null, null), what + ": the same rows");
         SameText(TitleText(whole, "code.exe", null, null, 500), TitleText(lean, "code.exe", null, null, 500), what + ": the same titles");
         whole.Save(); lean.Save();
@@ -190,9 +198,16 @@ static partial class T
         // ---- every writer, against the same edit made with everything in memory
         Func<UsageStore, string, string, string> dayOf = (st, exe, month) => st.AppDays(exe, month + "-01", month + "-31")[0].Day;
         UsageStore s;
-        s = SameAfter(data, "set a day's total lower", st => st.SetDayTotal("code.exe", dayOf(st, "code.exe", "2024-05"), 100));
+        // (in 2024-09 only the timeline and the stats change: its usage stays on disk, and its file isn't written)
+        string keep = File.ReadAllText(Path.Combine(data, "usage-2024-09.tsv"));
+        s = SameAfter(Pair(data), "set a day's total lower, and cut only the timeline of another", st =>
+        {
+            st.SetDayTotal("code.exe", dayOf(st, "code.exe", "2024-05"), 100);
+            string day = dayOf(st, "code.exe", "2024-09"); st.CutTimeline(day, 0, 20 * 3600, null); st.ScaleStats(day, k => 0.5, null);
+        });
         Eq(22, s.MonthsOnDisk, "an edit brings back its own month only");
         Eq(1, editReads, "an edit reads its month's file once");
+        SameText(keep, File.ReadAllText(Path.Combine(s.Dir, "usage-2024-09.tsv")), "timeline only: the usage file is as it was");
         Action<UsageStore, string, bool> remove = (st, month, undo) =>
         {
             string day = dayOf(st, "code.exe", month);
@@ -203,9 +218,8 @@ static partial class T
             st.ScaleStats(day, k => 0.5, rec);
             if (undo) st.Undo(rec);
         };
-        // the other edits at once, each in a month of its own (SameAfter copies and loads the data twice: that is the slow
-        // part). A file that differs names its month, and so the edit.
-        s = SameAfter(data, "the other edits", st =>
+        // the other edits at once, each in a month of its own. A file that differs names its month, and so the edit.
+        s = SameAfter(Pair(data), "the other edits", st =>
         {
             st.AddUsage("2024-03-04", 11, "code.exe", "a late line", 77); st.AddUsage("2024-03-05", 11, "new.exe", "", 5);   // time written to an old day
             st.SetDayTotal("code.exe", dayOf(st, "code.exe", "2024-04"), 50000);     // a day's total higher
@@ -216,27 +230,24 @@ static partial class T
             remove(st, "2025-04", true);                                             // and one removed and undone
         });
         Eq(16, s.MonthsOnDisk, "seven edits bring back their seven months");
-        s = SameAfter(data, "delete an app everywhere", st => st.DeleteUsage("slack.exe", null));
+        s = SameAfter(Pair(data), "delete an app everywhere", st => st.DeleteUsage("slack.exe", null));
         Eq(0, s.MonthsOnDisk, "an app in every month: every month came back");
 
-        s = SameAfter(data, "forget titles before a month", st => Eq(142, st.ForgetTitles("2025-03-01"), "forget: the days changed"));
+        UsageStore[] forget = Pair(data);
+        s = SameAfter(forget, "forget titles before a month", st => Eq(142, st.ForgetTitles("2025-03-01"), "forget: the days changed"));
         Eq(0, editReads, "forget: whole months need no reading");
         Eq(9, s.MonthsOnDisk, "forget: the months after it are still on disk");
         Check(!File.ReadAllText(Path.Combine(s.Dir, "usage-2024-07.tsv")).Contains("window "), "forget: the file has no titles left");
         Check(File.ReadAllText(Path.Combine(s.Dir, "usage-2025-03.tsv")).Contains("window "), "forget: the next month's file keeps its titles");
-        s = SameAfter(data, "forget titles from the middle of a month", st => st.ForgetTitles("2024-06-14"));
-        Eq(1, editReads, "forget: a month that goes in part is read");
-        string june = File.ReadAllText(Path.Combine(s.Dir, "usage-2024-06.tsv"));
-        Check(june.Contains("window ") && !june.Substring(0, june.IndexOf("2024-06-14")).Contains("window "), "forget: its later days keep their titles");
-        SameAfter(data, "forget every title", st => st.ForgetTitles("2030-01-01"));
-        s = SameAfter(data, "delete everything", st => st.ClearUsage());
+        s = SameAfter(forget, "forget titles up to the middle of a month", st => st.ForgetTitles("2025-06-15"));
+        Eq(1, editReads, "forget: a month that goes in part is read, the whole ones before it aren't");
+        Eq(5, s.MonthsOnDisk, "forget: five months are left on disk");
+        string june = File.ReadAllText(Path.Combine(s.Dir, "usage-2025-06.tsv")), firstKept = null;
+        for (DateTime d = new DateTime(2025, 6, 15); firstKept == null; d = d.AddDays(1)) if (june.Contains(Fmt.Iso(d))) firstKept = Fmt.Iso(d);
+        Check(june.Contains("window ") && !june.Substring(0, june.IndexOf(firstKept)).Contains("window "), "forget: its later days keep their titles");
+        SameAfter(forget, "forget every title", st => st.ForgetTitles("2030-01-01"));
+        s = SameAfter(Pair(data), "delete everything", st => st.ClearUsage());
         Eq(0, Directory.GetFiles(s.Dir, "usage-*.tsv").Length, "delete everything: no usage file is left");
-
-        // the timeline or the stats of an old day change, its usage doesn't: the usage file isn't written
-        string keep = File.ReadAllText(Path.Combine(data, "usage-2024-09.tsv"));
-        s = SameAfter(data, "cut only the timeline", st => { string day = dayOf(st, "code.exe", "2024-09"); st.CutTimeline(day, 0, 20 * 3600, null); st.ScaleStats(day, k => 0.5, null); });
-        Eq(23, s.MonthsOnDisk, "timeline only: the month stays on disk");
-        SameText(keep, File.ReadAllText(Path.Combine(s.Dir, "usage-2024-09.tsv")), "timeline only: the usage file is as it was");
 
         // ---- the guard: a month marked for saving while its titles are only on disk is not written
         string gd = CopyData(data);

@@ -26,7 +26,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   the user's yes for that release (the `release` skill). `.gitattributes` has `* -text`: files mix
   LF, CRLF and BOMs, so keep each file's line endings and BOM when writing it.
 - The public page is `site\` (one `index.html`, screenshots in `site\img` taken from `tools\out\look\base`, `light-90` and
-  `dark-90`, after `.\tools\tools.bat look all accept`: `test.bat` refreshes only `light-90` and `dark-200`; and `demo.mp4`,
+  `dark-90`, after `.\tools\tools.bat look accept`; and `demo.mp4`,
   the published release's demo video, replaced by the `release` skill when it publishes; made-up data only),
   live at https://manassiak.github.io/time-tracker/. After changing it: commit, push, then
   `git subtree push --prefix site origin gh-pages` (GitHub Pages serves that branch). Keep its claims true when features change.
@@ -40,7 +40,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 .\test.bat
 ```
 - About 13 s. Builds `core.dll` + `tests.exe` and `app.dll` + `uitests.exe` with `/warnaserror+`, then runs the core tests, the
-  window tests in two halves (`pages`, `rest`) and the pictures side by side (`tests\run.cs`, which prints each one's time and runs them on a Windows desktop that is never shown, at below-normal priority: the user games on this PC, and a shown window, even off-screen, takes the focus; never start `uitests.exe`, `look.exe` or a tool's exe directly);
+  window tests in four parts (`pages`, `actions`, `rest`, `start`) and the pictures side by side (`tests\run.cs`, which prints each one's time and runs them on a Windows desktop that is never shown, at below-normal priority: the user games on this PC, and a shown window, even off-screen, takes the focus; never start `uitests.exe`, `look.exe` or a tool's exe directly);
   exit 0 only if all of them pass (`ALL n CHECKS PASSED`). **Keep it fast** (the user asked): the rules are in `docs/TESTS.md`.
   Checks that need a bigger screen print `SKIP:` (`Skip(what, why)`, never to hide a real failure).
   Delete `build\` afterwards. A CS0108 means a member named like a `Control` member (`Paint`, `Layout`): rename it.
@@ -48,7 +48,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   the core tests must pass and `build.bat` must work; the window tests are only reported there (1024x720 screen). After a
   push, check it: `curl -s "https://api.github.com/repos/ManassiaK/time-tracker/actions/runs?head_sha=<sha>"` (status,
   conclusion), and for the reasons `.../actions/runs/<id>/jobs`, then `.../check-runs/<job id>/annotations`.
-- The **pictures** (`tools\look.cs`): every view `shots` knows, light at 90% and dark at 200%, on a fixed day, compared pixel
+- The **pictures** (`tools\look.cs`): every view `shots` knows, in light and dark at 90%, on a fixed day, compared pixel
   for pixel with `tools\out\look\base` (local, not in git: ~10 MB and tied to this screen's DPI). It prints
   `ALL n PICTURES MATCH`, or `SKIP:` when there's no reference yet or the DPI changed (that run becomes the reference).
   A UI change makes it fail on purpose: Read the before | after | magenta PNGs in `tools\out\look\diff`, and only if every
@@ -88,6 +88,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 | `Service.cs`, `CoreFeatures.cs`, `CoreFocus.cs`, `CoreReport.cs`, `CoreTrends.cs`, `CoreBreaks.cs`, `CoreScreens.cs`, `CoreStatKeys.cs`, `CorePeriod.cs`, `CoreNotices.cs`, `CoreRhythm.cs`, `CoreEdits.cs`, `CoreApps.cs`, `CoreQuarters.cs`, `CoreProjects.cs`, `CoreShare.cs` | The UI-free API: notifications (`NextNotice`: one rule per kind, first wins), `Period` (Today / 7 / 30 / All time, read by every period switch), summaries, comparison, limits, records, sites, games, calendar, focus, reports (`GetRecap(kind, day)`: a day, week, month or year, for the Reports page), one app at a glance (`GetAppOverview`), a day's quarter-hour bars (`Summary.Quarters`: the hours spread by the timeline's segments), trends (months as averages a day, past cached by Epoch), rhythm (weekday × hour averages, cached by Epoch), edits (`RemoveTime`, the session-long `Undo`), breaks (read from the timeline, no data of their own; `GapAt`/`GapText` for the timeline's hover), other screens (`scr` stats), projects (`prj` stats: an editor's workspace or a file's folder from the title, `Extract.ProjectOf`), the summary for other apps (`summary.tsv` in the data folder, three times a day while `share_summary` is on; Side Quests reads it), settings setters |
 | `CoreGame*.cs`, `CoreQuests.cs`, `CoreBadge*.cs`, `CoreKinds.cs`, `CoreCalendar.cs`, `CoreRewards.cs`, `Game*.cs`, `BadgeGrid.cs`, `BadgeArt.cs`, `ProgressDialog.cs`, `Confetti.cs` | The game: see `docs/GAME.md`; the badges' pictures (`BadgeArt.cs`, drawn as SVGs in `assets\badges`, `tools.bat art`): `docs/BADGE-ART.md` |
 | `CoreSpicy.cs` | Spicy content (the user asked: adult sites and videos, fan-service games): `Spicy.IsName`/`IsApp`/`IsTitle` guess from known titles, words, folders and the `spicy` title flag (`Extract.TitleFlags`), never online; `SpicyMarks` (right-click > Spicy, settings.ini `spicy_marks`) win; `Service.IsSpicyApp`/`IsSpicyName` feed the pepper on `AppList` rows (`AppRow.Spicy`, `GamePaint.DrawPepper`) and the spicy badges (`docs/GAME.md`). The pepper is a picture (`PepperIcon.cs`: `assets\pepper.png`, a resource in every build script like the site icons; about 25 KB: 15 sizes from 8 px, each about a fifth bigger, drawn on their own by `tools.bat pepper write`, `tools\pepper.cs`: a chili modelled in 3D up to 62 px, plus the medals' two-tone mask up to 88; `PepperIcon.Snap` picks the nearest, so it is drawn pixel for pixel). All of it, the `spicy` title flag included, is **off unless turned on** (settings.ini `spicy`, the last row of Settings > General), and kept out of the README, What's new, the changelog and the page on purpose (the user asked: keep it buried). Never put spicy items in the pictures' made-up data: they are on the public page |
+| `Msg.cs` | Every message box (`Msg.Show`, never `MessageBox.Show`): the tests put `Msg.Answer` in its place, read what it says and answer it |
 | `WinPlatform.cs`, `WinInput.cs` | Foreground sampling, idle, icons, autostart, single instance; input hooks, media detection |
 | `WinBrowser.cs` | What a Chrome-like browser says about its window through UI Automation (COM declared by hand, on a worker thread: a hung browser must not stop the tracker): whether it is private, since Chrome's title doesn't say so (`Extract.IsPrivateName`, `Sample.Private`, `Sample.Hidden`; unknown counts as private), and the host in its address bar (`Sample.Host`; never for a private window, never the rest of the address). Firefox is not asked: its sites come from the tab title. **Never read anything of the page itself** (the `Document` and the views around it): that switches on Chrome's accessibility support and slows every page down |
 | `MainForm.cs` | Main window: fields, `Build` (layout, the rail and its menus, `UpdateRail`), placement, drill down, period state, window state |
@@ -120,7 +121,7 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
   other threads reach the UI thread with `OnUi`, never through the window. So: the tray, notices and the quick glance work
   without it (the glance has its own colours and icons), and nothing may hold a disposed window. A menu, timer or event
   handler the window creates is disposed in `MainForm.Dispose`; `TestPages` fails when anything still holds it.
-- Check every UI change in light and dark at 90% and 200% (the `screenshots` skill). The user has a 4K monitor at ~160% and
+- Check every UI change in light and dark at 90% (the `screenshots` skill; the user dropped the checks at 200%, a size the app still offers). The user has a 4K monitor at ~160% and
   a 1440×2560 portrait monitor.
 - `ContextMenuStrip`s and submenu `DropDown`s need `Font = Theme.Base`. Combo boxes are `ThemedCombo` (or `Ui3.Combo`): a plain
   `ComboBox` draws a white border and button in dark mode, and a UI test fails for one. Windows hides `ShortcutKeyDisplayString` on items

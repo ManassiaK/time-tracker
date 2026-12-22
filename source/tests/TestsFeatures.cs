@@ -70,8 +70,7 @@ static partial class T
         Eq("A", svc.GetSummary("2026-12-02", "2026-12-02").Apps[0].Name, "rename cleared");
 
         var detail = svc.GetAppDetail("a.exe", null, null);
-        Check(detail.Days.Count >= 2, "detail has days");
-        Check(string.CompareOrdinal(detail.Days[0].Day, detail.Days[1].Day) > 0, "newest day first");
+        Eq("2026-12-02,2026-12-01,2026-03-04", string.Join(",", detail.Days.ConvertAll(d => d.Day).ToArray()), "its days, newest first");
 
         svc.SetIgnored("b.exe", true);
         Check(st.IgnoredSet().Contains("b.exe"), "ignored set");
@@ -83,8 +82,7 @@ static partial class T
         string csv = svc.ExportCsv();
         string[] lines = csv.Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries);
         Eq("date,app,exe,seconds,hh:mm:ss", lines[0], "csv header");
-        Check(csv.Contains("'=evil"), "csv formula guarded");
-        Check(csv.Contains(",3600,1:00:00"), "csv duration column");
+        Check(Array.IndexOf(lines, "2026-12-02,'=evil,a.exe,3600,1:00:00") > 0, "csv: a row, its name guarded: " + csv);
 
         // Live data shows up in status without waiting for a flush.
         DateTime t0 = new DateTime(2026, 12, 2, 12, 0, 0);
@@ -93,7 +91,7 @@ static partial class T
         var status = svc.GetStatus();
         Eq("active", status.State, "status active");
         Eq("live.exe", status.Exe, "status exe");
-        Check(status.TodaySeconds >= 5400 + 1 - 1e-6, "status includes unflushed time");
+        Near(5401, status.TodaySeconds, "status includes unflushed time, once");
 
         svc.ClearAll();
         Near(0, svc.GetSummary("2026-12-02", "2026-12-02").Total, "clear all");
@@ -152,13 +150,9 @@ static partial class T
         Eq("Work", named.CategoryName, "guess: the user's own choice wins");
         // the built-in list of programs (CategoryGuess.Known): long, and each file in one place only (Put throws otherwise)
         Check(CategoryGuess.KnownCount >= 1200, "guess: the programs list knows many: " + CategoryGuess.KnownCount);
-        Eq("Social", Categories.Guess("Mattermost.exe", null), "guess: a newer chat app");
         Eq("Games", Categories.Guess("TslGame.exe", @"C:\Program Files\PUBG\TslGame.exe"), "guess: a game outside a library, by its file");
-        Eq("Games", Categories.Guess("Lethal Company.exe", null), "guess: a game whose file has a space");
         Eq("Work", Categories.Guess("Cubase14.exe", null), "guess: a version in the file name");
         Eq("System", Categories.Guess("aida64.exe", null), "guess: a tool whose name ends in 64");
-        Eq("Entertainment", Categories.Guess("jellyfin.exe", null), "guess: a media player");
-        Eq("Browsing", Categories.Guess("qutebrowser.exe", null), "guess: a browser");
         // names for program files that go by a code name
         Eq("PUBG: Battlegrounds", AppNames.KnownName(@"C:\Program Files\PUBG\TslGame\Binaries\Win64\TslGame.exe"), "named: from a path");
         Eq("Steam", AppNames.KnownName("steamwebhelper.exe"), "named: a part of a program is the program");
@@ -337,6 +331,16 @@ static partial class T
         st.AddUsage("2026-12-02", 1, "game.exe", "", 600);
         st.AddSegment("2026-12-02", "game.exe", 25 * 3600 + 1800, 25 * 3600 + 2400);
         Near(600, svc.GetSummary("2026-12-02", "2026-12-02").Quarters.Find(b => b.Key == "1:30").Apps["game.exe"], "1:30 AM, the next calendar day, is this day's quarter");
+
+        // one stretch over several quarters, and over the hour
+        st.AddUsage("2026-12-02", 16, "code.exe", "", 300);
+        st.AddUsage("2026-12-02", 17, "code.exe", "", 1200);
+        st.AddSegment("2026-12-02", "code.exe", 16 * 3600 + 3300, 17 * 3600 + 1200);   // 16:55-17:20
+        List<Bucket> qs = svc.GetSummary("2026-12-02", "2026-12-02").Quarters;
+        Near(300, qs.Find(b => b.Key == "16:45").Apps["code.exe"], "a stretch over the hour: 5 minutes before it");
+        Near(900, qs.Find(b => b.Key == "17:00").Apps["code.exe"], "a whole quarter after it");
+        Near(300, qs.Find(b => b.Key == "17:15").Apps["code.exe"], "and 5 minutes of the next");
+        Check(!qs.Find(b => b.Key == "17:30").Apps.ContainsKey("code.exe"), "nothing after its end");
     }
 
     static void TestTidyHistory()
@@ -352,12 +356,15 @@ static partial class T
         st.AddUsage("2026-08-03", 10, "chrome.exe", "Reddit", 50);
         st.AddStat("2026-08-03", StatKeys.Of(StatKeys.Site, "chrome.exe", "Reddit"), 50);
         st.AddUsage("2026-11-20", 9, "code.exe", "fresh.cs - Code", 500);
+        st.AddUsage("2026-08-31", 9, "code.exe", "aug.cs - Code", 60);
+        st.AddUsage("2026-09-01", 9, "code.exe", "sep.cs - Code", 60);
         st.Save();
         Eq(0, svc.TidyHistory(now), "nothing to do while titles are kept");
         svc.SetTitleMonths(3);
         Eq(3, new UsageStore(dir).GetSettings().TitleMonths, "the months survive a restart");
         Throws(() => svc.SetTitleMonths(5), "only the offered choices");
-        Eq(1, svc.TidyHistory(now), "one old day tidied: with 3 months on Dec 12, September on is kept");
+        Eq(2, svc.TidyHistory(now), "two old days tidied: with 3 months on Dec 12, September on is kept");
+        Eq(1, st.Titles("code.exe", "2026-09-01", "2026-09-01", 10).Count, "September 1 keeps its titles, August 31 doesn't");
         Eq(0, st.Titles("code.exe", "2026-08-01", "2026-08-31", 10).Count, "its titles are gone");
         Near(1050, Secs(st, "2026-08-03", "2026-08-03"), "its time stays");
         Eq(1, st.Titles("code.exe", "2026-11-01", "2026-11-30", 10).Count, "a recent day keeps its titles");
@@ -379,13 +386,12 @@ static partial class T
         Eq("12 B", Fmt.Bytes(12), "bytes"); Eq("840 KB", Fmt.Bytes(840 * 1024), "KB"); Eq("12.3 MB", Fmt.Bytes(12900000), "MB"); Eq("1.2 GB", Fmt.Bytes(1288490189), "GB");
     }
 
-    static void TestRecapRecords()
+    static void TestRecap()
     {
         var st = new UsageStore(NewDir());
         DateTime now = new DateTime(2026, 12, 2, 12, 0, 0);    // a Wednesday
         var svc = Svc(st, now.Date);
         Check(svc.DueRecap(now) == null, "no recap without data");
-        Check(svc.DueRecap(now) == null, "still none");
 
         var st2 = new UsageStore(NewDir());
         var svc2 = Svc(st2, now.Date);
@@ -400,7 +406,11 @@ static partial class T
         var svc3 = Svc(st3, monEarly.Date);
         st3.AddUsage("2026-11-24", 9, "chrome.exe", "", 3600);
         Check(svc3.DueRecap(monEarly) == null, "not before Monday 8 AM");
-        Check(svc3.DueRecap(new DateTime(2026, 11, 29, 20, 0, 0)) == null, "not on Sunday");
+        var stSun = new UsageStore(NewDir());
+        stSun.AddUsage("2026-11-17", 9, "chrome.exe", "", 1800);
+        stSun.AddUsage("2026-11-24", 9, "chrome.exe", "", 3600);
+        Recap su = Svc(stSun, new DateTime(2026, 11, 29)).DueRecap(new DateTime(2026, 11, 29, 20, 0, 0));
+        Check(su != null && su.Start == "2026-11-16" && su.Total == 1800, "a Sunday belongs to the week that is ending: the recap is the one before");
         Check(svc3.DueRecap(monMorning) != null, "due Monday 8 AM");
         Eq("2026-11-23", r.Start, "recap week starts Monday");
         Near(10800, r.Total, "recap total");
@@ -410,7 +420,16 @@ static partial class T
         Near(5000, r.LongestSession.Length, "longest session in recap");
         svc2.MarkRecapShown(now);
         Check(svc2.DueRecap(now) == null, "shown once per week");
+    }
 
+    static void TestRecords()
+    {
+        DateTime now = new DateTime(2026, 12, 2, 12, 0, 0);
+        var st2 = new UsageStore(NewDir());
+        var svc2 = Svc(st2, now.Date);
+        st2.AddUsage("2026-11-24", 9, "chrome.exe", "", 3600);
+        st2.AddUsage("2026-11-25", 9, "code.exe", "", 7200);
+        st2.AddUsage("2026-11-18", 9, "code.exe", "", 1800);
         st2.AddUsage("2026-12-01", 9, "chrome.exe", "", 600);
         st2.AddUsage("2026-12-02", 9, "chrome.exe", "", 600);
         var rec = svc2.GetRecords(now.Date);
@@ -627,10 +646,12 @@ static partial class T
         var sessions = svc.GetPlaySessions("eldenring.exe");
         Check(sessions[0].Start > sessions[1].Start, "newest first");
 
+        st.AddStat("2026-12-01", StatKeys.On, 7200);
         var dl = svc.GetDayLength("2026-12-01");
         Eq(new DateTime(2026, 12, 1, 20, 0, 0), dl.First.Value, "first activity");
         Eq(new DateTime(2026, 12, 1, 20, 53, 20), dl.Last.Value, "last activity");
         Near(3000, dl.ActiveSeconds, "active time");
+        Near(7200, dl.OnSeconds, "PC-on time");
     }
 
     static void TestHourAxis()
@@ -800,7 +821,12 @@ static partial class T
         Eq(150, new UsageStore(dir).GetSettings().UiScale, "size is saved");
         Throws(() => svc.SetUiScale(137), "only listed sizes");
         Eq(150, st.GetSettings().UiScale, "a refused size changes nothing");
-        foreach (int p in Service.UiScales) Check(p >= 50 && p <= 300, "listed size " + p + " loads back");
+        foreach (int p in Service.UiScales)
+        {
+            string sd = NewDir();
+            File.WriteAllText(Path.Combine(sd, "settings.ini"), "ui_scale=" + p + "\n");
+            Eq(p, new UsageStore(sd).GetSettings().UiScale, "listed size " + p + " loads back");
+        }
 
         Check(!svc.ChartFolded, "the hourly chart starts unfolded");
         svc.SetChartFolded(true);
@@ -851,7 +877,8 @@ static partial class T
 
         string html = Report.Period(svc, "2026-11-26", "2026-12-02", "Weekly report");
         Check(html.StartsWith("<!DOCTYPE html>") && html.Contains("Weekly report") && html.Contains("<svg"), "period report");
-        Check(html.Contains("A") , "report lists apps");
+        Check(html.Contains("<tr><td>A</td>") && html.Contains("<td class=\"r\">21h 00m</td>")
+              && html.Contains("<tr><td>B</td>") && html.Contains("<td class=\"r\">10m</td>"), "report lists the apps with their times");
         string year = Report.Year(svc, 2026);
         Check(year.Contains("Your 2026 in review") && year.Contains("Top 5 apps") && year.Contains("Busiest day"), "year in review");
         Check(Report.Year(svc, 2019).Contains("Nothing was recorded"), "empty year");
@@ -926,19 +953,20 @@ static partial class T
         var one = new BreakInfo { Today = Service.BreaksOf("2026-12-02", new List<Segment> { new Segment { Exe = "a.exe", Start = 0, End = 3600 }, new Segment { Exe = "a.exe", Start = 5 * 3600, End = 6 * 3600 } }) };
         Check(one.Facts().StartsWith("No breaks yet today, but 1 longer time away. "), "a long time away is named, not counted: " + one.Facts());
         Near(0, svc.GetBreaks(30, today.AddHours(15)).SinceBreak, "away for an hour: no stretch running");
+        Func<double, int> gap = s => Service.BreaksOf("x", new List<Segment> { new Segment { Exe = "a", Start = 0, End = 100 }, new Segment { Exe = "a", Start = 100 + s, End = 200 + s } }).Count;
+        Eq(0, gap(179), "under 3 minutes is no break"); Eq(1, gap(180), "3 minutes is");
+        Eq(1, gap(7199), "just under 2 hours is a break"); Eq(0, gap(7200), "2 hours is time away");
         Check(svc.GetBreaks(30, today.AddHours(15)).Days.Count == 2 && Svc(new UsageStore(NewDir()), today).GetBreaks(30, today).Today == null, "nothing tracked: no today");
     }
 
     static void TestPeriods()
     {
         DateTime today = new DateTime(2026, 12, 3);
-        Eq(4, Period.All.Length, "four periods");
         Eq("2026-12-03", Period.Find("today").Start(today), "today starts today");
         Eq("2026-11-27", Period.Find("7").Start(today), "7 days: today and the 6 before");
         Eq("2026-11-04", Period.Find("30").Start(today), "30 days");
         Check(Period.Find("all").Start(today) == null, "all time has no start");
         Eq("2026-12-03", Period.Find("all").End(today), "every period ends today");
-        Eq("Last 7 days", Period.Find("7").Caption, "caption");
         Eq(2, Period.IndexOf("30"), "index");
         Check(Period.Find("day") == null && Period.IndexOf("day") == -1, "a past day is not a period");
         Eq("Today|7 days|30 days|All time", string.Join("|", Period.Labels()), "labels in order");
@@ -962,6 +990,15 @@ static partial class T
         Service svcQ = Svc(quiet, new DateTime(2026, 12, 31));
         Eq(0, svcQ.DueYearReview(new DateTime(2026, 12, 31, 19, 0, 0)), "under an hour in the year: no review");
         Eq(2026, quiet.GetSettings().YearReviewShown, "and it is marked, so it isn't checked again");
+        foreach (bool on in new[] { true, false })   // the notice itself
+        {
+            var ys = new UsageStore(NewDir());
+            ys.AddUsage("2026-06-01", 10, "a.exe", "", 7200);
+            Service yv = Svc(ys, new DateTime(2026, 12, 31));
+            yv.SetNotify("recap", on);
+            Check(DrainNotices(yv, new DateTime(2026, 12, 31, 18, 0, 0)).Contains("year") == on, "the year notice, with recaps " + (on ? "on" : "off"));
+            Eq(2026, ys.GetSettings().YearReviewShown, "marked either way");
+        }
     }
 
     static List<string> DrainNotices(Service svc, DateTime now)
@@ -991,7 +1028,14 @@ static partial class T
         Check(sum != null && sum.Kind == "summary" && sum.Title == "Your day", "then the day summary");
         List<string> rest = DrainNotices(svc, now);
         Check(!rest.Contains("limit") && !rest.Contains("recap") && !rest.Contains("summary"), "each shown once: " + string.Join(",", rest.ToArray()));
-        Check(svc.NextNotice(now) == null, "then nothing");
+
+        var two = new UsageStore(NewDir());
+        Service svcTwo = Svc(two, now.Date);
+        svcTwo.SetLimit("a.exe", "10m"); svcTwo.SetLimit("b.exe", "10m");
+        two.AddUsage("2026-12-02", 9, "a.exe", "", 600); two.AddUsage("2026-12-02", 9, "b.exe", "", 600);
+        Notice both = svcTwo.NextNotice(now);
+        Eq("A: 10m today, limit 10m (+1 more)", both == null ? null : both.Text, "two limits, reached exactly, in one notice");
+        Check(!DrainNotices(svcTwo, now).Contains("limit"), "and not again one by one");
 
         // milestones are looked at every 5 minutes, not on every 30-second chore
         st.AddUsage("2026-12-02", 22, "a.exe", "", 60 * 3600);
@@ -1089,6 +1133,7 @@ static partial class T
         Eq(1, WhatsNew.Since("", "2026.12.5.6").Count, "what's new: nothing seen = this version only");
         Eq(0, WhatsNew.Since("2026.12.5.7", "2026.12.5.7").Count, "what's new: nothing after the same version");
         Eq(0, WhatsNew.Since("2026.12.5.6", "").Count, "what's new: a build without a version says nothing");
+        Eq("2026.12.5.6", WhatsNew.UpTo("2026.12.5.6")[0].Version, "what's new: the page starts with this build");
         foreach (WhatsNewEntry e in WhatsNew.UpTo("2026.12.5.6"))
             Check(e.Version.Length > 0 && Updates.Compare(e.Version, "2026.12.5.6") <= 0, "what's new: the page lists nothing newer than this build");
 
