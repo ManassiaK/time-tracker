@@ -77,7 +77,7 @@ One class across these files; a feature's numbers, sentences and settings setter
 - **`Service.cs`**: the summary for a period (`GetSummary`, the past part cached), comparison, one app's detail, edits
   of a day's time, categories, limits, the timeline, `GetRecap(kind, day)` (a day, week, month or year, for the
   Reports page), records, backups.
-- **`CoreFeatures.cs`**: night hours and the `HourAxis`, title rules, focus start and stop, the day summary, sites,
+- **`CoreFeatures.cs`**: the day's `HourAxis` (fitted to the hours used, or the night hours), title rules, focus start and stop, the day summary, sites,
   documents, search, input, play sessions and games, milestones, the calendar, forgetting old titles, window settings.
 - **`CoreNotices.cs`**: notifications (`NextNotice`: one rule per kind, first wins; the `add-notice` skill).
 - **`CorePeriod.cs`**: `Period` (Today / 7 / 30 / All time), read by every period switch.

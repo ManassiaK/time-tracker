@@ -719,7 +719,7 @@ static partial class T
         // day starts 4 AM, night 12-8 AM: 4-8 AM at the left, 12-4 AM at the right, 8 narrow hours of 24
         var ax = new HourAxis(4, 0, 8);
         double total = 16 + 8 * HourAxis.NightWeight;
-        Check(ax.IsNightSlot(0) && ax.IsNightSlot(3) && !ax.IsNightSlot(4) && ax.IsNightSlot(20) && ax.IsNightSlot(23), "night slots at both ends");
+        Check(ax.IsNarrow(0) && ax.IsNarrow(3) && !ax.IsNarrow(4) && ax.IsNarrow(20) && ax.IsNarrow(23), "night slots at both ends");
         Eq(8, ax.ClockHour(4), "slot 4 is 8 AM");
         Eq(20, ax.SlotOf(0), "midnight is slot 20");
         Near(HourAxis.NightWeight / total, ax.Width(0), "night hour is narrow");
@@ -741,11 +741,73 @@ static partial class T
         Eq(8, st.GetSettings().NightEnd, "night ends at 8 AM by default");
         svc.SetNightHours(23, 7);
         Eq(23, new UsageStore(st.Dir).GetSettings().NightStart, "night hours saved");
-        Check(svc.GetHourAxis().IsNightSlot(svc.GetHourAxis().SlotOf(23)), "service axis uses the saved night hours");
+        Check(svc.GetHourAxis(null).IsNarrow(svc.GetHourAxis(null).SlotOf(23)), "service axis uses the saved night hours");
         Throws(() => svc.SetNightHours(5, 5), "start and end must differ");
         Throws(() => svc.SetNightHours(24, 3), "hour out of range");
         svc.SetNightHours(-1, 8);
-        Check(!svc.GetHourAxis().IsNightSlot(svc.GetHourAxis().SlotOf(2)), "night squeeze can be turned off");
+        Check(!svc.GetHourAxis(null).IsNarrow(svc.GetHourAxis(null).SlotOf(2)), "night squeeze can be turned off");
+    }
+
+    /// <summary>The day's axis follows the hours used: they get the room, the others and those to come fold up.</summary>
+    static void TestFittedAxis()
+    {
+        Func<int[], double[]> used = slots => { var s = new double[24]; foreach (int i in slots) s[i] = 1800; return s; };
+        Func<HourAxis, int, int, double> width = (a, from, to) => a.At(to * 3600) - a.At(from * 3600);
+
+        Eq(null, HourAxis.Fit(4, new double[24], -1), "an empty day has nothing to fit");
+        HourAxis two = HourAxis.Fit(4, used(new[] { 5, 6 }), 7 * 3600);   // 9 and 10 AM, at 11 AM
+        Check(width(two, 5, 7) > 0.85, "two hours used fill the chart: " + width(two, 5, 7));
+        Near(two.Width(5), two.Width(6), "both the same");
+        Check(two.IsNarrow(4) && !two.IsNarrow(5) && !two.IsNarrow(6) && two.IsNarrow(7) && two.IsNarrow(23), "the hours before and still to come are folded");
+        Check(width(two, 0, 5) > 0.03 && width(two, 7, 24) > 0.03, "but there: each side keeps a strip");
+
+        // the hour being used widens as it passes, and never jumps
+        double was = 0;
+        for (int m = 1; m <= 60; m++)
+        {
+            double w = HourAxis.Fit(4, used(new[] { 5, 6, 7 }), 7 * 3600 + m * 60).Width(7);
+            Check(w >= was - 1e-9 && (m == 1 || w - was < 0.02), "minute " + m + " of the hour: " + w + " after " + was);
+            was = w;
+        }
+        Near(HourAxis.Fit(4, used(new[] { 5, 6, 7 }), -1).Width(7), was, "a whole hour is as wide as the others");
+        Near(HourAxis.Fit(4, used(new[] { 5, 6, 7 }), -1).Width(5), HourAxis.Fit(4, used(new[] { 5, 6, 7 }), 6.5 * 3600).Width(5), "a last use outside the last hour changes nothing");
+
+        // more hours: less room each, a break folds up as well, and every hour stays wider than an empty one
+        HourAxis day = HourAxis.Fit(4, used(new[] { 5, 6, 7, 10, 11, 12 }), -1);
+        Check(day.Width(5) < two.Width(5) && day.IsNarrow(8) && day.IsNarrow(9) && day.Width(8) < day.Width(7) / 2 + 1e-9, "a break folds up");
+        var every = new List<int>(); for (int i = 0; i < 24; i += 2) every.Add(i);
+        HourAxis comb = HourAxis.Fit(4, used(every.ToArray()), -1);
+        Check(comb.Width(1) <= comb.Width(0) / 2 + 1e-9 && width(comb, 0, 24) > 0.999, "many short gaps don't take over");
+        var all = new int[24]; for (int i = 0; i < 24; i++) all[i] = i;
+        Near(1 / 24.0, HourAxis.Fit(4, used(all), -1).Width(3), "a day used around the clock is even");
+        foreach (HourAxis a in new[] { two, day, comb })
+            for (int i = 0; i < 24; i++) Check(a.Width(i) > 0 && a.SlotAt(a.At(i * 3600 + 1800)) == i, "hour " + i + " can still be found under the mouse");
+
+        // a few seconds don't open an hour, except in the first minute of a day
+        double[] brief = used(new[] { 5 }); brief[9] = 30;
+        Check(HourAxis.Fit(4, brief, -1).IsNarrow(9), "half a minute doesn't open an hour");
+        var first = new double[24]; first[5] = 20;
+        Check(!HourAxis.Fit(4, first, -1).IsNarrow(5), "but the day's first seconds do");
+
+        // the service: today's and a past day's summary, and the setting
+        var st = new UsageStore(NewDir());
+        var today = new DateTime(2026, 12, 2);
+        st.AddUsage("2026-12-02", 9, "a.exe", "", 3600); st.AddSegment("2026-12-02", "a.exe", 9 * 3600, 10 * 3600);
+        st.AddUsage("2026-12-02", 10, "b.exe", "", 900); st.AddSegment("2026-12-02", "b.exe", 10 * 3600, 10.25 * 3600);
+        st.AddUsage("2026-12-01", 1, "a.exe", "", 900); st.AddSegment("2026-12-01", "a.exe", 25 * 3600, 25.25 * 3600);
+        st.AddUsage("2026-12-01", 20, "a.exe", "", 900);
+        var svc = Svc(st, today);
+        Func<string, HourAxis> of = d => svc.GetHourAxis(svc.GetSummary(d, d, false));
+        HourAxis now = of("2026-12-02"), past = of("2026-12-01");
+        Check(now.Width(now.SlotOf(10)) < now.Width(now.SlotOf(9)) * 0.3, "today's hour in progress is still small");
+        Near(past.Width(past.SlotOf(1)), past.Width(past.SlotOf(20)), "a past day's hours are all whole, after midnight too");
+        Check(past.IsNarrow(past.SlotOf(12)) && !past.IsNarrow(past.SlotOf(1)), "a used night hour isn't narrow");
+        Check(st.GetSettings().FitHours, "on by default");
+        svc.SetFitHours(false);
+        Check(!new UsageStore(st.Dir).GetSettings().FitHours, "saved");
+        Check(!of("2026-12-02").IsNarrow(now.SlotOf(12)) && of("2026-12-02").IsNarrow(now.SlotOf(2)), "off: every hour in its place, the night hours narrow");
+        svc.SetFitHours(true);
+        Check(new UsageStore(st.Dir).GetSettings().FitHours, "and on again");
     }
 
     static void TestCategoryApps()

@@ -169,7 +169,11 @@ namespace TimeTracker
             };
             nFrom.SelectedIndexChanged += nightChanged;
             nTo.SelectedIndexChanged += nightChanged;
-            add("Display", "Night hours on the chart", "Shown narrower on today's chart and timeline, so the rest of the day gets more room. Time you use in them still shows.", night);
+            var fit = new Toggle { Checked = s2.FitHours, BackColor = Theme.Bg };
+            night.Enabled = !s2.FitHours;
+            fit.CheckedChanged += delegate { Save2(delegate { App.Svc.SetFitHours(fit.Checked); }); night.Enabled = !App.Svc.Store.GetSettings().FitHours; };
+            add("Display", "Fit the chart to your hours", "A day's chart and timeline give the room to the hours you used, and fold up the others and those still to come. Off: every hour keeps its place.", fit);
+            add("Display", "Night hours on the chart", "Shown narrower, so the rest of the day gets more room. Time you use in them still shows. Only when the chart isn't fitted to your hours.", night);
 
             var media = new Toggle { Checked = s2.MediaActive, BackColor = Theme.Bg };
             media.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, media.Checked, null, null, null, null); }); };

@@ -25,8 +25,10 @@ THE WINDOW
                 The card takes the colour of what you spent most of the time on.
                 Click the busiest hour (or day) to see just that, and the most used app for its details.
   Chart         Time per hour; a single day shows quarter hours (where in the hour each app was in front,
-                from the timeline). Click a bar to see just that hour; click a category in the top bar to
-                see just its apps. Esc shows everything again.
+                from the timeline). The hours you used get the room: hours without use and those still to come
+                fold up into a thin shaded strip, and the chart opens up as the day goes on (Settings >
+                Display turns this off). Click a bar to see just that hour; click a category in the top bar
+                to see just its apps. Esc shows everything again.
   Timeline      The strip under the chart: which app was in front, and when. Hover over a gap to see
                 whether it was a break or time away. Drag across a stretch to remove it (someone else
                 used the PC, or you forgot to pause).
@@ -66,8 +68,8 @@ MORE, ON THE LEFT
                 weekends), title rules (for example "YouTube in Chrome counts as Entertainment"),
                 what's new, and Quit.
   Progress      Your level, streak, today's quests, rewards and badges.
-  Settings      What is tracked, window size, night hours, notifications, start with Windows,
-                the shortcut key, updates, and on the Data tab: backups, export to CSV, the data
+  Settings      What is tracked, window size, how the chart fits your hours, notifications,
+                start with Windows, the shortcut key, updates, and on the Data tab: backups, export to CSV, the data
                 folder, how long window titles are kept (it asks before it forgets any, and saves a
                 backup copy first; websites are always kept), the data size
                 and deleting everything. The version number is at the bottom.

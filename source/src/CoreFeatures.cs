@@ -63,7 +63,14 @@ namespace TimeTracker
             return list;
         }
 
-        // ================================================================ night hours on the chart
+        // ================================================================ the hours on the day's chart
+        /// <summary>The day's chart and timeline follow the hours used (on), or keep every hour in its place (off).</summary>
+        public void SetFitHours(bool on)
+        {
+            _store.EditSettings(s => s.FitHours = on);
+            _store.Save();
+        }
+
         /// <summary>Hours drawn narrower on the hourly chart and timeline. start -1 turns it off.</summary>
         public void SetNightHours(int start, int end)
         {
@@ -73,11 +80,21 @@ namespace TimeTracker
             _store.Save();
         }
 
-        /// <summary>The axis for the hourly chart and timeline, from the day-start and night-hours settings.</summary>
-        public HourAxis GetHourAxis()
+        /// <summary>The axis for the hourly chart and timeline of a day: fitted to the hours used in it (its whole summary, not
+        /// one narrowed to a category, or the hours would move with the filter), else from the night-hours setting.</summary>
+        public HourAxis GetHourAxis(Summary day)
         {
             Settings s = _store.GetSettings();
-            return new HourAxis(s.DayStartHour, s.NightStart, s.NightEnd);
+            HourAxis fit = null;
+            if (s.FitHours && day != null && day.Kind == "hour" && day.Buckets.Count == 24)
+            {
+                var used = new double[24];
+                foreach (Bucket b in day.Buckets) used[((int.Parse(b.Key, Fmt.Inv) - s.DayStartHour) % 24 + 24) % 24] += b.Total;
+                double until = -1;
+                if (day.Start == Fmt.Iso(Today)) foreach (Segment g in _store.Segments(day.Start)) until = Math.Max(until, g.End - s.DayStartHour * 3600.0);
+                fit = HourAxis.Fit(s.DayStartHour, used, until);
+            }
+            return fit ?? new HourAxis(s.DayStartHour, s.NightStart, s.NightEnd);
         }
 
         // ================================================================ chart folding

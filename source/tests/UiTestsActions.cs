@@ -247,6 +247,7 @@ static partial class UiTests
             {
                 { "Track window titles", () => now().TrackTitles }, { "Media keeps me active", () => now().MediaActive },
                 { "Track websites", () => now().TrackSites }, { "Track documents", () => now().TrackDocs },
+                { "Fit the chart to your hours", () => now().FitHours },
                 { "Keyboard & mouse stats", () => now().InputStats }, { "Celebrations", () => now().Celebrate },
                 { "Weekly recap", () => now().NotifyRecap }, { "App milestones", () => now().NotifyMilestones }, { "Levels and badges", () => now().NotifyGame },
                 { "Summary for other apps", () => now().ShareSummary }, { "Check for updates", () => now().UpdateCheck },
@@ -303,6 +304,14 @@ static partial class UiTests
             svc.SettingsChanged += taken;
             Check(Boxes(DialogResult.OK, () => Raise(key, "Click", EventArgs.Empty)).Contains("already used by another program") && !key.Checked && !now().GlanceHotkey, "a shortcut key that is taken goes off again and says so");
             svc.SettingsChanged -= taken;
+
+            // the night hours only matter while the chart isn't fitted to the day
+            var fit = (Toggle)row(sd, "Fit the chart to your hours");
+            Control nights = row(sd, "Night hours on the chart");
+            if (!fit.Checked) Raise(fit, "Click", EventArgs.Empty);
+            Check(!nights.Enabled, "with the chart fitted, no night hours to pick");
+            Raise(fit, "Click", EventArgs.Empty);
+            Check(nights.Enabled, "without, they are back");
 
             // night hours: two drop-downs that are never the same hour, or off
             List<ThemedCombo> night = Find<ThemedCombo>(row(sd, "Night hours on the chart"));

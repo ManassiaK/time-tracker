@@ -27,6 +27,7 @@ For Claude. Read this before touching any Store file, `StatKeys`, a file format,
   documents, projects...) are never forgotten: the user asked that site names stay for ever (`TestTidyHistory`).
   Settings asks first when the choice drops titles there are now (`Service.ForgetsTitles`), and makes `before-delete`.
 - `pause_until` is an ISO time, or `resume` (`Tracker.UntilResumed`: no end, kept over a restart; older builds read it as not paused).
+- `fit_hours` (`0` only: the chart keeps every hour in its place) is written only when off.
 - `limits_shown`: today's limit notices, so a restart doesn't show them again. `limit_badges_from` (a day, set with the
   very first limit when no limit badge is earned): days before it don't count for the limit badges. Badges earned earlier stay.
 - The folder in an app key loses its version (`some tool 1.2.3\game.exe` is `some tool\game.exe`, `AppNames.Versionless`): an

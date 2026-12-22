@@ -285,6 +285,7 @@ namespace TimeTracker
         public int YearReviewShown;             // last year a "year in review is ready" notice was shown for
         public int UiScale = 120;               // window size in percent, on top of Windows' display scaling (see Service.UiScales)
         public int NightStart = 0, NightEnd = 8;   // hours drawn narrower on the hourly chart / timeline; NightStart -1 = off
+        public bool FitHours = true;            // the day's chart and timeline give the hours you used the room (HourAxis.Fit); off = NightStart..NightEnd
         public bool ChartFolded;                // hourly chart folded away on the main window, so the app list gets the room
         public string WindowPlacement;          // main window "x,y,w,h,scale,maximized" (scale = Theme.S when saved), null = default
         public string LastView;                 // main window "range,group", e.g. "7,categories"; null = today, apps
@@ -519,29 +520,90 @@ namespace TimeTracker
 
     /// <summary>
     /// The horizontal axis of the hourly chart and the timeline: 24 hour slots starting at the day-start hour, where
-    /// night hours (Settings.NightStart..NightEnd) are drawn narrower. Positions are fractions 0..1 of the plot width.
-    /// Both controls use the same axis, so a timeline moment always sits under its chart bar.
+    /// some are drawn narrower: the hours without use (<see cref="Fit"/>), or with that setting off the night hours
+    /// (Settings.NightStart..NightEnd). Positions are fractions 0..1 of the plot width. Both controls use the same axis,
+    /// so a timeline moment always sits under its chart bar.
     /// </summary>
     public sealed class HourAxis
     {
         public const double NightWeight = 0.25;   // a night hour is this fraction of a normal hour's width
 
         readonly double[] _left = new double[25];   // by slot (hours after day start); _left[24] = 1
-        readonly bool[] _night = new bool[24];
+        readonly bool[] _narrow = new bool[24];
         public readonly int DayStart;
 
         public HourAxis(int dayStartHour, int nightStart, int nightEnd)
         {
             DayStart = ((dayStartHour % 24) + 24) % 24;
-            double total = 0;
+            var weights = new double[24];
             for (int i = 0; i < 24; i++)
             {
-                _night[i] = IsNight((DayStart + i) % 24, nightStart, nightEnd);
-                total += _night[i] ? NightWeight : 1;
+                _narrow[i] = IsNight((DayStart + i) % 24, nightStart, nightEnd);
+                weights[i] = _narrow[i] ? NightWeight : 1;
             }
-            double acc = 0;
-            for (int i = 0; i < 24; i++) { _left[i] = acc / total; acc += _night[i] ? NightWeight : 1; }
+            Place(weights);
+        }
+
+        HourAxis(int dayStartHour, double[] weights, bool[] narrow)
+        {
+            DayStart = ((dayStartHour % 24) + 24) % 24;
+            narrow.CopyTo(_narrow, 0);
+            Place(weights);
+        }
+
+        void Place(double[] weights)
+        {
+            double total = 0, acc = 0;
+            foreach (double w in weights) total += w;
+            for (int i = 0; i < 24; i++) { _left[i] = acc / total; acc += weights[i]; }
             _left[24] = 1;
+        }
+
+        public const double UsedSeconds = 60;        // less than this in an hour doesn't open it up (its time still shows, small)
+        const double RunBase = 0.035, RunHour = 0.0025, RunsMost = 0.3, NewHour = 0.25;
+
+        /// <summary>
+        /// An axis that follows the day: the hours with use share the room, and each run of hours without any (before the
+        /// first, a long break, everything still to come) folds up into a strip of a few percent. So a day two hours old
+        /// fills the chart with those two hours, and the others join as they are used.
+        /// </summary>
+        /// <param name="seconds">Time used in each of the 24 slots, from the day-start hour.</param>
+        /// <param name="until">Today: when it was last used, in seconds after the day start; the hour being used starts small
+        /// and widens as it passes, so the chart doesn't jump each hour. Negative for a day that is over.</param>
+        /// <returns>null when nothing was used: there is nothing to follow.</returns>
+        public static HourAxis Fit(int dayStartHour, double[] seconds, double until)
+        {
+            double least = UsedSeconds, most = 0;
+            foreach (double s in seconds) most = Math.Max(most, s);
+            if (most <= 0) return null;
+            if (most < least) least = 1e-9;   // the first minute of a day
+            var weights = new double[24]; var narrow = new bool[24];
+            double used = 0;
+            int last = -1;
+            for (int i = 0; i < 24; i++) { narrow[i] = seconds[i] < least; if (!narrow[i]) { weights[i] = 1; used++; last = i; } }
+            if (until >= 0 && (int)(until / 3600) == last)
+            {
+                weights[last] = Math.Max(NewHour, Math.Min(1, until / 3600 - last));
+                used += weights[last] - 1;
+            }
+            // each run's share of the width: a little more for a long one, all of them never more than RunsMost
+            var share = new double[24];   // at the run's first slot
+            var length = new int[24];
+            double sum = 0;
+            for (int i = 0; i < 24; i++)
+            {
+                if (!narrow[i]) continue;
+                int from = i;
+                while (i + 1 < 24 && narrow[i + 1]) i++;
+                length[from] = i - from + 1;
+                share[from] = RunBase + RunHour * length[from];
+                sum += share[from];
+            }
+            double scale = sum > RunsMost ? RunsMost / sum : 1, hour = (1 - sum * scale) / used, all = 0;
+            for (int i = 0; i < 24; i++) all += share[i] = Math.Min(share[i] * scale, hour * length[i] / 2);   // an empty hour is at most half a used one
+            for (int i = 0; i < 24; i++) if (!narrow[i]) weights[i] *= (1 - all) / used;
+            for (int i = 0; i < 24; i++) for (int k = 0; k < length[i]; k++) weights[i + k] = share[i] / length[i];
+            return new HourAxis(dayStartHour, weights, narrow);
         }
 
         /// <summary>Evenly spaced hours (no night squeeze).</summary>
@@ -556,7 +618,8 @@ namespace TimeTracker
 
         public int ClockHour(int slot) { return (DayStart + slot) % 24; }
         public int SlotOf(int clockHour) { return ((clockHour - DayStart) % 24 + 24) % 24; }
-        public bool IsNightSlot(int slot) { return _night[slot]; }
+        /// <summary>One of the narrower hours: unused, or a night hour.</summary>
+        public bool IsNarrow(int slot) { return _narrow[slot]; }
         public double Left(int slot) { return _left[slot]; }
         public double Width(int slot) { return _left[slot + 1] - _left[slot]; }
 

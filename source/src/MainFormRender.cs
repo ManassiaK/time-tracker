@@ -65,7 +65,7 @@ namespace TimeTracker
                 _cmp = _svc.GetComparison(start, end, DateTime.Now);
                 RenderHero(start, end);
                 RenderLegend();
-                HourAxis axis = _svc.GetHourAxis();   // the chart and the timeline must share one axis
+                HourAxis axis = _svc.GetHourAxis(data);   // the chart and the timeline must share one axis
                 _chart.Axis = axis;
                 _timeline.Axis = axis;
                 _chart.SetData(view, _slots);

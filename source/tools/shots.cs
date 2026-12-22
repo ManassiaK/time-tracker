@@ -151,6 +151,7 @@ static class Shots
                         cf.SetNews(news);
                         IntPtr h = cf.Handle; for (int k = 0; k < 60; k++) cf.Step(); saved += Save("confetti-news", cf);
                     }
+                if (Want("main-pastday")) { f.ShowDay(today.AddDays(-2)); Application.DoEvents(); saved += Save("main-pastday", f); f.PickRange("today"); Application.DoEvents(); }
                 if (Want("main-7days")) { f.PickRange("7"); Application.DoEvents(); saved += Save("main-7days", f); f.PickRange("today"); Application.DoEvents(); }
                 if (Want("main-alltime")) { f.PickRange("all"); Application.DoEvents(); saved += Save("main-alltime", f); f.PickRange("today"); Application.DoEvents(); }
                 if (Want("main-update"))
@@ -219,11 +220,16 @@ static class Shots
                     }
                 f.AllowClose = true;
             }
+            if (Want("main-early")) saved += Early(data + "-early", today);
             Console.WriteLine(theme + " " + scale + "%: " + saved + " PNGs in " + _out);
             return 0;
         }
         catch (Exception ex) { Console.WriteLine(theme + " " + scale + "%: failed: " + ex); return 1; }
-        finally { try { Directory.Delete(data, true); } catch { } }
+        finally
+        {
+            try { Directory.Delete(data, true); } catch { }
+            try { Directory.Delete(data + "-early", true); } catch { }
+        }
     }
 
     static Bitmap Grab(Control c)
@@ -261,6 +267,27 @@ static class Shots
     }
 
     /// <summary>A few weeks of history (so the level, streak and badges show something) and a busy today.</summary>
+    /// <summary>The main window on a day that is only two hours old: the chart is fitted to them.</summary>
+    static int Early(string data, DateTime today)
+    {
+        var store = new UsageStore(data);
+        string d = Fmt.Iso(today);
+        store.AddUsage(d, 9, "code.exe", "", 2700); store.AddUsage(d, 10, "chrome.exe", "", 900); store.AddUsage(d, 10, "code.exe", "", 1200);
+        store.AddSegment(d, "code.exe", 9.2 * 3600, 9.95 * 3600); store.AddSegment(d, "chrome.exe", 10 * 3600, 10.25 * 3600); store.AddSegment(d, "code.exe", 10.25 * 3600, 10.6 * 3600);
+        var tracker = new Tracker(store, () => null, null, 1.0);
+        var svc = new Service(store, tracker, () => today);
+        svc.Clock = () => today.AddHours(10.6);
+        using (var f = new MainForm(svc, tracker))
+        {
+            f.ShowInTaskbar = false; f.Location = new Point(-30000, -30000); f.Show(); Application.DoEvents();
+            if (Environment.GetEnvironmentVariable("TIMETRACKER_SHOTS") == "narrow") f.Width = f.MinimumSize.Width;
+            f.RefreshAll(true, false); Application.DoEvents();
+            int n = Save("main-early", f);
+            f.AllowClose = true;
+            return n;
+        }
+    }
+
     static void FakeData(UsageStore store, DateTime today)
     {
         string d = Fmt.Iso(today);

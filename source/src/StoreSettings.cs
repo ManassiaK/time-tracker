@@ -120,6 +120,7 @@ namespace TimeTracker
             Bool("notify_milestones", s => s.NotifyMilestones, (s, v) => s.NotifyMilestones = v),
             Bool("notify_game", s => s.NotifyGame, (s, v) => s.NotifyGame = v),
             Day("limit_badges_from", s => s.LimitBadgesFrom, (s, v) => s.LimitBadgesFrom = v),
+            Int("fit_hours", 0, 1, s => s.FitHours ? 1 : 0, (s, v) => s.FitHours = v == 1, v => v == 0),
             Text("limits_shown", 8000, s => s.LimitsShown, (s, v) => s.LimitsShown = v),
         };
 

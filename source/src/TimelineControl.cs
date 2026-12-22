@@ -55,7 +55,7 @@ namespace TimeTracker
         float Width0 { get { return Math.Max(1, ClientSize.Width - 46 * Theme.S - 4 * Theme.S); } }
         /// <summary>Seconds after midnight where the strip starts (the day-start hour).</summary>
         public double Origin;
-        /// <summary>Hour positions (night hours narrower). Null = evenly spaced. Must be the chart's axis.</summary>
+        /// <summary>Hour positions (unused or night hours narrower). Null = evenly spaced. Must be the chart's axis.</summary>
         public HourAxis Axis;
         float X(double sec)
         {
@@ -132,7 +132,7 @@ namespace TimeTracker
         {
             Graphics g = e.Graphics;
             g.Clear(Theme.Bg);
-            // a fully rounded track in Material's tinted container, the night hours a step darker inside it
+            // a fully rounded track in Material's tinted container, the narrow hours a step darker inside it
             float h = Math.Min(ClientSize.Height - Theme.Px(4), Theme.Px(12)), top = (ClientSize.Height - h) / 2f, round = h / 2f / Theme.S;
             UI.FillRound(g, Left0, top, Width0, h, round, Theme.Surface1);
             if (Axis != null)
@@ -142,7 +142,7 @@ namespace TimeTracker
                     Region clip = g.Clip;
                     g.SetClip(track, CombineMode.Intersect);
                     for (int i = 0; i < 24; i++)
-                        if (Axis.IsNightSlot(i)) g.FillRectangle(shade, Left0 + (float)(Axis.Left(i) * Width0), top, (float)(Axis.Width(i) * Width0), h);
+                        if (Axis.IsNarrow(i)) g.FillRectangle(shade, Left0 + (float)(Axis.Left(i) * Width0), top, (float)(Axis.Width(i) * Width0), h);
                     g.Clip = clip;
                 }
             for (int i = 0; i < _segs.Count; i++)

@@ -64,8 +64,12 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   pages). Settings rows go on a tab (`SettingsDialog.Groups`, one tab each).
 
 ## The main view
-- **`ChartControl.Axis` and `TimelineControl.Axis` must be the same `HourAxis`** (set in `RefreshAll`). Night hours
-  (default 0–8) are narrower: never place hours with `i/24` math, use `Left`/`Width`/`At`/`SlotAt`.
+- **`ChartControl.Axis` and `TimelineControl.Axis` must be the same `HourAxis`** (set in `RefreshAll`): never
+  place hours with `i/24` math, use `Left`/`Width`/`At`/`SlotAt`. It follows the day (`HourAxis.Fit`, the user asked): the
+  hours used share the room, each run of unused ones and those still to come fold up into a tinted strip (`IsNarrow`),
+  and today's hour in progress widens as it passes. It is made from the day's whole summary, so a category filter doesn't
+  move the hours. With `fit_hours` off, or an empty day, only the night hours (default 0–8) are narrower. A chart with room
+  labels its quarters ("9:15"). Pictures: `main-early` (a day two hours old), `main`, `main-pastday`.
 - Category colours are fixed (`MainForm.CategorySlot`: Work blue, Games orange, Browsing green, Entertainment amber,
   Social pink, System blue-grey (`Theme.SystemSlot`), Other grey). In the Apps view an app takes its category's
   colour: its slot is the category slot plus `Theme.ShadeStep` × 0–2 (the 2nd and 3rd app of a category are fainter);

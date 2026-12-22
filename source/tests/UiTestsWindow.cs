@@ -785,6 +785,13 @@ static partial class UiTests
                 Check(form.InfoText != hint && tl.HoverSegment != null, "a refresh keeps the stretch under the mouse, and its text");
                 Leave(tl);
                 Eq(hint, form.InfoText, "and leaving the strip takes the text away");
+                // the chart and the strip share one axis, fitted to the hours used, and a category filter doesn't move them
+                Check(tl.Axis == form.Chart.Axis && !tl.Axis.IsNarrow(tl.Axis.SlotOf(10)) && !tl.Axis.IsNarrow(tl.Axis.SlotOf(11)) && tl.Axis.IsNarrow(tl.Axis.SlotOf(15)), "the hours used have the room");
+                float tenAt = tl.XOf(10 * 3600), elevenAt = tl.XOf(11 * 3600);
+                Check(elevenAt - tenAt > tl.Width / 4f, "an hour of a short day is wide: " + (elevenAt - tenAt) + " of " + tl.Width);
+                form.ShowCategory("cat:Browsing"); Application.DoEvents();
+                Near(tenAt, tl.XOf(10 * 3600), "and stay put when narrowed to a category");
+                form.ClearFilters(); Application.DoEvents();
                 // narrowed to a category the rest of the day is faint
                 Color code = tl.ColorFor(new Segment { Exe = "code.exe" });
                 form.ShowCategory("cat:Browsing"); Application.DoEvents();

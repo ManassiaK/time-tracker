@@ -322,7 +322,7 @@ static partial class UiTests
         chart.SetData(sum, new Dictionary<string, int> { { "code.exe", 0 }, { "chrome.exe", 1 } });
         using (Bitmap b = Render(chart, 700, 220))
         {
-            Check(HasColour(b, ChartControl.NightShade), "night hours are shaded");
+            Check(HasColour(b, ChartControl.NarrowShade), "night hours are shaded");
             // columns that contain the code.exe colour: the 2 AM bar sits in the left (night) part, the 10 AM bar further right
             int quarter = (int)Math.Ceiling(b.Width * 0.25);
             int nightBar = ColumnsWith(b, Theme.Series[0], 0, quarter), dayBar = ColumnsWith(b, Theme.Series[0], quarter, b.Width);
@@ -349,6 +349,16 @@ static partial class UiTests
             int quarterBar = ColumnsWith(b, Theme.Series[0], 0, b.Width);
             Check(quarterBar > 0 && quarterBar < 12, "a quarter bar is a quarter of an hour wide (" + quarterBar + " px)");
             Check(HasColour(b, Theme.Series[1]), "chrome's two quarters draw");
+        }
+        // fitted to the two hours used: they fill the chart, with their quarters' times under the bars
+        var secs = new double[24]; secs[10] = 3000; secs[14] = 1800;
+        chart.Axis = HourAxis.Fit(0, secs, -1);
+        chart.SetData(sum, new Dictionary<string, int> { { "code.exe", 0 }, { "chrome.exe", 1 } });
+        using (Bitmap b = Render(chart, 700, 220))
+        {
+            int wide = ColumnsWith(b, Theme.Series[0], 0, b.Width);
+            Check(wide > 24, "a day of two hours has wide bars (" + wide + " px)");
+            Check(HasColour(b, ChartControl.NarrowShade), "and the unused hours are a shaded strip");
         }
         sum.Quarters = null;
         chart.Axis = null;

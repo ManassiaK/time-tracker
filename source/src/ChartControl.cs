@@ -12,14 +12,14 @@ namespace TimeTracker
     {
         public Summary Data;
         public Dictionary<string, int> Slots = new Dictionary<string, int>();   // exe -> colour slot
-        /// <summary>Hour positions for the hourly chart (night hours narrower). Null = evenly spaced. Must match the timeline's.</summary>
+        /// <summary>Hour positions for the hourly chart (unused or night hours narrower). Null = evenly spaced. Must match the timeline's.</summary>
         public HourAxis Axis;
         int _hover = -1;
         float[] _bx = new float[0], _bwid = new float[0];   // each bucket's left edge and width, from the last paint
         bool _hasLayout;
 
-        /// <summary>A faint tint behind night hours (chart columns and the timeline track).</summary>
-        public static Color NightShade { get { return Theme.Surface1; } }   // Material's tinted container
+        /// <summary>A faint tint behind the narrow hours (chart columns and the timeline track).</summary>
+        public static Color NarrowShade { get { return Theme.Surface1; } }   // Material's tinted container
 
         /// <summary>Bar index under the mouse, or -1: into <see cref="Summary.Quarters"/> when a day has them, else Buckets.</summary>
         public event Action<int> HoverChanged;
@@ -115,11 +115,11 @@ namespace TimeTracker
 
             Func<double, float> y = secs => (float)(mt + ph - (secs / unit / top) * ph);
 
-            // where each bucket sits: from the hour axis for a day (night hours narrow), otherwise evenly spaced
+            // where each bucket sits: from the hour axis for a day (some hours narrow), otherwise evenly spaced
             int n = buckets.Count, nh = n / per;
             HourAxis ax = d.Kind == "hour" && nh == 24 ? Axis : null;
-            // per bar: its left edge and width; per hour bucket: whether it is a night hour and its clock hour
-            var bx = new float[n]; var bwid = new float[n]; var night = new bool[nh]; var clock = new int[nh];
+            // per bar: its left edge and width; per hour bucket: whether it is a narrow hour and its clock hour
+            var bx = new float[n]; var bwid = new float[n]; var narrow = new bool[nh]; var clock = new int[nh];
             for (int h = 0; h < nh; h++)
             {
                 float left, width;
@@ -127,13 +127,13 @@ namespace TimeTracker
                 {
                     clock[h] = int.Parse(d.Buckets[h].Key, Fmt.Inv);
                     int slot = ax.SlotOf(clock[h]);
-                    left = ml + (float)(ax.Left(slot) * pw); width = (float)(ax.Width(slot) * pw); night[h] = ax.IsNightSlot(slot);
+                    left = ml + (float)(ax.Left(slot) * pw); width = (float)(ax.Width(slot) * pw); narrow[h] = ax.IsNarrow(slot);
                 }
                 else { left = ml + pw * h / nh; width = pw / nh; }
                 for (int k = 0; k < per; k++) { bx[h * per + k] = left + width * k / per; bwid[h * per + k] = width / per; }
             }
-            using (var shade = new SolidBrush(NightShade))
-                for (int h = 0; h < nh; h++) if (night[h]) g.FillRectangle(shade, bx[h * per], mt, bwid[h * per] * per, ph);
+            using (var shade = new SolidBrush(NarrowShade))
+                for (int h = 0; h < nh; h++) if (narrow[h]) g.FillRectangle(shade, bx[h * per], mt, bwid[h * per] * per, ph);
 
             using (var grid = new Pen(Theme.Surface2))
             using (var baseline = new Pen(Theme.Border))
@@ -151,14 +151,14 @@ namespace TimeTracker
 
             float labelW = (d.Kind == "hour" ? 34 : 64) * S;
             int every;
+            float hourW = 0;
             if (ax != null)
             {
-                // label every 1, 2, 3, 4, 6 or 12 nh, by the width of a normal (day) hour
-                float dayHour = 0;
-                for (int h = 0; h < nh; h++) if (!night[h]) { dayHour = bwid[h * per] * per; break; }
-                if (dayHour <= 0) dayHour = pw / nh;
+                // label every 1, 2, 3, 4, 6 or 12 nh, by the width of a normal hour (the one being used may still be smaller)
+                for (int h = 0; h < nh; h++) if (!narrow[h]) hourW = Math.Max(hourW, bwid[h * per] * per);
+                if (hourW <= 0) hourW = pw / nh;
                 every = 12;
-                foreach (int e2 in new[] { 1, 2, 3, 4, 6, 12 }) if (e2 * dayHour >= labelW) { every = e2; break; }
+                foreach (int e2 in new[] { 1, 2, 3, 4, 6, 12 }) if (e2 * hourW >= labelW) { every = e2; break; }
             }
             else every = Math.Max(1, (int)Math.Ceiling(nh / (double)Math.Max(1, (int)(pw / labelW))));
 
@@ -205,25 +205,28 @@ namespace TimeTracker
                 }
             }
 
-            // x-axis labels, in two passes so the ones that matter most win any overlap:
-            // 1) the edges of squeezed night blocks (night start, and the first day hour after it), 2) the regular every-N nh.
-            // Inside a night block only its first hour is labelled; in-between labels would sit next to the wrong bar.
+            // x-axis labels, in three passes so the ones that matter most win any overlap:
+            // 1) the first normal hour after a narrow block, 2) the start of each narrow block, 3) the regular every-N nh.
+            // Inside a narrow block only its first hour is labelled; in-between labels would sit next to the wrong bar.
+            // A day with few hours has room for its quarters' times too: then each label stands under its own bar.
+            int minuteW = TextRenderer.MeasureText("10:45", Theme.Small, Size.Empty, Flags).Width + (int)(8 * S);
+            bool quarters = ax != null && per == 4 && hourW / 4 >= minuteW;
             var taken = new List<float[]>();
             bool years = d.Kind != "hour" && nh > 1 && Fmt.ParseDay(d.Buckets[0].Key).Year != Fmt.ParseDay(d.Buckets[nh - 1].Key).Year;
             int yearShown = 0;   // days or weeks over a new year: the first label of each year says which one
-            for (int pass = 0; pass < 2; pass++)
+            for (int pass = 0; pass < 3; pass++)
                 for (int i = 0; i < nh; i++)
                 {
-                    bool edge = ax != null && (night[i] ? (i == 0 || !night[i - 1]) : (i > 0 && night[i - 1]));
-                    bool regular = ax == null ? i % every == 0 : !night[i] && clock[i] % every == 0;
-                    if (pass == 0 ? !edge : (edge || !regular)) continue;
+                    bool edge = ax != null && (narrow[i] ? (i == 0 || !narrow[i - 1]) : (i > 0 && narrow[i - 1]));
+                    bool regular = ax == null ? i % every == 0 : !narrow[i] && clock[i] % every == 0;
+                    if (pass != (edge ? (narrow[i] ? 1 : 0) : regular ? 2 : -1)) continue;
                     string label = BucketLabel(d.Kind, d.Buckets[i].Key, true);
                     int labelYear = years ? Fmt.ParseDay(d.Buckets[i].Key).Year : 0;
                     if (labelYear != yearShown) label += ", " + labelYear.ToString(Fmt.Inv);
                     Size ls = TextRenderer.MeasureText(label, Theme.Small, Size.Empty, Flags);
-                    float hx = bx[i * per], hw = bwid[i * per] * per;
+                    float hx = bx[i * per], hw = bwid[i * per] * (quarters ? 1 : per);
                     float lx = hx + hw / 2 - ls.Width / 2f;
-                    if (night[i]) lx = Math.Max(ml - 4 * S, hx);   // night start: left-align at the block's edge
+                    if (narrow[i]) lx = Math.Max(ml - 4 * S, hx);   // a narrow block: left-align at its edge
                     else if (years) lx = Math.Max(0, Math.Min(lx, W - ls.Width));
                     float rx = lx + ls.Width, gap = 4 * S;
                     bool clash = false;
@@ -234,6 +237,15 @@ namespace TimeTracker
                     TextRenderer.DrawText(g, label, Theme.Small,
                         new Point((int)lx, (int)(H - mb / 2 - ls.Height / 2f + 2 * S)), Theme.Muted, Flags);
                 }
+            for (int i = 0; quarters && i < n; i++)
+            {
+                if (i % per == 0 || narrow[i / per] || bwid[i] < minuteW) continue;
+                int h12 = clock[i / per] % 12;
+                string label = (h12 == 0 ? 12 : h12).ToString(Fmt.Inv) + ":" + (i % per * 15).ToString("00", Fmt.Inv);
+                Size ls = TextRenderer.MeasureText(label, Theme.Small, Size.Empty, Flags);
+                TextRenderer.DrawText(g, label, Theme.Small,
+                    new Point((int)(bx[i] + bwid[i] / 2 - ls.Width / 2f), (int)(H - mb / 2 - ls.Height / 2f + 2 * S)), Theme.Muted, Flags);
+            }
             _bx = bx; _bwid = bwid; _per = per; _hasLayout = true;
         }
 

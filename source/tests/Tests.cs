@@ -104,6 +104,7 @@ static partial class T
         Run(TestUiScale);
         Run(TestOnlyCategoryAndView);
         Run(TestHourAxis);
+        Run(TestFittedAxis);
         Run(TestCategoryApps);
         Run(TestDetailsByApp);
         Run(TestChangeAndTone);
