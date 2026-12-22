@@ -397,7 +397,9 @@ static partial class UiTests
         {
             gs.Invalidate();
             gs.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
-            Check(HasColour(b, GamePaint.Stops("rose")[0]) && !HasColour(b, Theme.Accent), "the level pill takes the chosen colour");
+            // the pill's own part: a quest under way beside it is a blue ring, and which one is depends on the time of day
+            using (Bitmap pill = b.Clone(gs.LevelZone, b.PixelFormat))
+                Check(HasColour(pill, GamePaint.Stops("rose")[0]) && !HasColour(pill, Theme.Accent), "the level pill takes the chosen colour");
         }
         GamePaint.ColorKey = "prism";
         Check(GamePaint.Stops("prism").Length == 3 && GamePaint.Xp == GamePaint.Stops("prism")[1], "a gradient colour's middle stop");
