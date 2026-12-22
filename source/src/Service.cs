@@ -351,7 +351,7 @@ namespace TimeTracker
             exe = CleanExe(exe);
             string d = string.IsNullOrEmpty(day) ? null : Fmt.Iso(Fmt.ParseDay(day));
             _tracker.Commit();
-            if (d == null) _store.CreateBackup(UsageStore.BeforeDelete);   // all of an app: a way back after the undo is gone
+            if (d == null) _store.CreateBackup(UsageStore.BeforeDelete, true);   // all of an app: a way back after the undo is gone
             var rec = new UndoRecord();
             _store.DeleteUsage(exe, d, rec);
             Keep(rec, "Deleted " + NameOf(exe) + (d == null ? "" : " on " + Fmt.ShortDay(Fmt.ParseDay(d))));
@@ -403,7 +403,7 @@ namespace TimeTracker
         public void ClearAll()
         {
             _tracker.Commit();
-            _store.CreateBackup(UsageStore.BeforeDelete);
+            _store.CreateBackup(UsageStore.BeforeDelete, true);
             _store.ClearUsage();
             DropUndo();
             _store.EditSettings(s => s.GameLevel = 0);   // the badges and level earned again from new data are announced quietly

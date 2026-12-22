@@ -367,6 +367,9 @@ namespace TimeTracker
         bool Resume(DateTime today, int epoch, Dictionary<string, AppInfo> meta, Settings s)
         {
             DateTime d0 = FirstGameDay(today);
+            // the first day of use: no day before today, and the cache holds none. Replaying "everything" again would end in
+            // GameReplayed, the window's refresh and back here, round and round
+            if (d0 == DateTime.MinValue && _gameThrough == DateTime.MinValue) return true;
             if (d0 == DateTime.MinValue || _gamePast.FirstDay != d0 || today <= _gameThrough) return false;
             DateTime next = _gameThrough == DateTime.MinValue ? d0 : _gameThrough.AddDays(1);   // the first day not in the cache
             string changed = epoch == _gameEpoch ? null : _store.EarliestChangeSince(_gameEpoch);

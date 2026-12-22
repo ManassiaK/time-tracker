@@ -303,7 +303,7 @@ namespace TimeTracker
                 sb.Append(i > 0 ? ", " : "").Append(Fmt.Clip(sum.Apps[i].Name, 22)).Append(' ').Append(Fmt.Dur(sum.Apps[i].Seconds));
             sb.Append('.');
             int over = 0, limits = 0;
-            foreach (LimitStatus st in GetLimitStatuses(day)) { limits++; if (st.Over) over++; }
+            foreach (LimitStatus st in GetLimitStatuses(day)) if (st.Today) { limits++; if (st.Over) over++; }
             if (limits > 0) sb.Append(over == 0 ? " All limits kept." : " " + over + (over == 1 ? " limit" : " limits") + " reached.");
             return sb.ToString();
         }
@@ -419,7 +419,7 @@ namespace TimeTracker
         }
 
         // ================================================================ games
-        static readonly HashSet<string> Launchers = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        internal static readonly HashSet<string> Launchers = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "steam.exe", "steamwebhelper.exe", "epicgameslauncher.exe", "galaxyclient.exe", "battle.net.exe", "riotclientservices.exe",
             "ea.exe", "origin.exe", "ubisoftconnect.exe", "upc.exe", "xboxapp.exe", "gamebar.exe", "playnite.desktopapp.exe"

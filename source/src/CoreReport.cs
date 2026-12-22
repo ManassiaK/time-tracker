@@ -162,7 +162,7 @@ namespace TimeTracker
             if (sites.Count + docs.Count > 0)
                 body.Append("<div class=\"grid\"><div><h2>Top websites</h2>" + Table("Site", "Time", sites, 10, false, null) + "</div><div><h2>Top documents</h2>" +
                             Table("Document", "Time", docs, 10, false, null) + "</div></div>");
-            var limits = svc.GetLimitStatuses(e);
+            var limits = svc.GetLimitStatuses(e).FindAll(l => l.Today);
             if (limits.Count > 0 && e == svc.Today)
             {
                 body.Append("<h2>Today's limits</h2><table><tr><th>Limit for</th><th class=\"r\">Used</th><th class=\"r\">Limit</th></tr>");
@@ -208,7 +208,7 @@ namespace TimeTracker
             var games = new List<NameTime>();
             var meta = svc.Store.GetApps();
             foreach (AppTotal a in sum.Apps)
-                if (Service.CategoryOf(meta, a.Exe) == "Games" && !a.Exe.StartsWith("steam", StringComparison.OrdinalIgnoreCase)) games.Add(new NameTime { Name = a.Name, Seconds = a.Seconds });
+                if (Service.CategoryOf(meta, a.Exe) == "Games" && !Service.Launchers.Contains(a.Exe)) games.Add(new NameTime { Name = a.Name, Seconds = a.Seconds });
             body.Append("<div><h2>Top 5 games</h2>" + Table("Game", "Time", games, 5, false, null) + "</div></div>");
             body.Append("<div class=\"grid\"><div><h2>Top 5 websites</h2>" + Table("Site", "Time", svc.GetSites(start, end), 5, false, null) + "</div>");
             body.Append("<div><h2>Categories</h2>" + Table("Category", "Time", AppsAsRows(cats), 7, false, null) + "</div></div>");

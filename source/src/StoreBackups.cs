@@ -41,11 +41,14 @@ namespace TimeTracker
             return (name.EndsWith(".tsv") || name.EndsWith(".ini")) && !name.EndsWith(".tmp");
         }
 
-        /// <summary>Copy all data files into backups/name (replacing an older copy with that name).</summary>
-        public void CreateBackup(string name)
+        /// <summary>Copy all data files into backups/name (replacing an older copy with that name). whole: a safety copy, made
+        /// because the data is about to go: when something isn't on the disk yet and can't be put there, it would be missing
+        /// from the copy too, so there is none and the caller must stop.</summary>
+        public void CreateBackup(string name, bool whole = false)
         {
             lock (_lock) { if (_readOnly) throw new UserException(ReadOnlyText); }
-            Save();
+            if (!Save() && whole)
+                throw new UserException("Nothing was changed: a data file is in use by another program, so a safety copy couldn't be made. Try again in a moment.");
             lock (_saveLock)
             {
                 string dest = Path.Combine(BackupRoot, name);
@@ -222,7 +225,7 @@ namespace TimeTracker
                 throw new UserException("That backup no longer exists.");
             lock (_lock) { if (_readOnly) throw new UserException(ReadOnlyText); }
             string fresh = BeforeRestore + ".new";
-            CreateBackup(fresh);
+            CreateBackup(fresh, true);
             lock (_saveLock)
             {
                 lock (_lock)

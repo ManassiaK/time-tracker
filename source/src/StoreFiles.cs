@@ -207,9 +207,12 @@ namespace TimeTracker
             return s.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
         }
 
-        public void Save()
+        /// <summary>Writes every file that changed. A file that can't be written stays marked, for the next save; false says
+        /// there was one.</summary>
+        public bool Save()
         {
-            lock (_lock) { if (_readOnly) return; }   // newer data: never rewrite it
+            bool all = true;
+            lock (_lock) { if (_readOnly) return true; }   // newer data: never rewrite it
             lock (_saveLock)
             {
                 var jobs = new List<Job>();
@@ -338,6 +341,7 @@ namespace TimeTracker
                     }
                     catch (Exception ex)
                     {
+                        all = false;
                         Log.Error("save failed: " + job.Path, ex);
                         lock (_lock)
                         {
@@ -354,6 +358,7 @@ namespace TimeTracker
                     }
                 }
             }
+            return all;
         }
 
         /// <summary>A level-reward key as stored in settings.ini: short, lowercase letters and digits.</summary>
