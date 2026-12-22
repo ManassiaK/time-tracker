@@ -52,7 +52,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 ```powershell
 .\test.bat
 ```
-- About 13 s: builds with `/warnaserror+`, then runs the core tests, the window tests in four parts and the pictures side by
+- About 13 s: builds with `/warnaserror+`, then runs the core tests, the window tests in five parts and the pictures side by
   side. Exit 0 only if all pass (`All tests passed.`); `SKIP:` means the screen is too small for a check. Delete `build\`
   afterwards. **Keep it fast** (the user asked; how: `docs/TESTS.md`).
 - **Never start `uitests.exe`, `look.exe` or a tool's exe directly**, only through the batch files or `build\run.exe`: they

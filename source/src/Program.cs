@@ -42,12 +42,8 @@ namespace TimeTracker
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
 
             string setup = preview == null ? Installer.Mode(Application.ExecutablePath, args) : null;
-            if (setup != null)   // the setup file is this exe under a name with "Setup" in it; --uninstall comes from Windows' Apps list
-            {
-                Theme.Init(Theme.WindowsDark(), 110);
-                Application.Run(new SetupWizard(SetupPaths.ForThisPc(), setup == "uninstall"));
-                return 0;
-            }
+            _forcedTheme = Environment.GetEnvironmentVariable("TIMETRACKER_THEME");   // "dark" / "light": for screenshots and testing
+            if (setup != null) { RunSetup(setup); return 0; }   // the setup file is this exe under a name with "Setup" in it; --uninstall comes from Windows' Apps list
 
             string dir = preview ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TimeTracker");
             try
@@ -94,7 +90,6 @@ namespace TimeTracker
             OfferCutRestore(store);
 
             // theme and size come after the store: the size is a saved setting
-            _forcedTheme = Environment.GetEnvironmentVariable("TIMETRACKER_THEME");   // "dark" / "light": for screenshots and testing
             Theme.Init(WantDark(), store.GetSettings().UiScale);
             Theme.Animate = WinPlatform.AnimationsOn();
             HoverTip.Live = true;
@@ -141,7 +136,12 @@ namespace TimeTracker
             _chores.Tick += delegate { Chores(); };
             _chores.Start();
             _firstChores = new System.Windows.Forms.Timer { Interval = 15000 };   // shortly after start-up
-            _firstChores.Tick += delegate { _firstChores.Stop(); Chores(); };
+            _firstChores.Tick += delegate
+            {
+                _firstChores.Stop();
+                Chores();
+                if (_checkUpdates) System.Threading.ThreadPool.QueueUserWorkItem(delegate { Updater.CleanUp(Path.GetTempPath()); });   // the setup this version came with
+            };
             _firstChores.Start();
 
             // a second launch asks us to come forward
@@ -174,6 +174,20 @@ namespace TimeTracker
             Application.Run(new ApplicationContext());
 
             return 0;
+        }
+
+        /// <summary>The setup's window instead of the program: as big as the app is set to, as far as the screen has room.</summary>
+        static void RunSetup(string mode)
+        {
+            SetupPaths p = SetupPaths.ForThisPc();
+            if (Directory.Exists(p.DataDir)) Log.Path = Path.Combine(p.DataDir, "tracker.log");
+            if (!WinShell.OnlySetup(SetupWizard.Caption)) return;
+            Theme.Init(WantDark(), SetupWizard.Fit(DataFolder.UiScale(p.DataDir), Theme.ScreenScale(), Screen.FromPoint(Control.MousePosition).WorkingArea.Size));
+            Theme.Animate = WinPlatform.AnimationsOn();
+            HoverTip.Live = true;
+            var w = new SetupWizard(p, mode);
+            Application.ThreadException += delegate(object s, System.Threading.ThreadExceptionEventArgs e) { w.Broke(e.Exception); };
+            Application.Run(w);
         }
 
         /// <summary>The last restore was cut off (a power cut): asks whether to bring back the data from just before it. Before

@@ -41,7 +41,7 @@ namespace TimeTracker
             return total;
         }
 
-        static bool IsDataFile(string name)
+        internal static bool IsDataFile(string name)
         {
             name = name.ToLowerInvariant();
             return (name.EndsWith(".tsv") || name.EndsWith(".ini")) && !name.EndsWith(".tmp");

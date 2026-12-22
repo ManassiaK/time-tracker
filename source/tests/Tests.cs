@@ -93,6 +93,7 @@ static partial class T
         Run(TestRecords);
         Run(TestBackups);
         Run(TestBackupsKept);
+        Run(TestDataFolder);
         Run(TestExtract);
         Run(TestSites);
         Run(TestCalendar);

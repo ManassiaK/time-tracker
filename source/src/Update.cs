@@ -45,7 +45,7 @@ namespace TimeTracker
         /// A file that isn't exactly the one the release named is deleted and refused.</summary>
         public static string Download(UpdateInfo u)
         {
-            string path = Path.Combine(Path.GetTempPath(), "TimeTrackerSetup-" + u.Version + ".exe");
+            string path = Path.Combine(Path.GetTempPath(), SetupName + u.Version + ".exe");
             try
             {
                 using (var resp = (HttpWebResponse)Request(Updates.SetupUrl).GetResponse())
@@ -86,7 +86,15 @@ namespace TimeTracker
         }
 
         /// <summary>Opens the downloaded setup: it asks this running copy to quit, replaces it and starts the new one.</summary>
-        public static void RunSetup(string path) { Process.Start(path, "--setup").Dispose(); }
+        public static void RunSetup(string path) { Process.Start(path, Installer.UpdateArgs).Dispose(); }
+
+        /// <summary>Deletes the setup files of earlier updates from the temp folder. One that is still open stays until next time.</summary>
+        public static void CleanUp(string folder)
+        {
+            try { foreach (string f in Directory.GetFiles(folder, SetupName + "*.exe")) TryDelete(f); }
+            catch (Exception ex) { Log.Error("cleaning up old setup files failed", ex); }
+        }
+        const string SetupName = "TimeTrackerSetup-";
 
         static void TryDelete(string path) { try { File.Delete(path); } catch { } }
     }

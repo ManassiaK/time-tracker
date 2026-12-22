@@ -481,7 +481,8 @@ namespace TimeTracker
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string RunValue = "TimeTracker";
 
-        static string AutostartCommand() { return "\"" + Application.ExecutablePath + "\" --minimized"; }
+        static string AutostartCommand() { return AutostartCommand(Application.ExecutablePath); }
+        static string AutostartCommand(string exe) { return "\"" + exe + "\" --minimized"; }
 
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
 
@@ -517,14 +518,30 @@ namespace TimeTracker
             catch (Exception ex) { Log.Error("allowing the startup entry failed", ex); }
         }
 
-        public static void SetAutostart(bool enabled)
+        public static void SetAutostart(bool enabled) { SetAutostart(enabled, Application.ExecutablePath); }
+
+        /// <summary>The same for another exe: the setup does it for the copy it installs.</summary>
+        public static void SetAutostart(bool enabled, string exe)
         {
             using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey))
             {
                 if (k == null) throw new UserException("Windows would not let the app change its startup setting.");
-                if (enabled) { k.SetValue(RunValue, AutostartCommand(), RegistryValueKind.String); AllowAutostart(); }
+                if (enabled) { k.SetValue(RunValue, AutostartCommand(exe), RegistryValueKind.String); AllowAutostart(); }
                 else if (k.GetValue(RunValue) != null) k.DeleteValue(RunValue, false);
             }
+        }
+
+        /// <summary>For the removal: the startup entry goes, with what Windows noted about it, when it starts this exe.</summary>
+        public static void RemoveAutostart(string exe)
+        {
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey, true))
+            {
+                string cur = k == null ? null : k.GetValue(RunValue) as string;
+                if (cur == null || cur.IndexOf(exe, StringComparison.OrdinalIgnoreCase) < 0) return;
+                k.DeleteValue(RunValue, false);
+            }
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(ApprovedKey, true))
+                if (k != null) k.DeleteValue(RunValue, false);
         }
 
         /// <summary>If the exe was moved or updated, keep the startup entry pointing at it.</summary>
@@ -632,6 +649,7 @@ namespace TimeTracker
         public static bool AnotherInstanceRuns()
         {
             try { using (Mutex.OpenExisting(SingletonName)) return true; }
+            catch (UnauthorizedAccessException) { return true; }   // it is there, but runs as administrator
             catch { return false; }
         }
 

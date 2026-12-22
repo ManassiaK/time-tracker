@@ -123,11 +123,11 @@ static partial class UiTests
     static readonly HashSet<string> ran = new HashSet<string>();
 
     /// <summary>"pages" = only TestPages, "actions" = what buttons, switches and the mouse do (UiTestsActions.cs), "start" =
-    /// only the start of the app itself (UiTestsStart.cs), "rest" = all the others: test.bat runs them side by side, each
+    /// only the start of the app itself (UiTestsStart.cs), "setup" = the setup (UiTestsSetup.cs), "rest" = all the others: test.bat runs them side by side, each
     /// about as long as the others. "" = everything.</summary>
     static string part = "";
     static readonly string[] Actions = { "TestListActions", "TestSettingsPage", "TestPageActions", "TestMouse" };
-    static string PartOf(string test) { return test == "TestPages" ? "pages" : Array.IndexOf(Actions, test) >= 0 ? "actions" : "rest"; }
+    static string PartOf(string test) { return test == "TestPages" ? "pages" : test == "TestSetup" ? "setup" : Array.IndexOf(Actions, test) >= 0 ? "actions" : "rest"; }
 
     static void Run(Action test)
     {
@@ -150,7 +150,7 @@ static partial class UiTests
     static void Main(string[] args)
     {
         if (args.Length > 0) part = args[0];
-        if (Array.IndexOf(new[] { "", "pages", "actions", "rest", "start" }, part) < 0) { Console.WriteLine("uitests.exe [pages | actions | rest | start]"); Environment.Exit(1); }
+        if (Array.IndexOf(new[] { "", "pages", "actions", "setup", "rest", "start" }, part) < 0) { Console.WriteLine("uitests.exe [pages | actions | setup | rest | start]"); Environment.Exit(1); }
         UsageStore.FlushToDisk = false;   // throwaway files
         Msg.Answer = AnswerBox;
         if (part == "start") { StartApp(); Finish(); }   // before any window: the app's Main sets this process up itself

@@ -55,6 +55,9 @@ For Claude. Read this before touching any Store file, `StatKeys`, a file format,
 - `milestones.tsv` is a set of keys, one a line, written by the game: badges seen (`badge|<family>|<tier>`), the day's quest
   swap (`quest|swap|<yyyy-MM-dd>|<index>`, 10 higher for a late one) and other one-time marks. `limits_from` (settings.ini, a day): when the first daily limit was set; the "Within your daily limits" streak in Records counts from it (missing = limits older than this setting: every day counts). `quests_from` (settings.ini, a day) is when the second
   quest book starts (`docs/GAME.md`): days before it keep their old quests. Older builds keep both and ignore them.
+- The setup (`DataFolder`, `Installer`): a first install can bring a backup over, all or nothing, only where no time is tracked yet
+  (settings already there go to `before-restore`). Removing the program keeps the data; when asked it goes to the Recycle Bin
+  as a whole, never deleted for good, and the extra copy's folder is never touched.
 - Other versions: settings.ini keys this build doesn't know are kept and written back. `data_version`
   (`UsageStore.DataVersion`, now 1) goes up only when a file format changes in a way older builds would misread: data with a
   higher number opens **read-only** (`UsageStore.ReadOnly`: no saves, backups or restores; the header says so).

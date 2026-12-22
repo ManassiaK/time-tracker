@@ -887,37 +887,62 @@ namespace TimeTracker
     }
 
     /// <summary>A setting as one block of a segmented list (<see cref="UI.FillBlock"/>): a title with a line under it on the
-    /// left, its control on the right. It lays them out itself: the line wraps where the control begins, whatever the width.</summary>
+    /// left, its control on the right. It lays them out itself: the line wraps where the control begins, whatever the width.
+    /// One that only tells something has no control, and may have an icon in front.</summary>
     public sealed class BlockRow : Panel
     {
-        readonly bool _first, _last;
+        bool _first, _last;
         readonly Label _title, _text;
         readonly Control _widget;
+        readonly string _icon;
 
-        public BlockRow(string title, string text, Control widget, bool first, bool last)
+        public BlockRow(string title, string text, Control widget, bool first, bool last, string icon = null)
         {
-            _first = first; _last = last; _widget = widget;
+            _first = first; _last = last; _widget = widget; _icon = icon;
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
             BackColor = Theme.Surface1;   // what its controls take for the colour behind them
             Dock = DockStyle.Fill;
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            Padding = new Padding(Theme.Px(16), Theme.Px(9), Theme.Px(16), Theme.Px(9));
+            Padding = new Padding(Theme.Px(icon == null ? 16 : 54), Theme.Px(9), Theme.Px(16), Theme.Px(9));
             Margin = new Padding(0, 0, 0, last ? 0 : Theme.Px(2));
             _title = UI.MakeLabel(title, Theme.Base, Theme.Fg);
             _text = UI.MakeLabel(text, Theme.Small, Theme.Muted);
             _text.AutoSize = false;
             if (widget is Toggle || widget is FlowLayoutPanel) widget.BackColor = BackColor;
             if (widget is TextBox) widget.BackColor = Theme.Surface3;   // the usual tone hardly shows on a block
-            Controls.Add(_title); Controls.Add(_text); Controls.Add(widget);
+            Controls.Add(_title); Controls.Add(_text);
+            if (widget == null) return;
+            if (widget is Toggle) widget.AccessibleName = title;
+            Controls.Add(widget);
         }
 
-        Size WidgetSize { get { return _widget.AutoSize ? _widget.PreferredSize : _widget.Size; } }
+        Size WidgetSize { get { return _widget == null ? Size.Empty : _widget.AutoSize ? _widget.PreferredSize : _widget.Size; } }
+
+        /// <summary>The control on its right, or null.</summary>
+        public Control Widget { get { return _widget; } }
+
+        /// <summary>Where it is in its group, when that is only known later: the ends are round.</summary>
+        public void InGroup(bool first, bool last) { _first = first; _last = last; Invalidate(); }
+
+        /// <summary>Another line under the title; whoever placed the block gives it its new height.</summary>
+        public void SetText(string text, Color color) { _text.Text = text; _text.ForeColor = color; PerformLayout(); }
+
+        /// <summary>Its title and the line under it.</summary>
+        public string Title { get { return _title.Text; } }
+        public string Says { get { return _text.Text; } }
+
+        /// <summary>A click anywhere on the block turns its switch, as in Google's own settings.</summary>
+        public void FlipAnywhere()
+        {
+            EventHandler flip = delegate { ((Toggle)_widget).Flip(); };
+            Click += flip; _title.Click += flip; _text.Click += flip;
+        }
 
         /// <summary>The line's size when it wraps in a block this wide.</summary>
         Size TextSize(int width)
         {
-            int room = width - Padding.Horizontal - WidgetSize.Width - Theme.Px(16);
+            int room = width - Padding.Horizontal - (_widget == null ? 0 : WidgetSize.Width + Theme.Px(16));
             return _text.GetPreferredSize(new Size(Math.Max(Theme.Px(80), room), 0));
         }
 
@@ -935,6 +960,7 @@ namespace TimeTracker
             int gap = Theme.Px(1), y = (ClientSize.Height - _title.PreferredHeight - gap - text.Height) / 2;
             _title.Location = new Point(Padding.Left, y);
             _text.Bounds = new Rectangle(Padding.Left, y + _title.PreferredHeight + gap, text.Width, text.Height);
+            if (_widget == null) return;
             Size w = WidgetSize;
             _widget.Location = new Point(ClientSize.Width - Padding.Right - w.Width, (ClientSize.Height - w.Height) / 2);
         }
@@ -943,6 +969,7 @@ namespace TimeTracker
         {
             e.Graphics.Clear(Theme.BackOf(this));
             UI.FillBlock(e.Graphics, new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), _first, _last, false, BackColor);
+            if (_icon != null) Icons.DrawCentred(e.Graphics, _icon, Theme.Px(16 + 11), ClientSize.Height / 2f, Theme.Px(22), _icon == "warning" ? Theme.Warn : Theme.Muted);
         }
     }
 

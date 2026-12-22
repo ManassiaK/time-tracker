@@ -279,7 +279,7 @@ namespace TimeTracker
                 UpdateButton = UI.MakeButton(UpdateNow, delegate { StartUpdate(newer); }, true);
                 _latest = this;
                 ShowUpdateState();
-                add(UpdateGroup, "Version " + newer.Version + " is available", "Downloads it and opens its setup. Your data is kept.", UpdateButton);
+                add(UpdateGroup, "Version " + newer.Version + " is available", "Downloads it, and Time Tracker opens again as the new version. Your data is kept.", UpdateButton);
             }
 
             // only the installed copy can remove itself; one run from a folder is removed by deleting it

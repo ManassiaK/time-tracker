@@ -187,7 +187,8 @@ The rules are in `docs/DATA.md` ("Old titles stay on disk") and at the top of `S
 ## Still yours to do
 
 - **Try the setup for real**: the tests install into temp folders only, and nobody has reported a real install yet. On a PC
-  (a friend's, or yours) run `TimeTrackerSetup.exe`; check the desktop shortcut, the Apps-list entry, Settings > Uninstall.
+  (a friend's, or yours) run `TimeTrackerSetup.exe`; check the desktop shortcut, the Apps-list entry, Settings > Uninstall, and
+  with a copy running: an update closes it and it counts again afterwards.
 - **Try an update for real**: someone with an installed 2026.12.4.7 or later should see "Update now" in Settings within a
   day of the next published release. Unproven until one person has done it.
 - **GitHub's command-line tool** (optional): `gh` is not installed. With it, signed in once, Claude could read issues and
@@ -206,6 +207,7 @@ The rules are in `docs/DATA.md` ("Old titles stay on disk") and at the top of `S
 - **One public repository** (github.com/ManassiaK/time-tracker) for source, releases and the web page; commits use the
   GitHub noreply address. Releases are published only on the user's yes, each time.
 - **Our own setup wizard**, not Inno Setup or similar: one build, matches the app. Revisit only for wide public distribution.
+  Left out of it on purpose: choosing the folder, installing for all users, an install without a window.
 - **Releases are built and signed on this PC** (2026-12-13), the setup file committed to `release\` as now. GitHub only
   checks the hash and publishes. The release key never leaves this PC: no key as a repository secret, no signing on GitHub.
   If the repository grows heavy, the next step is identical-bytes builds with the SDK compiler, still signed here.

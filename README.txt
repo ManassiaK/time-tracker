@@ -110,7 +110,7 @@ WHAT IT RECORDS, AND YOUR PRIVACY
 UPDATES
   When a newer version is out, you get one notification, and "Update" shows on the left of the
   window, above Settings, until you update. Click it: Settings opens on General, where "Update now" is.
-  It downloads the new setup, checks that it is the genuine file and opens it. Click Update there.
+  It downloads the new setup, checks that it is the genuine file, and Time Tracker opens again as the new version.
   An update is only offered when it carries Time Tracker's own signature, made with a key that is not online.
   Your tracked time and settings are kept. After an update, one notification says in a sentence what
   changed; Tools > What's new keeps the last few. CHANGELOG.md lists every detail of each version.
@@ -123,8 +123,9 @@ YOUR DATA AND BACKUPS
   saves a "before restore" one: they are listed first. Settings > Data > Backups restores any of them,
   and can also keep a second copy in a folder you pick, such as OneDrive or a USB drive.
   If the power goes out in the middle of a restore, the next start offers your data from just before it.
-  Moving to a new PC: install Time Tracker there, close it, and copy the files of one backup folder
-  into %APPDATA%\TimeTracker.
+  Moving to a new PC: the setup there asks "Coming from another PC?". Choose one of your backups, or the folder
+  they are in. If Time Tracker is on that PC already: quit it, and copy the files of one backup folder into
+  %APPDATA%\TimeTracker.
   Settings > Data > Summary for other apps (off unless you switch it on) saves summary.tsv in that
   folder three times a day: your time per day for each game, app, project and website, for a
   program of your own to read. Nothing is sent anywhere.
@@ -132,7 +133,9 @@ YOUR DATA AND BACKUPS
 
 REMOVING IT
   Settings > General > Uninstall Time Tracker, or Windows Settings > Apps > Installed apps.
-  It asks first, and your tracked time is kept unless you tick the box to delete it.
+  It asks first, and your tracked time is kept unless you switch on "Also delete my tracked time". Even then it
+  goes to the Recycle Bin, so you can put it back.
+  The setup file can do it too: open it again to repair, go back to its version, or remove.
   If you run TimeTracker.exe from a folder without installing: turn off "Start with Windows", quit
   from the tray and delete the file. Your data is in %APPDATA%\TimeTracker.
 

@@ -116,6 +116,13 @@ namespace TimeTracker
             catch { return false; }
         }
 
+        /// <summary>Windows' own display scaling (1.5 at 150%).</summary>
+        public static float ScreenScale()
+        {
+            try { using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) return Math.Max(1f, g.DpiX / 96f); }
+            catch { return 1f; }
+        }
+
         public static void Init(bool dark) { Init(dark, 100); }
 
         /// <summary>Set colours, fonts and scale. Windows created earlier keep the old ones: rebuild them after calling this.</summary>
@@ -124,13 +131,7 @@ namespace TimeTracker
             Dark = dark;
             ScalePercent = Math.Max(50, Math.Min(300, scalePercent));
             Zoom = ScalePercent / 100f;
-            float dpi;
-            try
-            {
-                using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) dpi = Math.Max(1f, g.DpiX / 96f);
-            }
-            catch { dpi = 1f; }
-            S = dpi * Zoom;
+            S = ScreenScale() * Zoom;
 
             if (dark)
             {

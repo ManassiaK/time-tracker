@@ -176,6 +176,10 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   - `DialogsTrends.cs`: `TrendChart`, `TrendList`, `TrendNotesView`; `RhythmGrid`, `RhythmDialog`.
   - `DialogsBreaks.cs`: Breaks, Other screens, Calls & sound.
   - `DialogsWelcome.cs`: the first-run welcome (`Service.WelcomeDueAtStart`, shown once from `Program.ShowWelcome`).
+  - `StepPage.cs`: how the welcome and every page of the setup (`SetupWizard.cs`) look: tile, large heading and a line on the
+    left, `BlockRow`s on the right, the filled button last in the lower right corner. The size is the same for every page
+    (`WidthPx` x `HeightPx`): a page has room for about four blocks. `Row` makes a block, `Done` puts everything in its place,
+    `Stack` again after a text changed.
 - **`Theme.cs`, `Fonts.cs`, `Icons.cs`**: Google's Material 3 look. Colours: `Window` behind the cards, `Bg` the
   cards, `Surface1` to `Surface3` one tone up each, `Accent`/`AccentSoft` (filled and tonal), `Good`/`Bad`/`Warn`
   (`GoodSoft`: the chip's green container), `Series` (Google's chart colours). Fonts (`Base`, `BaseBold`, `Hero`...)

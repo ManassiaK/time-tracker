@@ -8,16 +8,25 @@ For Claude. What each file in `source/src` does and what to watch out for, excep
   `Service.NextNotice`; the rules are in `CoreNotices.cs`), `NewForm()`/`RebuildWindow`,
   `Window()`/`Live()`/`FreeWindow` (the closed window is freed after two minutes). `OfferCutRestore`: the question at
   start when a backup's restore was cut off, before anything is tracked.
-- **`Setup.cs`**: The setup wizard for friends: `Installer` (copy to `%LOCALAPPDATA%\Programs\Time Tracker`,
-  shortcuts, the Apps-list entry, uninstall; Settings shows "Uninstall" only in the installed copy,
-  `IsInstalledCopy`), `SetupPaths` (tests point it at temp folders with `Real` off), `SetupWizard`. The setup file is
-  the same exe named `TimeTrackerSetup.exe` (`Installer.Mode`: a name with "setup", or `--uninstall`).
+- **`Setup.cs`**: The setup for friends: `Installer` (copy to `%LOCALAPPDATA%\Programs\Time Tracker`, shortcuts, the
+  Apps-list entry, uninstall; Settings shows "Uninstall" only in the installed copy, `IsInstalledCopy`), `SetupPaths` (tests
+  point it at temp folders with `Real` off), `SetupRun` (what a run says as it goes, and what it leaves). The setup file is the
+  same exe named `TimeTrackerSetup.exe` (`Installer.Mode`: a name with "setup", `--uninstall`, or `--setup --update` from
+  Settings, which goes straight on and opens the program again). Its order matters: the exe is copied beside the old one and
+  then swapped; whatever only makes it nicer (a shortcut) is a warning, not a failure; the Apps-list entry goes last, so a
+  removal that failed can be tried again; the copy it closed is started again, new or old, so counting never stays off.
+- **`SetupWizard.cs`**: its window and pages (listed at the top), laid out by `StepPage` (`docs/UI.md`). The work runs on a
+  thread of its own (`Work`), and the window can't be closed until it is done.
+- **`WinShell.cs`**: shortcuts (`IShellLink`: WScript.Shell loses other scripts and can be switched off), the Recycle Bin, and
+  one setup at a time (`OnlySetup`).
+- **`CoreSetup.cs`**: `DataFolder`: which days a data folder or backup holds, read without a `UsageStore` (which would make
+  and lock files), found from whichever folder someone picks, and copied to a new PC (never onto tracked time).
 - **`CoreUpdate.cs`, `CoreWhatsNew.cs`, `Update.cs`**: `WhatsNew.All`: one or two sentences per release (the
   `whatsnew` notice once after an update, and Tools > What's new; the `release` skill adds the row). Updates:
   `Updates` (the public downloads address, `version.txt` = version + SHA-256 of the setup file, `version.sig` = its
   signature checked against `Updates.PublicKey`, version compare) and the `Service` side (`UpdateCheckDue` once a day,
   `TakeManifest`, the `update` notice); `Updater` does the network part on a worker thread (fetch, download to temp,
-  verify the hash, run the setup). Tests never go online.
+  verify the hash, run the setup; `CleanUp` deletes used setup files from temp at a later start). Tests never go online.
 - **`Msg.cs`**: Every message box (`Msg.Show`, never `MessageBox.Show`): the tests put `Msg.Answer` in its place, read
   what it says and answer it.
 

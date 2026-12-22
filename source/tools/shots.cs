@@ -239,6 +239,10 @@ static class Shots
                     }
                 f.AllowClose = true;
             }
+            if (Want("setup") || (_only != null && Array.IndexOf(_only, "motion-setup") >= 0))
+            {
+                saved += Setup(data + "-setup", today);
+            }
             if (Want("main-early")) saved += Early(data + "-early", today);
             Console.WriteLine(theme + " " + scale + "%: " + saved + " PNGs in " + _out);
             return 0;
@@ -249,6 +253,67 @@ static class Shots
             try { Directory.Delete(data, true); } catch { }
             try { Directory.Delete(data + "-early", true); } catch { }
         }
+    }
+
+    /// <summary>The setup's pages, installing into a temp folder: no registry, no real shortcuts, nothing started.</summary>
+    static int Setup(string dir, DateTime today)
+    {
+        int saved = 0;
+        var p = new SetupPaths { Source = typeof(Installer).Assembly.Location, AppDir = Path.Combine(dir, "app"), Desktop = Path.Combine(dir, "desktop"),
+                                 StartMenu = Path.Combine(dir, "start"), DataDir = Path.Combine(dir, "data"), Real = false, Today = today };
+        Func<string, bool> bin = Installer.Recycle;
+        Func<string, string, string, SetupWizard> open = (mode, installed, version) =>   // made-up versions: the real one changes with every release
+        {
+            p.Installed = installed; p.Version = version;
+            var w = new SetupWizard(p, mode) { StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ShowInTaskbar = false, Start = delegate { } };
+            w.Show(); Application.DoEvents();
+            return w;
+        };
+        Action<SetupWizard, Button, string> press = (w, b, page) =>
+        {
+            b.PerformClick();
+            for (int i = 0; i < 500 && w.Page != page; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(10); }
+            if (w.Page != page) throw new Exception("the setup is on its page " + w.Page + ", not " + page);
+        };
+        try
+        {
+            Directory.CreateDirectory(p.Desktop);
+            Installer.Recycle = d => { Directory.Delete(d, true); return true; };
+            using (SetupWizard w = open("install", null, "2026.12.20.4"))
+            {
+                if (_only != null && Array.IndexOf(_only, "motion-setup") >= 0)   // only when asked for: a few hundred pictures
+                {
+                    w.Location = new Point(-30000, -30000);
+                    saved += Film(w, "motion-setup", (play, click) =>
+                    {
+                        click(w.Desktop, w.Desktop.Width / 2, w.Desktop.Height / 2, () => w.Desktop.Flip());
+                        click(w.Desktop, w.Desktop.Width / 2, w.Desktop.Height / 2, () => w.Desktop.Flip());
+                        _until = () => w.Page != "ready";
+                        click(w.Primary, w.Primary.Width / 2, w.Primary.Height / 2, null);
+                    });
+                    return saved;
+                }
+                saved += Save("setup-install", w);
+                press(w, w.Primary, "ready"); saved += Save("setup-ready", w);
+            }
+            using (SetupWizard w = open("install", "2026.12.20.4", "2026.12.20.4")) saved += Save("setup-installed", w);
+            var st = new UsageStore(p.DataDir);
+            for (int i = 0; i < 40; i++) st.AddUsage(Fmt.Iso(today.AddDays(-i)), 9, "code.exe", "", 600);
+            st.Save();
+            using (SetupWizard w = open("install", "2026.12.20.4", "2026.12.20.7"))
+            {
+                saved += Save("setup-update", w);
+                press(w, w.Primary, "ready"); saved += Save("setup-updated", w);
+                w.Broke(new Exception("There is not enough space on the disk.")); Application.DoEvents(); saved += Save("setup-failed", w);
+            }
+            using (SetupWizard w = open("uninstall", "2026.12.20.7", "2026.12.20.7"))
+            {
+                saved += Save("setup-remove", w);
+                press(w, w.Primary, "removed"); saved += Save("setup-removed", w);
+            }
+        }
+        finally { Installer.Recycle = bin; try { Directory.Delete(dir, true); } catch { } }
+        return saved;
     }
 
     static Bitmap Grab(Control c)
@@ -271,14 +336,14 @@ static class Shots
 
     /// <summary>Everything that moves, one after the other, as pictures of 1/60 second in motion\, with motion\frames.txt
     /// (how long each stays) for: ffmpeg -f concat -i frames.txt -vf "fps=60,crop=trunc(iw/2)*2:trunc(ih/2)*2" -pix_fmt yuv420p motion.mp4</summary>
-    static int Moves(MainForm f)
+    static int Film(Form f, string name, Action<Action<Action>, Action<Control, int, int, Action>> script)
     {
-        string dir = Path.Combine(_out, "motion");
+        string dir = Path.Combine(_out, name);
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Directory.CreateDirectory(dir);
         var list = new List<string>();
         double t = 0; int n = 0;
-        Form tip = null; Point tipAt = Point.Empty;   // the hover card's window, and how far it is from where the picture has it
+        _tip = null; _until = null;
         Point inside = f.PointToScreen(Point.Empty);
         inside = new Point(inside.X - f.Left, inside.Y - f.Top);
         Action<double> frame = seconds =>
@@ -290,7 +355,7 @@ static class Shots
                 {
                     Point o = f.PointToScreen(Point.Empty);
                     if (PageFade.Current != null) Lay(b, PageFade.Current, PageFade.Current.Left - o.X, PageFade.Current.Top - o.Y);
-                    if (tip != null && !tip.IsDisposed) Lay(b, tip, tip.Left + tipAt.X, tip.Top + tipAt.Y);
+                    if (_tip != null && !_tip.IsDisposed) Lay(b, _tip, _tip.Left + _tipAt.X, _tip.Top + _tipAt.Y);
                     b.Save(Path.Combine(dir, n.ToString("0000") + ".png"), ImageFormat.Png);
                 }
             }
@@ -301,7 +366,7 @@ static class Shots
         Action<Action> play = what =>
         {
             what(); Application.DoEvents();
-            for (Motion.Tick(); Motion.Count > 0; Motion.Tick()) { frame(1 / 60.0); t += 1 / 60.0; Application.DoEvents(); }
+            for (Motion.Tick(); Motion.Count > 0 || (_until != null && _until()); Motion.Tick()) { frame(1 / 60.0); t += 1 / 60.0; Application.DoEvents(); }
             Application.DoEvents();
             frame(0.7);
         };
@@ -329,8 +394,23 @@ static class Shots
                 for (int i = 0; i < 6; i++) { frame(1 / 60.0); t += 1 / 60.0; Motion.Tick(); Application.DoEvents(); }
                 Raise(c, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 1, x, y, 0));
                 play(() => { if (does != null) does(); });
-                Raise(c, "OnMouseLeave", EventArgs.Empty);
+                if (!c.IsDisposed) Raise(c, "OnMouseLeave", EventArgs.Empty);
             };
+            script(play, click);
+        }
+        finally { Theme.Animate = false; Motion.Clock = Motion.Real; HoverTip.Live = false; HoverTip.Over = over; PageFade.Picture = PageFade.FromScreen; PageFade.Under = PageFade.FromWindow; }
+        list.Add(list[list.Count - 2]);   // ffmpeg wants the last one twice
+        File.WriteAllLines(Path.Combine(dir, "frames.txt"), list.ToArray());
+        return n;
+    }
+
+    static Form _tip; static Point _tipAt;   // the hover card's window, and how far it is from where the picture has it
+    static Func<bool> _until;                // what the film waits for besides everything standing still
+
+    static int Moves(MainForm f)
+    {
+        return Film(f, "motion", (play, click) =>
+        {
             var range = (Segmented)Find(f, c => c is Segmented);
             click(range, (int)(range.Width * 0.38), range.Height / 2, null);
             click(range, (int)(range.Width * 0.15), range.Height / 2, null);
@@ -339,11 +419,11 @@ static class Shots
             HoverText card = HoverTip.CardOn(f.Chart);
             play(() =>
             {
-                HoverTip.Now(f.Chart, card); tip = HoverTip.Window;
+                HoverTip.Now(f.Chart, card); _tip = HoverTip.Window;
                 Size size = HoverTip.SizeOf(card);
                 Point real = HoverTip.Place(size, Cursor.Position, Screen.FromPoint(Cursor.Position).WorkingArea).Location;
                 Point want = HoverTip.Place(size, f.PointToClient(f.Chart.PointToScreen(at)), f.ClientRectangle).Location;
-                tipAt = new Point(want.X - real.X, want.Y - real.Y);
+                _tipAt = new Point(want.X - real.X, want.Y - real.Y);
             });
             play(() => HoverTip.Off(f.Chart));
             var rail = (RailButton)Find(f, c => c is RailButton && c.Text == "Progress");
@@ -362,11 +442,7 @@ static class Shots
             Control pause = Find(f, c => c is Toggle);
             click(pause, pause.Width / 4, pause.Height / 2, () => f.FlipPause());
             click(pause, pause.Width * 3 / 4, pause.Height / 2, () => f.FlipPause());
-        }
-        finally { Theme.Animate = false; Motion.Clock = Motion.Real; HoverTip.Live = false; HoverTip.Over = over; PageFade.Picture = PageFade.FromScreen; PageFade.Under = PageFade.FromWindow; }
-        list.Add(list[list.Count - 2]);   // ffmpeg wants the last one twice
-        File.WriteAllLines(Path.Combine(dir, "frames.txt"), list.ToArray());
-        return n;
+        });
     }
 
     static void Raise(Control c, string what, EventArgs e)

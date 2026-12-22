@@ -17,8 +17,8 @@ For Claude. Read this before writing or changing a test. How to run them is in `
   call `StopPolling(form)`: the window's own 2-second refresh would otherwise land in the middle of a check now and then (`SampleWindow` does it). Assert content with `HasColour(bmp, ...)`.
   Everything runs at 120%; `TestControls` and `TestSmallWindow` once more in dark at 90%. `TestPages` opens every
   dialog once: `OpenPage(form, dlg)` / `ClosePage`, or `CheckPage` for one opened from a menu, carry the checks every page
-  must pass, and a row of `DialogCatalog` that no check opened is opened at the end. `test.bat` runs `uitests.exe` in four
-  parts side by side: `pages` (that test), `actions`, `rest` and `start`; without an argument it runs everything. Tests
+  must pass, and a row of `DialogCatalog` that no check opened is opened at the end. `test.bat` runs `uitests.exe` in five
+  parts side by side: `pages` (that test), `actions`, `setup`, `rest` and `start`; without an argument it runs everything. Tests
   never write to the registry (`svc.GetAutostart`/`SetAutostart` are replaced) or start the hooks.
 - `UiTestsActions.cs`: what the buttons, menus, switches and the mouse do. `Press(page, "Set limit")` clicks a button or menu item by
   its text and fails when it is missing or off; `Raise(control, "MouseMove", args)`, `ClickAt`, `Leave` and `Key` hand a control
@@ -26,7 +26,7 @@ For Claude. Read this before writing or changing a test. How to run them is in `
   Settings: a new row fails until it is in there. A message box (`Msg.Show`) fails the test unless it is pressed inside
   `Boxes(answer, () => ...)`, which returns its text; `boxDefault` is the button Enter presses (a question that deletes: No).
 - Motion is off in the tests and pictures. `Moving(() => ...)` turns it on with a clock of its own, `Steps(seconds)` moves it on
-  (`TestMotion`, `CheckPageMotion`). `tools.bat shots dark 90 motion` writes every movement picture by picture.
+  (`TestMotion`, `CheckPageMotion`). `tools.bat shots dark 90 motion` writes every movement picture by picture (`motion-setup`: an install).
 - `UiTestsGame.cs`: the game's strip, Progress, badges, rewards, confetti. `UiTestsStart.cs`: `Program.Main` itself on a throwaway folder (`--data`), in a process
   of its own: welcome, tray menu, the window freed and built again, a new size, each notification's click, Quit. It prints where
   the app is when it hangs.
@@ -39,7 +39,9 @@ For Claude. Read this before writing or changing a test. How to run them is in `
   game's full replay grow with the years, so `volume 10` passes when nothing is wrong. It also times the first window as
   the app starts (the game counted on its worker: ~0.25 s at 10 years, ~0.8 s when it waits for the game).
 - Never run the setup for real here (`TimeTrackerSetup.exe`, `--setup`, `--uninstall`): it writes the registry and asks the
-  user's running app to quit. Exercise `Installer` with a `SetupPaths` in temp folders and `Real = false`, as `TestSetup` does.
+  user's running app to quit. Exercise `Installer` with a `SetupPaths` in temp folders and `Real = false`, as `UiTestsSetup.cs`
+  does. There `OtherRegistry` gives what does write the registry an empty key of the test's own, and `Installer.Recycle` is
+  replaced: nothing of a test's goes into the user's Recycle Bin.
 - Not covered: the real tray icon, live resize, the file pickers (Export, the extra copy's folder), what opens another program
   (Open folder, Print, Year in review in the browser), the download of an update. Ask the user to try these by hand.
 - **The screen matters.** On a narrow screen (a remote or phone session, under ~1300 px wide) dialogs are capped to
