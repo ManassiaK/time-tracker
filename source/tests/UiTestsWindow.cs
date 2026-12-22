@@ -1037,6 +1037,14 @@ static partial class UiTests
                     }
                     ClosePage(form, cd);
                 }
+                svc.Store.CreateBackup(UsageStore.CutRestore);
+                using (var bd = new BackupsDialog(form))
+                {
+                    OpenPage(form, bd);
+                    Check(bd.RowTexts.Exists(t => t.StartsWith("Before a restore that was cut off, ")), "the copy from a cut-off restore is listed: " + string.Join(" | ", bd.RowTexts.ToArray()));
+                    ClosePage(form, bd);
+                }
+                Directory.Delete(Path.Combine(svc.Store.BackupRoot, UsageStore.CutRestore), true);
                 svc.Store.CreateBackup(UsageStore.BeforeDelete);
                 using (var bd = new BackupsDialog(form))
                 {

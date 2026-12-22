@@ -171,6 +171,7 @@ static partial class UiTests
         Run(TestRemoveTimeWindow);
         Run(TestWindowBeforeTheGame);
         Run(TestSetup);
+        Run(TestCutRestoreQuestion);
         Run(TestStart);
         Theme.Init(true, Service.UiScales[0]);
         Run(TestControls);      // the dark theme draws with different colours, and the smallest size with the least room

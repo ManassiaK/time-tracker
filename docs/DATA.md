@@ -29,7 +29,9 @@ For Claude. Read this before touching `Store*.cs`, `StatKeys`, a file format, a 
   (plus an optional copy in `backup_copy`: `CopyBackupOut` never creates that folder and never throws).
 - `backups\`: a dated folder a day, pruned by `UsageStore.BackupsToKeep` (the last 14, then the last of each of 8 weeks and
   of 12 months; the extra copy the same way), and two never pruned: `before-delete` (made by `Service.ClearAll` and by
-  deleting all of an app's time) and `before-restore`. A restore is all or nothing (`PutFilesBack`). Anything new that deletes data in bulk makes `before-delete` first.
+  deleting all of an app's time) and `before-restore`. A restore is all or nothing (`PutFilesBack`). Its copy is called `before-restore.new` until it is done: one that is
+  there at start means a restore was cut off, and `Program.OfferCutRestore` asks before anything is tracked. Yes puts it back; No (or another restore)
+  renames it `restore-cut-off`, listed in Backups until it is restored, never pruned. Anything new that deletes data in bulk makes `before-delete` first.
   Every data file is written by `WriteAtomic`: a `.tmp` flushed to the disk, then swapped in.
 - `icons\`: a PNG per app (`MainForm.LoadAppIcon`, `KeptIcon`), its exe's icon, written when the window first shows the
   app and again after a month; read only when the exe gives none (uninstalled, moved). A cache: not in the backups or the

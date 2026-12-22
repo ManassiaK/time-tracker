@@ -116,6 +116,7 @@ YOUR DATA AND BACKUPS
   for a year. Deleting data (all of it, or an app's) saves a "before delete" copy first, and restoring
   saves a "before restore" one: they are listed first. Settings > Data > Backups restores any of them,
   and can also keep a second copy in a folder you pick, such as OneDrive or a USB drive.
+  If the power goes out in the middle of a restore, the next start offers your data from just before it.
   Moving to a new PC: install Time Tracker there, close it, and copy the files of one backup folder
   into %APPDATA%\TimeTracker.
   Settings > Data > Summary for other apps (off unless you switch it on) saves summary.tsv in that

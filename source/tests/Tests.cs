@@ -143,6 +143,7 @@ static partial class T
         Run(TestFailedSaves);
         Run(TestFailedBackups);
         Run(TestRestoreStuck);
+        Run(TestRestoreCutOff);
         Run(TestClockEdges);
         Run(TestSettingsOutOfRange);
         Run(TestStreakMinute);

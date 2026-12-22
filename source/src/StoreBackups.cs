@@ -18,6 +18,12 @@ namespace TimeTracker
         /// <summary>The copies made just before deleting data (all of it, or an app's) and before a restore. Not dated, so
         /// never pruned; each is replaced by the next one of its kind. Backups lists them above the dated ones.</summary>
         public const string BeforeDelete = "before-delete", BeforeRestore = "before-restore";
+        /// <summary>What a restore's copy of the data from just before is called until the restore is done. One that is there
+        /// at start: the restore was cut off (a power cut), and the data folder may hold only part of the data.</summary>
+        public const string RestoreUnfinished = BeforeRestore + ".new";
+        /// <summary>The name such a copy is kept under once you were asked about it ("restore-cut-off", "restore-cut-off-2"...).</summary>
+        public const string CutRestore = "restore-cut-off";
+        public static bool IsCutRestore(string name) { return name == RestoreUnfinished || name.StartsWith(CutRestore, StringComparison.Ordinal); }
 
         public string BackupRoot { get { return Path.Combine(_dir, "backups"); } }
 
@@ -56,10 +62,19 @@ namespace TimeTracker
                 if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
                 Directory.CreateDirectory(tmp);
                 foreach (string f in Directory.GetFiles(_dir))
-                    if (IsDataFile(Path.GetFileName(f))) File.Copy(f, Path.Combine(tmp, Path.GetFileName(f)), true);
+                    if (IsDataFile(Path.GetFileName(f))) CopyFile(f, Path.Combine(tmp, Path.GetFileName(f)), whole);
                 if (Directory.Exists(dest)) Directory.Delete(dest, true);
                 Directory.Move(tmp, dest);
             }
+        }
+
+        /// <summary>Copies a file. flush: and has Windows put it on the disk before going on, for a copy that must outlive a
+        /// power cut in the next moment (without it the file can come back full of zero bytes, as in WriteAtomic).</summary>
+        static void CopyFile(string from, string to, bool flush)
+        {
+            File.Copy(from, to, true);
+            if (!flush || !FlushToDisk) return;
+            using (var fs = new FileStream(to, FileMode.Open, FileAccess.Write, FileShare.Read)) fs.Flush(true);
         }
 
         /// <summary>Daily automatic backup; prunes the older ones (<see cref="BackupsToKeep"/>). True if one was made.</summary>
@@ -198,12 +213,18 @@ namespace TimeTracker
             return list;
         }
 
-        /// <summary>The safety copies there are (<see cref="BeforeDelete"/>, <see cref="BeforeRestore"/>), newest first.</summary>
+        /// <summary>The safety copies there are (<see cref="BeforeDelete"/>, <see cref="BeforeRestore"/> and those of restores
+        /// that were cut off, <see cref="IsCutRestore"/>), newest first.</summary>
         public List<string> SafetyCopies()
         {
             var list = new List<string>();
-            foreach (string n in new[] { BeforeDelete, BeforeRestore })
-                if (Directory.Exists(Path.Combine(BackupRoot, n))) list.Add(n);
+            if (!Directory.Exists(BackupRoot)) return list;
+            foreach (string d in Directory.GetDirectories(BackupRoot))
+            {
+                string n = Path.GetFileName(d);
+                if (n.EndsWith(".partial", StringComparison.Ordinal)) continue;   // a copy that wasn't finished
+                if (n == BeforeDelete || n == BeforeRestore || IsCutRestore(n)) list.Add(n);
+            }
             list.Sort((a, b) => SafetyCopyTime(b).CompareTo(SafetyCopyTime(a)));
             return list;
         }
@@ -215,6 +236,53 @@ namespace TimeTracker
             catch { return DateTime.MinValue; }
         }
 
+        /// <summary>The copy of the data from just before a restore that was cut off, to offer at start; null when there is none
+        /// (the usual case), or when nothing had been replaced yet: then the copy says nothing new and goes.</summary>
+        public string UnfinishedRestore()
+        {
+            lock (_lock) { if (_readOnly) return null; }
+            string copy = Path.Combine(BackupRoot, RestoreUnfinished);
+            if (!Directory.Exists(copy)) return null;
+            if (!SameAsData(copy)) return RestoreUnfinished;
+            try { Directory.Delete(copy, true); } catch (Exception ex) { Log.Error("deleting the restore's copy failed", ex); }
+            return null;
+        }
+
+        /// <summary>Whether a copy holds exactly the data files that are in the data folder (no, when one can't be read).</summary>
+        bool SameAsData(string copy)
+        {
+            try { return SameFiles(copy); }
+            catch (Exception ex) { Log.Error("comparing a copy with the data failed", ex); return false; }
+        }
+
+        bool SameFiles(string copy)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string f in Directory.GetFiles(_dir)) if (IsDataFile(Path.GetFileName(f))) names.Add(Path.GetFileName(f));
+            string[] copied = Directory.GetFiles(copy);
+            if (copied.Length != names.Count) return false;
+            foreach (string f in copied)
+            {
+                string here = Path.Combine(_dir, Path.GetFileName(f));
+                if (!names.Contains(Path.GetFileName(f)) || new FileInfo(f).Length != new FileInfo(here).Length) return false;
+                byte[] a = File.ReadAllBytes(f), b = File.ReadAllBytes(here);
+                for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Gives the copy of a cut-off restore a name of its own, so the next restore's copy doesn't take its place:
+        /// it may be the only one that has everything. Returns the new name, or null when there is none.</summary>
+        public string KeepUnfinishedRestore()
+        {
+            string from = UnfinishedRestore();
+            if (from == null) return null;
+            string name = CutRestore;
+            for (int i = 2; Directory.Exists(Path.Combine(BackupRoot, name)); i++) name = CutRestore + "-" + i.ToString(Fmt.Inv);
+            Directory.Move(Path.Combine(BackupRoot, from), Path.Combine(BackupRoot, name));
+            return name;
+        }
+
         /// <summary>Replace all current data with a backup. The current data is first saved to backups/before-restore, so
         /// restoring that copy itself swaps the two: it is written under a passing name and takes its place at the end.
         /// All or nothing: when a file can't be read or replaced (in use, a full disk), the files go back as they were.</summary>
@@ -224,7 +292,11 @@ namespace TimeTracker
             if (string.IsNullOrEmpty(name) || name.IndexOfAny(new[] { '/', '\\', ':' }) >= 0 || name.Contains("..") || !Directory.Exists(src))
                 throw new UserException("That backup no longer exists.");
             lock (_lock) { if (_readOnly) throw new UserException(ReadOnlyText); }
-            string fresh = BeforeRestore + ".new";
+            // Finishing a restore that was cut off: its copy keeps its name until all of it is back, so being cut off again
+            // offers that copy again, not the damaged data. Any other restore first puts such a copy out of its own way.
+            bool again = name == RestoreUnfinished;
+            if (!again) KeepUnfinishedRestore();
+            string fresh = again ? BeforeRestore + ".cut" : RestoreUnfinished;
             CreateBackup(fresh, true);
             lock (_saveLock)
             {
@@ -249,6 +321,8 @@ namespace TimeTracker
                 Directory.Move(Path.Combine(BackupRoot, fresh), dest);
             }
             Save();
+            // a cut-off restore's copy has done its work: what it held is the data again
+            if (IsCutRestore(name)) try { Directory.Delete(src, true); } catch (Exception ex) { Log.Error("deleting the cut-off restore's copy failed", ex); }
         }
 
         /// <summary>The data files in the data folder replaced by the ones in src.</summary>
@@ -257,7 +331,7 @@ namespace TimeTracker
             foreach (string f in Directory.GetFiles(_dir))
                 if (IsDataFile(Path.GetFileName(f))) File.Delete(f);
             foreach (string f in Directory.GetFiles(src))
-                if (IsDataFile(Path.GetFileName(f))) File.Copy(f, Path.Combine(_dir, Path.GetFileName(f)), true);
+                if (IsDataFile(Path.GetFileName(f))) CopyFile(f, Path.Combine(_dir, Path.GetFileName(f)), true);
         }
 
         /// <summary>After a restore that failed: the data folder as it was, from the copy made just before. File by file, so

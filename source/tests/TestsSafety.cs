@@ -151,6 +151,77 @@ static partial class T
         Check(!Directory.Exists(kept), "and no half-named copy stays");
     }
 
+    /// <summary>A data folder as a power cut in the middle of restoring a backup leaves it: 600 s before the restore, a backup
+    /// of 100 s, the old files gone and only some of the backup's there.</summary>
+    static string CutOffRestore()
+    {
+        string dir = NewDir(), backups = Path.Combine(dir, "backups");
+        var st = new UsageStore(dir);
+        st.AddUsage("2026-12-01", 9, "a.exe", "", 100); st.CreateBackup("2026-12-01");
+        st.AddUsage("2026-12-01", 9, "a.exe", "", 500); st.SetLimit("a.exe", 3600);
+        st.CreateBackup(UsageStore.RestoreUnfinished, true);
+        foreach (string f in DataFiles(dir)) File.Delete(Path.Combine(dir, Path.GetFileName(f)));
+        File.Copy(Path.Combine(backups, "2026-12-01", "apps.tsv"), Path.Combine(dir, "apps.tsv"));
+        return dir;
+    }
+
+    /// <summary>A restore cut off by a power cut: the copy from just before is offered, survives whatever comes next, and
+    /// brings everything back.</summary>
+    static void TestRestoreCutOff()
+    {
+        string dir = CutOffRestore(), backups = Path.Combine(dir, "backups");
+        var st = new UsageStore(dir);
+        Near(0, Secs(st, null, null), "after the power cut the time is missing");
+        Eq(UsageStore.RestoreUnfinished, st.UnfinishedRestore(), "the copy from just before is found");
+        Eq(UsageStore.RestoreUnfinished, string.Join(",", st.SafetyCopies().ToArray()), "and listed");
+        st.RestoreBackup(UsageStore.RestoreUnfinished);
+        Near(600, Secs(st, null, null), "it brings the time back");
+        Eq(1, st.GetLimits().Count, "and the limits");
+        Near(600, Secs(new UsageStore(dir), null, null), "for the next start too");
+        Eq(null, new UsageStore(dir).UnfinishedRestore(), "which has nothing to offer any more");
+        Eq(UsageStore.BeforeRestore, string.Join(",", st.SafetyCopies().ToArray()), "only the usual copy of what was replaced is left");
+
+        // cut off a second time, while the copy was being put back: it is still the good copy that is offered
+        dir = CutOffRestore(); backups = Path.Combine(dir, "backups");
+        st = new UsageStore(dir);
+        st.CreateBackup(UsageStore.BeforeRestore + ".cut", true);
+        foreach (string f in DataFiles(dir)) File.Delete(Path.Combine(dir, Path.GetFileName(f)));
+        st = new UsageStore(dir);
+        Eq(UsageStore.RestoreUnfinished, st.UnfinishedRestore(), "cut off again: offered again");
+        string log = Log.Path;
+        Log.Path = null;
+        try
+        {
+            using (new FileStream(Path.Combine(backups, UsageStore.RestoreUnfinished, "usage-2026-12.tsv"), FileMode.Open, FileAccess.Read, FileShare.None))
+                Throws(() => st.RestoreBackup(UsageStore.RestoreUnfinished), "a copy that can't be read right now: said so");
+        }
+        finally { Log.Path = log; }
+        Eq(UsageStore.RestoreUnfinished, st.UnfinishedRestore(), "and kept for another try");
+        st.RestoreBackup(UsageStore.RestoreUnfinished);
+        Near(600, Secs(new UsageStore(dir), null, null), "with all the time");
+        Check(!Directory.Exists(Path.Combine(backups, UsageStore.BeforeRestore + ".cut")), "no half-named copy stays");
+
+        // left alone: it gets a name of its own, and other restores don't touch it
+        dir = CutOffRestore();
+        st = new UsageStore(dir);
+        Eq(UsageStore.CutRestore, st.KeepUnfinishedRestore(), "a No keeps the copy");
+        Eq(null, st.UnfinishedRestore(), "without asking again");
+        st.RestoreBackup("2026-12-01"); st.RestoreBackup(UsageStore.BeforeRestore);
+        Check(st.SafetyCopies().Contains(UsageStore.CutRestore), "other restores leave it there");
+        st.CreateBackup(UsageStore.RestoreUnfinished); st.AddUsage("2026-12-01", 9, "b.exe", "", 7); st.Save();
+        st.RestoreBackup("2026-12-01");   // a second unfinished one nobody was asked about
+        Check(st.SafetyCopies().Contains(UsageStore.CutRestore + "-2"), "a second one gets the next name");
+        st.RestoreBackup(UsageStore.CutRestore);
+        Near(600, Secs(st, null, null), "and it can be restored any time later");
+        Check(!st.SafetyCopies().Contains(UsageStore.CutRestore), "after which it is gone: its data is the data again");
+
+        // cut off before anything was replaced: nothing is missing, so nothing is asked
+        st.Save(); st.CreateBackup(UsageStore.RestoreUnfinished);
+        st = new UsageStore(dir);
+        Eq(null, st.UnfinishedRestore(), "a copy that says the same as the data isn't offered");
+        Check(!st.SafetyCopies().Contains(UsageStore.RestoreUnfinished), "and goes");
+    }
+
     /// <summary>A save cut off half-way, the clock changing twice a year, sleep and the idle limit to the second.</summary>
     static void TestClockEdges()
     {

@@ -333,9 +333,10 @@ namespace TimeTracker
         /// <summary>A backup as the list and the question before restoring name it: its day, or what a safety copy is for.</summary>
         string Label(string name)
         {
-            if (name != UsageStore.BeforeDelete && name != UsageStore.BeforeRestore) return Fmt.DayLabel(Fmt.ParseDay(name), true);
+            bool cut = UsageStore.IsCutRestore(name);
+            if (name != UsageStore.BeforeDelete && name != UsageStore.BeforeRestore && !cut) return Fmt.DayLabel(Fmt.ParseDay(name), true);
             DateTime when = App.Svc.SafetyCopyTime(name);
-            return (name == UsageStore.BeforeDelete ? "Before deleting data" : "Before the last restore") +
+            return (cut ? "Before a restore that was cut off" : name == UsageStore.BeforeDelete ? "Before deleting data" : "Before the last restore") +
                    (when > DateTime.MinValue ? ", " + Fmt.DayLabel(when, true) : "");
         }
 
@@ -380,10 +381,11 @@ namespace TimeTracker
                 App.CloseOtherDialogs(this);
                 App.Svc.RestoreBackup(name);
                 App.RefreshAll(true, false);
+                Reload();
                 Msg.Show(this, "Restored.", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 App.Svc.SettingsRestored();   // last: another window size builds the window again
             }
-            catch (Exception ex) { Fail(ex); }
+            catch (Exception ex) { Fail(ex); Reload(); }   // the copy from just before may be listed now
         }
 
         void OpenFolder(string path)

@@ -41,6 +41,12 @@ static partial class UiTests
     {
         Environment.SetEnvironmentVariable("TIMETRACKER_THEME", "light");
         string dir = NewDir();
+        // the last restore was cut off: the first thing the app does is ask (answered Yes), and the daily limit is back
+        var cut = new UsageStore(dir);
+        cut.SetLimit("a.exe", 3600);
+        cut.CreateBackup(UsageStore.RestoreUnfinished);
+        File.Delete(Path.Combine(dir, "limits.tsv"));
+        boxAnswer = DialogResult.Yes;
         bool done = false;
         var steps = new Thread(() =>
         {
@@ -78,11 +84,33 @@ static partial class UiTests
         object code = Prog.GetMethod("Main", Hidden).Invoke(null, new object[] { new[] { "--data", dir } });
         Eq(0, (int)code, "the app ends without an error");
         Check(done, "and only once it was told to quit");
+        Check(boxes.Count == 1 && boxes[0].Contains("restoring a backup"), "it asked about the cut-off restore: " + string.Join(" | ", boxes.ToArray()));
+        Eq(1, new UsageStore(dir).GetLimits().Count, "and brought the data back");
         string log = File.ReadAllText(Path.Combine(dir, "tracker.log"));
         Check(!log.Contains("ERROR"), "its log has no errors: " + log);
         Check(log.Contains("started") && log.TrimEnd().EndsWith("quit"), "it notes its start and its end");
         Check(File.Exists(Path.Combine(dir, "settings.ini")), "its data is saved");
         Check(new UsageStore(dir).GetSettings().Welcome == 2, "the welcome shows once only");
+    }
+
+    /// <summary>The question at start when a restore was cut off (the store's side: TestRestoreCutOff).</summary>
+    static void TestCutRestoreQuestion()
+    {
+        foreach (bool yes in new[] { true, false })
+        {
+            string dir = NewDir();
+            var st = new UsageStore(dir);
+            st.AddUsage("2026-12-01", 9, "a.exe", "", 600);
+            Eq("", Boxes(DialogResult.Yes, () => Call("OfferCutRestore", st)), "a usual start asks nothing");
+            st.CreateBackup(UsageStore.RestoreUnfinished, true);
+            File.Delete(Path.Combine(dir, "usage-2026-12.tsv"));   // the power went here
+            st = new UsageStore(dir);
+            string box = Boxes(yes ? DialogResult.Yes : DialogResult.No, () => Call("OfferCutRestore", st));
+            Check(box.Contains("cut off while it was restoring a backup") && box.Contains("Bring it back now?"), "a cut-off restore: the start asks: " + box);
+            Eq(yes ? 1 : 0, st.Rows(null, null).Count, yes ? "Yes brings the data back" : "No leaves the data as it is");
+            Check(st.SafetyCopies().Contains(yes ? UsageStore.BeforeRestore : UsageStore.CutRestore), "and what isn't used is kept as a copy");
+            Eq("", Boxes(DialogResult.Yes, () => Call("OfferCutRestore", new UsageStore(dir))), "the next start doesn't ask again");
+        }
     }
 
     static string StackOf(Thread t)

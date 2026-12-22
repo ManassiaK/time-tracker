@@ -91,6 +91,8 @@ namespace TimeTracker
                 try { Msg.Show(null, UsageStore.ReadOnlyText + "\n\nData folder: " + dir, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Warning); } catch { }
             }
 
+            OfferCutRestore(store);
+
             // theme and size come after the store: the size is a saved setting
             _forcedTheme = Environment.GetEnvironmentVariable("TIMETRACKER_THEME");   // "dark" / "light": for screenshots and testing
             Theme.Init(WantDark(), store.GetSettings().UiScale);
@@ -169,6 +171,32 @@ namespace TimeTracker
             Application.Run(new ApplicationContext());
 
             return 0;
+        }
+
+        /// <summary>The last restore was cut off (a power cut): asks whether to bring back the data from just before it. Before
+        /// anything is tracked, shown or saved. After a No the copy stays in the list of backups.</summary>
+        static void OfferCutRestore(UsageStore store)
+        {
+            try
+            {
+                string copy = store.UnfinishedRestore();
+                if (copy == null) return;
+                Log.Info("the last restore was cut off");
+                DateTime when = store.SafetyCopyTime(copy);
+                bool yes = Msg.Show(null, "Time Tracker was cut off while it was restoring a backup, so some of your data may be missing.\n\n" +
+                                          "Your data from just before that" + (when > DateTime.MinValue ? " (" + Fmt.DayLabel(when, true) + ", " + when.ToString("t") + ")" : "") +
+                                          " is safe. Bring it back now?\n\n" +
+                                          "With No, it stays under Settings > Data > Backups.", "Time Tracker",
+                                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
+                if (!yes) { store.KeepUnfinishedRestore(); return; }
+                store.RestoreBackup(copy);
+                Log.Info("the data from before the cut-off restore is back");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("bringing back the data from before a cut-off restore failed", ex);
+                Fatal("Your data couldn't be brought back: " + ex.Message + "\n\nThe copy is still there: Settings > Data > Backups.");
+            }
         }
 
         // ------------------------------------------------------------ window
