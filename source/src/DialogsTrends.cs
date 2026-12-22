@@ -28,8 +28,7 @@ namespace TimeTracker
         {
             var g = _grid = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            var note = DialogUi.Note("Average time a day, month by month (this month, still going, is faded). \"A day lately\": the last 3 months; \"vs before\": " +
-                                     "against the 3 before; \"vs a year ago\": the last 30 days against the same days a year earlier.", DialogUi.PageWidth);
+            var note = DialogUi.Note("Average time a day. Lately: the last 3 months; before: the 3 before; a year ago: the same 30 days.", DialogUi.PageWidth);
             g.Controls.Add(note, 0, 0);
 
             var bar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(0, Theme.Px(10), 0, 0) };
@@ -424,8 +423,8 @@ namespace TimeTracker
         {
             Graphics g = e.Graphics;
             g.Clear(Theme.Bg);
-            int right = ClientSize.Width - (_bar.Visible ? _bar.Width + Theme.Px(6) : 0);
-            int dotW = Theme.Px(20), gap = Theme.Px(14), nameMin = Theme.Px(130);
+            int edge = ClientSize.Width - (_bar.Visible ? _bar.Width + Theme.Px(6) : 0), right = edge - Theme.Px(14);   // a row's block, and what is in it
+            int dotW = Theme.Px(30), gap = Theme.Px(14), nameMin = Theme.Px(110);
             int yearW = Theme.Px(100), beforeW = Theme.Px(84), latelyW = Theme.Px(84);
             // narrow: the sparkline shrinks first, then goes, then the year column goes
             int sparkW = Math.Min(Theme.Px(130), right - dotW - nameMin - gap * 2 - latelyW - beforeW - yearW);
@@ -440,33 +439,32 @@ namespace TimeTracker
 
             // header
             var head = new Rectangle(0, 0, right, HeaderHeight);
-            Font hf = Theme.Small;
+            Font hf = Theme.SmallBold;
             TextRenderer.DrawText(g, _first, hf, new Rectangle(dotW, 0, nameW, head.Height), Theme.Muted, Flags);
             TextRenderer.DrawText(g, sparkMonths > 0 ? "Last " + sparkMonths + (sparkMonths == 1 ? " month" : " months") : "", hf, new Rectangle(xSpark, 0, sparkW, head.Height), Theme.Muted, Flags);
             TextRenderer.DrawText(g, "A day lately", hf, new Rectangle(xLately, 0, latelyW, head.Height), Theme.Muted, Flags | TextFormatFlags.Right);
             TextRenderer.DrawText(g, "vs before", hf, new Rectangle(xBefore, 0, beforeW, head.Height), Theme.Muted, Flags | TextFormatFlags.Right);
             if (yearCol) TextRenderer.DrawText(g, "vs a year ago", hf, new Rectangle(xYear, 0, yearW, head.Height), Theme.Muted, Flags | TextFormatFlags.Right);
-            using (var pen = new Pen(Theme.Grid)) g.DrawLine(pen, 0, head.Bottom - 1, right, head.Bottom - 1);
 
             if (_rows.Count == 0)
             {
                 TextRenderer.DrawText(g, "Nothing recorded in these months yet.", Theme.Base, new Rectangle(dotW, HeaderHeight, right - dotW, RowHeight), Theme.Muted, Flags);
                 return;
             }
-            g.SetClip(new Rectangle(0, HeaderHeight, right, ViewHeight));
-            int first = _offset / RowHeight;
+            g.SetClip(new Rectangle(0, HeaderHeight, edge, ViewHeight));
+            int first = _offset / RowHeight, line = Theme.Px(1);
             for (int i = first; i < _rows.Count; i++)
             {
                 int y = HeaderHeight + i * RowHeight - _offset;
                 if (y > ClientSize.Height) break;
                 TrendSeries s = _rows[i];
                 Color c = i < _colors.Count ? _colors[i] : Theme.Other;
-                var row = new Rectangle(0, y, right, RowHeight);
+                UI.FillBlock(g, new RectangleF(0, y + line, edge, RowHeight - 2 * line), i == 0, i == _rows.Count - 1, false, Theme.Surface1);
                 int d = Theme.Px(8);
                 using (var br = new SolidBrush(c))
                 {
                     g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                    g.FillEllipse(br, Theme.Px(4), y + (RowHeight - d) / 2, d, d);
+                    g.FillEllipse(br, Theme.Px(14), y + (RowHeight - d) / 2, d, d);
                     g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.Default;
                 }
                 TextRenderer.DrawText(g, s.Name, Theme.Base, new Rectangle(dotW, y, nameW, RowHeight), Theme.Fg, Flags);
@@ -482,7 +480,7 @@ namespace TimeTracker
                     float x0 = xSpark + sparkW - slot * (nm - from);
                     int sh = RowHeight - Theme.Px(14), sb = y + RowHeight - Theme.Px(7);
                     using (var br = new SolidBrush(c))
-                    using (var cur = new SolidBrush(Theme.Blend(c, Theme.Bg, 0.55)))
+                    using (var cur = new SolidBrush(Theme.Blend(c, Theme.Surface1, 0.55)))
                         for (int m = from; m < nm; m++)
                         {
                             float h = Math.Max(s.PerDay[m] > 0 ? 1f : 0f, (float)(s.PerDay[m] / peak * sh));
@@ -501,7 +499,6 @@ namespace TimeTracker
                     if (!_year) dir = 0;
                     UI.DrawChange(g, year, Theme.Base, new Rectangle(xYear, y, yearW, RowHeight), dir == 0 ? Theme.Muted : TrendNotesView.ToneColor(dir, s.Tone), Flags);
                 }
-                using (var pen = new Pen(Theme.Blend(Theme.Grid, Theme.Bg, 0.5))) g.DrawLine(pen, dotW, row.Bottom - 1, right, row.Bottom - 1);
             }
             g.ResetClip();
         }
@@ -613,8 +610,7 @@ namespace TimeTracker
         {
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            g.Controls.Add(DialogUi.Note("When in the week you usually use the PC: the average time in each hour of each weekday, over " +
-                                         "the last weeks (today isn't counted until it's over). The stronger the colour, the more time.", DialogUi.PageWidth), 0, 0);
+            g.Controls.Add(DialogUi.Note("Your usual week, without today. The stronger the colour, the more time in that hour.", DialogUi.PageWidth), 0, 0);
             var bar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -624,14 +620,16 @@ namespace TimeTracker
             _weeks = new Segmented(labels.ToArray()) { Margin = new Padding(0) };
             _weeks.Selected = 1;
             _weeks.Picked += delegate { Reload(); };
-            _cat = Ui3.Combo(false, Theme.Px(150));
+            ThemedCombo cat = Ui3.Combo(false, Theme.Px(150));
+            cat.Tonal = true;
+            _cat = cat;
             _cat.Margin = new Padding(0); _cat.Anchor = AnchorStyles.Right;   // no Top or Bottom: centred beside the switch
             _cat.SelectedIndexChanged += delegate { ShowCategory(); };
             bar.Controls.Add(_weeks, 0, 0);
             bar.Controls.Add(_cat, 2, 0);
             g.Controls.Add(bar, 0, 1);
             _facts = UI.MakeLabel("", Theme.BaseBold, Theme.Fg);
-            _facts.MaximumSize = new Size(Theme.Px(560), 0);
+            _facts.MaximumSize = new Size(DialogUi.PageWidth, 0);
             _facts.Margin = new Padding(0, Theme.Px(12), 0, 0);
             g.Controls.Add(_facts, 0, 2);
             _grid = new RhythmGrid { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0), BackColor = Theme.Bg };

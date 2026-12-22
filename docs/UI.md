@@ -13,14 +13,35 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
 - **The narrowest window** (720 px wide) leaves a page about 500 px: nothing may be cut off there. `CheckPage` narrows the window for
   every page and fails on a control past the edge (in the smallest window, 640 px high); `$env:TIMETRACKER_SHOTS='narrow'` before `tools.bat shots` renders it. A value
   that may not fit gets smaller letters first (`UI.FitFont`), then an ellipsis.
-- Check every UI change in light and dark at 90% (the `screenshots` skill; the user dropped the checks at 200%, a size
-  the app still offers). The user has a 4K monitor at ~160% and a 1440×2560 portrait monitor.
+- Check every UI change in dark and light at 90% (the `screenshots` skill; the user dropped the checks at 200%, a size
+  the app still offers). **Dark is the look the user prefers**: design it first, and show it first. The user has a 4K
+  monitor at ~160% and a 1440×2560 portrait monitor.
 - `ContextMenuStrip`s and submenu `DropDown`s need `Font = Theme.Base`. Combo boxes are `ThemedCombo` (or
   `Ui3.Combo`): a plain `ComboBox` draws a white border and button in dark mode, and a UI test fails for one. Windows
   hides `ShortcutKeyDisplayString` on items with submenus: put that text in `Text`. In button or menu text, `&&` shows
   `&`.
-- Every multi-choice switch is a `Segmented` pill, tick boxes are `ThemedCheckList`, on/off is `Toggle`: no plain
+- Every multi-choice switch is a `Segmented`, tick boxes are `ThemedCheckList`, on/off is `Toggle`: no plain
   WinForms buttons-as-tabs, `CheckBox` or `CheckedListBox`.
+
+## Google's shapes (the user asked for them; `TestShapes` checks them)
+- **Depth is a lighter tone, never a shadow, a line or an outline.** From back to front: `Window`, `Bg` (the cards),
+  `Surface1` (blocks), `Surface2` (boxes, unchosen buttons), `Surface3` (a text box on a block). In dark these are
+  Google's own values: #131314, #1E1F20, #282A2C, #333537, #444746. `Accent` with `AccentText` (dark: #A8C7FA with navy
+  text) is for what is chosen and for the main button, `AccentSoft` for softer choices.
+- **`Segmented`** is Google's connected button group: pieces 2 px apart, round at the group's ends, the chosen one a
+  full pill in `Accent`.
+- **Lists, settings and facts are blocks** 2 px apart, round (16) at the ends of the run and nearly square (4) between:
+  `UI.FillBlock`. `SimpleList`, `ThemedCheckList` and `TrendList` do it themselves; a setting is a `BlockRow` (title, one
+  line, its control), a label with its value a `DialogUi.Fact` in a `BlockGrid`. `UI.ScrollRoom` keeps room for the
+  scrollbar only when the rows don't all fit. The app list on Home stays compact, without blocks.
+- **Text boxes, drop-downs, button groups and buttons are all `Theme.FieldHeight` tall**, filled, with no outline until
+  the keyboard is in them. Text boxes come from `UI.MakeTextBox` (`RoundTextBox` makes the room around its text a
+  non-client area: Windows can't centre a line itself). A label beside one is a `UI.FieldLabel`. A drop-down that changes
+  something at once is `Tonal` (Settings, the filters of Calendar and Rhythm); one that is part of a form is not.
+- **One filled button a page** (`UI.MakeButton(…, true)`): the thing the page is for. The rest are outlined.
+- **An explaining text is one short line**: the test fails for a setting's line that wraps.
+- The rail's icons are outlined, and filled for the page you are on: a new one needs an `<icon>_outline` twin in `Icons.cs`.
+- Different from Google on purpose: a chart colour per category, streaks and levels.
 
 ## The window and its pages
 - **The window may not exist** (the user asked: heavy while open, minimal in the background). Closing it hides it and
@@ -96,12 +117,13 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   one is found, and Settings at the bottom; `MainForm.UpdateRail` lights the one in use) and the cards:
   `CardTable.AddCard` paints a rounded card behind a run of `_root`'s rows, `CardPanel` (the page host), `PillRow`.
 - **`Hero.cs`**: `HeroPanel` (total, "vs before" chip, facts, category bar, on a card tinted by the two biggest
-  categories) and `Segmented` (pill switch).
+  categories) and `Segmented` (the button group).
 - **`ChartControl.cs`, `TimelineControl.cs`, `AppList.cs`, `Controls.cs`**: The hourly chart (+ `LegendControl`), the
   timeline strip, the app list (+`AppRow`); `Controls.cs`: `Toggle`, `SimpleList` (`EmptyText` says why a list is
   empty; `Align` puts number columns on the right, `NeedsRow` turns a button off while no row is selected), `ListTail`
-  (paints under the last row of a ListView: Windows draws column lines there), `ThemedCheckList`, the `UI` factory and
-  its drawing helpers (`UI.FillBar`: chart bars, `UI.FillRound`: rounded blocks; use them instead of `FillRectangle`).
+  (paints under the last row of a ListView: Windows draws column lines there), `ThemedCheckList`, `RoundTextBox`,
+  `ThemedCombo`, `BlockRow`, `BlockGrid`, the `UI` factory and its drawing helpers (`UI.FillBar`: chart bars,
+  `UI.FillRound`, `UI.FillBlock`: rounded blocks; use them instead of `FillRectangle`).
 - **`SlimScroll.cs`**: The app's scrollbars, a thin thumb and no track: `SlimLook` (the drawing, `Gutter` = the width
   taken from the content, use it instead of `SystemInformation.VerticalScrollBarWidth`), `SlimBar` (a control, for
   hand-painted lists), `SlimScroll.Attach(control)` (replaces the native vertical scrollbar of a ListView or an
@@ -121,7 +143,7 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   - `DialogsBreaks.cs`: Breaks, Other screens, Calls & sound.
   - `DialogsWelcome.cs`: the first-run welcome (`Service.WelcomeDueAtStart`, shown once from `Program.ShowWelcome`).
 - **`Theme.cs`, `Fonts.cs`, `Icons.cs`**: Google's Material 3 look. Colours: `Window` behind the cards, `Bg` the
-  cards, `Surface1`/`Surface2` for tiles and tracks, `Accent`/`AccentSoft` (filled and tonal), `Good`/`Bad`/`Warn`
+  cards, `Surface1` to `Surface3` one tone up each, `Accent`/`AccentSoft` (filled and tonal), `Good`/`Bad`/`Warn`
   (`GoodSoft`: the chip's green container), `Series` (Google's chart colours). Fonts (`Base`, `BaseBold`, `Hero`...)
   are Google Sans Flex: `Fonts.cs` (`AppFonts`) loads `assets\fonts` (three weights, SIL OFL, resources in every build
   script like the site icons) from memory, never installed, Segoe UI if that fails. GDI+ can't turn such a font's

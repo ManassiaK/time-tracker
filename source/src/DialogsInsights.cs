@@ -18,8 +18,7 @@ namespace TimeTracker
             var g = Grid(2);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));   // a narrow window still shows the games' names
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
-            var note = DialogUi.Note("Apps in the Games category, all time. Launchers like Steam are left out here, though the main window counts them as Games. " +
-                                     "A play session ends after 15 minutes away from the game. Not seeing a game? Set its category to Games in its details.", DialogUi.PageWidth);
+            var note = DialogUi.Note("Your games, all time, without launchers like Steam. One is missing? Set its category to Games.", DialogUi.PageWidth);
             g.Controls.Add(note, 0, 0); g.SetColumnSpan(note, 2);
             _games = new SimpleList(new[] { "Game", "Played", "Sessions" }, new[] { 80, 70 }) { EmptyText = "No games yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), Theme.Px(12), 0) };
             _games.Align(HorizontalAlignment.Right, 1);
@@ -134,8 +133,7 @@ namespace TimeTracker
             foreach (ProjectTime p in App.Svc.GetProjects(_range.Start, _range.End)) rows.Add(new[] { p.Name, Fmt.Clip(string.Join(", ", p.Apps.ToArray()), 40), Fmt.Dur(p.Seconds) });
             _projects.SetRows(rows, null);
             Settings s = App.Svc.Store.GetSettings();
-            _note.Text = "Websites come from the address bar in Chrome, Edge and similar browsers. In others, and for documents and " +
-                         "projects, the window title is a best guess. A project is the workspace or folder an editor shows there." +
+            _note.Text = "Sites come from the address bar in Chrome, Edge and similar. The rest is a best guess from window titles." +
                          (!s.TrackSites ? " Website tracking is off in Settings." : "") + (!s.TrackDocs ? " Document tracking is off in Settings." : "");
         }
     }
@@ -312,7 +310,7 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             int row = 0;
             // note, period switch, content, actions: the order of every page
-            _note = DialogUi.Note("Only counts are kept: never what you type or the order of keys. Can be turned off in Settings.", DialogUi.PageWidth);
+            _note = DialogUi.Note("Only counts are kept, never what you type or the order of keys. You can turn it off in Settings.", DialogUi.PageWidth);
             g.Controls.Add(_note, 0, row); g.SetColumnSpan(_note, 2); row++;
             _range = new RangePicker(app) { Margin = new Padding(0, Theme.Px(10), 0, Theme.Px(10)) };
             _range.Changed += Reload;
@@ -423,7 +421,7 @@ namespace TimeTracker
             Controls.Add(g);
             bool titles = app.Svc.Store.GetSettings().TrackTitles;
             _note.Text = (titles ? "Searches websites, documents and window titles" : "Searches websites and documents") + ". Double-click a result to see that day." +
-                         (titles ? "" : " Window titles are only saved while \"Track window titles\" is on in Settings.");
+                         (titles ? "" : " Window titles are off in Settings.");
             Shown += delegate { _query.Focus(); };
             _noteText = _note.Text;
             Place(760, 500);

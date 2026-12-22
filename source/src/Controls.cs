@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace TimeTracker
@@ -234,7 +235,8 @@ namespace TimeTracker
             }
             else
             {
-                var box = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+                float edge = FlatAppearance.BorderSize > 0 ? 0.5f : 0;   // an outline's pen is centred on its line
+                var box = new RectangleF(edge, edge, Width - 2 * edge, Height - 2 * edge);
                 using (GraphicsPath path = HeroPanel.Rounded(box, box.Height / 2f))
                 {
                     using (var b = new SolidBrush(fill)) g.FillPath(b, path);
@@ -343,13 +345,34 @@ namespace TimeTracker
     /// <summary>A one-line text box with rounded corners: Windows paints it square, this rounds the frame afterwards.</summary>
     public sealed class RoundTextBox : TextBox
     {
-        const int WM_PAINT = 0x000F, WM_NCPAINT = 0x0085, WM_PRINT = 0x0317, WM_SETFOCUS = 0x0007, WM_KILLFOCUS = 0x0008;
+        const int WM_PAINT = 0x000F, WM_NCPAINT = 0x0085, WM_PRINT = 0x0317, WM_SETFOCUS = 0x0007, WM_KILLFOCUS = 0x0008, WM_NCCALCSIZE = 0x0083, WM_NCHITTEST = 0x0084;
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, int flags);
+
+        // Windows puts the text of a one-line box at the top left of its client area, and has no way to centre it: so the
+        // room around the text is made a border (the non-client area), which is painted here with the box
+        int PadY { get { return Math.Max(0, (Height - LineHeight) / 2); } }
+        int LineHeight { get { return Math.Max(Font.Height, TextRenderer.MeasureText("Ag", Font, Size.Empty, TextFormatFlags.NoPadding).Height); } }
+
+        void Reframe() { if (IsHandleCreated) SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x37); }   // no size, move, z-order or activate: only WM_NCCALCSIZE again
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Reframe(); }
+        protected override void OnFontChanged(EventArgs e) { base.OnFontChanged(e); Reframe(); }
 
         protected override void WndProc(ref Message m)
         {
             base.WndProc(ref m);
             try
             {
+                if (m.Msg == WM_NCCALCSIZE && m.LParam != IntPtr.Zero)   // the rectangle comes first in either form of the message
+                {
+                    var r = (RECT)Marshal.PtrToStructure(m.LParam, typeof(RECT));
+                    int line = LineHeight, padY = Math.Max(0, (r.Bottom - r.Top - line) / 2);
+                    r.Left += Theme.FieldPad; r.Right = Math.Max(r.Left, r.Right - Theme.FieldPad);
+                    r.Top += padY; r.Bottom = Math.Min(r.Bottom, r.Top + line);
+                    Marshal.StructureToPtr(r, m.LParam, false);
+                    return;
+                }
+                if (m.Msg == WM_NCHITTEST) m.Result = new IntPtr(1);   // a click beside the text is a click in the box
                 if (m.Msg == WM_PAINT || m.Msg == WM_NCPAINT || m.Msg == WM_SETFOCUS || m.Msg == WM_KILLFOCUS) Theme.PaintWindow(this, Frame);
                 else if (m.Msg == WM_PRINT && m.WParam != IntPtr.Zero)   // DrawToBitmap: the pictures
                     using (Graphics g = Graphics.FromHdc(m.WParam)) Frame(g);
@@ -360,8 +383,11 @@ namespace TimeTracker
         void Frame(Graphics g)
         {
             var r = new Rectangle(0, 0, Width, Height);
-            using (var pen = new Pen(BackColor)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);   // the square border goes
-            Theme.RoundFrame(g, r, Theme.BackOf(this), Focused ? Theme.Accent : Theme.Border);
+            Region clip = g.Clip;
+            g.ExcludeClip(new Rectangle(Theme.FieldPad, PadY, Math.Max(0, Width - 2 * Theme.FieldPad), LineHeight));   // Windows draws the text
+            using (var br = new SolidBrush(BackColor)) g.FillRectangle(br, r);
+            Theme.RoundFrame(g, r, Theme.BackOf(this), Focused ? Theme.Accent : BackColor, Theme.Radius, Focused ? Math.Max(1.5f, 2 * Theme.S) : 1);
+            g.Clip = clip;
         }
     }
 
@@ -422,7 +448,8 @@ namespace TimeTracker
                 FlatStyle = FlatStyle.Flat,
                 UseVisualStyleBackColor = false,
                 Font = Theme.BaseBold,   // Material's label type: the medium weight
-                Padding = new Padding(Theme.Px(12), Theme.Px(4), Theme.Px(12), Theme.Px(4)),
+                Padding = new Padding(Theme.Px(12), 0, Theme.Px(12), 0),
+                MinimumSize = new Size(0, Theme.FieldHeight),   // as tall as the text box or drop-down beside it
                 Margin = new Padding(0, 0, Theme.Px(6), 0),
                 Cursor = Cursors.Hand
             };
@@ -445,6 +472,7 @@ namespace TimeTracker
         {
             Button b = MakeButton("", forward ? Arrow.Right : Arrow.Left, onClick);
             b.AutoSize = false;
+            b.MinimumSize = Size.Empty;
             b.Padding = new Padding(0);
             b.Margin = new Padding(0);
             b.ForeColor = Theme.Muted;   // Material's standard icon button: the icon in the quiet text colour
@@ -458,6 +486,7 @@ namespace TimeTracker
             Button b = MakeButton("", onClick, false);
             ((RoundButton)b).Icon = icon;
             b.AutoSize = false;
+            b.MinimumSize = Size.Empty;
             b.Padding = new Padding(0);
             b.Margin = new Padding(0);
             b.ForeColor = Theme.Fg;
@@ -515,6 +544,54 @@ namespace TimeTracker
                 }
             }
             g.SmoothingMode = sm; g.PixelOffsetMode = po;
+        }
+
+        /// <summary>A box whose corners each have their own radius (in pixels: top left, top right, bottom right, bottom left).</summary>
+        public static GraphicsPath Corners(RectangleF r, float tl, float tr, float br, float bl)
+        {
+            var p = new GraphicsPath();
+            float most = Math.Max(0.5f, Math.Min(r.Width, r.Height) / 2f);
+            Func<float, float> d = v => 2 * Math.Max(0.5f, Math.Min(v, most));
+            p.AddArc(r.X, r.Y, d(tl), d(tl), 180, 90);
+            p.AddArc(r.Right - d(tr), r.Y, d(tr), d(tr), 270, 90);
+            p.AddArc(r.Right - d(br), r.Bottom - d(br), d(br), d(br), 0, 90);
+            p.AddArc(r.X, r.Bottom - d(bl), d(bl), d(bl), 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+
+        /// <summary>One block of Google's segmented list: a list is a stack of tinted blocks 2 px apart, square-ish where they
+        /// meet and round at the ends of the list; a <paramref name="picked"/> one is round all over.</summary>
+        public static void FillBlock(Graphics g, RectangleF r, bool first, bool last, bool picked, Color c)
+        {
+            if (r.Width <= 0 || r.Height <= 0) return;
+            float top = (first || picked ? 16 : 4) * Theme.S, bottom = (last || picked ? 16 : 4) * Theme.S;
+            SmoothingMode sm = g.SmoothingMode; PixelOffsetMode po = g.PixelOffsetMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (GraphicsPath p = Corners(r, top, top, bottom, bottom))
+            using (var br = new SolidBrush(c)) g.FillPath(br, p);
+            g.SmoothingMode = sm; g.PixelOffsetMode = po;
+        }
+
+        /// <summary>One cell of a ListView's row, painted as its part of the row's block (<see cref="FillBlock"/>).</summary>
+        public static void FillCell(Graphics g, Rectangle cell, ListViewItem item, Color c)
+        {
+            using (var br = new SolidBrush(Theme.Bg)) g.FillRectangle(br, cell);
+            RectangleF row = item.Bounds;
+            int gap = Theme.Px(1);
+            Region clip = g.Clip;
+            g.SetClip(cell, CombineMode.Intersect);
+            FillBlock(g, new RectangleF(row.X, row.Y + gap, row.Width, row.Height - 2 * gap), item.Index == 0, item.Index == item.ListView.Items.Count - 1, item.Selected, c);
+            g.Clip = clip;
+        }
+
+        /// <summary>The room a list keeps free on the right for its scrollbar: Windows' own, which decides on a sideways bar by
+        /// that width, though the slim one is thinner. None while every row fits, so the blocks reach the edge.</summary>
+        public static int ScrollRoom(ListView lv, int headerHeight)
+        {
+            // the row's height from the image list that sets it, not from Windows: while the list is being made or filled it has no rows to ask about
+            int rows = lv.Items.Count * (lv.SmallImageList.ImageSize.Height + 1);
+            return headerHeight + rows > lv.Height ? SystemInformation.VerticalScrollBarWidth : 0;
         }
 
         /// <summary>A filled box with rounded corners (the radius in 96-DPI pixels).</summary>
@@ -576,22 +653,34 @@ namespace TimeTracker
 
         public static TextBox MakeTextBox(int widthPx)
         {
-            var t = new RoundTextBox
+            return new RoundTextBox
             {
-                BorderStyle = BorderStyle.FixedSingle,
+                BorderStyle = BorderStyle.None,
+                AutoSize = false,
                 BackColor = Theme.Input,
                 ForeColor = Theme.Fg,
                 Font = Theme.Base,
-                Width = widthPx
+                MinimumSize = new Size(0, Theme.FieldHeight),
+                Size = new Size(widthPx, Theme.FieldHeight)
             };
-            t.HandleCreated += delegate { Theme.PadText(t); };
-            return t;
+        }
+
+        /// <summary>The label left of a text box or drop-down, its text on one line with theirs (a label is taller than its
+        /// text, and draws it at the top).</summary>
+        public static Label FieldLabel(string text, int topMargin)
+        {
+            Label l = MakeLabel(text, Theme.Base, Theme.Fg);
+            l.TextAlign = ContentAlignment.MiddleLeft;
+            l.Anchor = AnchorStyles.Left;
+            l.Margin = new Padding(0, topMargin, 0, 0);
+            return l;
         }
 
         /// <summary>Keeps the controls of a one-line row (text boxes, drop-downs, buttons, labels) centred on each other:
         /// they have different heights, and a flow panel lines them up by their tops.</summary>
         public static FlowLayoutPanel CentreRow(FlowLayoutPanel row)
         {
+            row.ControlAdded += (o, e) => { var l = e.Control as Label; if (l != null) l.TextAlign = ContentAlignment.MiddleLeft; };
             row.Layout += delegate
             {
                 int max = 0;
@@ -615,11 +704,36 @@ namespace TimeTracker
     /// <summary>
     /// A ComboBox in Theme colours. WinForms' flat combo paints its border in SystemColors.Window and its button in
     /// SystemColors.Control whatever the theme (white boxes in dark mode), so this draws the items, the border and the
-    /// arrow itself. Use it for every combo box (UI3.Combo makes one).
+    /// arrow itself. Use it for every combo box (UI3.Combo makes one). As tall as the buttons, filled like the text boxes;
+    /// a <see cref="Tonal"/> one is a pill in the secondary container colour, for a choice that acts at once.
     /// </summary>
     public sealed class ThemedCombo : ComboBox
     {
         const int WM_PAINT = 0x000F, WM_PRINT = 0x0317, WM_PRINTCLIENT = 0x0318;
+        bool _tonal, _over;
+
+        /// <summary>A pill in the secondary container colour (Settings, a page's filter) instead of a form's box.</summary>
+        public bool Tonal
+        {
+            get { return _tonal; }
+            set { _tonal = value; BackColor = value ? Theme.AccentSoft : Theme.Input; ForeColor = value ? Theme.AccentSoftText : Theme.Fg; }
+        }
+
+        Color FillNow
+        {
+            get
+            {
+                if (!Enabled) return Theme.Blend(BackColor, Theme.BackOf(this), 0.45);
+                return _over && DropDownStyle == ComboBoxStyle.DropDownList ? Theme.Blend(ForeColor, BackColor, 0.08) : BackColor;
+            }
+        }
+        Color InkNow { get { return Enabled ? ForeColor : Theme.Blend(ForeColor, FillNow, 0.45); } }
+        /// <summary>The open list, in the menus' colours.</summary>
+        static Color ListBack { get { return Theme.Dark ? Theme.Surface1 : Color.White; } }
+
+        protected override void OnMouseEnter(EventArgs e) { _over = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _over = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
 
         public ThemedCombo()
         {
@@ -661,17 +775,18 @@ namespace TimeTracker
         protected override void OnFontChanged(EventArgs e)
         {
             base.OnFontChanged(e);
-            ItemHeight = Font.Height + 1;   // owner-drawn items don't follow the font by themselves
+            // owner-drawn items don't follow the font by themselves; the closed box is 6 px taller than an item
+            ItemHeight = Math.Max(Font.Height + 1, Theme.FieldHeight - 6);
         }
 
         protected override void OnDrawItem(DrawItemEventArgs e)
         {
             bool box = (e.State & DrawItemState.ComboBoxEdit) != 0;   // the closed box, not a row of the open list
             bool sel = !box && (e.State & DrawItemState.Selected) != 0;
-            using (var br = new SolidBrush(sel ? Theme.Blend(Theme.Accent, Theme.Input, 0.30) : Theme.Input)) e.Graphics.FillRectangle(br, e.Bounds);
-            if (e.Index < 0 || e.Index >= Items.Count) return;
-            var r = new Rectangle(e.Bounds.Left + Theme.Px(3), e.Bounds.Top, e.Bounds.Width - Theme.Px(3), e.Bounds.Height);
-            TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, r, Enabled ? Theme.Fg : Theme.Muted,
+            using (var br = new SolidBrush(box ? FillNow : sel ? Theme.AccentSoft : ListBack)) e.Graphics.FillRectangle(br, e.Bounds);
+            if (e.Index < 0 || e.Index >= Items.Count || box) return;   // the closed box's text: PaintChrome
+            var r = new Rectangle(e.Bounds.Left + Theme.FieldPad, e.Bounds.Top, e.Bounds.Width - Theme.FieldPad, e.Bounds.Height);
+            TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, r, sel ? Theme.AccentSoftText : Theme.Fg,
                                   TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
                                   TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         }
@@ -697,22 +812,120 @@ namespace TimeTracker
             catch (Exception) { }   // painting must never take the window down
         }
 
-        /// <summary>The border and the drop-down button over what the flat style drew.</summary>
+        /// <summary>The box, its text and the arrow over what the flat style drew. An editable one keeps Windows' text field:
+        /// only what lies around it is painted.</summary>
         void PaintChrome(Graphics g)
         {
             Rectangle r = ClientRectangle;
             if (r.Width < 4 || r.Height < 4) return;
-            if (DropDownStyle != ComboBoxStyle.Simple)
+            Color fill = FillNow, ink = InkNow;
+            float half = 4f * Theme.S;
+            using (var br = new SolidBrush(fill))
             {
-                int bw = SystemInformation.HorizontalScrollBarArrowWidth + 2;
-                var btn = new Rectangle(r.Right - bw - 1, r.Top + 1, bw, r.Height - 2);
-                using (var br = new SolidBrush(Theme.Input)) g.FillRectangle(br, btn);
-                // the button is as wide as Windows makes it, whatever the size setting: at 200% the arrow gives way
-                float half = Math.Min(3.5f * Theme.S, btn.Width / 2f - 2f * Theme.S);
-                UI.DrawChevron(g, btn.Left + btn.Width / 2f, btn.Top + btn.Height / 2f, half, Arrow.Down, Enabled ? Theme.Muted : Theme.Border);
+                if (DropDownStyle == ComboBoxStyle.DropDownList)
+                {
+                    g.FillRectangle(br, r);
+                    var tr = new Rectangle(r.X + Theme.FieldPad, r.Y, Math.Max(0, r.Width - 2 * Theme.FieldPad - (int)(2 * half)), r.Height);
+                    if (SelectedIndex >= 0)
+                        TextRenderer.DrawText(g, GetItemText(SelectedItem), Font, tr, ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                                              TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                }
+                else
+                {
+                    int bw = SystemInformation.HorizontalScrollBarArrowWidth + 2;
+                    half = Math.Min(half, bw / 2f - 2f * Theme.S);   // the button is as wide as Windows makes it: at 200% the arrow gives way
+                    Region clip = g.Clip;
+                    g.ExcludeClip(Theme.EditBounds(this));
+                    g.FillRectangle(br, r);
+                    g.Clip = clip;
+                    UI.DrawChevron(g, r.Right - bw / 2f - 1, r.Top + r.Height / 2f, half, Arrow.Down, Theme.Blend(ink, fill, 0.75));
+                }
             }
-            using (var pen = new Pen(Theme.Input)) { g.DrawRectangle(pen, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3); g.DrawRectangle(pen, r.X, r.Y, r.Width - 1, r.Height - 1); }   // the flat style's rings
-            Theme.RoundFrame(g, r, Theme.BackOf(this), Focused || DroppedDown ? Theme.Accent : Theme.Border);
+            if (DropDownStyle == ComboBoxStyle.DropDownList)
+                UI.DrawChevron(g, r.Right - Theme.FieldPad - half, r.Top + r.Height / 2f, half, Arrow.Down, Theme.Blend(ink, fill, 0.75));
+            bool ring = Focused && ShowFocusCues || DroppedDown || Focused && DropDownStyle == ComboBoxStyle.DropDown;
+            Theme.RoundFrame(g, r, Theme.BackOf(this), ring ? Theme.Accent : fill, _tonal ? r.Height / 2f : Theme.Radius, ring ? Math.Max(1.5f, 2 * Theme.S) : 1);
+        }
+    }
+
+    /// <summary>A setting as one block of a segmented list (<see cref="UI.FillBlock"/>): a title with a line under it on the
+    /// left, its control on the right. It lays them out itself: the line wraps where the control begins, whatever the width.</summary>
+    public sealed class BlockRow : Panel
+    {
+        readonly bool _first, _last;
+        readonly Label _title, _text;
+        readonly Control _widget;
+
+        public BlockRow(string title, string text, Control widget, bool first, bool last)
+        {
+            _first = first; _last = last; _widget = widget;
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
+            BackColor = Theme.Surface1;   // what its controls take for the colour behind them
+            Dock = DockStyle.Fill;
+            AutoSize = true;
+            AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            Padding = new Padding(Theme.Px(16), Theme.Px(9), Theme.Px(16), Theme.Px(9));
+            Margin = new Padding(0, 0, 0, last ? 0 : Theme.Px(2));
+            _title = UI.MakeLabel(title, Theme.Base, Theme.Fg);
+            _text = UI.MakeLabel(text, Theme.Small, Theme.Muted);
+            _text.AutoSize = false;
+            if (widget is Toggle || widget is FlowLayoutPanel) widget.BackColor = BackColor;
+            if (widget is TextBox) widget.BackColor = Theme.Surface3;   // the usual tone hardly shows on a block
+            Controls.Add(_title); Controls.Add(_text); Controls.Add(widget);
+        }
+
+        Size WidgetSize { get { return _widget.AutoSize ? _widget.PreferredSize : _widget.Size; } }
+
+        /// <summary>The line's size when it wraps in a block this wide.</summary>
+        Size TextSize(int width)
+        {
+            int room = width - Padding.Horizontal - WidgetSize.Width - Theme.Px(16);
+            return _text.GetPreferredSize(new Size(Math.Max(Theme.Px(80), room), 0));
+        }
+
+        public override Size GetPreferredSize(Size proposed)
+        {
+            int w = proposed.Width > Theme.Px(200) ? proposed.Width : Math.Max(Width, Theme.Px(400));
+            return new Size(w, Math.Max(WidgetSize.Height, _title.PreferredHeight + Theme.Px(1) + TextSize(w).Height) + Padding.Vertical);
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);   // sizes the controls that size themselves
+            if (_text == null || _text.Parent == null) return;   // still in the constructor
+            Size text = TextSize(ClientSize.Width);
+            int gap = Theme.Px(1), y = (ClientSize.Height - _title.PreferredHeight - gap - text.Height) / 2;
+            _title.Location = new Point(Padding.Left, y);
+            _text.Bounds = new Rectangle(Padding.Left, y + _title.PreferredHeight + gap, text.Width, text.Height);
+            Size w = WidgetSize;
+            _widget.Location = new Point(ClientSize.Width - Padding.Right - w.Width, (ClientSize.Height - w.Height) / 2);
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            e.Graphics.Clear(Theme.BackOf(this));
+            UI.FillBlock(e.Graphics, new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), _first, _last, false, BackColor);
+        }
+    }
+
+    /// <summary>A grid whose rows of facts (<see cref="Blocks"/>) each lie on a block, like the rows of a segmented list.</summary>
+    public sealed class BlockGrid : TableLayoutPanel
+    {
+        /// <summary>The rows that have one: next to each other they make one group.</summary>
+        public readonly HashSet<int> Blocks = new HashSet<int>();
+
+        public BlockGrid() { SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true); }
+
+        protected override void OnCellPaint(TableLayoutCellPaintEventArgs e)
+        {
+            base.OnCellPaint(e);
+            if (!Blocks.Contains(e.Row)) return;
+            Rectangle all = DisplayRectangle;
+            int gap = Theme.Px(1);
+            Region clip = e.Graphics.Clip;
+            e.Graphics.SetClip(e.CellBounds, CombineMode.Intersect);
+            UI.FillBlock(e.Graphics, new RectangleF(all.X, e.CellBounds.Y + gap, all.Width, e.CellBounds.Height - 2 * gap), !Blocks.Contains(e.Row - 1), !Blocks.Contains(e.Row + 1), false, Theme.Surface1);
+            e.Graphics.Clip = clip;
         }
     }
 
@@ -794,8 +1007,8 @@ namespace TimeTracker
             Font = Theme.Base;
             Columns.Add(cols[0], 200);
             for (int i = 1; i < cols.Length; i++)
-                Columns.Add(cols[i], Theme.Px(i - 1 < widths.Length ? widths[i - 1] : 100), i == cols.Length - 1 ? HorizontalAlignment.Right : HorizontalAlignment.Left);
-            SmallImageList = new ImageList { ImageSize = new Size(1, Theme.Px(26)) };
+                Columns.Add(cols[i], Theme.Px((i - 1 < widths.Length ? widths[i - 1] : 100) + (i == cols.Length - 1 ? 6 : 0)), i == cols.Length - 1 ? HorizontalAlignment.Right : HorizontalAlignment.Left);
+            SmallImageList = new ImageList { ImageSize = new Size(1, Theme.Px(30)) };
             SizeChanged += delegate { Fit(); };
         }
 
@@ -836,17 +1049,23 @@ namespace TimeTracker
             if (Columns.Count < 2) return;
             int others = 0;
             for (int i = 1; i < Columns.Count; i++) others += Columns[i].Width;
-            int w = Width - others - SystemInformation.VerticalScrollBarWidth;   // Windows' own width: the list decides on a horizontal bar by it
+            int w = Width - others - UI.ScrollRoom(this, HeaderHeight);
             if (w > 60 && Columns[0].Width != w) Columns[0].Width = w;
+        }
+
+        /// <summary>A cell's text area: a little more room at the two ends of the row's block.</summary>
+        Rectangle TextArea(Rectangle b, int column)
+        {
+            int left = Theme.Px(column == 0 ? 12 : 8), right = Theme.Px(column == Columns.Count - 1 ? 14 : 8);
+            return new Rectangle(b.Left + left, b.Top, Math.Max(0, b.Width - left - right), b.Height);
         }
 
         protected override void OnDrawColumnHeader(DrawListViewColumnHeaderEventArgs e)
         {
             using (var br = new SolidBrush(Theme.Bg)) e.Graphics.FillRectangle(br, e.Bounds);
-            using (var pen = new Pen(Theme.Grid)) e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
             var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding
                         | (e.Header.TextAlign == HorizontalAlignment.Right ? TextFormatFlags.Right : TextFormatFlags.Left);
-            TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.SmallBold, Rectangle.Inflate(e.Bounds, -Theme.Px(8), 0), Theme.Muted, flags);
+            TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.SmallBold, TextArea(e.Bounds, e.ColumnIndex), Theme.Muted, flags);
         }
 
         protected override void OnDrawItem(DrawListViewItemEventArgs e) { }
@@ -854,12 +1073,11 @@ namespace TimeTracker
         protected override void OnDrawSubItem(DrawListViewSubItemEventArgs e)
         {
             Rectangle b = e.Bounds;
-            Color back = e.Item.Selected ? Theme.Blend(Theme.Accent, Theme.Bg, 0.22) : Theme.Bg;
-            using (var br = new SolidBrush(back)) e.Graphics.FillRectangle(br, b);
+            UI.FillCell(e.Graphics, b, e.Item, e.Item.Selected ? Theme.AccentSoft : Theme.Surface1);
             var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine
                         | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding
                         | (Columns[e.ColumnIndex].TextAlign == HorizontalAlignment.Right ? TextFormatFlags.Right : TextFormatFlags.Left);
-            var tr = new Rectangle(b.Left + Theme.Px(8), b.Top, b.Width - Theme.Px(16), b.Height);
+            Rectangle tr = TextArea(b, e.ColumnIndex);
             if (e.ColumnIndex == 0 && IconFor != null)
             {
                 int icon = Theme.Px(18);
@@ -874,7 +1092,7 @@ namespace TimeTracker
             }
             bool pepper = e.ColumnIndex == 0 && Pepper != null && Pepper(e.Item);
             if (pepper) tr.Width -= AppList.PepperRoom(true);
-            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, Theme.Base, tr, Theme.Fg, flags);
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, Theme.Base, tr, e.Item.Selected ? Theme.AccentSoftText : Theme.Fg, flags);
             if (pepper) AppList.DrawPepperAfter(e.Graphics, true, e.SubItem.Text, tr);
         }
 
@@ -892,6 +1110,7 @@ namespace TimeTracker
                 }
             }
             finally { EndUpdate(); }
+            Fit();
             if (RowsSet != null) RowsSet();
         }
     }
@@ -904,10 +1123,10 @@ namespace TimeTracker
             BorderStyle = BorderStyle.None; BackColor = Theme.Bg; ForeColor = Theme.Fg; Font = Theme.Base;
             CheckOnClick = true; IntegralHeight = false;
             DrawMode = DrawMode.OwnerDrawFixed;
-            ItemHeight = Theme.Px(26);
+            ItemHeight = Theme.Px(30);
         }
 
-        public override int ItemHeight { get { return Theme.Px(26); } set { } }
+        public override int ItemHeight { get { return Theme.Px(30); } set { } }
 
         protected override void OnDrawItem(DrawItemEventArgs e)
         {
@@ -916,14 +1135,17 @@ namespace TimeTracker
             Rectangle b = e.Bounds;
             bool on = GetItemChecked(e.Index);
             bool focus = Focused && (e.State & DrawItemState.Selected) != 0;
-            using (var back = new SolidBrush(focus ? Theme.Hover : Theme.Bg)) g.FillRectangle(back, b);
+            using (var back = new SolidBrush(Theme.Bg)) g.FillRectangle(back, b);
+            int gap = Theme.Px(1);
+            UI.FillBlock(g, new RectangleF(b.X, b.Y + gap, b.Width, b.Height - 2 * gap), e.Index == 0, e.Index == Items.Count - 1, false,
+                         focus ? Theme.Blend(Theme.Fg, Theme.Surface1, 0.08) : Theme.Surface1);
             int d = Theme.Px(16);
-            var box = new RectangleF(b.Left + Theme.Px(2), b.Top + (b.Height - d) / 2f, d, d);
+            var box = new RectangleF(b.Left + Theme.Px(12), b.Top + (b.Height - d) / 2f, d, d);
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             using (System.Drawing.Drawing2D.GraphicsPath p = HeroPanel.Rounded(box, Theme.Px(3)))
             {
-                using (var fill = new SolidBrush(on ? Theme.Accent : Theme.Input)) g.FillPath(fill, p);
-                if (!on) using (var pen = new Pen(Theme.Blend(Theme.Fg, Theme.Bg, 0.45), Math.Max(1f, Theme.S))) g.DrawPath(pen, p);
+                if (on) using (var fill = new SolidBrush(Theme.Accent)) g.FillPath(fill, p);
+                else using (var pen = new Pen(Theme.Muted, Math.Max(1.5f, 1.6f * Theme.S))) g.DrawPath(pen, p);   // Material's: an outline, nothing in it
             }
             if (on)
                 using (var pen = new Pen(Theme.AccentText, Math.Max(1.5f, 1.6f * Theme.S)))

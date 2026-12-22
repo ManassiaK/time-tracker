@@ -308,12 +308,13 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>Material 3's segmented button (Today / 7 days / ..., Apps / Categories): an outlined pill split by thin
-    /// lines, the chosen segment filled in the secondary container colour with a tick before its label. Drawn by hand.</summary>
+    /// <summary>Material 3 Expressive's connected button group (Today / 7 days / ..., Apps / Categories; it replaced the
+    /// outlined segmented button): separate tinted pieces 2 px apart, square-ish where they meet and round at the group's
+    /// ends, the chosen one a pill in the primary colour. Drawn by hand.</summary>
     public sealed class Segmented : Control
     {
         readonly string[] _items;
-        int _selected, _hot = -1;
+        int _selected, _hot = -1, _down = -1;
         readonly List<Rectangle> _rects = new List<Rectangle>();
 
         /// <summary>Raised when the user picks a segment (not when Selected is set in code).</summary>
@@ -339,23 +340,17 @@ namespace TimeTracker
 
         const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
-        static int Tick { get { return Theme.Px(16); } }
-        static int TickGap { get { return Theme.Px(6); } }
-
         void Layout2()
         {
             _rects.Clear();
-            int x = 0;
-            int th = TextRenderer.MeasureText("Ag", Theme.BaseBold, Size.Empty, Flags).Height;
-            int h = th + Theme.Px(12);
-            // room for the tick in every segment, so picking one doesn't move the others
+            int x = 0, h = Theme.FieldHeight, gap = Theme.Px(2);
             foreach (string s in _items)
             {
-                int w = TextRenderer.MeasureText(s, Theme.BaseBold, Size.Empty, Flags).Width + Tick + TickGap + Theme.Px(24);
+                int w = TextRenderer.MeasureText(s, Theme.BaseBold, Size.Empty, Flags).Width + Theme.Px(34);
                 _rects.Add(new Rectangle(x, 0, w, h));
-                x += w;
+                x += w + gap;
             }
-            Size = new Size(x + 1, h + 1);
+            Size = new Size(x - gap, h);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -365,41 +360,30 @@ namespace TimeTracker
             g.Clear(behind);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Half;
-            var outer = new RectangleF(0.5f, 0.5f, Width - 2, Height - 2);
-            using (GraphicsPath pill = HeroPanel.Rounded(outer, outer.Height / 2f))
+            for (int i = 0; i < _rects.Count; i++)
             {
-                Region clip = g.Clip;
-                g.SetClip(pill, CombineMode.Intersect);
-                for (int i = 0; i < _rects.Count; i++)
+                Rectangle r = _rects[i];
+                bool sel = i == _selected;
+                Color fill = sel ? Theme.Accent : Theme.Surface2, ink = sel ? Theme.AccentText : Theme.Fg;
+                if (i == _hot) fill = Theme.Blend(ink, fill, i == _down ? 0.12 : 0.08);
+                // a piece under a pressed mouse gets its inner corners squarer, as Google's do
+                float round = r.Height / 2f, inner = sel ? round : (i == _down ? 4 : 8) * Theme.S;
+                float left = i == 0 ? round : inner, right = i == _rects.Count - 1 ? round : inner;
+                using (GraphicsPath p = UI.Corners(r, left, right, right, left))
+                using (var br = new SolidBrush(fill)) g.FillPath(br, p);
+                if (sel && Focused && ShowFocusCues)
                 {
-                    Rectangle r = _rects[i];
-                    Color fill = i == _selected ? Theme.AccentSoft : behind;
-                    if (i == _hot) fill = Theme.Blend(i == _selected ? Theme.AccentSoftText : Theme.Fg, fill, 0.08);
-                    if (fill != behind) using (var br = new SolidBrush(fill)) g.FillRectangle(br, r.X, r.Y, r.Width + 1, r.Height + 1);
-                }
-                g.Clip = clip;
-                using (var pen = new Pen(Theme.Outline))
-                {
-                    g.DrawPath(pen, pill);
-                    g.SmoothingMode = SmoothingMode.None;
-                    for (int i = 1; i < _rects.Count; i++) g.DrawLine(pen, _rects[i].X, 1, _rects[i].X, Height - 2);
+                    float line = Math.Max(1.5f, 2 * Theme.S);
+                    RectangleF ring = RectangleF.Inflate(r, -2 * line, -2 * line);
+                    using (GraphicsPath p = HeroPanel.Rounded(ring, ring.Height / 2f))
+                    using (var pen = new Pen(ink, line)) g.DrawPath(pen, p);
                 }
             }
             g.SmoothingMode = SmoothingMode.Default;
             g.PixelOffsetMode = PixelOffsetMode.Default;
             for (int i = 0; i < _rects.Count; i++)
-            {
-                Rectangle r = _rects[i];
-                bool sel = i == _selected;
-                Color ink = sel ? Theme.AccentSoftText : Theme.Fg;
-                int tw = TextRenderer.MeasureText(g, _items[i], Theme.BaseBold, Size.Empty, Flags).Width;
-                // the label centred, and the tick before it pushing it over by half its width
-                int x = r.X + (r.Width - tw) / 2 + (sel ? (Tick + TickGap) / 2 : 0);
-                if (sel) Icons.DrawCentred(g, "check", x - TickGap - Tick / 2f, r.Y + r.Height / 2f, Tick, ink);
-                TextRenderer.DrawText(g, _items[i], Theme.BaseBold, new Rectangle(x, r.Y, tw + Theme.Px(2), r.Height), ink, Flags | TextFormatFlags.VerticalCenter);
-            }
-            if (Focused && ShowFocusCues && _selected >= 0 && _selected < _rects.Count)
-                ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(_rects[_selected], -Theme.Px(4), -Theme.Px(4)));
+                TextRenderer.DrawText(g, _items[i], Theme.BaseBold, _rects[i], i == _selected ? Theme.AccentText : Theme.Fg,
+                                      Flags | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
         }
 
         int At(Point p) { for (int i = 0; i < _rects.Count; i++) if (_rects[i].Contains(p)) return i; return -1; }
@@ -411,14 +395,19 @@ namespace TimeTracker
             if (h != _hot) { _hot = h; Invalidate(); }
         }
 
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hot = -1; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hot = _down = -1; Invalidate(); }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
             int i = At(e.Location);
-            if (e.Button == MouseButtons.Left && i >= 0) Pick(i);
+            if (e.Button != MouseButtons.Left || i < 0) return;
+            _down = i;
+            Invalidate();
+            Pick(i);
         }
+
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); _down = -1; Invalidate(); }
 
         /// <summary>Select a segment as if the user clicked it (raises Picked).</summary>
         public void Pick(int i)

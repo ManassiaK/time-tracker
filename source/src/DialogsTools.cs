@@ -20,10 +20,9 @@ namespace TimeTracker
             // ---- setup
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            g.Controls.Add(DialogUi.Note("Work in a focused block. If you switch to an app in a category you tick below, " +
-                                         "you'll get a gentle nudge. At the end you get a short summary.", DialogUi.PageWidth), 0, 0);
-            var lenRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(12), 0, 0) };
-            var ll = UI.MakeLabel("Length", Theme.Base, Theme.Fg); ll.Margin = new Padding(0, Theme.Px(4), Theme.Px(10), 0);
+            g.Controls.Add(DialogUi.Note("Get a gentle nudge when you switch to a category you tick below, and a short summary at the end.", DialogUi.PageWidth), 0, 0);
+            var lenRow = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(12), 0, 0) });
+            var ll = UI.MakeLabel("Length", Theme.Base, Theme.Fg); ll.Margin = new Padding(0, 0, Theme.Px(12), 0);
             _length = Ui3.Combo(false, Theme.Px(130));
             foreach (int m in new[] { 15, 25, 45, 50, 60, 90 }) _length.Items.Add(m + " minutes");
             _length.SelectedIndex = 1;
@@ -108,9 +107,7 @@ namespace TimeTracker
         {
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            g.Controls.Add(DialogUi.Note("Sort time by window title. Example: title contains \"YouTube\" in Google Chrome → Entertainment. " +
-                                         "Rules apply from now on and change the Categories view, category limits and the timeline; " +
-                                         "app totals stay the same.", DialogUi.PageWidth), 0, 0);
+            g.Controls.Add(DialogUi.Note("From now on, time goes to a category by window title, like \"YouTube\" in Google Chrome → Entertainment.", DialogUi.PageWidth), 0, 0);
             _list = new SimpleList(new[] { "Title contains", "App", "Category" }, new[] { 140, 120 }) { EmptyText = "No rules yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _list.Align(HorizontalAlignment.Left, 2);
             g.Controls.Add(_list, 0, 1);
@@ -120,9 +117,11 @@ namespace TimeTracker
             _app = Ui3.Combo(false, Theme.Px(150));
             _cat = Ui3.Combo(true, Theme.Px(120));
             add.Controls.Add(_contains); add.Controls.Add(_app); add.Controls.Add(_cat);
-            add.Controls.Add(UI.MakeButton("Add rule", delegate { Add(); }, false));
+            add.Controls.Add(UI.MakeButton("Add rule", delegate { Add(); }, true));
             g.Controls.Add(add, 0, 2);
-            g.Controls.Add(DialogUi.Note("Text the title contains  ·  in which app (or any)  ·  counts as which category", Theme.Px(560)), 0, 3);
+            Label how = DialogUi.Note("Text the title contains  ·  in which app (or any)  ·  counts as which category", Theme.Px(560));
+            how.Margin = new Padding(0, Theme.Px(6), 0, 0);
+            g.Controls.Add(how, 0, 3);
             var remove = UI.MakeButton("Remove selected", delegate { Remove(); }, false);
             _list.NeedsRow(remove);
             g.Controls.Add(DialogUi.Buttons(remove, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 4);
@@ -180,7 +179,7 @@ namespace TimeTracker
         readonly Segmented _kind;
         readonly Button _prev, _next, _review, _print;
         readonly Label _title, _total, _delta;
-        readonly TableLayoutPanel _facts;
+        readonly BlockGrid _facts;
         readonly SimpleList _apps;
         DateTime _day;
 
@@ -213,7 +212,7 @@ namespace TimeTracker
             int row = 0;
 
             // note, period switch, content, actions: the order of every page
-            var note = DialogUi.Note("Print or save opens the report in your web browser; use its Print button to save a PDF. Double-click an app for its details.", DialogUi.PageWidth);
+            var note = DialogUi.Note("Print or save opens the report in your web browser, to print or keep as a PDF. Double-click an app for its details.", DialogUi.PageWidth);
             note.Margin = new Padding(0, 0, 0, Theme.Px(10));
             g.Controls.Add(note, 0, row++);
             var head = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0) };
@@ -240,7 +239,7 @@ namespace TimeTracker
             _delta.Margin = new Padding(Theme.Px(1), 0, 0, Theme.Px(6));
             g.Controls.Add(_delta, 0, row++);
 
-            _facts = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0) };
+            _facts = new BlockGrid { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0) };
             _facts.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             _facts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.Controls.Add(_facts, 0, row++);
@@ -257,7 +256,7 @@ namespace TimeTracker
             g.Controls.Add(_apps, 0, row++);
 
             var left = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
-            _print = UI.MakeButton("Print or save…", delegate { Print(); }, false);
+            _print = UI.MakeButton("Print or save…", delegate { Print(); }, true);
             left.Controls.Add(_print);
             _review = UI.MakeButton("Year in review", delegate { App.OpenYearInReview(Fmt.ParseDay(Data.Start).Year); }, false);
             left.Controls.Add(_review);
@@ -303,6 +302,7 @@ namespace TimeTracker
             _facts.Controls.Clear();
             foreach (Control c in old) c.Dispose();
             _facts.RowStyles.Clear();
+            _facts.Blocks.Clear();
             int row = 0;
             BusiestLink = null;
             if (r.Kind != "day")

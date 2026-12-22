@@ -331,7 +331,7 @@ namespace TimeTracker
                 whole = new Rectangle(whole.X + Theme.Px(2), whole.Y + Theme.Px(1), Math.Max(0, ClientSize.Width - whole.X - Theme.Px(4)), whole.Height - Theme.Px(2));
                 Region clip = g.Clip;
                 g.SetClip(b, CombineMode.Intersect);
-                UI.FillRound(g, whole.X, whole.Y, whole.Width, whole.Height, row.IsDetail && !sel && e.Item.Index != _hot ? 0 : 14, back);
+                UI.FillRound(g, whole.X, whole.Y, whole.Width, whole.Height, row.IsDetail && !sel && e.Item.Index != _hot ? 4 : 14, back);
                 g.Clip = clip;
             }
             Color fore = row.Ignored ? Theme.Muted : Theme.Fg;

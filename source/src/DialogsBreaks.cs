@@ -23,8 +23,7 @@ namespace TimeTracker
             // one column, the lists stacked: side by side they don't fit a narrow screen at 200%
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            var note = DialogUi.Note("A break is 3 minutes or more with nothing tracked: the PC locked, asleep or paused, or you gone for longer than the pause-when-away time in Settings. " +
-                                     "2 hours or more is time away, not a break: it is listed and ends a stretch, but isn't counted as a break.", DialogUi.PageWidth);
+            var note = DialogUi.Note("A break is 3 minutes to 2 hours with nothing tracked. Longer is time away, not a break.", DialogUi.PageWidth);
             g.Controls.Add(note, 0, 0);
             _facts = UI.MakeLabel("", Theme.BaseBold, Theme.Fg);
             _facts.MaximumSize = new Size(Theme.Px(560), 0);
@@ -75,8 +74,7 @@ namespace TimeTracker
 
         public ScreensDialog(MainForm app)
             : base(app, "Other screens",
-                   "With more than one screen: the apps that showed on the screens you weren't working on, while you " +
-                   "used the PC. Kept apart from every total, which only counts the window in front.",
+                   "Apps that showed on the screens you weren't working on, while you used the PC. Not in any total.",
                    true, new[] { "App", "Time" }, new[] { 90 }, "Nothing yet for this period: it needs a second screen.")
         {
             List.IconFor = app.IconFor;
@@ -105,9 +103,7 @@ namespace TimeTracker
 
         public CallsDialog(MainForm app)
             : base(app, "Calls & sound",
-                   "Calls: apps that had the microphone or camera (from the record Windows keeps for its privacy settings). " +
-                   "Sound: apps playing sound while you used another one, like music. Both count while you're at the PC, " +
-                   "kept apart from every total.",
+                   "Calls: apps with the microphone or camera on. Sound: apps playing while you used another. Not in any total.",
                    true, new[] { "App", "Calls", "Sound" }, new[] { 80, 80 }, "Nothing yet for this period.")
         {
             List.IconFor = app.IconFor;

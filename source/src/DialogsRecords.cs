@@ -27,9 +27,7 @@ namespace TimeTracker
         {
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            g.Controls.Add(DialogUi.Note("Get a Windows notification when an app, a website or a category reaches its limit for the day. " +
-                                         "A limit holds every day, or on weekdays or weekends only (those replace the every-day one on their days). " +
-                                         "Each app's row in the main window shows how far along its limit it is: amber near it, red once reached.", DialogUi.PageWidth), 0, 0);
+            g.Controls.Add(DialogUi.Note("Get a notification when an app, a website or a category reaches its limit for the day.", DialogUi.PageWidth), 0, 0);
 
             _list = new SimpleList("Limit for", "Today") { EmptyText = "No limits yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             // an app's limit has the app's icon, a website's the site's; a category's none
@@ -51,9 +49,11 @@ namespace TimeTracker
             _dur.Margin = new Padding(0, Theme.Px(1), Theme.Px(8), 0);
             _dur.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Save(); } };
             add.Controls.Add(_target); add.Controls.Add(_dur);
-            add.Controls.Add(UI.MakeButton("Set limit", delegate { Save(); }, false));
+            add.Controls.Add(UI.MakeButton("Set limit", delegate { Save(); }, true));
             g.Controls.Add(add, 0, 3);
-            g.Controls.Add(DialogUi.Note("Pick the days and the target, type a time like 2h or 45m, then Set limit.", Theme.Px(460)), 0, 4);
+            Label how = DialogUi.Note("A time like 2h or 45m. A weekday or weekend limit replaces the every-day one on its days.", DialogUi.PageWidth);
+            how.Margin = new Padding(0, Theme.Px(6), 0, 0);
+            g.Controls.Add(how, 0, 4);
 
             var remove = UI.MakeButton("Remove selected", delegate { Remove(); }, false);
             _list.NeedsRow(remove);
@@ -146,8 +146,7 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             int row = 0;
             // note first, then the content, then the actions: the order of every page
-            var note = DialogUi.Note("Longest session = the longest unbroken stretch in one app. The limits streak starts on the day you set your first limit; " +
-                                     "the quest streak skips days the PC was off. Click a day to open it.", DialogUi.PageWidth);
+            var note = DialogUi.Note("Click a day to open it. A session is one unbroken stretch in one app; the quest streak skips days the PC was off.", DialogUi.PageWidth);
             note.Margin = new Padding(0, 0, 0, Theme.Px(10));
             g.Controls.Add(note, 0, row); g.SetColumnSpan(note, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
             var head = UI.MakeLabel("Records", Theme.Head, Theme.Fg);
@@ -231,9 +230,8 @@ namespace TimeTracker
         {
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            g.Controls.Add(DialogUi.Note("A copy of your data is saved automatically once a day: " + UsageStore.KeptText +
-                                         ". Deleting data saves a \"before delete\" copy first. Restoring replaces everything with " +
-                                         "the copy you pick; your current data is saved as a \"before restore\" copy first.", DialogUi.PageWidth), 0, 0);
+            g.Controls.Add(DialogUi.Note("Your data is copied once a day: " + UsageStore.KeptText +
+                                         ". Deleting or restoring saves a copy of what you have now first.", DialogUi.PageWidth), 0, 0);
             _list = new SimpleList("Backup", "Size") { EmptyText = "No backups yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _list.ItemActivate += delegate { Restore(); };
             g.Controls.Add(_list, 0, 1);
@@ -247,7 +245,7 @@ namespace TimeTracker
             _copyState.Anchor = AnchorStyles.Right;
             box.Controls.Add(_copyState, 1, 0);
             _copyText = UI.MakeLabel("", Theme.Small, Theme.Muted);
-            _copyText.MaximumSize = new Size(Theme.Px(440), 0);
+            _copyText.MaximumSize = new Size(DialogUi.PageWidth, 0);
             _copyText.Margin = new Padding(0, Theme.Px(4), 0, 0);
             box.Controls.Add(_copyText, 0, 1); box.SetColumnSpan(_copyText, 2);
             _copyButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(8), 0, 0) };
@@ -258,7 +256,7 @@ namespace TimeTracker
             var restore = UI.MakeButton("Restore…", delegate { Restore(); }, false);
             _list.NeedsRow(restore);
             left.Controls.Add(restore);
-            left.Controls.Add(UI.MakeButton("Back up now", delegate { BackupNow(); }, false));
+            left.Controls.Add(UI.MakeButton("Back up now", delegate { BackupNow(); }, true));
             left.Controls.Add(UI.MakeButton("Open folder", delegate { OpenFolder(App.Svc.Store.BackupRoot); }, false));
             g.Controls.Add(DialogUi.Buttons(left, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 3);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -284,8 +282,7 @@ namespace TimeTracker
             {
                 _copyState.Text = "Off"; _copyState.ForeColor = Theme.Muted;
                 _copyText.ForeColor = Theme.Muted;
-                _copyText.Text = "Also copy every backup to a folder you choose, so a broken drive or a new PC doesn't cost you " +
-                                 "your history. A OneDrive folder is a good pick: it's saved online too.";
+                _copyText.Text = "Also copy every backup to a folder you choose, in case this PC breaks. OneDrive is a good pick.";
                 _copyButtons.Controls.Add(UI.MakeButton("Choose a folder…", delegate { ChooseCopy(); }, false));
                 return;
             }
@@ -421,7 +418,7 @@ namespace TimeTracker
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             int row = 0;
-            g.Controls.Add(DialogUi.Note("The short version of each update, newest first. Every detail is in CHANGELOG.md on the website.",
+            g.Controls.Add(DialogUi.Note("What each update brought, newest first. Every detail is in CHANGELOG.md on the website.",
                                          DialogUi.PageWidth), 0, row++);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             if (Data.Count == 0)

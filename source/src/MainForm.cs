@@ -348,7 +348,7 @@ namespace TimeTracker
             _range = new Segmented(Period.Labels()) { Margin = new Padding(0), Anchor = AnchorStyles.Left };
             _range.Picked += i => PickRange(Period.All[i].Key);
             // the day stepper: previous, the date, next, on a tinted pill
-            var right = new PillRow { AutoSize = true, WrapContents = false, Margin = new Padding(0), Padding = new Padding(Theme.Px(2)), Anchor = AnchorStyles.Right, BackColor = Theme.Surface1 };
+            var right = new PillRow { AutoSize = true, WrapContents = false, Margin = new Padding(0), Padding = new Padding(Theme.Px(1)), Anchor = AnchorStyles.Right, BackColor = Theme.Surface2 };
             _prev = UI.MakeNavButton(false, delegate { Step(-1); });
             _next = UI.MakeNavButton(true, delegate { Step(1); });
             _period = new Label

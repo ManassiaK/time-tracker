@@ -338,6 +338,7 @@ namespace TimeTracker
             title.Anchor = AnchorStyles.Left;
             title.Margin = new Padding(Theme.Px(8), 0, 0, 0);
             var save = UI.MakeButton("Save card as image…", delegate { SaveCard(); }, false);
+            UI.Tonal(save);
             save.Anchor = AnchorStyles.Right;
             save.Margin = new Padding(0);
             top.Controls.Add(_back, 0, 0);

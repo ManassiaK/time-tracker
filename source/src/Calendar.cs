@@ -264,7 +264,9 @@ namespace TimeTracker
             var labels = new List<string> { "All categories" };
             labels.AddRange(app.Svc.AllCategories());
             MetricLabels = labels.ToArray();
-            _metric = Ui3.Combo(false, Theme.Px(180));
+            ThemedCombo metric = Ui3.Combo(false, Theme.Px(180));
+            metric.Tonal = true;
+            _metric = metric;
             _metric.Margin = new Padding(0, 0, 0, Theme.Px(14));
             _metric.Items.AddRange(MetricLabels);
             _metric.SelectedIndex = 0;

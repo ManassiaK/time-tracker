@@ -291,7 +291,7 @@ namespace TimeTracker
 
         protected static TableLayoutPanel Grid(int cols)
         {
-            var t = new TableLayoutPanel
+            var t = new BlockGrid
             {
                 Dock = DockStyle.Fill, ColumnCount = cols, Padding = new Padding(Theme.Px(18)), BackColor = Theme.Bg
             };
@@ -474,10 +474,7 @@ namespace TimeTracker
             g.Controls.Add(_sub, 0, 0); g.SetColumnSpan(_sub, 3);
 
             // its daily limit (all its apps together), the same box the app hub has
-            var ll = UI.MakeLabel("Daily limit", Theme.Base, Theme.Fg);
-            ll.Margin = new Padding(0, Theme.Px(8), 0, 0);
-            ll.Anchor = AnchorStyles.Left;
-            g.Controls.Add(ll, 0, 1);
+            g.Controls.Add(UI.FieldLabel("Daily limit", Theme.Px(8)), 0, 1);
             var limBox = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(Theme.Px(8), Theme.Px(8), 0, 0), Anchor = AnchorStyles.Left });
             _limit = UI.MakeTextBox(Theme.Px(84));
             _limit.Margin = new Padding(0, 0, Theme.Px(8), 0);
@@ -486,7 +483,7 @@ namespace TimeTracker
             _limHint.Margin = new Padding(0, Theme.Px(4), 0, 0);
             limBox.Controls.Add(_limit); limBox.Controls.Add(_limHint);
             g.Controls.Add(limBox, 1, 1);
-            var save = UI.MakeButton("Save", delegate { SaveLimit(); }, false);
+            var save = UI.MakeButton("Save", delegate { SaveLimit(); }, true);
             save.Margin = new Padding(0, Theme.Px(8), 0, 0);
             g.Controls.Add(save, 2, 1);
 
@@ -563,7 +560,7 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
             // name row
-            g.Controls.Add(UI.MakeLabel("Name", Theme.Base, Theme.Fg), 0, 0);
+            g.Controls.Add(UI.FieldLabel("Name", 0), 0, 0);
             _name = UI.MakeTextBox(100);
             _name.Dock = DockStyle.Fill;
             _name.Margin = new Padding(Theme.Px(8), 0, 0, 0);
@@ -582,9 +579,7 @@ namespace TimeTracker
             g.SetColumnSpan(subBox, 2);
 
             // category row
-            var cl = UI.MakeLabel("Category", Theme.Base, Theme.Fg);
-            cl.Margin = new Padding(0, Theme.Px(12), 0, 0);
-            g.Controls.Add(cl, 0, 2);
+            g.Controls.Add(UI.FieldLabel("Category", Theme.Px(10)), 0, 2);
             _cat = new ThemedCombo
             {
                 DropDownStyle = ComboBoxStyle.DropDown, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg,
@@ -595,10 +590,7 @@ namespace TimeTracker
             g.SetColumnSpan(_cat, 2);
 
             // daily limit row
-            var ll = UI.MakeLabel("Daily limit", Theme.Base, Theme.Fg);
-            ll.Margin = new Padding(0, Theme.Px(8), 0, 0);
-            ll.Anchor = AnchorStyles.Left;   // label, box and Save share one centre line
-            g.Controls.Add(ll, 0, 3);
+            g.Controls.Add(UI.FieldLabel("Daily limit", Theme.Px(8)), 0, 3);   // label, box and Save share one centre line
             var limBox = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(Theme.Px(8), Theme.Px(8), 0, 0), Anchor = AnchorStyles.Left });
             _limit = UI.MakeTextBox(Theme.Px(84));
             _limit.Margin = new Padding(0, 0, Theme.Px(8), 0);
@@ -608,7 +600,7 @@ namespace TimeTracker
             limBox.Controls.Add(_limit); limBox.Controls.Add(_limHint);
             g.Controls.Add(limBox, 1, 3);
             // one Save for the name, category and limit (Enter in any of them does the same)
-            var saveLim = UI.MakeButton("Save", delegate { SaveAll(); }, false);
+            var saveLim = UI.MakeButton("Save", delegate { SaveAll(); }, true);
             saveLim.Margin = new Padding(0, Theme.Px(8), 0, 0);
             g.Controls.Add(saveLim, 2, 3);
 
@@ -861,14 +853,17 @@ namespace TimeTracker
             return bottom;
         }
 
-        /// <summary>Label/value rows for the records and recap windows. Returns the value's label (to make it a <see cref="Link"/>).</summary>
+        /// <summary>Label/value rows for the records and recap windows, each on a block of its own in a <see cref="BlockGrid"/>.
+        /// Returns the value's label (to make it a <see cref="Link"/>).</summary>
         public static Label Fact(TableLayoutPanel g, ref int row, string label, string value)
         {
             var l = UI.MakeLabel(label, Theme.Base, Theme.Muted);
-            l.Margin = new Padding(0, Theme.Px(5), Theme.Px(16), Theme.Px(5));
-            var v = UI.MakeLabel(value, new Font(Theme.Base, FontStyle.Bold), Theme.Fg);
-            v.Margin = new Padding(0, Theme.Px(5), 0, Theme.Px(5));
+            l.Margin = new Padding(Theme.Px(10), Theme.Px(5), Theme.Px(16), Theme.Px(5));
+            var v = UI.MakeLabel(value, Theme.BaseBold, Theme.Fg);
+            v.Margin = new Padding(0, Theme.Px(5), Theme.Px(10), Theme.Px(5));
             v.MaximumSize = new Size(Theme.Px(380), 0);
+            var blocks = g as BlockGrid;
+            if (blocks != null) blocks.Blocks.Add(row);
             g.Controls.Add(l, 0, row); g.Controls.Add(v, 1, row);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             row++;
@@ -1033,7 +1028,7 @@ namespace TimeTracker
             return l;
         }
 
-        public static ComboBox Combo(bool editable, int widthPx)
+        public static ThemedCombo Combo(bool editable, int widthPx)
         {
             return new ThemedCombo
             {

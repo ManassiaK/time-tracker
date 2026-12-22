@@ -78,8 +78,8 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>One item of the side rail: an icon over a short label. The active one has a pill behind its icon (the
-    /// secondary container colour); the mouse lays a faint one. A Button, so PerformClick and the keyboard work.</summary>
+    /// <summary>One item of the side rail: an outlined icon over a short label. The active one has its icon filled in, on a
+    /// pill (the secondary container colour); the mouse lays a faint one. A Button, so PerformClick and the keyboard work.</summary>
     public sealed class RailButton : Button
     {
         readonly string _icon;
@@ -126,7 +126,9 @@ namespace TimeTracker
             Color ink = lit ? Theme.AccentSoftText : Theme.Muted;
             if (_over || _down) fill = Theme.Blend(lit ? Theme.AccentSoftText : Theme.Fg, fill, _down ? 0.12 : 0.08);
             if (fill != back) UI.FillRound(g, px, 0, pill.Width, pill.Height, pill.Height / 2f / Theme.S, fill);
-            Icons.DrawCentred(g, _icon, Width / 2f, pill.Height / 2f, Theme.Px(24), ink);
+            // Google's menus: only the item that is showing has its icon filled in
+            string icon = !lit && Icons.Has(_icon + "_outline") ? _icon + "_outline" : _icon;
+            Icons.DrawCentred(g, icon, Width / 2f, pill.Height / 2f, Theme.Px(24), ink);
             if (Focused && ShowFocusCues)
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;

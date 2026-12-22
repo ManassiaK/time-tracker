@@ -20,6 +20,8 @@ static class Shots
     static int Main(string[] args)
     {
         UsageStore.FlushToDisk = false;   // throwaway files
+        // WinForms' own error box would wait for a click on a desktop nobody sees
+        Application.ThreadException += (o, e) => { Console.WriteLine("FAILED: " + e.Exception); Environment.Exit(3); };
         if (args.Length >= 4 && args[1] == "--one") return One(args[0], args[2], int.Parse(args[3]), args.Length > 4 ? args[4] : "");
         string outDir = args[0];
         string[] themes = (args.Length > 1 ? args[1] : "light,dark").Split(',');

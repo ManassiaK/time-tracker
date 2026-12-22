@@ -661,9 +661,9 @@ static partial class UiTests
                         using (Graphics g = Graphics.FromImage(b)) g.Clear(Color.Magenta);
                         prev.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
                         Color corner = b.GetPixel(0, 0), side = b.GetPixel(1, b.Height / 2);
-                        Check(!HasColour(b, Color.Magenta) && corner.ToArgb() == Theme.BackOf(prev.Parent).ToArgb() && side.ToArgb() == Theme.Surface1.ToArgb(),
+                        Check(!HasColour(b, Color.Magenta) && corner.ToArgb() == Theme.BackOf(prev.Parent).ToArgb() && side.ToArgb() == Theme.Surface2.ToArgb(),
                               "a day button paints the pill behind it, round end and all (corner " + corner + " for " + Theme.BackOf(prev.Parent)
-                              + ", side " + side + " for " + Theme.Surface1 + ", at " + prev.Bounds + ")");
+                              + ", side " + side + " for " + Theme.Surface2 + ", at " + prev.Bounds + ")");
                     }
                 CheckSeeThrough(form, "main window");
             }, "the day pill");
@@ -1002,6 +1002,8 @@ static partial class UiTests
                     for (int tab = 0; tab < SettingsDialog.Groups.Length; tab++)
                     {
                         sd.ShowTab(tab); Application.DoEvents();
+                        foreach (BlockRow b in Find<BlockRow>(sd))
+                            if (b.Visible) Check(b.Controls[1].Height < Theme.Small.Height * 1.6, "a setting's line is one line: " + b.Controls[1].Text);
                         foreach (SettingRow r in sd.Rows)
                             Check(r.Control.Visible == (r.Group == SettingsDialog.Groups[tab]), "a row shows only on its tab: " + r.Title + " on " + SettingsDialog.Groups[tab]);
                     }

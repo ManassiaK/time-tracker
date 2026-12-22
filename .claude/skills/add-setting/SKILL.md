@@ -32,7 +32,7 @@ Then:
 - **Game?** If the setting changes what the game counts, add it to the `key` string in `Service.GetGame`
   (`CoreGameRun.cs`, kept as `_gameKey`): a change then replays everything. Look settings stay out (see `docs/GAME.md`).
 - **UI**: in `SettingsDialog` (`src\DialogsSettings.cs`) build the control, then
-  `add("Tracking", "Title", "One sentence saying what it does.", control);` with one of `SettingsDialog.Groups` (Tracking,
+  `add("Tracking", "Title", "One short line saying what it does.", control);` (about 60 characters: it must not wrap) with one of `SettingsDialog.Groups` (Tracking,
   Display, Notifications, General, Data). That call is the row's data (`SettingsDialog.Rows`, a `SettingRow` each): the UI
   test checks every row's group is a tab, its title is unique, its text is a sentence ending in a period, and that it shows
   only on its tab. A new row needs no height change: the window sizes itself from the fullest tab (each group is a tab). Or put it in the feature's dialog. Call the setter through `App.Svc`. Follow the UI rules in CLAUDE.md and check it with the `screenshots` skill.

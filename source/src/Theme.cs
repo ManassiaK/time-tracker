@@ -25,8 +25,9 @@ namespace TimeTracker
         public static Color Bg, Window, Fg, Muted, Grid, Hover, Input, Border, Outline, Button, ButtonHover, Accent, AccentText,
                             AccentSoft, AccentSoftText, Good, GoodSoft, GoodSoftText, Warn, Bad, Other;
         /// <summary>Material's tinted surface containers: <c>Surface1</c> for tiles and tracks on a card (the hero's facts,
-        /// the timeline's track, the day stepper), <c>Surface2</c> a step stronger (grid lines, share bars).</summary>
-        public static Color Surface1, Surface2;
+        /// the timeline's track, the blocks of a list), <c>Surface2</c> a step stronger (text boxes, unpicked buttons of a
+        /// group, grid lines), <c>Surface3</c> the strongest (a text box that lies on a block).</summary>
+        public static Color Surface1, Surface2, Surface3;
         public static Color[] Series;
 
         // Google's chart colours: Work blue, Games orange, Browsing green, Entertainment amber, Social pink, then cyan and
@@ -134,7 +135,7 @@ namespace TimeTracker
             if (dark)
             {
                 Bg = ColorTranslator.FromHtml("#1e1f20"); Window = ColorTranslator.FromHtml("#131314"); Fg = ColorTranslator.FromHtml("#e3e3e3");
-                Surface1 = ColorTranslator.FromHtml("#282a2c"); Surface2 = ColorTranslator.FromHtml("#333537");
+                Surface1 = ColorTranslator.FromHtml("#282a2c"); Surface2 = ColorTranslator.FromHtml("#333537"); Surface3 = ColorTranslator.FromHtml("#444746");
                 Muted = ColorTranslator.FromHtml("#c4c7c5");
                 GoodSoftText = ColorTranslator.FromHtml("#c4eed0");
                 Accent = ColorTranslator.FromHtml("#a8c7fa"); AccentText = ColorTranslator.FromHtml("#062e6f");
@@ -147,7 +148,7 @@ namespace TimeTracker
             else
             {
                 Bg = Color.White; Window = ColorTranslator.FromHtml("#f8fafd"); Fg = ColorTranslator.FromHtml("#1f1f1f");
-                Surface1 = ColorTranslator.FromHtml("#f0f4f9"); Surface2 = ColorTranslator.FromHtml("#e9eef6");
+                Surface1 = ColorTranslator.FromHtml("#f0f4f9"); Surface2 = ColorTranslator.FromHtml("#e9eef6"); Surface3 = ColorTranslator.FromHtml("#dde3ea");
                 Muted = ColorTranslator.FromHtml("#5f6368");
                 GoodSoftText = ColorTranslator.FromHtml("#0f5223");
                 Accent = ColorTranslator.FromHtml("#0b57d0"); AccentText = Color.White;
@@ -159,7 +160,7 @@ namespace TimeTracker
             }
             Grid = Blend(Fg, Bg, 0.12);
             Hover = Blend(Fg, Bg, 0.08);   // Material's hover: the text colour at 8% over the surface
-            Input = dark ? Blend(Fg, Bg, 0.05) : Color.White;
+            Input = Surface2;   // Google's filled text box: a tone of its own instead of an outline
             Button = Bg;
             ButtonHover = Blend(Accent, Bg, 0.08);
 
@@ -188,15 +189,15 @@ namespace TimeTracker
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, int flags);
 
-        /// <summary>Room between a text box's border and its text (Windows puts the text right against it). For an
-        /// editable combo box this pads the text field inside it. Call once the handle exists.</summary>
-        public static void PadText(Control c)
+        /// <summary>Room between an editable combo box's edge and its text (Windows puts the text right against it). Call
+        /// once the handle exists.</summary>
+        public static void PadText(ComboBox c)
         {
             try
             {
                 if (!c.IsHandleCreated) return;
-                IntPtr h = c is ComboBox ? GetWindow(c.Handle, 5) : c.Handle;   // GW_CHILD: the combo's edit field
-                int m = Px(4);
+                IntPtr h = GetWindow(c.Handle, 5);   // GW_CHILD: the combo's edit field
+                int m = FieldPad - 3;
                 if (h != IntPtr.Zero) SendMessage(h, 0xD3, (IntPtr)3, (IntPtr)(m | (m << 16)));   // EM_SETMARGINS, left and right
             }
             catch { }
@@ -216,6 +217,19 @@ namespace TimeTracker
             catch { }
         }
 
+        /// <summary>Where an editable combo box's text field is in its client area (empty for one without).</summary>
+        public static Rectangle EditBounds(ComboBox c)
+        {
+            try
+            {
+                IntPtr h = GetWindow(c.Handle, 5);
+                RECT r;
+                if (h == IntPtr.Zero || !GetWindowRect(h, out r)) return Rectangle.Empty;
+                return new Rectangle(c.PointToClient(new Point(r.Left, r.Top)), new Size(r.Right - r.Left, r.Bottom - r.Top));
+            }
+            catch { return Rectangle.Empty; }
+        }
+
         public static void MakeDpiAware()
         {
             try { SetProcessDpiAwareness(1); return; } catch { }
@@ -230,7 +244,13 @@ namespace TimeTracker
         }
 
         /// <summary>The corner radius of text boxes and drop-downs (buttons are pills).</summary>
-        public static int Radius { get { return Px(8); } }
+        public static int Radius { get { return Px(12); } }
+
+        /// <summary>The height of text boxes, drop-downs and button groups: that of the buttons beside them.</summary>
+        public static int FieldHeight { get { return Px(34); } }
+
+        /// <summary>Room between the edge of a text box or drop-down and its text.</summary>
+        public static int FieldPad { get { return Px(12); } }
 
         /// <summary>The corner radius of cards (the main window's sections, a page).</summary>
         public static int CardRadius { get { return Px(20); } }
@@ -244,15 +264,15 @@ namespace TimeTracker
         }
 
         /// <summary>Turns a square, already painted box into a rounded one: paints what lies outside the rounded outline
-        /// in the colour behind the control, then draws the outline.</summary>
-        public static void RoundFrame(Graphics g, Rectangle r, Color behind, Color border)
+        /// in the colour behind the control, then draws the outline (in the box's own colour for a box without one).</summary>
+        public static void RoundFrame(Graphics g, Rectangle r, Color behind, Color border, float radius, float line)
         {
             if (r.Width < 4 || r.Height < 4) return;
-            var box = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1);
-            using (GraphicsPath path = HeroPanel.Rounded(box, Radius))
+            var box = new RectangleF(r.X + line / 2f, r.Y + line / 2f, r.Width - line, r.Height - line);
+            using (GraphicsPath path = HeroPanel.Rounded(box, radius))
             using (var outside = new Region(r))
             using (var fill = new SolidBrush(behind))
-            using (var pen = new Pen(border))
+            using (var pen = new Pen(border, line))
             {
                 outside.Exclude(path);
                 g.FillRegion(fill, outside);

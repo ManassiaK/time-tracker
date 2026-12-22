@@ -159,6 +159,7 @@ static partial class UiTests
         Run(TestWin32);
         Run(TestListTail);
         Run(TestControls);
+        Run(TestShapes);
         Run(TestMainWindow);
         Run(TestGameWindow);
         Run(TestPages);
@@ -175,6 +176,7 @@ static partial class UiTests
         Run(TestStart);
         Theme.Init(true, Service.UiScales[0]);
         Run(TestControls);      // the dark theme draws with different colours, and the smallest size with the least room
+        Run(TestShapes);
         Run(TestSmallWindow);
         Run(TestScale);
         CheckAllRan(typeof(UiTests));
@@ -500,7 +502,10 @@ static partial class UiTests
         Eq("", simple.Items[1].SubItems[1].Text, "missing cells are blank");
         Eq("b", (string)simple.Items[1].Tag, "row keys kept as tags");
 
-        // the header's empty end (past the last column) is painted in the theme, not left system-white
+        // the header's empty end (past the last column, over the scrollbar) is painted in the theme, not left system-white
+        var many = new List<string[]>();
+        for (int i = 0; i < 40; i++) many.Add(new[] { "Day " + i, "1h" });
+        simple.SetRows(many, null);
         using (var host = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ClientSize = new Size(Theme.Px(320), Theme.Px(200)) })
         {
             simple.Dock = DockStyle.Fill;
@@ -518,6 +523,104 @@ static partial class UiTests
                 Check(c.ToArgb() == Theme.Bg.ToArgb(), "the header's empty end uses the background colour: " + c);
             }
             host.Controls.Remove(simple);
+        }
+    }
+
+    // ------------------------------------------------------------------ Google's shapes: button groups, fields, blocks, icons
+    /// <summary>How many gaps of colour c there are along row y of b (not what lies outside its two ends).</summary>
+    static int Gaps(Bitmap b, int y, Color c)
+    {
+        int n = 0, from = 0, to = b.Width - 1;
+        while (from < to && b.GetPixel(from, y).ToArgb() == c.ToArgb()) from++;
+        while (to > from && b.GetPixel(to, y).ToArgb() == c.ToArgb()) to--;
+        for (int x = from + 1; x < to; x++)
+            if (b.GetPixel(x, y).ToArgb() == c.ToArgb() && b.GetPixel(x - 1, y).ToArgb() != c.ToArgb()) n++;
+        return n;
+    }
+
+    static void TestShapes()
+    {
+        // the button group: separate pieces on the ground colour, the chosen one a pill in the primary colour
+        var seg = new Segmented("One", "Two", "Three") { Selected = 1 };
+        Eq(Theme.FieldHeight, seg.Height, "a button group is as tall as a text box");
+        using (Bitmap b = Render(seg, seg.Width, seg.Height))
+        {
+            Eq(2, Gaps(b, Theme.Px(5), Theme.Bg), "three pieces, two gaps between them");   // above the letters, which can have the ground's colour
+            Check(b.GetPixel(Theme.Px(6), b.Height / 2).ToArgb() == Theme.Surface2.ToArgb() && HasColour(b, Theme.Accent), "the chosen piece in the primary colour, the others tinted");
+            Check(b.GetPixel(0, 0).ToArgb() == Theme.Bg.ToArgb() && b.GetPixel(b.Width - 1, b.Height - 1).ToArgb() == Theme.Bg.ToArgb(), "round at the group's ends");
+        }
+
+        // text boxes, drop-downs and buttons: one height, a tone of their own, the text in the middle
+        TextBox box = UI.MakeTextBox(Theme.Px(120)); box.Text = "HHH";
+        var pick = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.Base, BackColor = Theme.Input, ForeColor = Theme.Fg, Width = Theme.Px(120) };
+        pick.Items.Add("HHH"); pick.SelectedIndex = 0;
+        var typed = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDown, FlatStyle = FlatStyle.Flat, Font = Theme.Base, BackColor = Theme.Input, ForeColor = Theme.Fg, Width = Theme.Px(120), Text = "HHH" };
+        Button save = UI.MakeButton("Save", null, true);
+        var list = new SimpleList("Day", "Time") { Bounds = new Rectangle(0, Theme.Px(60), Theme.Px(300), Theme.Px(200)) };
+        using (var host = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ClientSize = new Size(Theme.Px(560), Theme.Px(280)), BackColor = Theme.Bg })
+        {
+            box.Location = new Point(0, 0); pick.Location = new Point(Theme.Px(130), 0); typed.Location = new Point(Theme.Px(260), 0); save.Location = new Point(Theme.Px(390), 0);
+            host.Controls.AddRange(new Control[] { box, pick, typed, save, list });
+            host.Show(); Application.DoEvents();
+            foreach (Control c in new Control[] { box, pick, typed, save })
+                Check(Math.Abs(c.Height - Theme.FieldHeight) <= 1, c.GetType().Name + " is as tall as the rest of its row: " + c.Height + " for " + Theme.FieldHeight);
+            foreach (Control c in new Control[] { box, pick, typed })
+                using (Bitmap b = Render(c, c.Width, c.Height))
+                {
+                    string what = c.GetType().Name + (c == typed ? " (editable)" : "");
+                    Check(b.GetPixel(b.Width / 2, Theme.Px(4)).ToArgb() == Theme.Input.ToArgb() && b.GetPixel(b.Width / 2, b.Height - Theme.Px(4)).ToArgb() == Theme.Input.ToArgb(), what + ": its own tone, over and under the text too");
+                    int top = b.Height, bottom = 0;
+                    for (int y = Theme.Px(4); y < b.Height - Theme.Px(4); y++)
+                        for (int x = Theme.FieldPad; x < Theme.Px(40); x++)
+                            if (b.GetPixel(x, y).ToArgb() != Theme.Input.ToArgb()) { top = Math.Min(top, y); bottom = Math.Max(bottom, y); }
+                    Check(bottom > top && Math.Abs((top + bottom) - (b.Height - 1)) <= Theme.Px(5), what + ": the text in the middle (" + top + "-" + bottom + " of " + b.Height + ")");
+                }
+
+            // the room around a text box's text is a border to Windows: a click there must still be one in the box
+            Point edge = host.PointToScreen(new Point(Theme.Px(3), Theme.Px(4)));
+            Eq(1, SendTo(box.Handle, 0x84, IntPtr.Zero, new IntPtr((edge.Y << 16) | (edge.X & 0xffff))).ToInt32(), "a click beside the text is in the text box");
+            box.Width = Theme.Px(80); Application.DoEvents();
+            Check(box.ClientSize.Width == box.Width - 2 * Theme.FieldPad && box.ClientSize.Height < box.Height, "its text keeps its room at any width: " + box.ClientSize + " in " + box.Size);
+
+            // a list's rows are blocks 2 px apart, round only at the ends of the list; without a scrollbar they reach the edge
+            list.SetRows(new List<string[]> { new[] { "a", "1" }, new[] { "b", "2" }, new[] { "c", "3" } }, null);
+            using (Bitmap b = Render(list, list.Width, list.Height))
+            {
+                Rectangle one = list.Items[0].Bounds, two = list.Items[1].Bounds;
+                int mid = list.Columns[0].Width - Theme.Px(12);
+                Check(b.GetPixel(mid, two.Top + two.Height / 2).ToArgb() == Theme.Surface1.ToArgb() && b.GetPixel(mid, two.Top).ToArgb() == Theme.Bg.ToArgb(), "each row on its own block, a gap between two");
+                Check(b.GetPixel(Theme.Px(3), one.Top + Theme.Px(3)).ToArgb() == Theme.Bg.ToArgb() && b.GetPixel(Theme.Px(3), two.Top + Theme.Px(3)).ToArgb() == Theme.Surface1.ToArgb(), "the first one round at the top, the next one not");
+                Check(b.GetPixel(b.Width - 3, two.Top + two.Height / 2).ToArgb() == Theme.Surface1.ToArgb(), "the blocks reach the list's edge");
+            }
+            var rows = new List<string[]>();
+            for (int i = 0; i < 60; i++) rows.Add(new[] { "row", "1" });
+            list.SetRows(rows, null);
+            Check(list.Columns[0].Width + list.Columns[1].Width < list.Width, "and leave room for a scrollbar when there are more than fit");
+        }
+
+        // a setting's block: its line wraps before the control, whatever the width
+        var block = new BlockRow("A setting", "One line that is long enough to need two of them in a narrow window, and one in a wide one.", new Toggle(), true, true);
+        Check(block.GetPreferredSize(new Size(Theme.Px(900), 0)).Height < block.GetPreferredSize(new Size(Theme.Px(320), 0)).Height, "a block grows when its line wraps");
+        block.AutoSize = false; block.Size = new Size(Theme.Px(320), Theme.Px(90)); block.PerformLayout();
+        Check(block.Controls[1].Right <= block.Controls[2].Left && block.Controls[2].Right <= block.Width, "the line ends where its control begins");
+
+        // the rail's icons: an outlined twin for each that has one, lighter than the filled icon and open inside
+        foreach (string icon in new[] { "home", "build", "trophy", "settings" })
+        {
+            Check(Icons.Has(icon) && Icons.Has(icon + "_outline"), icon + " has an outlined twin");
+            int full = Ink(icon), line = Ink(icon + "_outline");
+            Check(line > 0 && line < full * 0.95, icon + ": the outline is lighter than the filled icon (" + line + " of " + full + ")");
+        }
+    }
+
+    static int Ink(string icon)
+    {
+        using (var b = new Bitmap(96, 96))
+        {
+            using (Graphics g = Graphics.FromImage(b)) { g.Clear(Color.White); Icons.DrawCentred(g, icon, 48, 48, 96, Color.Black); }
+            int n = 0;
+            foreach (int p in Pixels(b)) if ((p & 0xff) < 128) n++;
+            return n;
         }
     }
 
