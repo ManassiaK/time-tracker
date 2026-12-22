@@ -3,6 +3,23 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.22
+A round of fixes, from reading the code through.
+- Backups: a restore that can't finish (a file in use, a full disk) now leaves your data as it was. Before, files could
+  be missing from the data folder.
+- Backups: Undo no longer adds time a second time after you restore a backup or delete all data. After restoring an older
+  backup, apps get their names and icons back without a restart, and the backup's own settings apply at once.
+- Timeline: removing a stretch of time also takes away the project time that went with it.
+- Reports: today is compared with yesterday up to this time of day, not with all of yesterday. A year's busiest day also
+  counts apps you no longer track, as its total does.
+- Quests: a swap late in the day gives a quest you can still do, not one whose time has passed.
+- Websites: Edge titles such as "Tips and Tricks - Reddit and 3 more pages" keep their site's name.
+- Window: when Windows switches between light and dark while the window is minimized, it stays minimized. A maximized
+  window opened from the tray after minimizing is maximized again.
+- Updates: a check made while offline is tried again in an hour, not a day later.
+- Time no longer goes to the wrong app when Windows gives a closed program's id to another one, and an error while adding
+  up your XP can't count days twice.
+
 ## 2026.12.20.7
 - Quests: a simpler set, from the day after you update. Each day has one quest for play or variety (an hour of games,
   5 apps, 5 websites or 15 minutes in 3 categories), one break (15 minutes, or three of 10 minutes) and one daily habit
