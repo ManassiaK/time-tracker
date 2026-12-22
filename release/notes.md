@@ -1,3 +1,10 @@
+- Quests: a simpler set, from the day after you update. Each day has one quest for play or variety (an hour of games, 5 apps, 5 websites or 15 minutes in 3 categories), one break (15 minutes, or three of 10 minutes) and one daily habit (start the PC by your usual time, or type about your usual number of keys). No more Work or focus quests. The day you update and every day before keep their quests, so your XP, level and badges stay as they are.
+- Quests: each has its own picture in a ring that fills as you go, and turns green with a check when it's done; the dots at the top of the window fill the same way. Every quest is worth 50 XP, said once above the row.
+- Quests: click one on Progress to swap it for another, once a day. A quest with a time ("start by 9 AM") says when it closes, and Progress says when the next quests come.
+- Badges: Work Quest Master stops with the Work quests. You keep the tiers you earned, and it no longer shows if you never earned one. Quest Tourist now asks for up to 7 kinds of quest (from 11).
+
+New in 2026.12.20.6, if you skipped it:
+
 - Fixed: the round and outlined buttons (Back, the arrows beside the day, "Save card as image..." and the others) showed scraps of other parts of the window around them. They now show what is behind them, and the keyboard's focus ring around them is no longer cut off at the edges.
 
 New in 2026.12.20.5, if you skipped it:
