@@ -211,6 +211,9 @@ namespace TimeTracker
         readonly Action _open;
         readonly GlancePanel _panel;
         readonly Button _openBtn, _pauseBtn, _focusBtn;
+        readonly ContextMenuStrip _pauseMenu;
+        readonly Action _askPause;
+        public ContextMenuStrip PauseChoices { get { return _pauseMenu; } }   // for tests
         readonly FlowLayoutPanel _buttons;
         readonly Timer _timer;
         public GlancePanel Panel { get { return _panel; } }   // for tests
@@ -234,7 +237,9 @@ namespace TimeTracker
             _panel = new GlancePanel();
             _openBtn = UI.MakeButton("Open Time Tracker", delegate { Close(); if (_open != null) _open(); }, true);
             _openBtn.Margin = new Padding(0);
-            _pauseBtn = UI.MakeButton("Pause", delegate { TogglePause(); }, false);
+            _pauseBtn = UI.MakeButton("Pause", delegate { if (_tracker.Paused) { _tracker.Paused = false; PauseChanged(); } else _askPause(); }, false);
+            _pauseMenu = UI.PauseMenu(_tracker, PauseChanged);   // for how long, as in the window and the tray
+            _askPause = UI.Opener(_pauseMenu, _pauseBtn);
             _focusBtn = UI.MakeButton("Focus " + Service.QuickFocusMinutes + " min", delegate { ToggleFocus(); }, false);
             _buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.RightToLeft, Margin = new Padding(0), BackColor = Theme.Bg };
             _buttons.Controls.Add(_openBtn); _buttons.Controls.Add(_pauseBtn); _buttons.Controls.Add(_focusBtn);
@@ -262,9 +267,8 @@ namespace TimeTracker
             Theme.RoundCorners(Handle);
         }
 
-        void TogglePause()
+        void PauseChanged()
         {
-            _tracker.Paused = !_tracker.Paused;
             try { if (_main != null) _main.RefreshAll(false, false); } catch (Exception ex) { Log.Error("refresh after pause failed", ex); }
             Fill();
         }
@@ -421,6 +425,7 @@ namespace TimeTracker
             if (disposing)
             {
                 _timer.Stop(); _timer.Dispose();
+                _pauseMenu.Dispose();
                 foreach (Bitmap b in _icons.Values) if (b != null) b.Dispose();   // its own, from a time without the window
                 _icons.Clear();
             }

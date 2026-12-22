@@ -105,6 +105,8 @@ namespace TimeTracker
 
         /// <summary>The app in front (set by the owner, read on each event).</summary>
         public Func<string> CurrentExe = () => null;
+        /// <summary>True while nothing is to be counted: tracking is paused (set by the owner, read on each event).</summary>
+        public Func<bool> Off = () => false;
 
         static void Bump(Dictionary<string, double> d, string k)
         {
@@ -118,6 +120,7 @@ namespace TimeTracker
         {
             if (vk <= 0 || vk > 255 || _down[vk]) return;     // held keys auto-repeat: count the press once
             _down[vk] = true;
+            if (Off()) return;
             string exe = CurrentExe();
             lock (_lock) { _keys++; _vk[vk]++; Bump(_appKeys, exe); }
         }
@@ -127,6 +130,7 @@ namespace TimeTracker
         /// <summary>button 0 = left, 1 = right, 2 = middle; fx/fy = position across the whole screen area (0..1).</summary>
         public void Click(int button, double fx, double fy)
         {
+            if (Off()) return;
             string exe = CurrentExe();
             int cx = Math.Max(0, Math.Min(GridW - 1, (int)(fx * GridW))), cy = Math.Max(0, Math.Min(GridH - 1, (int)(fy * GridH)));
             lock (_lock)
@@ -140,11 +144,11 @@ namespace TimeTracker
             }
         }
 
-        public void Scroll(double ticks) { lock (_lock) { _scroll += Math.Abs(ticks); } }
+        public void Scroll(double ticks) { if (!Off()) lock (_lock) { _scroll += Math.Abs(ticks); } }
 
         public void Move(int x, int y)
         {
-            if (_lastX != int.MinValue)
+            if (_lastX != int.MinValue && !Off())
             {
                 double d = Math.Sqrt((double)(x - _lastX) * (x - _lastX) + (double)(y - _lastY) * (y - _lastY));
                 if (d <= MaxJumpPx) lock (_lock) { _px += d; }

@@ -79,11 +79,14 @@ static partial class T
         Run(TestPad);
         Run(TestStore);
         Run(TestRekeyGenericApps);
+        Run(TestVersionedFolders);
         Run(TestService);
         Run(TestCategories);
         Run(TestSegments);
         Run(TestComparison);
         Run(TestLimits);
+        Run(TestNothingToCompare);
+        Run(TestGamesByRule);
         Run(TestTidyHistory);
         Run(TestQuarterBars);
         Run(TestRecap);
@@ -143,6 +146,8 @@ static partial class T
         Run(TestFailedSaves);
         Run(TestFailedBackups);
         Run(TestRestoreStuck);
+        Run(TestRestoreNamedLater);
+        Run(TestFullDiskBackup);
         Run(TestRestoreCutOff);
         Run(TestClockEdges);
         Run(TestSettingsOutOfRange);
@@ -156,6 +161,7 @@ static partial class T
         Run(TestTimelineGaps);
         Run(TestFlushPacing);
         Run(TestPauseForAWhile);
+        Run(TestPrivateRules);
         Run(TestGame);
         Run(TestQuests);
         Run(TestBadges);

@@ -45,14 +45,15 @@ namespace TimeTracker
         public void SetCard(PlayerCard card, GameState state)
         {
             _card = card; _state = state;
-            _tipKey = null; _tip.SetToolTip(this, null);
+            // filled again every few seconds: a tip that says the same stays up
+            if (_tipKey != null && TipFor(_tipKey) != _tipText) { _tipText = TipFor(_tipKey); _tip.SetToolTip(this, _tipText); }
             Invalidate();
         }
 
         // hover: where each part of the card was last painted on the control, with a key for its text (TipFor)
         readonly List<KeyValuePair<Rectangle, string>> _zones = new List<KeyValuePair<Rectangle, string>>();
         readonly ToolTip _tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 20000, ShowAlways = true };
-        string _tipKey;
+        string _tipKey, _tipText;
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -66,7 +67,8 @@ namespace TimeTracker
             string key = KeyAt(e.Location);
             if (key == _tipKey) return;
             _tipKey = key;
-            _tip.SetToolTip(this, key == null ? null : TipFor(key));
+            _tipText = key == null ? null : TipFor(key);
+            _tip.SetToolTip(this, _tipText);
         }
 
         protected override void OnMouseLeave(EventArgs e)
@@ -264,7 +266,7 @@ namespace TimeTracker
                 int sx = x0 + i * slot, tx = sx + Medal + Theme.Px(8), w = slot - Medal - Theme.Px(14);
                 GamePaint.DrawMedal(g, new RectangleF(sx, y, Medal, Medal), b.Glyph, b.Tier, false, b.Art);
                 Zone(zones, new Rectangle(sx, y, slot - Theme.Px(6), Medal), "badge|" + b.Family);
-                TextRenderer.DrawText(g, b.Name, Theme.BaseBold, new Rectangle(tx, ty, w, bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(g, b.Name, UI.FitFont(g, b.Name, w, Theme.BaseBold, Theme.SmallBold), new Rectangle(tx, ty, w, bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
                 TextRenderer.DrawText(g, b.TierName, Theme.Small, new Point(tx, ty + line), GamePaint.TierColor(b.Tier), GamePaint.Flags);
                 if (!when) continue;
                 int tw = TextRenderer.MeasureText(g, b.TierName, Theme.Small, Size.Empty, GamePaint.Flags).Width;
@@ -439,6 +441,7 @@ namespace TimeTracker
             {
                 // measure the rows at the width they will have, not the one from before a resize
                 if (_grid.Width > Width || _grid.Width < Width - SlimLook.Gutter) _grid.Width = Width;
+                _quests.FitTo(_grid.Width);
                 _grid.PerformLayout();
                 int[] h = _grid.GetRowHeights();
                 int th = RewardTrack.PreferredHeight();

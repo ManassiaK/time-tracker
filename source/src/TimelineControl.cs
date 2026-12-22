@@ -31,10 +31,23 @@ namespace TimeTracker
 
         public void SetSegments(List<Segment> segs)
         {
+            bool hadSeg = _hover >= 0, hadGap = _gap != null;
             _segs = segs ?? new List<Segment>();
             _hover = -1;
             _gap = null;
             Invalidate();
+            if (_mouseX >= 0) HoverAt(_mouseX);   // the mouse is still there: what it points at now
+            Nothing(hadSeg && _hover < 0, hadGap && _gap == null);
+        }
+        int _mouseX = -1;   // where the mouse is on the strip, -1 when it isn't
+
+        /// <summary>Tells whoever shows the text of a stretch or a gap that it is no longer pointed at.</summary>
+        void Nothing(bool seg, bool gap)
+        {
+            Action<Segment> h = HoverChanged;
+            if (h != null && seg) h(null);
+            Action<Break> gh = GapHoverChanged;
+            if (gh != null && gap) gh(null);
         }
 
         // same horizontal margins as ChartControl, so 2 PM here sits under the 2 PM bar
@@ -77,7 +90,15 @@ namespace TimeTracker
         public bool IsDragging { get { return _dragFrom >= 0; } }
         public bool HasSelection { get { return _selB > _selA && _selA >= 0; } }
 
-        public void ClearSelection() { _dragFrom = _selA = _selB = -1; Invalidate(); }
+        public void ClearSelection()
+        {
+            bool had = _selA >= 0;
+            _dragFrom = _selA = _selB = -1;
+            Invalidate();
+            if (!had) return;
+            _hover = -1; _gap = null;   // the text still tells the stretch that was being chosen
+            Nothing(true, true);
+        }
 
         /// <summary>Select [a, b) as a drag would (for tests and the keyboard-free path), and tell RangeSelected.</summary>
         public void SelectRange(double a, double b)
@@ -156,6 +177,7 @@ namespace TimeTracker
         /// <summary>What the mouse at x points at: a stretch (HoverChanged) or the gap between two (GapHoverChanged).</summary>
         public void HoverAt(int x)
         {
+            _mouseX = x;
             var e = new MouseEventArgs(MouseButtons.None, 0, x, 0, 0);
             if (_dragFrom >= 0)
             {
@@ -191,15 +213,13 @@ namespace TimeTracker
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
+            _mouseX = -1;
             if (_hover < 0 && _gap == null) return;
             bool hadGap = _gap != null, hadSeg = _hover >= 0;
             _hover = -1;
             _gap = null;
             Invalidate();
-            Action<Segment> h = HoverChanged;
-            if (h != null && hadSeg) h(null);
-            Action<Break> gh = GapHoverChanged;
-            if (gh != null && hadGap) gh(null);
+            Nothing(hadSeg, hadGap);
         }
     }
 

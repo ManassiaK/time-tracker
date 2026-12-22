@@ -437,6 +437,7 @@ namespace TimeTracker
             public Dictionary<string, double[]> Sides;   // day -> seconds on another screen, in calls, of background sound, with the PC on
             public Dictionary<string, List<FocusRecord>> Focus;
             public List<LimitRule> Limits;
+            public string LimitsFrom;                     // days before it had no limits (Settings.LimitBadgesFrom); null: all had
             public Dictionary<string, SpicyDay> Spicy;   // day -> spicy websites, documents and titles per app (CoreSpicy.cs)
             public Dictionary<string, bool> SpicyMarks;   // your marks
             public bool SpicyOn;                          // Settings: off, no day has spicy content
@@ -448,7 +449,7 @@ namespace TimeTracker
             var d = new DaySources
             {
                 Input = InputByDay(from, to), Sites = NamesByDay(from, to, StatKeys.Site), Docs = NamesByDay(from, to, StatKeys.Doc), Flags = NamesByDay(from, to, StatKeys.TitleFlag), Sides = SidesByDay(from, to),
-                Focus = FocusByDay(s.DayStartHour), Limits = _store.GetLimitRules(), SpicyMarks = SpicyMarksOf(s), Swaps = QuestSwaps()
+                Focus = FocusByDay(s.DayStartHour), Limits = _store.GetLimitRules(), LimitsFrom = s.LimitBadgesFrom, SpicyMarks = SpicyMarksOf(s), Swaps = QuestSwaps()
             };
             d.SpicyOn = s.SpicyOn;
             d.Spicy = s.SpicyOn ? SpicyByDay(from, to, d.SpicyMarks) : new Dictionary<string, SpicyDay>();

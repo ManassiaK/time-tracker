@@ -306,6 +306,7 @@ namespace TimeTracker
                 CategoryIsAuto = string.IsNullOrEmpty(shown.Category),
                 AutoCategory = Categories.Guess(exe, shown.Path, shown.Name),
                 LimitSeconds = _store.GetLimits().TryGetValue(exe, out lim) ? (double?)lim : null,
+                DayLimits = DayLimitsText(exe),
                 Ignored = shown.Ignored,
                 Days = _store.AppDays(exe, s, e),
                 Titles = _store.Titles(exe, s, e, 200)
@@ -438,6 +439,8 @@ namespace TimeTracker
                 if (!string.IsNullOrEmpty(a.Category) && !list.Contains(a.Category)) extra.Add(a.Category);
             foreach (LimitRule l in _store.GetLimitRules())
                 if (Categories.IsKey(l.Key) && !list.Contains(Categories.NameOf(l.Key))) extra.Add(Categories.NameOf(l.Key));
+            foreach (TitleRule r in _store.GetRules())   // a category that only a title rule gives
+                if (!string.IsNullOrEmpty(r.Category) && !list.Contains(r.Category)) extra.Add(r.Category);
             list.AddRange(extra);
             return list;
         }
@@ -483,8 +486,7 @@ namespace TimeTracker
             int n = (int)(e - s).TotalDays + 1;
             if (n < 1) return null;
             DateTime ps = s.AddDays(-n), pe = e.AddDays(-n);
-            string first = _store.FirstDay();
-            if (first == null || string.CompareOrdinal(Fmt.Iso(pe), first) < 0) return null;   // nothing recorded back then
+            if (!Recorded(ps, pe)) return null;   // nothing, or too little, recorded back then
 
             bool live = e == Tracker.LogicalDay(now, DayStartHour);
             string cutDay = Fmt.Iso(pe);
@@ -508,6 +510,16 @@ namespace TimeTracker
             return c;
         }
 
+        /// <summary>Whether a period is worth comparing with: recording had started by then, but for a fifth of its days at most
+        /// (a week installed on its last evening would make every number after it look like a leap).</summary>
+        bool Recorded(DateTime start, DateTime end)
+        {
+            string first = _store.FirstDay();
+            if (first == null) return false;
+            int days = (int)(end - start).TotalDays + 1, missing = (int)(Fmt.ParseDay(first) - start).TotalDays;
+            return missing <= 0 || (missing < days && missing * 5 <= days);
+        }
+
         /// <summary>A row's seconds up to <paramref name="cutoff"/> hours into its day: an hour the cut falls in counts in part.</summary>
         static double UpTo(UsageRow r, int shift, double cutoff)
         {
@@ -518,6 +530,7 @@ namespace TimeTracker
         // ---------------------------------------------------------------- daily limits
         readonly Dictionary<string, bool> _notified = new Dictionary<string, bool>();
         string _notifiedDay;
+        const char LimitsShownSep = ';';
 
         static string KeyName(Dictionary<string, AppInfo> meta, string key)
         {
@@ -539,10 +552,28 @@ namespace TimeTracker
             if (secs > 24 * 3600) throw new UserException("A day only has 24 hours.");
             if (secs > 0 && secs < 60) throw new UserException("Limits must be at least 1 minute.");
             // the first limit starts the "within your limits" streak today: the days before it had none to keep
-            if (secs > 0 && _store.GetLimitRules().Count == 0) { string from = Fmt.Iso(Today); _store.EditSettings(s => s.LimitsFrom = from); }
+            if (secs > 0 && _store.GetLimitRules().Count == 0)
+            {
+                string from = Fmt.Iso(Today);
+                // the badges too, from the very first limit on; whoever had limits, or earned these, before that keeps every day
+                bool first = _store.GetSettings().LimitsFrom == null && !_store.HasMilestone("badge|limits|1") && !_store.HasMilestone("badge|underbudget|1")
+                             && !_store.HasMilestone("badge|closeshave|1");
+                _store.EditSettings(s => { s.LimitsFrom = from; if (first) s.LimitBadgesFrom = from; });
+            }
             _store.SetLimit(key, secs, scope);
             _tracker.Reload();   // a website with a limit keeps its name (SiteNames)
             _store.Save();
+        }
+
+        /// <summary>The limits a key has for weekdays or weekends only, "1h 00m on weekdays, 3h 00m on weekends", or "": they
+        /// replace the every-day one, which is the one the details pages show and set.</summary>
+        public string DayLimitsText(string key)
+        {
+            var parts = new List<string>();
+            foreach (LimitRule l in _store.GetLimitRules())
+                if (l.Scope != LimitScope.All && string.Equals(l.Key, key, StringComparison.OrdinalIgnoreCase))
+                    parts.Add(Fmt.Dur(l.Seconds) + " on " + LimitScope.Labels[LimitScope.IndexOf(l.Scope)].ToLowerInvariant());
+            return string.Join(", ", parts.ToArray());
         }
 
         /// <summary>Every limit with today's usage, sorted by name then scope. Today says whether it is the one that
@@ -595,17 +626,28 @@ namespace TimeTracker
             }
         }
 
-        /// <summary>Limits that have just been reached today (each reported once per day and limit value).</summary>
+        /// <summary>Limits that have just been reached today (each reported once per day and limit value, also after a restart).</summary>
         public List<LimitStatus> NewlyReachedLimits(DateTime now)
         {
             DateTime lday = Tracker.LogicalDay(now, DayStartHour);
             string day = Fmt.Iso(lday);
-            if (day != _notifiedDay) { _notified.Clear(); _notifiedDay = day; }
+            if (day != _notifiedDay)
+            {
+                _notified.Clear(); _notifiedDay = day;
+                string[] shown = _store.GetSettings().LimitsShown.Split(LimitsShownSep);
+                if (shown[0] == day) for (int i = 1; i < shown.Length; i++) _notified[shown[i]] = true;
+            }
             var result = new List<LimitStatus>();
             foreach (LimitStatus st in GetLimitStatuses(lday))
             {
                 string k = st.Key + "|" + st.Scope + "|" + st.LimitSeconds.ToString("0", Fmt.Inv);
                 if (st.Over && !_notified.ContainsKey(k)) { _notified[k] = true; result.Add(st); }
+            }
+            if (result.Count > 0)
+            {
+                string all = day + LimitsShownSep + string.Join(LimitsShownSep.ToString(), new List<string>(_notified.Keys).ToArray());
+                _store.EditSettings(s => s.LimitsShown = all);
+                _store.Save();
             }
             return result;
         }
@@ -669,7 +711,7 @@ namespace TimeTracker
             Summary sum = GetSummary(a, b);
             Summary cats = GetSummary(a, b, true);
             r.Total = sum.Total;
-            r.DailyAvg = sum.Total / r.DaysCounted;
+            r.DailyAvg = sum.DailyAvg;   // over the days since recording began, as in the main window
 
             string[] before = { "the day before", "the week before", "the month before", "the year before" };
             string[] samePoint = { "", "the same point last week", "the same point last month", "the same point last year" };
@@ -680,7 +722,7 @@ namespace TimeTracker
             {
                 Comparison c = GetComparison(a, b, now);
                 r.PrevTotal = c != null ? c.Previous : 0;
-                r.PrevLabel = "vs yesterday at this time";
+                r.PrevLabel = c != null ? "vs yesterday at this time" : "";
             }
             else
             {
@@ -694,7 +736,7 @@ namespace TimeTracker
                 string cutDay = Fmt.Iso(plast);
                 foreach (UsageRow row in _store.Rows(Fmt.Iso(ps), cutDay))
                     r.PrevTotal += cut && row.Day == cutDay ? UpTo(row, shift, cutoff) : row.Seconds;
-                r.PrevLabel = "vs " + (r.Running ? samePoint[k] : before[k]);
+                r.PrevLabel = Recorded(ps, plast) ? "vs " + (r.Running ? samePoint[k] : before[k]) : "";
             }
 
             for (int i = 0; i < sum.Apps.Count && i < 5; i++) r.TopApps.Add(sum.Apps[i]);

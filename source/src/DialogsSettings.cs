@@ -27,36 +27,58 @@ namespace TimeTracker
         /// <summary>"Export CSV...", on the Data tab.</summary>
         public Button ExportButton { get; private set; }
 
-        /// <summary>Downloads the new setup on a worker thread, then opens it (it closes this copy and replaces it).</summary>
-        void StartUpdate(UpdateInfo u)
+        // The download outlives the page: leaving Settings (or closing the window) while it runs must not lose it, and
+        // coming back must not start a second one. So its state is the program's, and each page shows it.
+        static string _updateState = UpdateNow;
+        const string UpdateNow = "Update now", Downloading = "Downloading...", SetupOpen = "Setup is open";
+        static SettingsDialog _latest;   // the page to show it on, if it is still there
+        /// <summary>What fetches the setup and what opens it (the tests put their own here).</summary>
+        public static Func<UpdateInfo, string> GetSetup = Updater.Download;
+        public static Action<string> OpenSetup = Updater.RunSetup;
+
+        void ShowUpdateState()
         {
-            UpdateButton.Enabled = false;
-            UpdateButton.Text = "Downloading...";
+            UpdateButton.Text = _updateState;
+            UpdateButton.Enabled = _updateState != Downloading;
+        }
+
+        static void SetUpdateState(string state)
+        {
+            _updateState = state;
+            if (_latest != null && !_latest.IsDisposed && _latest.UpdateButton != null) _latest.ShowUpdateState();
+        }
+
+        /// <summary>Downloads the new setup on a worker thread, then opens it (it closes this copy and replaces it).</summary>
+        static void StartUpdate(UpdateInfo u)
+        {
+            if (_updateState == Downloading) return;
+            SetUpdateState(Downloading);
+            System.Threading.SynchronizationContext ui = System.Threading.SynchronizationContext.Current;
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
                 Exception problem = null;
                 string path = null;
-                try { path = Updater.Download(u); } catch (Exception ex) { problem = ex; }
+                try { path = GetSetup(u); } catch (Exception ex) { problem = ex; }
                 try
                 {
-                    if (IsDisposed || !IsHandleCreated) return;
-                    BeginInvoke(new Action(delegate
+                    ui.Post(delegate
                     {
                         try
                         {
                             if (problem != null) throw problem;
-                            Updater.RunSetup(path);
-                            UpdateButton.Text = "Setup is open";
+                            OpenSetup(path);
+                            SetUpdateState(SetupOpen);
                         }
                         catch (Exception ex)
                         {
-                            UpdateButton.Text = "Update now";
-                            UpdateButton.Enabled = true;
-                            Fail(ex);
+                            SetUpdateState(UpdateNow);
+                            Form over = _latest != null && !_latest.IsDisposed ? _latest : null;
+                            if (!(ex is UserException)) Log.Error("the update failed", ex);
+                            Msg.Show(over, ex is UserException ? ex.Message : "The update didn't work:\n" + ex.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
-                    }));
+                    }, null);
                 }
-                catch { }
+                catch (Exception ex) { Log.Error("could not reach the UI thread", ex); }
             });
         }
         int _idleSaved;
@@ -205,14 +227,25 @@ namespace TimeTracker
             int[] titleMonths = Service.TitleMonthsChoices;
             foreach (int m in titleMonths) titles.Items.Add(m == 0 ? "Always" : m == 1 ? "1 month" : m + " months");
             titles.SelectedIndex = Math.Max(0, Array.IndexOf(titleMonths, App.Svc.TitleMonths));
-            titles.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.SetTitleMonths(titleMonths[titles.SelectedIndex]); }); };
+            titles.SelectedIndexChanged += delegate
+            {
+                int now = Math.Max(0, Array.IndexOf(titleMonths, App.Svc.TitleMonths)), months = titleMonths[titles.SelectedIndex];
+                if (titles.SelectedIndex == now) return;
+                if (App.Svc.ForgetsTitles(months) && Msg.Show(this, "Forget the window titles older than " + titles.Text + "?\n\n" + DialogUi.BeforeDeleteNote, "Keep window titles",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                {
+                    titles.SelectedIndex = now;
+                    return;
+                }
+                Save2(delegate { App.Svc.SetTitleMonths(months); });
+                titles.SelectedIndex = Math.Max(0, Array.IndexOf(titleMonths, App.Svc.TitleMonths));   // refused (no safety copy): as it was
+            };
             add("Data", "Keep window titles", "Forgets older titles once a day; the time per app and website stays.", titles);
             var share = new Toggle { Checked = App.Svc.ShareSummary, BackColor = Theme.Bg };
             share.CheckedChanged += delegate { Save2(delegate { App.Svc.SetShareSummary(share.Checked); }); };
             add("Data", "Summary for other apps", "Saves your time per game, app, project and website to summary.tsv three times a day. Nothing is sent.", share);
-            long backupBytes, dataBytes = App.Svc.DataBytes(out backupBytes);
-            var sizeText = UI.MakeLabel(Fmt.Bytes(dataBytes) + (backupBytes > 0 ? ", backups " + Fmt.Bytes(backupBytes) : ""), Theme.Base, Theme.Fg);
-            add("Data", "Data size", "The room your time and settings take on this PC, and the backups.", sizeText);
+            _size = UI.MakeLabel(SizeNow(), Theme.Base, Theme.Fg);
+            add("Data", "Data size", "The room your time and settings take on this PC, and the backups.", _size);
             var wipe = UI.MakeButton("Delete all data…", delegate { ClearAll(); }, false);
             add("Data", "Delete all data", "Removes every recorded minute. It asks first and saves a \"before delete\" copy in Backups.", wipe);
 
@@ -221,12 +254,21 @@ namespace TimeTracker
             add("General", "Check for updates", "Looks for a newer version once a day. Nothing about you or this PC is sent.", upd);
 
             var hotkey = new Toggle { Checked = App.Svc.GlanceHotkey, BackColor = Theme.Bg };
-            hotkey.CheckedChanged += delegate { Save2(delegate { App.Svc.SetGlanceHotkey(hotkey.Checked); }); };
+            hotkey.CheckedChanged += delegate
+            {
+                bool on = hotkey.Checked;
+                Save2(delegate { App.Svc.SetGlanceHotkey(on); });
+                if (!on || App.Svc.GlanceHotkey) return;
+                hotkey.SetSilently(false);   // Program turned it off again: the key is another program's
+                Msg.Show(this, WinPlatform.GlanceHotkeyText + " is already used by another program, so it can't open the quick look.", "Shortcut key", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
             add("General", "Shortcut key", WinPlatform.GlanceHotkeyText + " opens the quick look at today from any app, like a click on the tray icon.", hotkey);
             UpdateInfo newer = App.Svc.AvailableUpdate;
             if (newer != null)
             {
-                UpdateButton = UI.MakeButton("Update now", delegate { StartUpdate(newer); }, true);
+                UpdateButton = UI.MakeButton(UpdateNow, delegate { StartUpdate(newer); }, true);
+                _latest = this;
+                ShowUpdateState();
                 add(UpdateGroup, "Version " + newer.Version + " is available", "Downloads it and opens its setup. Your tracked time and settings are kept.", UpdateButton);
             }
 
@@ -403,9 +445,22 @@ namespace TimeTracker
         {
             if (Msg.Show(this, "Delete ALL recorded usage?\n\n" + DialogUi.BeforeDeleteNote, "Delete all data",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-            try { App.Svc.ClearAll(); App.RefreshAll(true, false); }
+            try
+            {
+                App.Svc.ClearAll(); App.RefreshAll(true, false);
+                _size.Text = SizeNow();
+                Msg.Show(this, "All recorded usage is deleted.", "Delete all data", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
             catch (Exception ex) { Fail(ex); }
         }
+
+        Label _size;
+        string SizeNow()
+        {
+            long backups, data = App.Svc.DataBytes(out backups);
+            return Fmt.Bytes(data) + (backups > 0 ? ", backups " + Fmt.Bytes(backups) : "");
+        }
+        public override void Again() { _size.Text = SizeNow(); }   // back from Backups
     }
 
 }

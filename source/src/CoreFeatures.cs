@@ -145,9 +145,13 @@ namespace TimeTracker
 
         public int TitleMonths { get { return _store.GetSettings().TitleMonths; } }
 
+        /// <summary>Whether keeping titles for this long forgets some that are kept now.</summary>
+        public bool ForgetsTitles(int months) { return months > 0 && (TitleMonths == 0 || months < TitleMonths); }
+
         public void SetTitleMonths(int months)
         {
             if (Array.IndexOf(TitleMonthsChoices, months) < 0) throw new UserException("Pick one of the choices.");
+            if (ForgetsTitles(months)) { _tracker.Commit(); _store.CreateBackup(UsageStore.BeforeDelete, true); }
             _store.EditSettings(s => s.TitleMonths = months);
             _store.Save();
             _tidiedDay = null;   // the next chore tidies right away
@@ -431,6 +435,8 @@ namespace TimeTracker
         public List<PlaySession> GetPlaySessions(string exe)
         {
             _tracker.Commit();
+            // a title rule can make part of an app a game (a stream in the browser): only that part is play
+            bool all = CategoryOf(_store.GetApps(), exe) == "Games";
             int shift = DayStartHour;
             var spans = new List<PlaySession>();
             string first = _store.FirstDay();
@@ -439,7 +445,7 @@ namespace TimeTracker
             {
                 DateTime start = d;   // timeline seconds count from midnight
                 foreach (Segment g in _store.Segments(Fmt.Iso(d)))
-                    if (g.Exe == exe) spans.Add(new PlaySession { Start = start.AddSeconds(g.Start), End = start.AddSeconds(g.End) });
+                    if (g.Exe == exe && (string.IsNullOrEmpty(g.Cat) ? all : g.Cat == "Games")) spans.Add(new PlaySession { Start = start.AddSeconds(g.Start), End = start.AddSeconds(g.End) });
             }
             spans.Sort((a, b) => a.Start.CompareTo(b.Start));
             var merged = new List<PlaySession>();
@@ -452,6 +458,25 @@ namespace TimeTracker
             merged.RemoveAll(p => p.Length < 60);
             merged.Reverse();
             return merged;
+        }
+
+        /// <summary>The time in games in a period, most played first: the apps of the Games page, counted the same way.</summary>
+        public List<NameTime> GetGameTimes(string start, string end)
+        {
+            _tracker.Commit();
+            var meta = _store.GetApps();
+            var sums = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (UsageRow r in _store.Rows(start, end))
+            {
+                if (Launchers.Contains(r.Exe) || RowCategory(meta, r) != "Games") continue;
+                double v;
+                sums.TryGetValue(r.Exe, out v);
+                sums[r.Exe] = v + r.Seconds;
+            }
+            var list = new List<NameTime>();
+            foreach (var kv in sums) list.Add(new NameTime { Name = AppName(meta, kv.Key), Detail = kv.Key, Seconds = kv.Value });
+            list.Sort((a, b) => b.Seconds.CompareTo(a.Seconds));
+            return list;
         }
 
         /// <summary>Every app in the Games category (launchers left out), most played first.</summary>
@@ -558,9 +583,7 @@ namespace TimeTracker
             foreach (UsageRow r in _store.Rows(year.ToString("0000", Fmt.Inv) + "-01-01", year.ToString("0000", Fmt.Inv) + "-12-31"))
             {
                 if (exe != null && !string.Equals(r.Exe, exe, StringComparison.OrdinalIgnoreCase)) continue;
-                AppInfo a;
-                if (exe == null && meta.TryGetValue(r.Exe, out a) && a.Ignored) continue;   // one app: its own history, tracked or not
-                CalendarDay cd;
+                CalendarDay cd;   // apps no longer tracked too: what was recorded counts, as on every other page
                 if (!cy.Days.TryGetValue(r.Day, out cd)) { cd = new CalendarDay { Day = r.Day }; cy.Days[r.Day] = cd; }
                 cd.Total += r.Seconds;
                 cd.Add(RowCategory(meta, r), r.Seconds);

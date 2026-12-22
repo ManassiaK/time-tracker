@@ -104,7 +104,16 @@ namespace TimeTracker
             var moves = new List<KeyValuePair<string, string>>();
             foreach (AppInfo a in _apps.Values)
             {
-                if (a.Exe.IndexOf('\\') >= 0 || !AppNames.IsGeneric(Fmt.Stem(a.Exe))) continue;
+                int cut = a.Exe.LastIndexOf('\\');
+                if (cut >= 0)   // earlier builds kept a folder's version in the key: a new app at every update
+                {
+                    string whole = a.Exe.Substring(0, cut), bare = AppNames.Versionless(whole);
+                    if (bare == whole) continue;
+                    string to = AppNames.KeyFor(a.Exe.Substring(cut + 1), string.IsNullOrEmpty(a.Path) ? "x:\\" + bare + "\\" + a.Exe.Substring(cut + 1) : a.Path);
+                    if (to != a.Exe) moves.Add(new KeyValuePair<string, string>(a.Exe, to));
+                    continue;
+                }
+                if (!AppNames.IsGeneric(Fmt.Stem(a.Exe))) continue;
                 string folder = AppNames.FromFolder(a.Path);
                 if (string.IsNullOrEmpty(folder)) continue;      // nothing names it: new samples stay under the bare name too
                 string key;

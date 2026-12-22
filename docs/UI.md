@@ -7,8 +7,12 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
 - Every pixel value goes through `Theme.Px(v)` (96-DPI px); hand painting uses `* Theme.S`. Fonts go through
   `Theme.Pt()` or derive from `Theme.*` fonts; never multiply a font by `S`. `S` = DPI × the "Window size" setting
   (90–200, default 120).
-- Changing the size **rebuilds the main window** (`Program.RebuildWindow` → `NewForm()`): wire main-form hooks in
-  `NewForm()`, never keep a reference to the old form.
+- Changing the size, or Windows' light/dark, **rebuilds the main window** (`Program.RebuildWindow` → `NewForm()`): wire
+  main-form hooks in `NewForm()`, never keep a reference to the old form. The new one takes over the day, filters and
+  pages (`MainForm.HandOverView`) and doesn't come to the front by itself (`ShowQuietly`).
+- **The narrowest window** (720 px wide) leaves a page about 500 px: nothing may be cut off there. `CheckPage` narrows the window for
+  every page and fails on a control past the edge; `$env:TIMETRACKER_SHOTS='narrow'` before `tools.bat shots` renders it. A value
+  that may not fit gets smaller letters first (`UI.FitFont`), then an ellipsis.
 - Check every UI change in light and dark at 90% (the `screenshots` skill; the user dropped the checks at 200%, a size
   the app still offers). The user has a 4K monitor at ~160% and a 1440×2560 portrait monitor.
 - `ContextMenuStrip`s and submenu `DropDown`s need `Font = Theme.Base`. Combo boxes are `ThemedCombo` (or
@@ -35,7 +39,10 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   hand them to `ShowDialogPage`, which wraps them in a `DialogPage` (`Dialogs.cs`: Back + title, the form borderless
   inside, its 18 px margin and Close button dropped, scrolling when the window is smaller than the dialog's minimum
   size; one whose middle scrolls by itself calls `LeastHeight` after `Place`, or a big window size shows two
-  scrollbars side by side). Never call `Show()` on a dialog in app code. Pages stack: `Open(id)` replaces what is up,
+  scrollbars side by side). Never call `Show()` on a dialog in app code. A page that shows numbers another page can
+  change refills in `DialogBase.Again()`, called when it is on top again. One with typed fields says so in `Unsaved` and saves
+  in `SaveTyped`: closing asks first. Esc belongs to an open drop-down first (`UI.DropDownOpen`), then to the page, then to
+  Home's filters. Pages stack: `Open(id)` replaces what is up,
   `Open(id, true)` and the other `Open*` go on top, Back/Esc pops one. Only the welcome, the tray pop-up, confetti and
   the setup are windows of their own. `DrawToBitmap` (pictures, tests) draws overlapping siblings wrongly, so never
   lay a page over `_root`.

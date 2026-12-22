@@ -237,6 +237,23 @@ namespace TimeTracker
             return false;
         }
 
+        /// <summary>The meter only knows the last few milliseconds: between two words, or in a silent scene, a video that is
+        /// still running measures nothing. An app whose sound is still open counts as playing for a minute after it was heard.</summary>
+        public sealed class SoundMemory
+        {
+            public const long KeepMs = 60000;
+            readonly Dictionary<string, long> _at = new Dictionary<string, long>(StringComparer.Ordinal);
+
+            /// <summary>Whether the app counts as playing at <paramref name="now"/> (ms); loud: it is heard right now.</summary>
+            public bool Playing(string app, bool loud, long now)
+            {
+                if (loud) { _at[app] = now; return true; }
+                long at;
+                return _at.TryGetValue(app, out at) && now - at <= KeepMs;
+            }
+        }
+        static readonly SoundMemory Heard = new SoundMemory();
+
         static string[] _playing = new string[0];
         static long _playingAt = long.MinValue, _playingWait = 5000;
         static readonly object PlayingLock = new object();
@@ -277,9 +294,9 @@ namespace TimeTracker
                                         if (s.GetState(out state) != 0 || state != 1) continue;          // AudioSessionStateActive
                                         if (s.GetProcessId(out pid) != 0 || pid == 0) continue;           // 0: system sounds
                                         var meter = s as IAudioMeterInformation;
-                                        if (meter == null || meter.GetPeakValue(out peak) != 0 || peak <= 0.0005f) continue;
+                                        if (meter == null || meter.GetPeakValue(out peak) != 0) continue;
                                         string name = NameOf(pid);
-                                        if (name.Length > 0 && !result.Contains(name)) result.Add(name);
+                                        if (name.Length > 0 && Heard.Playing(name, peak > 0.0005f, now) && !result.Contains(name)) result.Add(name);
                                     }
                                     finally { if (s != null) Marshal.ReleaseComObject(s); }
                                 }
@@ -310,6 +327,13 @@ namespace TimeTracker
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
         [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr mon, ref MONITORINFO info);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder sb, int max);
+        [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
+        const int GWL_STYLE = -16, WS_CAPTION = 0x00C00000;
+
+        /// <summary>A maximized window with a title bar is no full-screen app, though it covers the whole of a screen that has
+        /// no taskbar (or one that hides itself): walking away from an editor there must pause. Full screen drops the title bar.</summary>
+        public static bool IsOrdinaryWindow(bool maximized, int style) { return maximized && (style & WS_CAPTION) == WS_CAPTION; }
 
         public static bool IsFullScreen(IntPtr hwnd)
         {
@@ -320,6 +344,7 @@ namespace TimeTracker
                 GetClassName(hwnd, cls, cls.Capacity);
                 string c = cls.ToString();
                 if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd") return false;   // the desktop isn't a full-screen app
+                if (IsOrdinaryWindow(IsZoomed(hwnd), GetWindowLong(hwnd, GWL_STYLE))) return false;
                 RECT r;
                 if (!GetWindowRect(hwnd, out r)) return false;
                 var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };

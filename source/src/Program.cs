@@ -124,6 +124,7 @@ namespace TimeTracker
             // keyboard & mouse counting (started/stopped when the setting changes)
             _agg = new InputAggregator();
             _agg.CurrentExe = () => { string[] c = _tracker.Current; return c != null ? c[0] : null; };
+            _agg.Off = () => _tracker.Paused;
             _mmPerPx = InputHooks.MmPerPixel();
             _checkUpdates = preview == null;
             if (preview == null) { ApplyInputSetting(); svc.SettingsChanged += ApplyInputSetting; }
@@ -151,6 +152,7 @@ namespace TimeTracker
             }
 
             SystemEvents.SessionEnding += delegate { try { _tracker.Flush(); } catch { } };
+            SystemEvents.SessionEnded += delegate { EndFocus(); };   // not on Ending: another program can still call the shutdown off
             SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == PowerModes.Suspend) { try { _tracker.Flush(); } catch { } } };   // save before sleep
             // Windows switched between light and dark: follow it with a new window, as a size change does
             SystemEvents.UserPreferenceChanged += (s, e) =>
@@ -344,7 +346,15 @@ namespace TimeTracker
                 old.Unminimized = () => OnUi(() => RebuildWindow(fromSettings));
                 return;
             }
-            bool maximized = old.WindowState == FormWindowState.Maximized;
+            bool maximized = old.WindowState == FormWindowState.Maximized, behind = Form.ActiveForm == null && !fromSettings;
+            if (behind && maximized)
+            {
+                // Windows brings a new maximized window to the front, over what you are doing: when you are back at this one
+                EventHandler back = null;
+                back = delegate { old.Activated -= back; OnUi(() => RebuildWindow(false)); };
+                old.Activated += back;
+                return;
+            }
             Rectangle was = old.Bounds;
             try
             {
@@ -359,11 +369,16 @@ namespace TimeTracker
                 f.SavePlacement();
                 _form = f;
                 old.HandOverNews(f);   // a confetti burst still waiting for you isn't lost
+                Action pages = old.HandOverView(f);
+                f.ShowQuietly = behind;
+                if (behind) { f.Show(); WinPlatform.PlaceUnder(f.Handle, old.Handle); }   // where the old one was, not in front of you
                 old.CloseDialogs();
                 old.AllowClose = true;
                 old.Close();
                 old.Dispose();
-                f.Show();
+                if (!behind) f.Show();
+                f.ShowQuietly = false;
+                pages();
                 if (fromSettings) f.OpenSettings();   // back where the change was made
                 Log.Info("window rebuilt: size " + scale + "%, " + (dark ? "dark" : "light"));
             }
@@ -478,7 +493,7 @@ namespace TimeTracker
             catch (Exception ex) { Log.Error("input hooks failed", ex); }
         }
 
-        static bool _hotkeyOn;
+        static bool _hotkeyOn, _hotkeyWanted, _hotkeyAsked;   // held; what the setting said last time; asked at all yet
 
         /// <summary>Registers or drops the Ctrl+Alt+T shortcut as the setting says (off by default). The key is held by
         /// this process only while the setting is on, so other programs can use it otherwise.</summary>
@@ -487,13 +502,17 @@ namespace TimeTracker
             try
             {
                 bool want = _svc.Store.GetSettings().GlanceHotkey;
-                if (want == _hotkeyOn) return;
+                if (want == _hotkeyOn) { _hotkeyWanted = want; _hotkeyAsked = true; return; }
                 if (want)
                 {
                     _hotkeyOn = WinPlatform.RegisterGlanceHotkey(ToggleGlance);
                     if (!_hotkeyOn) Log.Info("the shortcut key " + WinPlatform.GlanceHotkeyText + " is taken by another program");
+                    // just switched on: off again, and Settings says why. At the start of the app the setting stays: the
+                    // other program may be gone the next time.
+                    if (!_hotkeyOn && !_hotkeyWanted && _hotkeyAsked) { _svc.SetGlanceHotkey(false); want = false; }
                 }
                 else { WinPlatform.UnregisterGlanceHotkey(); _hotkeyOn = false; }
+                _hotkeyWanted = want; _hotkeyAsked = true;
             }
             catch (Exception ex) { Log.Error("shortcut key failed", ex); }
         }
@@ -501,6 +520,12 @@ namespace TimeTracker
         static void DrainInput()
         {
             try { _svc.AddInput(DateTime.Now, _agg.Drain(_mmPerPx)); } catch (Exception ex) { Log.Error("input save failed", ex); }
+        }
+
+        /// <summary>A focus session still running when the app or Windows goes: saved as stopped now, not lost.</summary>
+        static void EndFocus()
+        {
+            try { _svc.StopFocus(DateTime.Now); } catch (Exception ex) { Log.Error("saving the focus session failed", ex); }
         }
 
         static void FocusTick()
@@ -527,6 +552,8 @@ namespace TimeTracker
             catch (Exception ex) { Log.Error("focus tick failed", ex); }
         }
 
+        static DateTime _backupAgainAt = DateTime.MinValue;
+
         static void Chores()
         {
             if (_quitting) return;
@@ -536,13 +563,13 @@ namespace TimeTracker
             if (Live() == null) try { UpdateTray(_svc.GetStatus()); } catch (Exception ex) { Log.Error("tray text failed", ex); }   // the window does it while it exists
 
             // the daily backup copies every data file: do it off the UI thread so the window never stalls
-            if (System.Threading.Interlocked.CompareExchange(ref _backupRunning, 1, 0) == 0)
+            if (now >= _backupAgainAt && System.Threading.Interlocked.CompareExchange(ref _backupRunning, 1, 0) == 0)
             {
                 DateTime day = _svc.Today;
                 System.Threading.ThreadPool.QueueUserWorkItem(delegate
                 {
                     try { if (_svc.AutoBackup(day)) Log.Info("daily backup made"); }
-                    catch (Exception ex) { Log.Error("backup failed", ex); }
+                    catch (Exception ex) { Log.Error("backup failed", ex); _backupAgainAt = now.AddMinutes(30); }   // a full disk: not again every 30 seconds
                     finally { System.Threading.Interlocked.Exchange(ref _backupRunning, 0); }
                 });
             }
@@ -605,6 +632,7 @@ namespace TimeTracker
                 try { InputHooks.Stop(); } catch { }
                 try { WinPlatform.UnregisterGlanceHotkey(); } catch { }
                 DrainInput();
+                EndFocus();
                 MainForm f = Live();
                 if (f != null) { try { f.SavePlacement(); } catch { } f.CloseDialogs(); }
                 if (_tray != null) { _tray.Visible = false; _tray.Dispose(); _tray = null; }

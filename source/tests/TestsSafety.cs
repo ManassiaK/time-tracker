@@ -151,6 +151,45 @@ static partial class T
         Check(!Directory.Exists(kept), "and no half-named copy stays");
     }
 
+    /// <summary>A restore that worked is no failure when only its copy's folder can't get its final name (open in Explorer).</summary>
+    static void TestRestoreNamedLater()
+    {
+        if (Path.DirectorySeparatorChar != '\\') return;
+        string dir = NewDir(), root = Path.Combine(dir, "backups"), last = Path.Combine(root, UsageStore.BeforeRestore), logWas = Log.Path;
+        var st = new UsageStore(dir);
+        st.AddUsage("2026-12-01", 9, "a.exe", "", 100); st.CreateBackup("2026-12-01");
+        st.AddUsage("2026-12-01", 9, "a.exe", "", 500);
+        st.RestoreBackup("2026-12-01");   // makes a before-restore, held open below
+        Log.Path = null;
+        try
+        {
+            using (new FileStream(Path.Combine(last, "usage-2026-12.tsv"), FileMode.Open, FileAccess.Read, FileShare.Read))
+                st.RestoreBackup("2026-12-01");
+            Near(100, Secs(st, null, null), "the restore is done all the same");
+            Check(Directory.Exists(Path.Combine(root, UsageStore.RestoreUnfinished)), "its copy waits under the other name");
+            var next = new UsageStore(dir);
+            Eq(null, next.UnfinishedRestore(), "the next start doesn't take it for one that was cut off");
+            Check(Directory.Exists(last) && !Directory.Exists(Path.Combine(root, UsageStore.RestoreUnfinished)), "and gives it its name");
+            Eq(0, Directory.GetFiles(last, "*.txt").Length, "with nothing extra in it");
+        }
+        finally { Log.Path = logWas; }
+    }
+
+    /// <summary>A backup that fails halfway leaves no half copy: on a full disk it would hold the room the data needs.</summary>
+    static void TestFullDiskBackup()
+    {
+        if (Path.DirectorySeparatorChar != '\\') return;
+        string dir = NewDir(), root = Path.Combine(dir, "backups");
+        var st = new UsageStore(dir);
+        st.AddUsage("2026-12-01", 9, "a.exe", "", 100); st.Save();
+        using (new FileStream(Path.Combine(dir, "usage-2026-12.tsv"), FileMode.Open, FileAccess.Read, FileShare.None))   // can't be copied
+            try { st.CreateBackup("2026-12-01"); Check(false, "a file that can't be copied: the backup fails"); }
+            catch (Exception ex) { Check(!(ex is NullReferenceException), "a file that can't be copied: the backup fails"); }
+        Eq(0, Directory.Exists(root) ? Directory.GetDirectories(root, "*.partial").Length : 0, "and leaves nothing half made");
+        st.CreateBackup("2026-12-01");
+        Check(Directory.Exists(Path.Combine(root, "2026-12-01")), "the next one works");
+    }
+
     /// <summary>A data folder as a power cut in the middle of restoring a backup leaves it: 600 s before the restore, a backup
     /// of 100 s, the old files gone and only some of the backup's there.</summary>
     static string CutOffRestore()

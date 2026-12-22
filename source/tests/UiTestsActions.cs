@@ -206,6 +206,13 @@ static partial class UiTests
             Raise(hint, "Click", EventArgs.Empty);
             Eq(null, form.FilterCategory, "a click on the list's hint shows everything again");
 
+            // Left and Right with the list focused: a row that opens takes Right, any other goes to the day beside it
+            form.PickRange("today"); Application.DoEvents();
+            form.ListControl.Select(); Pick(form.ListControl, "code.exe");
+            Check(form.Shortcut(Keys.Left) && form.Day == window.Today.AddDays(-1), "Left on a closed row goes a day back");
+            Check(!form.Shortcut(Keys.Left) || form.Day == window.Today.AddDays(-1), "and stops at the first day there is");
+            form.PickRange("today"); Application.DoEvents();
+
             // shortcuts, and pausing
             Check(form.Shortcut(Keys.Control | Keys.F) && form.TopDialog is SearchDialog, "Ctrl+F opens the search");
             Check(form.Shortcut(Keys.Control | Keys.Oemcomma) && form.TopDialog is SettingsDialog, "Ctrl+, opens Settings");
@@ -216,6 +223,9 @@ static partial class UiTests
             Check(window.Tracker.Paused && form.StatusText.StartsWith("Paused"), "switched on it pauses the tracking: " + form.StatusText);
             Raise(pause, "Click", EventArgs.Empty);
             Check(!window.Tracker.Paused && !form.StatusText.StartsWith("Paused"), "a click on it resumes: " + form.StatusText);
+            Label words = Find<Label>(form).Find(x => x.Text == "Pause tracking");
+            Raise(words, "Click", EventArgs.Empty);
+            Check(!window.Tracker.Paused, "a click on its words asks for how long too, it doesn't pause for good");
         }
     }
 
@@ -265,11 +275,17 @@ static partial class UiTests
                 Raise(t, "Click", EventArgs.Empty);
                 Check(s.Value() == !was && t.Checked == !was, s.Key + ": a click changes the setting");
             }
+            string asked = Boxes(DialogResult.No, () => ((ComboBox)row(sd, "Keep window titles")).SelectedIndex = 4);
+            Check(asked.StartsWith("Forget the window titles older than") && now().TitleMonths == 0 && ((ComboBox)row(sd, "Keep window titles")).SelectedIndex == 0, "forgetting titles asks first, and No keeps them: " + asked);
             foreach (var c in choices)
             {
-                ((ComboBox)row(sd, c.Key)).SelectedIndex = c.Value.Key; Application.DoEvents();
+                Boxes(DialogResult.Yes, () => ((ComboBox)row(sd, c.Key)).SelectedIndex = c.Value.Key);
                 Check(c.Value.Value(), c.Key + ": the choice is the setting");
             }
+            var wheel = (ComboBox)row(sd, "Window size");
+            int picked = wheel.SelectedIndex;
+            SendTo(wheel.Handle, 0x020A, new IntPtr(-120 << 16), IntPtr.Zero); Application.DoEvents();
+            Eq(picked, wheel.SelectedIndex, "the mouse wheel over a closed drop-down changes nothing");
             sd = open();
             foreach (var s in switches) Eq(s.Value(), ((Toggle)row(sd, s.Key)).Checked, s.Key + ": still so when Settings opens again");
             foreach (var c in choices) Eq(c.Value.Key, ((ComboBox)row(sd, c.Key)).SelectedIndex, c.Key + ": still picked when Settings opens again");
@@ -279,6 +295,14 @@ static partial class UiTests
             var auto = (Toggle)row(sd, "Start with Windows");
             Eq("not allowed", Boxes(DialogResult.OK, () => Raise(auto, "Click", EventArgs.Empty)), "a setting that can't be saved says why");
             Eq(autostart, auto.Checked, "and its switch goes back");
+
+            // the shortcut key is another program's: Program turns the setting off again, and the switch says why
+            var key = (Toggle)row(sd, "Shortcut key");
+            if (key.Checked) Raise(key, "Click", EventArgs.Empty);
+            Action taken = () => { if (svc.GlanceHotkey) svc.SetGlanceHotkey(false); };
+            svc.SettingsChanged += taken;
+            Check(Boxes(DialogResult.OK, () => Raise(key, "Click", EventArgs.Empty)).Contains("already used by another program") && !key.Checked && !now().GlanceHotkey, "a shortcut key that is taken goes off again and says so");
+            svc.SettingsChanged -= taken;
 
             // night hours: two drop-downs that are never the same hour, or off
             List<ThemedCombo> night = Find<ThemedCombo>(row(sd, "Night hours on the chart"));
@@ -313,7 +337,8 @@ static partial class UiTests
             Check(form.TopDialog is BackupsDialog && form.Shortcut(Keys.Escape) && form.TopDialog == sd, "Backups opens over Settings, and Back returns to it");
             string box = Boxes(DialogResult.No, () => Press(sd, "Delete all data…"));
             Check(box.StartsWith("Delete ALL recorded usage?") && boxDefault == MessageBoxDefaultButton.Button2 && TimeOf(svc, "code.exe") > 0, "Delete all data asks first, and No keeps it: " + box);
-            Boxes(DialogResult.Yes, () => Press(sd, "Delete all data…"));
+            box = Boxes(DialogResult.Yes, () => Press(sd, "Delete all data…"));
+            Check(box.EndsWith("All recorded usage is deleted.") && form.ListControl.EmptyText.StartsWith("Nothing yet. Use your PC"), "Yes says when it is done: " + box);
             Check(svc.Store.Rows(null, null).Count == 0 && svc.ListSafetyCopies().Contains(UsageStore.BeforeDelete), "Yes deletes it, with a copy saved first");
             Eq(7, now().IdleMinutes, "the settings stay");
         }
@@ -407,7 +432,8 @@ static partial class UiTests
         q.Text = "Site 7"; Press(p, "Search");
         list.Items[0].Selected = true;
         form.ShowDay(today.AddDays(-1)); Application.DoEvents(); form.Open("search"); Application.DoEvents();   // (another day in the main window, so the jump shows)
-        p = form.TopDialog; ((SearchDialog)p).SearchFor("Site 7"); list = Find<SimpleList>(p)[0];
+        p = form.TopDialog; list = Find<SimpleList>(p)[0];
+        Check(Find<TextBox>(p)[0].Text == "Site 7" && list.Items.Count == 1, "opened again it still has the search and what it found");
         list.Items[0].Selected = true;
         Raise(list, "ItemActivate", EventArgs.Empty);
         Check(!form.PageShowing && form.Mode == "today", "a double-click on a result opens its day: " + form.Mode);
@@ -428,7 +454,11 @@ static partial class UiTests
         Eq("year", rp.Data.Kind, "the pill switches to the year");
         rp.AppsList.Items[0].Selected = true;
         Raise(rp.AppsList, "ItemActivate", EventArgs.Empty);
+        string first = rp.AppsList.Items[0].Tag as string;
+        form.Svc.Rename(first, "Renamed here");
         Check(form.TopDialog is AppDialog && form.Shortcut(Keys.Escape) && form.TopDialog == rp, "a double-click on an app opens it, and Back returns to the report");
+        Eq("Renamed here", rp.AppsList.Items[0].Text, "which shows what changed there");
+        form.Svc.Rename(first, "");
     }
 
     static void PressCategoryPage(MainForm form, Service svc)
@@ -460,6 +490,25 @@ static partial class UiTests
         ad.LimitBox.Text = "a lot";
         Check(Boxes(DialogResult.OK, () => Key(ad.LimitBox, Keys.Enter)).Length > 0 && ad.LimitBox.Text == "a lot", "a limit that makes no sense is refused, and stays to be corrected");
         ad.LimitBox.Text = "";
+
+        // typed, not saved: another button keeps it, and closing asks
+        ad.NameBox.Text = "Half typed";
+        Press(ad, "Stop tracking"); Press(ad, "Track again");
+        Eq("Half typed", ad.NameBox.Text, "another button on the page keeps what is typed");
+        Check(Boxes(DialogResult.No, () => form.Shortcut(Keys.Escape)).StartsWith("Save what you changed") && App(svc, "code.exe").DisplayName == "My editor" && ad.IsDisposed, "closing asks, and No drops it");
+        form.OpenApp("code.exe"); Application.DoEvents(); ad = (AppDialog)form.TopDialog;
+        ad.LimitBox.Text = "a lot";
+        Boxes(DialogResult.Yes, () => form.Shortcut(Keys.Escape));
+        Check(form.TopDialog == ad && !ad.IsDisposed, "Yes with something that can't be saved stays on the page");
+        ad.LimitBox.Text = "2h";
+        Boxes(DialogResult.Yes, () => form.Shortcut(Keys.Escape));
+        Check(Limit(svc, "code.exe") == 7200 && !form.PageShowing, "Yes saves it");
+        svc.SetLimit("code.exe", "");
+        form.OpenApp("code.exe"); Application.DoEvents(); ad = (AppDialog)form.TopDialog;
+        cat = Find<ThemedCombo>(ad)[0];
+        cat.DroppedDown = true;
+        Check(!form.Shortcut(Keys.Escape) && form.TopDialog == ad, "Esc on an open drop-down is the drop-down's, the page stays");
+        cat.DroppedDown = false; Application.DoEvents();
 
         ad.ShowTab(1); Application.DoEvents();
         List<TextBox> edit = Find<TextBox>(ad).FindAll(t => t != ad.NameBox && t != ad.LimitBox && t.Visible);
@@ -494,8 +543,8 @@ static partial class UiTests
         var bd = (BackupsDialog)form.TopDialog;
         SimpleList list = Find<SimpleList>(bd)[0];
         Check(list.Items.Count == 0 && !Find<Button>(bd).Find(b => b.Text == "Restore…").Enabled, "no backups yet, nothing to restore");
-        Press(bd, "Back up now");
-        Eq(1, list.Items.Count, "Back up now makes one");
+        Check(Boxes(DialogResult.OK, () => Press(bd, "Back up now")).Length > 0, "Back up now says it is done");
+        Eq(1, list.Items.Count, "and makes one");
         svc.SetUsage("code.exe", Fmt.Iso(svc.Today), "5h");
         list.Items[0].Selected = true; Application.DoEvents();
         string box = Boxes(DialogResult.No, () => Press(bd, "Restore…"));
@@ -649,7 +698,10 @@ static partial class UiTests
             var g = new GlanceForm(window.Svc, window.Tracker, window.Form, () => opened = true) { Location = new Point(-30000, -30000) };
             g.Show(); Application.DoEvents();
             Press(g, "Pause");
-            Check(window.Tracker.Paused && g.Panel.Status.StartsWith("Paused"), "the quick glance pauses: " + g.Panel.Status);
+            Check(!window.Tracker.Paused && g.PauseChoices.Items.Count > 2 && !g.IsDisposed, "the quick glance asks for how long");
+            g.PauseChoices.Items[0].PerformClick(); Application.DoEvents();
+            Check(window.Tracker.Paused && window.Tracker.PausedUntil != null && g.Panel.Status.StartsWith("Paused"), "and pauses: " + g.Panel.Status);
+            g.PauseChoices.Close(); Application.DoEvents();
             Press(g, "Resume");
             Check(!window.Tracker.Paused, "and resumes");
             Press(g, "Open Time Tracker");

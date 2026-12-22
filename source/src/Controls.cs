@@ -41,7 +41,8 @@ namespace TimeTracker
 
         /// <summary>When set, turning the switch on calls this instead (for a menu of choices); turning it off stays a click.</summary>
         public Action AskOn;
-        void Flip() { if (!_checked && AskOn != null) AskOn(); else Checked = !Checked; }
+        /// <summary>What a click on it does (also for its label).</summary>
+        public void Flip() { if (!_checked && AskOn != null) AskOn(); else Checked = !Checked; }
 
         protected override void OnClick(EventArgs e) { base.OnClick(e); Flip(); Focus(); }
 
@@ -375,6 +376,31 @@ namespace TimeTracker
             return menu;
         }
 
+        /// <summary>The first of these fonts the text fits in <paramref name="room"/> px with; the last one when it fits with none.</summary>
+        public static Font FitFont(Graphics g, string text, int room, params Font[] fonts)
+        {
+            foreach (Font f in fonts) if (TextRenderer.MeasureText(g, text, f, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width <= room) return f;
+            return fonts[fonts.Length - 1];
+        }
+
+        /// <summary>Whether a drop-down list is open somewhere in here: Esc closes that, not the page.</summary>
+        public static bool DropDownOpen(Control root)
+        {
+            var combo = root as ComboBox;
+            if (combo != null && combo.DroppedDown) return true;
+            foreach (Control c in root.Controls) if (DropDownOpen(c)) return true;
+            return false;
+        }
+
+        /// <summary>Opens a menu under a control on each call; a click on the control while it is open only closes it (the
+        /// mouse press outside the menu has already done that).</summary>
+        public static Action Opener(ContextMenuStrip menu, Control under)
+        {
+            DateTime closedAt = DateTime.MinValue;
+            menu.Closed += delegate { closedAt = DateTime.Now; };
+            return delegate { if ((DateTime.Now - closedAt).TotalMilliseconds >= 250) menu.Show(under, new Point(0, under.Height)); };
+        }
+
         public static void AddPauseChoices(ToolStripItemCollection items, Tracker tracker, Action after)
         {
             foreach (var c in Tracker.PauseChoices)
@@ -650,8 +676,16 @@ namespace TimeTracker
                                   TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         }
 
+        const int WM_MOUSEWHEEL = 0x020A;
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+
         protected override void WndProc(ref Message m)
         {
+            if (m.Msg == WM_MOUSEWHEEL && !DroppedDown)   // the wheel scrolls the page: over a closed box it would change a setting unseen
+            {
+                if (Parent != null) SendMessage(Parent.Handle, m.Msg, m.WParam, m.LParam);
+                return;
+            }
             base.WndProc(ref m);
             try
             {

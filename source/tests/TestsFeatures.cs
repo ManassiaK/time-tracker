@@ -217,6 +217,48 @@ static partial class T
         Check(svc.GetComparison(null, "2026-12-02", now) == null, "no comparison for all time");
     }
 
+    /// <summary>A period from before the app was there isn't compared with, nor one it only saw the end of.</summary>
+    static void TestNothingToCompare()
+    {
+        var st = new UsageStore(NewDir());
+        DateTime now = new DateTime(2026, 12, 23, 12, 0, 0);   // a Wednesday
+        var svc = Svc(st, now.Date);
+        st.AddUsage("2026-12-16", 9, "a.exe", "", 7200);
+        st.AddUsage("2026-12-20", 9, "a.exe", "", 7200);
+        st.AddUsage("2026-12-22", 9, "a.exe", "", 7200);
+        Recap last = svc.GetRecap(new DateTime(2026, 12, 14));
+        Eq("", last.PrevLabel, "the first week has no week before");
+        Near(14400.0 / 5, last.DailyAvg, "a day on average: from the first day recorded, not the Monday before it");
+        Check(!svc.GetRecap("week", now.Date).PrevLabel.Contains("last week"), "two days missing of three: too little to compare with");
+        Check(svc.GetComparison("2026-12-17", "2026-12-23", now) == null, "one recorded day of the seven before is too little");
+        Eq("", svc.GetRecap("day", new DateTime(2026, 12, 16)).PrevLabel, "nor the day before the first");
+        st.AddUsage("2026-12-11", 9, "a.exe", "", 60);
+        Check(svc.GetComparison("2026-12-17", "2026-12-23", now) != null, "all but one of the seven days: compared");
+    }
+
+    /// <summary>A title rule that makes part of the browser a game: only that part is play, and its category is offered.</summary>
+    static void TestGamesByRule()
+    {
+        var st = new UsageStore(NewDir());
+        var svc = Svc(st, new DateTime(2026, 12, 3));
+        st.SetCategory("game.exe", "Games");
+        svc.AddRule("Cloud Gaming", "chrome.exe", "Games");
+        svc.AddRule("Lecture", "", "Study");
+        Check(svc.AllCategories().Contains("Study"), "a category only a rule gives is in the lists");
+        svc.AddRule("Notes", "", "study");
+        Eq("Study", svc.GetRules().Find(r => r.Contains == "Notes").Category, "typed another way it is the same one");
+        st.AddUsage("2026-12-02", 9, "chrome.exe", "News", 3600);
+        st.AddUsage("2026-12-02", 10, "chrome.exe", "Cloud Gaming", "Games", 1800);
+        st.AddUsage("2026-12-02", 11, "game.exe", "", 600);
+        st.AddSegment("2026-12-02", "chrome.exe", 9 * 3600, 10 * 3600);
+        st.AddSegment("2026-12-02", "chrome.exe", "Games", 10 * 3600, 10.5 * 3600);
+        List<PlaySession> play = svc.GetPlaySessions("chrome.exe");
+        Check(play.Count == 1 && Math.Abs(play[0].Length - 1800) < 1, "the hour of news before it is no play session");
+        List<NameTime> times = svc.GetGameTimes("2026-01-01", "2026-12-31");
+        Eq(2, times.Count, "the year's games: the browser's too");
+        Near(1800, times[0].Seconds, "with its play time only");
+    }
+
     static void TestLimits()
     {
         string dir = NewDir();
@@ -237,6 +279,7 @@ static partial class T
         Eq(1, hit.Count, "limit reached");
         Eq("chrome.exe", hit[0].Key, "which limit");
         Eq(0, svc.NewlyReachedLimits(now).Count, "only reported once");
+        Eq(0, Svc(new UsageStore(dir), now.Date).NewlyReachedLimits(now).Count, "nor again after a restart the same day");
         svc.SetLimit("chrome.exe", "2h");
         st.AddUsage("2026-12-02", 11, "chrome.exe", "", 4000);
         Eq(1, svc.NewlyReachedLimits(now).Count, "new limit value reported again");
@@ -249,6 +292,10 @@ static partial class T
         Check(g != null && g.Over && Math.Abs(g.UsedSeconds - 7300) < 1e-6, "category limit counts its apps");
         svc.SetLimit("cat:Games", "");
         Eq(1, svc.GetLimitStatuses(now.Date).Count, "limit removed");
+        Eq("", svc.DayLimitsText("chrome.exe"), "no limit for some days only");
+        svc.SetLimit("chrome.exe", "3h", LimitScope.Weekends);
+        Eq(Fmt.Dur(3 * 3600) + " on weekends", svc.GetAppDetail("chrome.exe", null, null).DayLimits, "the details say which limit replaces the every-day one");
+        svc.SetLimit("chrome.exe", "", LimitScope.Weekends);
 
         // a website: its time is the site stats of every browser, however the name is spelt
         svc.SetLimit("site:YouTube", "1h");
@@ -360,7 +407,9 @@ static partial class T
         st.AddUsage("2026-09-01", 9, "code.exe", "sep.cs - Code", 60);
         st.Save();
         Eq(0, svc.TidyHistory(now), "nothing to do while titles are kept");
+        Check(svc.ForgetsTitles(3) && !svc.ForgetsTitles(0), "keeping them for a while forgets some, keeping them all none");
         svc.SetTitleMonths(3);
+        Check(!svc.ForgetsTitles(12) && File.ReadAllText(Path.Combine(dir, "backups", UsageStore.BeforeDelete, "usage-2026-08.tsv")).Contains("old.cs"), "a safety copy from before still has them");
         Eq(3, new UsageStore(dir).GetSettings().TitleMonths, "the months survive a restart");
         Throws(() => svc.SetTitleMonths(5), "only the offered choices");
         Eq(2, svc.TidyHistory(now), "two old days tidied: with 3 months on Dec 12, September on is kept");
@@ -382,7 +431,7 @@ static partial class T
         st.AddUsage("2026-06-01", 10, "chrome.exe", "Reddit", 60);
         Eq(0, svc.TidyHistory(now.AddDays(2)), "off again: titles stay");
         long backups, data = svc.DataBytes(out backups);
-        Check(data > 0 && backups == 0, "the data size counts the files, the backups apart");
+        Check(data > 0 && backups > 0, "the data size counts the files, the backups apart (the copy from before titles were forgotten)");
         Eq("12 B", Fmt.Bytes(12), "bytes"); Eq("840 KB", Fmt.Bytes(840 * 1024), "KB"); Eq("12.3 MB", Fmt.Bytes(12900000), "MB"); Eq("1.2 GB", Fmt.Bytes(1288490189), "GB");
     }
 
@@ -488,7 +537,7 @@ static partial class T
         Near(7200, cy.At(new DateTime(2026, 1, 6), cy.MetricOf("Games")), "calendar: a day's games");
         Near(3600, cy.At(new DateTime(2026, 1, 7), cy.MetricOf("Browsing")), "calendar: any category, not only Work and games");
         Near(0, cy.At(new DateTime(2026, 1, 7), cy.MetricOf("Social")), "calendar: a category with nothing that day");
-        Near(3600, cy.At(new DateTime(2026, 1, 7), 0), "calendar: ignored apps don't count");
+        Near(12600, cy.At(new DateTime(2026, 1, 7), 0), "calendar: an app no longer tracked still counts, as on every page");
         Eq(0, CalendarYear.Level(30, 0), "level 0 under a minute");
         Eq(1, CalendarYear.Level(3600, 0), "level 1: under 2 h");
         Eq(3, CalendarYear.Level(6 * 3600, 0), "level 3: 5-8 h");
@@ -498,8 +547,8 @@ static partial class T
         cy.Facts(0, out used, out total, out bestDay, out best, out run);
         Eq(3, used, "calendar: days used");
         Eq(3, run, "calendar: longest run");
-        Eq("2026-01-05", bestDay, "calendar: best day");
-        Near(9000 + 7200 + 3600 + 30, total, "calendar: total");
+        Eq("2026-01-07", bestDay, "calendar: best day");
+        Near(9000 + 7200 + 12600 + 30, total, "calendar: total");
         cy.Facts(cy.MetricOf("Games"), out used, out total, out bestDay, out best, out run);
         Check(used == 1 && bestDay == "2026-01-06", "calendar: games only");
         Eq(0, svc.GetCalendar(2025).Days.ContainsKey("2026-01-05") ? 1 : 0, "calendar: another year is separate");
@@ -533,6 +582,9 @@ static partial class T
         Eq(1, st.GetFocus().Count, "focus saved");
         Eq(1, svc.GetRecords(new DateTime(2026, 12, 2)).FocusSessions, "records count focus sessions");
 
+        var off = new InputAggregator { Off = () => true };
+        off.KeyDown(65); off.Click(0, 0.5, 0.5); off.Scroll(3); off.Move(10, 10); off.Move(500, 500);
+        Eq(0, off.Drain(1).Count, "nothing is counted while tracking is paused");
         var agg = new InputAggregator();
         string cur = "code.exe";
         agg.CurrentExe = () => cur;

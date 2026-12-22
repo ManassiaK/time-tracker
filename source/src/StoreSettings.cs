@@ -119,6 +119,8 @@ namespace TimeTracker
             Bool("notify_recap", s => s.NotifyRecap, (s, v) => s.NotifyRecap = v),
             Bool("notify_milestones", s => s.NotifyMilestones, (s, v) => s.NotifyMilestones = v),
             Bool("notify_game", s => s.NotifyGame, (s, v) => s.NotifyGame = v),
+            Day("limit_badges_from", s => s.LimitBadgesFrom, (s, v) => s.LimitBadgesFrom = v),
+            Text("limits_shown", 8000, s => s.LimitsShown, (s, v) => s.LimitsShown = v),
         };
 
         // after SettingDefs, in this file: static fields are set in the order they are written

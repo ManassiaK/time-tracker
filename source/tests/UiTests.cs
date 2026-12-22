@@ -265,6 +265,10 @@ static partial class UiTests
         string game = MainForm.IconFileName(@"Elden Ring\game.exe");
         Check(game.StartsWith("elden_ring_game.exe-") && game.EndsWith(".png") && game != MainForm.IconFileName(@"Elden_Ring\game.exe"),
             "kept icon: a game's folder in the name, two keys never one file: " + game);
+        Check(MediaDetect.IsOrdinaryWindow(true, 0x00C00000) && !MediaDetect.IsOrdinaryWindow(false, 0x00C00000) && !MediaDetect.IsOrdinaryWindow(true, 0), "a maximized window with a title bar is not full screen");
+        var sound = new MediaDetect.SoundMemory();
+        Check(!sound.Playing("vlc.exe", false, 0) && sound.Playing("vlc.exe", true, 1000) && sound.Playing("vlc.exe", false, 50000) && !sound.Playing("vlc.exe", false, 62000), "a quiet moment is still the video playing, a minute of silence isn't");
+        Check(!WinPlatform.StartupSwitchedOff(null) && !WinPlatform.StartupSwitchedOff(new byte[] { 2, 0 }) && WinPlatform.StartupSwitchedOff(new byte[] { 3, 0 }), "Task Manager's note about a startup app");
         Eq("My Tool", WinPlatform.Describe(@"C:\does-not-exist\my_tool.exe"), "missing exe falls back to its file name");
         Check(WinPlatform.LoadIcon(null) == null, "no path, no icon");
         Check(WinPlatform.LoadIcon(@"C:\does-not-exist\x.exe") == null, "missing exe, no icon");

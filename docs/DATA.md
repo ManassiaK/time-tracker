@@ -25,6 +25,12 @@ For Claude. Read this before touching any Store file, `StatKeys`, a file format,
   dropped (`UsageStore.ForgetTitles`, run by `Service.TidyHistory` from `Program.Chores`): a day's rows fold into one per
   hour, app and rule category, the time stays, and the month's file is rewritten by the next save. The stats (websites,
   documents, projects...) are never forgotten: the user asked that site names stay for ever (`TestTidyHistory`).
+  Settings asks first when the choice drops titles there are now (`Service.ForgetsTitles`), and makes `before-delete`.
+- `pause_until` is an ISO time, or `resume` (`Tracker.UntilResumed`: no end, kept over a restart; older builds read it as not paused).
+- `limits_shown`: today's limit notices, so a restart doesn't show them again. `limit_badges_from` (a day, set with the
+  very first limit when no limit badge is earned): days before it don't count for the limit badges. Badges earned earlier stay.
+- The folder in an app key loses its version (`some tool 1.2.3\game.exe` is `some tool\game.exe`, `AppNames.Versionless`): an
+  update must not make a new app. Data stored under a versioned key is moved at load, like the generic ones.
 - Also `apps.tsv`, `limits.tsv` (exe, `cat:Name` or `site:Name`: a website in any browser, from the `site` stats; an optional third column `weekdays` or `weekends` makes a limit for those days only, replacing the every-day one there: older builds ignore the column and hold it every day), `rules.tsv`, `focus.tsv`, `milestones.tsv`, `settings.ini`, `backups\`
   (plus an optional copy in `backup_copy`: `CopyBackupOut` never creates that folder and never throws).
 - `backups\`: a dated folder a day, pruned by `UsageStore.BackupsToKeep` (the last 14, then the last of each of 8 weeks and
@@ -32,6 +38,8 @@ For Claude. Read this before touching any Store file, `StatKeys`, a file format,
   deleting all of an app's time) and `before-restore`. A restore is all or nothing (`PutFilesBack`). Its copy is called `before-restore.new` until it is done: one that is
   there at start means a restore was cut off, and `Program.OfferCutRestore` asks before anything is tracked. Yes puts it back; No (or another restore)
   renames it `restore-cut-off`, listed in Backups until it is restored, never pruned. Anything new that deletes data in bulk makes `before-delete` first.
+  A restore that worked but whose copy couldn't be renamed (a file in use) leaves a `restored.txt` in it, and the next start renames it
+  without asking (`NameRestoreCopy`). A backup that fails removes its `.partial` (`DropPartial`) and is tried again after 30 minutes.
   Every data file is written by `WriteAtomic`: a `.tmp` flushed to the disk, then swapped in.
 - `icons\`: a PNG per app (`MainForm.LoadAppIcon`, `KeptIcon`), its exe's icon, written when the window first shows the
   app and again after a month; read only when the exe gives none (uninstalled, moved). A cache: not in the backups or the

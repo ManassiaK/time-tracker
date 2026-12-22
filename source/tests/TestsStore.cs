@@ -100,6 +100,33 @@ static partial class T
         Eq(null, AppNames.FromSteam(null), "steam: no path");
     }
 
+    /// <summary>An app whose folder has its version in it is one app across updates, and data stored under the versions joins.</summary>
+    static void TestVersionedFolders()
+    {
+        Eq("Publisher.Quest", AppNames.Versionless("Publisher.Quest_1.2.3.0_x64__8wekyb3d8bbwe"), "a Store app's folder");
+        Eq("app", AppNames.Versionless("app-1.0.9182"), "app-1.0.9182");
+        Eq("Some Tool", AppNames.Versionless("Some Tool 4.12.0"), "a version after the name");
+        Eq("Quest 1.2", AppNames.Versionless("Quest 1.2"), "two numbers may be the name");
+        Eq("Quest 2", AppNames.Versionless("Quest 2"), "a sequel's number is the name");
+        string a = AppNames.KeyFor("game.exe", @"C:\Program Files\WindowsApps\Publisher.Quest_1.2.3.0_x64__8wek\game.exe");
+        Eq(a, AppNames.KeyFor("game.exe", @"C:\Program Files\WindowsApps\Publisher.Quest_1.3.0.0_x64__8wek\game.exe"), "the same key after an update");
+        Eq(AppNames.KeyFor("launcher.exe", @"C:\Apps\Quest\app-1.0.1\launcher.exe"), AppNames.KeyFor("launcher.exe", @"C:\Apps\Quest\app-1.0.2\launcher.exe"), "so is one that puts each version in its own folder");
+        Check(AppNames.KeyFor("launcher.exe", @"C:\Apps\Quest\app-1.0.1\launcher.exe").StartsWith("quest"), "named by the folder that says what it is");
+
+        string dir = NewDir();
+        File.WriteAllText(Path.Combine(dir, "apps.tsv"),
+            "some tool 4.12.0\\launcher.exe\tC:\\Apps\\Some Tool 4.12.0\\launcher.exe\tSome Tool\tMy Tool\t0\tWork\n" +
+            "some tool 4.13.1\\launcher.exe\tC:\\Apps\\Some Tool 4.13.1\\launcher.exe\tSome Tool\t\t0\t\n", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(dir, "usage-2026-12.tsv"), "2026-12-01\t20\tsome tool 4.12.0\\launcher.exe\t\t3600\n2026-12-02\t20\tsome tool 4.13.1\\launcher.exe\t\t600\n", Encoding.UTF8);
+        var st = new UsageStore(dir);
+        Predicate<UsageStore> joined = s => new List<string>(s.GetApps().Keys).FindAll(k => k.IndexOf("some tool", StringComparison.Ordinal) == 0).Count == 1;   // (two of Windows' own are always listed)
+        Check(joined(st) && st.GetApps().ContainsKey("some tool\\launcher.exe"), "both versions are one app");
+        Near(4200, SecsOf(st, "some tool\\launcher.exe", "2026-12-01") + SecsOf(st, "some tool\\launcher.exe", "2026-12-02"), "with the time of both");
+        Check(st.GetApps()["some tool\\launcher.exe"].CustomName == "My Tool", "and the name you gave it");
+        st.Save();
+        Check(joined(new UsageStore(dir)), "it stays so");
+    }
+
     /// <summary>Data stored by a build that keyed every game.exe alike moves under the new keys when loaded.</summary>
     static void TestRekeyGenericApps()
     {

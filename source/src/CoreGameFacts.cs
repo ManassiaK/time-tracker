@@ -123,7 +123,7 @@ namespace TimeTracker
                 f.LastHour = h;
             }
             Dictionary<string, double> dayLimits = LimitScope.ForDay(src.Limits, Fmt.ParseDay(day));
-            if (dayLimits.Count > 0)
+            if (dayLimits.Count > 0 && (src.LimitsFrom == null || string.CompareOrdinal(day, src.LimitsFrom) >= 0))
             {
                 f.HasLimits = true; f.WithinLimits = true; f.HalfLimits = true;
                 foreach (var kv in dayLimits)

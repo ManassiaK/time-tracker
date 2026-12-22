@@ -104,7 +104,7 @@ namespace TimeTracker
                     }
                     using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey))
                     {
-                        if (autostart) k.SetValue(RunValue, "\"" + p.Exe + "\" --minimized", RegistryValueKind.String);
+                        if (autostart) { k.SetValue(RunValue, "\"" + p.Exe + "\" --minimized", RegistryValueKind.String); WinPlatform.AllowAutostart(); }
                         else k.DeleteValue(RunValue, false);
                     }
                 }

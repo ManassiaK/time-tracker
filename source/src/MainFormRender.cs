@@ -253,6 +253,21 @@ namespace TimeTracker
             // the arrows step through days: without a day there is nothing to step through
             _prev.Visible = _next.Visible = DayMode;
             _next.Enabled = _day < today;
+            _prev.Enabled = CanStepBack;
+        }
+
+        /// <summary>Whether there is an earlier day with something on it.</summary>
+        bool CanStepBack
+        {
+            get { string first = _svc.Store.FirstDay(); return first != null && string.CompareOrdinal(first, Fmt.Iso(_day)) < 0; }
+        }
+
+        /// <summary>What an empty list says.</summary>
+        string NothingText()
+        {
+            if (_svc.Store.FirstDay() == null) return "Nothing yet. Use your PC and apps will show up here.";
+            if (Filtering) return "Nothing here. Esc shows everything again.";
+            return !DayMode ? "Nothing recorded in this period." : _day == _svc.Today ? "Nothing recorded yet today." : "Nothing recorded on this day.";
         }
 
         // categories keep one colour everywhere (hero bar, Categories chart and list): Work blue, Games orange, ...
@@ -402,6 +417,7 @@ namespace TimeTracker
             var rows = new List<AppRow>();
             Summary view = _view ?? _data;
             _list.NameHeader = _byCategory ? "Category" : "App";
+            _list.EmptyText = NothingText();
 
             // narrowed to one bar (an hour or a week): that bucket's apps, shares of the bucket, nothing to compare with
             Bucket only = null;
@@ -546,13 +562,20 @@ namespace TimeTracker
             else if (r.MoreRow) OpenSites();
         }
 
+        /// <summary>Whether Left or Right does something to the list's selected row: opens it, or closes it.</summary>
+        bool ListTakes(Keys k)
+        {
+            AppRow r = _list.SelectedRow;
+            if (r == null) return false;
+            return k == Keys.Right ? r.Expandable && !r.Expanded : k == Keys.Left && (r.Expanded || r.IsDetail);
+        }
+
         void OnListKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.Escape && Filtering) { ClearFilters(); e.Handled = true; return; }
+            if (!ListTakes(e.KeyCode)) return;   // (Esc and the other arrows: Shortcut)
             AppRow r = _list.SelectedRow;
-            if (r == null) return;
-            if (e.KeyCode == Keys.Right && r.Expandable && !r.Expanded) { ToggleExpand(r.Exe); e.Handled = true; }
-            else if (e.KeyCode == Keys.Left && (r.Expanded || r.IsDetail))
+            if (e.KeyCode == Keys.Right) { ToggleExpand(r.Exe); e.Handled = true; }
+            else
             {
                 string exe = r.IsDetail ? r.Parent : r.Exe;
                 if (_expanded.Contains(exe)) ToggleExpand(exe);

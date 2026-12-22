@@ -178,7 +178,7 @@ namespace TimeTracker
     {
         static readonly string[] KindLabels = { "Day", "Week", "Month", "Year" };
         readonly Segmented _kind;
-        readonly Button _prev, _next, _review;
+        readonly Button _prev, _next, _review, _print;
         readonly Label _title, _total, _delta;
         readonly TableLayoutPanel _facts;
         readonly SimpleList _apps;
@@ -257,7 +257,8 @@ namespace TimeTracker
             g.Controls.Add(_apps, 0, row++);
 
             var left = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
-            left.Controls.Add(UI.MakeButton("Print or save…", delegate { Print(); }, false));
+            _print = UI.MakeButton("Print or save…", delegate { Print(); }, false);
+            left.Controls.Add(_print);
             _review = UI.MakeButton("Year in review", delegate { App.OpenYearInReview(Fmt.ParseDay(Data.Start).Year); }, false);
             left.Controls.Add(_review);
             g.Controls.Add(DialogUi.Buttons(left, UI.MakeButton("Close", delegate { Close(); }, false)), 0, row++);
@@ -279,6 +280,8 @@ namespace TimeTracker
             catch (Exception ex) { Log.Error("report failed", ex); }
         }
 
+        public override void Again() { ShowPeriod(Data.Kind, _day); }   // back from an app's details: its name or time may have changed
+
         void Step(int delta) { ShowPeriod(Data.Kind, Service.RecapStep(Data.Kind, _day, delta)); }
 
         void Fill(Recap r)
@@ -292,6 +295,7 @@ namespace TimeTracker
             _total.Text = Fmt.Dur(r.Total);
             _delta.Text = r.PrevLabel.Length == 0 ? "" : Fmt.Delta(r.Total, r.PrevTotal, r.PrevLabel);
             _review.Visible = r.Kind == "year";
+            _print.Enabled = r.Total > 0;
 
             _facts.SuspendLayout();
             var old = new List<Control>();

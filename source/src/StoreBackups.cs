@@ -60,12 +60,22 @@ namespace TimeTracker
                 string dest = Path.Combine(BackupRoot, name);
                 string tmp = dest + ".partial";
                 if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
-                Directory.CreateDirectory(tmp);
-                foreach (string f in Directory.GetFiles(_dir))
-                    if (IsDataFile(Path.GetFileName(f))) CopyFile(f, Path.Combine(tmp, Path.GetFileName(f)), whole);
-                if (Directory.Exists(dest)) Directory.Delete(dest, true);
-                Directory.Move(tmp, dest);
+                try
+                {
+                    Directory.CreateDirectory(tmp);
+                    foreach (string f in Directory.GetFiles(_dir))
+                        if (IsDataFile(Path.GetFileName(f))) CopyFile(f, Path.Combine(tmp, Path.GetFileName(f)), whole);
+                    if (Directory.Exists(dest)) Directory.Delete(dest, true);
+                    Directory.Move(tmp, dest);
+                }
+                catch { DropPartial(tmp); throw; }
             }
+        }
+
+        /// <summary>Half a copy is no backup, and on a full disk it holds the room the data itself needs to be saved.</summary>
+        static void DropPartial(string tmp)
+        {
+            try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch (Exception ex) { Log.Error("deleting half a backup failed", ex); }
         }
 
         /// <summary>Copies a file. flush: and has Windows put it on the disk before going on, for a copy that must outlive a
@@ -159,12 +169,16 @@ namespace TimeTracker
                 if (!Directory.Exists(Path.GetDirectoryName(root))) throw new DirectoryNotFoundException("The folder " + Path.GetDirectoryName(root) + " isn't there.");
                 Directory.CreateDirectory(root);
                 string dest = Path.Combine(root, name), tmp = dest + ".partial";
-                if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
-                Directory.CreateDirectory(tmp);
-                foreach (string f in Directory.GetFiles(src))
-                    if (IsDataFile(Path.GetFileName(f))) File.Copy(f, Path.Combine(tmp, Path.GetFileName(f)), true);
-                if (Directory.Exists(dest)) Directory.Delete(dest, true);
-                Directory.Move(tmp, dest);
+                foreach (string half in Directory.GetDirectories(root, "*.partial")) DropPartial(half);   // of days that failed
+                try
+                {
+                    Directory.CreateDirectory(tmp);
+                    foreach (string f in Directory.GetFiles(src))
+                        if (IsDataFile(Path.GetFileName(f))) File.Copy(f, Path.Combine(tmp, Path.GetFileName(f)), true);
+                    if (Directory.Exists(dest)) Directory.Delete(dest, true);
+                    Directory.Move(tmp, dest);
+                }
+                catch { DropPartial(tmp); throw; }
                 Prune(root, ListCopies(), "prune backup copy failed");
             }
             catch (Exception ex)
@@ -243,9 +257,35 @@ namespace TimeTracker
             lock (_lock) { if (_readOnly) return null; }
             string copy = Path.Combine(BackupRoot, RestoreUnfinished);
             if (!Directory.Exists(copy)) return null;
+            if (File.Exists(Path.Combine(copy, RestoredMark))) { NameRestoreCopy(RestoreUnfinished); return null; }
             if (!SameAsData(copy)) return RestoreUnfinished;
             try { Directory.Delete(copy, true); } catch (Exception ex) { Log.Error("deleting the restore's copy failed", ex); }
             return null;
+        }
+
+        /// <summary>A file put into the copy of a restore that is done but whose folder couldn't get its final name, so the
+        /// next start doesn't take it for one that was cut off.</summary>
+        const string RestoredMark = "restored.txt";
+
+        /// <summary>The copy made for a restore that is done becomes "before-restore". The data is already back, so a folder
+        /// that is held (open in Explorer, a virus scan) is no failure: it is marked, and the next start names it.</summary>
+        void NameRestoreCopy(string from)
+        {
+            string src = Path.Combine(BackupRoot, from), dest = Path.Combine(BackupRoot, BeforeRestore);
+            try
+            {
+                if (Directory.Exists(dest)) Directory.Delete(dest, true);
+                Directory.Move(src, dest);
+                src = dest;
+                string mark = Path.Combine(dest, RestoredMark);
+                if (File.Exists(mark)) File.Delete(mark);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("naming the restore's copy failed", ex);
+                try { File.WriteAllText(Path.Combine(src, RestoredMark), "The restore this copy was made for is done."); }
+                catch (Exception ex2) { Log.Error("marking the restore's copy failed", ex2); }
+            }
         }
 
         /// <summary>Whether a copy holds exactly the data files that are in the data folder (no, when one can't be read).</summary>
@@ -302,23 +342,24 @@ namespace TimeTracker
             {
                 lock (_lock)
                 {
-                    try { ReplaceFiles(src); }
+                    string keepBackupDay = _settings.LastBackup;
+                    bool reading = false;
+                    try { ReplaceFiles(src); reading = true; Load(); }
                     catch (Exception ex)
                     {
                         Log.Error("restore failed", ex);
                         string saved = Path.Combine(BackupRoot, fresh);
-                        if (!PutFilesBack(saved)) throw new UserException("The backup couldn't be restored: " + ex.Message + "\n\nYour data from just before is in " + saved);
+                        bool back = PutFilesBack(saved);
+                        // reading the backup had already emptied the memory: it must not be saved over the files like that
+                        if (reading) try { Load(); } catch (Exception ex2) { Log.Error("reading the data back failed", ex2); _readOnly = true; back = false; }
+                        if (!back) throw new UserException("The backup couldn't be restored: " + ex.Message + "\n\nYour data from just before is in " + saved);
                         try { Directory.Delete(saved, true); } catch (Exception ex2) { Log.Error("deleting the restore's copy failed", ex2); }
                         throw new UserException("The backup couldn't be restored, so your data is as it was: " + ex.Message);
                     }
-                    string keepBackupDay = _settings.LastBackup;
-                    Load();
                     _settings.LastBackup = keepBackupDay ?? _settings.LastBackup;
                     _dirtySettings = true;
                 }
-                string dest = Path.Combine(BackupRoot, BeforeRestore);
-                if (Directory.Exists(dest)) Directory.Delete(dest, true);
-                Directory.Move(Path.Combine(BackupRoot, fresh), dest);
+                NameRestoreCopy(fresh);
             }
             Save();
             // a cut-off restore's copy has done its work: what it held is the data again

@@ -28,11 +28,11 @@ namespace TimeTracker
             Font = Theme.Base;
             BackColor = Theme.Bg;
             ForeColor = Theme.Fg;
-            // the smallest the dialog allowed itself as a window; never wider than the main window can be made narrow
+            // the smallest the dialog allowed itself as a window; never wider than the page is in the narrowest main window
             Size chrome = f.Size - f.ClientSize;
             _min = f.MinimumSize.IsEmpty ? f.ClientSize : f.MinimumSize - chrome;
             Trim(f);
-            _min.Width = Math.Min(_min.Width, Theme.Px(660));
+            _min.Width = Math.Min(_min.Width, Theme.Px(500));
             f.MinimumSize = Size.Empty;
             f.TopLevel = false;
             f.FormBorderStyle = FormBorderStyle.None;
@@ -165,7 +165,12 @@ namespace TimeTracker
                 bool down = _body.Height < _min.Height, across = _body.Width - (down ? bar : 0) < _min.Width;
                 if (across && !down) down = _body.Height - hbar < _min.Height;
                 var want = new Size(Math.Max(_min.Width, _body.Width - (down ? bar : 0)), Math.Max(_min.Height, _body.Height - (across ? hbar : 0)));
-                if (Dialog.Size != want) Dialog.Size = want;
+                if (Dialog.Size != want)
+                {
+                    Dialog.Size = want;
+                    // a window made narrower: the scrollbars came for the old size, and would keep their room over the page's edge
+                    if (IsHandleCreated) BeginInvoke((Action)delegate { if (!IsDisposed && !_body.IsDisposed) _body.PerformLayout(); });
+                }
             }
             finally { _fitting = false; }
         }
@@ -187,7 +192,29 @@ namespace TimeTracker
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
             KeyPreview = true;
-            KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); };
+            KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Escape && !UI.DropDownOpen(this)) Close(); };
+        }
+
+        /// <summary>The page is on top again after one opened from it closed: refill what that one may have changed.</summary>
+        public virtual void Again() { }
+
+        /// <summary>Whether something typed here isn't saved: closing asks about it first.</summary>
+        protected virtual bool Unsaved { get { return false; } }
+        /// <summary>Saves it, or throws what is wrong with it.</summary>
+        protected virtual void SaveTyped() { }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (e.Cancel || !Unsaved) return;
+            if (App.Leaving || !App.Visible)   // the window itself is going, and nobody is looking: no question
+            {
+                try { SaveTyped(); } catch (Exception ex) { Log.Error("what was typed couldn't be saved", ex); }
+                return;
+            }
+            if (Msg.Show(this, "Save what you changed here?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try { SaveTyped(); }
+            catch (Exception ex) { Fail(ex); e.Cancel = true; }
         }
 
         protected void Place(int w, int h)
@@ -424,6 +451,10 @@ namespace TimeTracker
         readonly string _key;
         readonly Label _sub;
         readonly TextBox _limit;
+        readonly Label _limHint;
+        string _limitWas = "";
+        protected override bool Unsaved { get { return _limit.Text.Trim() != _limitWas; } }
+        protected override void SaveTyped() { App.Svc.SetLimit(_key, _limit.Text.Trim()); App.RefreshAll(true, false); }
         readonly OverviewPanel _ov;
         public string Key { get { return _key; } }
         public AppOverview Overview { get { return _ov.Overview; } }
@@ -451,9 +482,9 @@ namespace TimeTracker
             _limit = UI.MakeTextBox(Theme.Px(84));
             _limit.Margin = new Padding(0, 0, Theme.Px(8), 0);
             _limit.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveLimit(); } };
-            var limHint = UI.MakeLabel("e.g. 2h, for all its apps together. Leave empty for no limit.", Theme.Small, Theme.Muted);
-            limHint.Margin = new Padding(0, Theme.Px(4), 0, 0);
-            limBox.Controls.Add(_limit); limBox.Controls.Add(limHint);
+            _limHint = UI.MakeLabel("", Theme.Small, Theme.Muted);
+            _limHint.Margin = new Padding(0, Theme.Px(4), 0, 0);
+            limBox.Controls.Add(_limit); limBox.Controls.Add(_limHint);
             g.Controls.Add(limBox, 1, 1);
             var save = UI.MakeButton("Save", delegate { SaveLimit(); }, false);
             save.Margin = new Padding(0, Theme.Px(8), 0, 0);
@@ -481,7 +512,8 @@ namespace TimeTracker
             double total = _ov.Overview != null ? _ov.Overview.Total : 0;
             _sub.Text = apps.Count + (apps.Count == 1 ? " app" : " apps") + " · " + Fmt.Dur(total) + " in total";
             double lim;
-            _limit.Text = App.Svc.Store.GetLimits().TryGetValue(_key, out lim) ? Fmt.Dur(lim) : "";
+            _limit.Text = _limitWas = App.Svc.Store.GetLimits().TryGetValue(_key, out lim) ? Fmt.Dur(lim) : "";
+            _limHint.Text = DialogUi.LimitHint(App.Svc.DayLimitsText(_key), "e.g. 2h, for all its apps together. Leave empty for no limit.");
         }
 
         void SaveLimit()
@@ -505,6 +537,7 @@ namespace TimeTracker
         readonly Control[] _panels = new Control[3];
         OverviewPanel _ov;   // the Overview tab, shared with a category's hub
         Button _ignore;
+        Label _limHint;
         MilestoneBar _milestone;
         public MilestoneBar Milestone { get { return _milestone; } }   // for tests
         public TextBox NameBox { get { return _name; } }
@@ -570,9 +603,9 @@ namespace TimeTracker
             _limit = UI.MakeTextBox(Theme.Px(84));
             _limit.Margin = new Padding(0, 0, Theme.Px(8), 0);
             _limit.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveAll(); } };
-            var limHint = UI.MakeLabel("e.g. 2h. Leave empty for no limit.", Theme.Small, Theme.Muted);
-            limHint.Margin = new Padding(0, Theme.Px(4), 0, 0);
-            limBox.Controls.Add(_limit); limBox.Controls.Add(limHint);
+            _limHint = UI.MakeLabel("", Theme.Small, Theme.Muted);
+            _limHint.Margin = new Padding(0, Theme.Px(4), 0, 0);
+            limBox.Controls.Add(_limit); limBox.Controls.Add(_limHint);
             g.Controls.Add(limBox, 1, 3);
             // one Save for the name, category and limit (Enter in any of them does the same)
             var saveLim = UI.MakeButton("Save", delegate { SaveAll(); }, false);
@@ -666,9 +699,11 @@ namespace TimeTracker
 
         void LoadDetail()
         {
+            // a button here (Stop tracking, Set time) fills the page again: what is typed but not saved stays
+            string typedName = NameTyped ? _name.Text : null, typedCat = CatTyped ? _cat.Text : null, typedLimit = LimitTyped ? _limit.Text : null;
             _detail = App.Svc.GetAppDetail(_exe, null, null);
             Text = _detail.Name;
-            _name.Text = _detail.Name;
+            _name.Text = typedName ?? _detail.Name;
             _sub.Text = _exe + (_detail.Ignored ? " · not tracked" : "");
             int prevMs, nextMs;
             double msTotal = App.Svc.AppMilestone(_exe, out prevMs, out nextMs);
@@ -678,9 +713,10 @@ namespace TimeTracker
             _cat.Items.Clear();
             _cat.Items.Add(auto);
             foreach (string c in App.Svc.AllCategories()) _cat.Items.Add(c);
-            _cat.Text = _detail.CategoryIsAuto ? auto : _detail.Category;
+            _cat.Text = typedCat ?? (_detail.CategoryIsAuto ? auto : _detail.Category);
             _cat.Select(0, 0);   // setting the text selects it all
-            _limit.Text = _detail.LimitSeconds.HasValue ? Fmt.Dur(_detail.LimitSeconds.Value) : "";
+            _limit.Text = typedLimit ?? (_detail.LimitSeconds.HasValue ? Fmt.Dur(_detail.LimitSeconds.Value) : "");
+            _limHint.Text = DialogUi.LimitHint(_detail.DayLimits, "e.g. 2h. Leave empty for no limit.");
 
             var rows = new List<string[]>(); var keys = new List<string>();
             for (int i = 0; i < _detail.Days.Count && i < 730; i++)
@@ -701,18 +737,30 @@ namespace TimeTracker
 
         const string AutoCat = "Automatic";
 
+        // what is typed in a box but not saved yet (false before the first load)
+        bool NameTyped { get { return _detail != null && _name.Text.Trim() != _detail.Name; } }
+        bool CatAuto { get { string c = _cat.Text.Trim(); return c.Length == 0 || c.StartsWith(AutoCat, StringComparison.OrdinalIgnoreCase); } }
+        bool CatTyped { get { return _detail != null && (CatAuto != _detail.CategoryIsAuto || (!CatAuto && _cat.Text.Trim() != _detail.Category)); } }
+        bool LimitTyped { get { return _detail != null && _limit.Text.Trim() != (_detail.LimitSeconds.HasValue ? Fmt.Dur(_detail.LimitSeconds.Value) : ""); } }
+
+        bool _deleted;
+        protected override bool Unsaved { get { return !_deleted && (NameTyped || CatTyped || LimitTyped); } }
+        protected override void SaveTyped()
+        {
+            if (NameTyped) App.Svc.Rename(_exe, _name.Text);
+            if (CatTyped) App.Svc.SetCategory(_exe, CatAuto ? "" : _cat.Text.Trim());
+            if (LimitTyped) App.Svc.SetLimit(_exe, _limit.Text.Trim());
+            App.RefreshAll(true, false);
+        }
+
         /// <summary>Saves whichever of the name, category and limit differ from what is stored.</summary>
         public void SaveAll()
         {
             try
             {
-                if (_name.Text.Trim() != _detail.Name) App.Svc.Rename(_exe, _name.Text);
-                string c = _cat.Text.Trim();
-                bool auto = c.Length == 0 || c.StartsWith(AutoCat, StringComparison.OrdinalIgnoreCase);
-                if (auto != _detail.CategoryIsAuto || (!auto && c != _detail.Category)) App.Svc.SetCategory(_exe, auto ? "" : c);
-                string lim = _limit.Text.Trim();
-                if (lim != (_detail.LimitSeconds.HasValue ? Fmt.Dur(_detail.LimitSeconds.Value) : "")) App.Svc.SetLimit(_exe, lim);
-                Changed();
+                SaveTyped();
+                _detail = null;   // saved: every box is filled again
+                LoadDetail();
             }
             catch (Exception ex)
             {
@@ -774,13 +822,20 @@ namespace TimeTracker
         {
             if (Msg.Show(this, "Delete ALL recorded time for " + _detail.Name + "?\n\n" + DialogUi.BeforeDeleteNote, "Delete data",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-            try { App.Svc.DeleteUsage(_exe, null); App.RefreshAll(true, false); Close(); }
+            try { App.Svc.DeleteUsage(_exe, null); _deleted = true; App.RefreshAll(true, false); Close(); }
             catch (Exception ex) { Fail(ex); }
         }
     }
 
     static class DialogUi
     {
+        /// <summary>The text beside an app's or category's limit box: when weekdays or weekends have a limit of their own, that
+        /// one, since it replaces what the box sets.</summary>
+        public static string LimitHint(string dayLimits, string usual)
+        {
+            return dayLimits.Length == 0 ? usual : "but " + dayLimits + " (Tools > Daily limits)";
+        }
+
         /// <summary>Said before deleting data: the copy <see cref="Service.ClearAll"/> and deleting an app make first.</summary>
         public const string BeforeDeleteNote = "A \"before delete\" copy is saved first: Settings > Data > Backups can bring it back.";
 

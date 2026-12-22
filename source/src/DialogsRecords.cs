@@ -83,8 +83,7 @@ namespace TimeTracker
             }
             _list.SetRows(rows, keys);
 
-            object keep = _target.SelectedItem;
-            string keepKey = keep is Choice ? ((Choice)keep).Key : null;
+            Choice keep = _target.SelectedItem as Choice;
             _target.Items.Clear();
             foreach (string c in App.Svc.AllCategories())
                 _target.Items.Add(new Choice { Key = Categories.KeyOf(c), Text = "Category: " + c });
@@ -93,14 +92,18 @@ namespace TimeTracker
             List<NameTime> sites = App.Svc.GetSites(null, null);   // the websites seen so far, biggest first
             for (int i = 0; i < sites.Count && i < 40; i++)
                 _target.Items.Add(new Choice { Key = SiteKey.Of(sites[i].Name), Text = "Website: " + sites[i].Name });
-            Select(keepKey);
+            if (keep != null) Select(keep.Key, keep.Text);
+            else if (_target.Items.Count > 0) _target.SelectedIndex = 0;
         }
 
-        void Select(string key)
+        /// <summary>Picks a target. One the box doesn't offer (an app no longer tracked, a website outside the biggest 40) but
+        /// that has a limit joins it: leaving another one picked would put the limit on that.</summary>
+        void Select(string key, string text)
         {
-            for (int i = 0; i < _target.Items.Count; i++)
-                if (((Choice)_target.Items[i]).Key == key) { _target.SelectedIndex = i; return; }
-            if (_target.Items.Count > 0 && _target.SelectedIndex < 0) _target.SelectedIndex = 0;
+            int at = -1;
+            for (int i = 0; i < _target.Items.Count; i++) if (((Choice)_target.Items[i]).Key == key) at = i;
+            if (at < 0) at = _target.Items.Add(new Choice { Key = key, Text = text });
+            _target.SelectedIndex = at;
         }
 
         void PickRow()
@@ -108,7 +111,7 @@ namespace TimeTracker
             if (_list.SelectedItems.Count == 0) return;
             int i = _list.SelectedItems[0].Index;
             if (i < 0 || i >= _shown.Count) return;
-            Select(_shown[i].Key);
+            Select(_shown[i].Key, _shown[i].Name);
             _scope.Selected = LimitScope.IndexOf(_shown[i].Scope);
             _dur.Text = Fmt.Dur(_shown[i].LimitSeconds);
         }
@@ -365,7 +368,11 @@ namespace TimeTracker
 
         void BackupNow()
         {
-            try { App.Svc.BackupNow(App.Svc.Today); Reload(); }
+            try
+            {
+                App.Svc.BackupNow(App.Svc.Today); Reload();
+                Msg.Show(this, "Today's backup is saved.", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
             catch (Exception ex) { Fail(ex); }
         }
 

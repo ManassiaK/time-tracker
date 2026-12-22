@@ -138,12 +138,16 @@ namespace TimeTracker
             {
                 _paused = value;
                 if (value) _store.AddMilestone("flag|paused");   // for the "Off the Record" badge
-                if (Interlocked.Exchange(ref _pauseEnd, 0) != 0) _store.EditSettings(s => s.PauseUntil = "");
+                Interlocked.Exchange(ref _pauseEnd, 0);
+                string keep = value ? UntilResumed : "";
+                if (_store.GetSettings().PauseUntil != keep) _store.EditSettings(s => s.PauseUntil = keep);
             }
         }
 
         // ------------------------------------------------------------ pause for a while
         long _pauseEnd;   // DateTime ticks when a timed pause ends, 0 = none (or paused until you resume)
+        /// <summary>Settings.PauseUntil of a pause with no end. Builds before it drop a text that isn't a time and start tracking.</summary>
+        public const string UntilResumed = "resume";
 
         /// <summary>The choices offered wherever you can pause: minutes, -1 = until the next day starts, 0 = until you resume.</summary>
         public static readonly KeyValuePair<string, int>[] PauseChoices =
@@ -190,12 +194,14 @@ namespace TimeTracker
                  : "Paused until " + end.Value.ToString("ddd", System.Globalization.CultureInfo.CurrentCulture) + " " + at;
         }
 
-        /// <summary>A timed pause saved by an earlier run: still running at <paramref name="now"/>, it goes on.</summary>
+        /// <summary>A pause saved by an earlier run: one until you resume goes on, a timed one if it is still running at
+        /// <paramref name="now"/>.</summary>
         void RestorePause(DateTime now)
         {
             DateTime end;
             string saved = _store.GetSettings().PauseUntil;
             if (string.IsNullOrEmpty(saved)) return;
+            if (saved == UntilResumed) { _paused = true; return; }
             if (DateTime.TryParseExact(saved, "yyyy-MM-ddTHH:mm:ss", Fmt.Inv, System.Globalization.DateTimeStyles.None, out end) && end > now)
             {
                 _paused = true;
@@ -308,7 +314,8 @@ namespace TimeTracker
                 bool hidden = sample.Hidden;
                 title = !_trackTitles ? "" : hidden ? CapTitle(day, sample.Exe, PrivateTitle)
                       : CapTitle(day, sample.Exe, (sample.Title.Length > 200 ? sample.Title.Substring(0, 200) : sample.Title));
-                foreach (TitleRule r in _rules) if (r.Matches(sample.Exe, sample.Title)) { cat = r.Category; break; }
+                // (a rule reads the page's title too: the category it gives would say what the private page was)
+                if (!hidden) foreach (TitleRule r in _rules) if (r.Matches(sample.Exe, sample.Title)) { cat = r.Category; break; }
                 Collect(sample, hidden, keys);
                 Remember(sample);
             }
@@ -319,7 +326,7 @@ namespace TimeTracker
             _prevKeys = keys;
             _state = state;
             if (state != "idle" && state != "none") _presentSinceFlush = true;
-            _current =state == "active" ? new[] { sample.Exe, sample.Title } : null;
+            _current = state == "active" ? new[] { sample.Exe, sample.Hidden ? PrivateTitle : sample.Title } : null;
         }
 
         /// <summary>Titles that change every second (FPS counters, clocks) must not flood the files.</summary>

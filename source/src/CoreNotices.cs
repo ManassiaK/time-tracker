@@ -114,7 +114,7 @@ namespace TimeTracker
             return new Notice
             {
                 Kind = "recap", Title = "Your week in review", Recap = r,
-                Text = Fmt.Dur(r.Total) + " last week. " + Fmt.Delta(r.Total, r.PrevTotal, "vs the week before") + "." + top + " Click for details."
+                Text = Fmt.Dur(r.Total) + " last week." + (r.PrevLabel.Length > 0 ? " " + Fmt.Delta(r.Total, r.PrevTotal, r.PrevLabel) + "." : "") + top + " Click for details."
             };
         }
 

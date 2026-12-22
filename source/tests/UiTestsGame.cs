@@ -94,6 +94,16 @@ static partial class UiTests
         string qt = ql.TipAt(new Point(q1.Left + 3, 3));
         Check(qt != null && qt.StartsWith(ql.Quests[1].Text) && qt.Contains(ql.Quests[1].ProgressText) && qt.Contains(" XP"), "a box's hover text has the whole quest: " + qt);
         Eq(null, ql.TipAt(new Point(q0.Right + 2, 3)), "nothing between the boxes");
+        using (var four = new QuestList { Width = Theme.Px(500) })
+        {
+            four.SetQuests(new List<Quest> { new Quest { Text = "a" }, new Quest { Text = "b" }, new Quest { Text = "c" }, new Quest { Text = "d", Bonus = true } });
+            four.FitTo(four.Width);
+            Rectangle b0 = four.BoxRect(0), b3 = four.BoxRect(3);
+            Check(four.BoxRect(1).Top == 0 && b3.Top > b0.Bottom && b3.Bottom <= four.Height && b3.Left == four.BoxRect(1).Left && b0.Width > Theme.Px(200), "four quests in a narrow window go in two rows of two");
+            Check(four.TipAt(new Point(b3.Left + 3, b3.Top + 3)).Contains("d"), "and each still answers the mouse");
+            four.Width = Theme.Px(900); four.FitTo(four.Width);
+            Check(four.BoxRect(3).Top == 0 && four.Height == QuestList.PreferredHeight(), "a wide one has them in one row again");
+        }
         if (form.ClientSize.Height >= Theme.Px(870)) Check(pd.BadgeControl.Height >= Theme.Px(200), "the badges have room for a few lines (" + pd.BadgeControl.Height + ")");
         // a quest's box turns green once it is done; its picture's ring fills clockwise from the top as it gets done
         using (var lone = new QuestList { Width = Theme.Px(700) })

@@ -483,14 +483,38 @@ namespace TimeTracker
 
         static string AutostartCommand() { return "\"" + Application.ExecutablePath + "\" --minimized"; }
 
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
+
+        /// <summary>Puts a window right under another one, without moving or activating it.</summary>
+        public static void PlaceUnder(IntPtr hwnd, IntPtr other) { SetWindowPos(hwnd, other, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); }   // SWP_NOSIZE | NOMOVE | NOACTIVATE
+
+        // Task Manager > Startup apps (and Windows' own Settings) leave the entry alone and note here that it is off
+        const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+
+        /// <summary>What Windows notes about a startup entry: an odd first byte means it was switched off there.</summary>
+        public static bool StartupSwitchedOff(byte[] note) { return note != null && note.Length > 0 && (note[0] & 1) == 1; }
+
         public static bool AutostartEnabled()
         {
             try
             {
                 using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey))
-                    return k != null && k.GetValue(RunValue) != null;
+                    if (k == null || k.GetValue(RunValue) == null) return false;
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(ApprovedKey))
+                    return k == null || !StartupSwitchedOff(k.GetValue(RunValue) as byte[]);
             }
             catch { return false; }
+        }
+
+        /// <summary>Forgets that the entry was switched off in Task Manager: you just switched it on here.</summary>
+        public static void AllowAutostart()
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(ApprovedKey, true))
+                    if (k != null && StartupSwitchedOff(k.GetValue(RunValue) as byte[])) k.DeleteValue(RunValue, false);
+            }
+            catch (Exception ex) { Log.Error("allowing the startup entry failed", ex); }
         }
 
         public static void SetAutostart(bool enabled)
@@ -498,7 +522,7 @@ namespace TimeTracker
             using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey))
             {
                 if (k == null) throw new UserException("Windows would not let the app change its startup setting.");
-                if (enabled) k.SetValue(RunValue, AutostartCommand(), RegistryValueKind.String);
+                if (enabled) { k.SetValue(RunValue, AutostartCommand(), RegistryValueKind.String); AllowAutostart(); }
                 else if (k.GetValue(RunValue) != null) k.DeleteValue(RunValue, false);
             }
         }
@@ -527,14 +551,23 @@ namespace TimeTracker
         public const string QuitEventName = @"Local\TimeTrackerNative.Quit";
         const string SingletonName = @"Local\TimeTrackerNative.Singleton";
 
-        /// <summary>True if we are the only instance. Otherwise asks the running one to show its window.</summary>
         /// <summary>True for the first copy. A later copy asks the running one to show its window, unless
         /// showRunning is off (a start with Windows: a second startup entry must not pop the window up).</summary>
         public static bool AcquireSingleInstance(bool showRunning)
         {
             bool created;
-            _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\TimeTrackerNative.Show");
-            _mutex = new Mutex(true, SingletonName, out created);
+            try
+            {
+                _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\TimeTrackerNative.Show");
+                _mutex = new Mutex(true, SingletonName, out created);
+            }
+            catch (UnauthorizedAccessException)   // the running copy was started as administrator: Windows lets nothing of ours reach it
+            {
+                if (showRunning)
+                    Msg.Show(null, "Time Tracker is already running, started as administrator, so it can't be opened from here.\n\n" +
+                                   "Double-click its icon next to the clock to open it.", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return false;
+            }
             if (created) { _quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName); return true; }
             if (showRunning) { try { _showEvent.Set(); } catch { } }
             return false;

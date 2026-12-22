@@ -82,6 +82,8 @@ namespace TimeTracker
             return chip;
         }
 
+        const string ThisTime = " at this time";   // the end of today's chip
+
         public void Changed()
         {
             _hover = -1;
@@ -135,7 +137,10 @@ namespace TimeTracker
                     int ix = r.X + Theme.Px(14), iw = r.Width - Theme.Px(24);
                     int kh = TextRenderer.MeasureText(g, "Ag", Theme.Small, Size.Empty, Flags).Height;
                     TextRenderer.DrawText(g, f.Key, Theme.Small, new Rectangle(ix, r.Y + Theme.Px(6), iw, kh), quiet, Flags | TextFormatFlags.EndEllipsis);
-                    TextRenderer.DrawText(g, f.Value, Theme.Head, new Rectangle(ix, r.Y + Theme.Px(6) + kh, iw, r.Height - kh - Theme.Px(6)),
+                    // a long one ("10:10 AM – 11:39 PM") in a narrow window gets smaller letters before it loses its end
+                    Font vf = UI.FitFont(g, f.Value, iw, Theme.Head, Theme.BaseBold, Theme.SmallBold);
+                    int vh = TextRenderer.MeasureText(g, "Ag", Theme.Head, Size.Empty, Flags).Height - TextRenderer.MeasureText(g, "Ag", vf, Size.Empty, Flags).Height;
+                    TextRenderer.DrawText(g, f.Value, vf, new Rectangle(ix, r.Y + Theme.Px(6) + kh + vh / 2, iw, r.Height - kh - Theme.Px(6)),
                                           hot ? Theme.Accent : Theme.Fg, Flags | TextFormatFlags.EndEllipsis);
                     _factRects.Add(r);
                 }
@@ -148,10 +153,15 @@ namespace TimeTracker
             {
                 int dir;
                 string text = ChipText(Chip, out dir);
-                Size cs = TextRenderer.MeasureText(g, text, Theme.SmallBold, Size.Empty, Flags);
-                int ph = ChipH(), icon = dir != 0 ? Theme.Px(16) + Theme.Px(4) : 0;
-                int pw = cs.Width + icon + Theme.Px(dir != 0 ? 18 : 24);
+                int ph = ChipH(), icon = dir != 0 ? Theme.Px(16) + Theme.Px(4) : 0, sides = icon + Theme.Px(dir != 0 ? 18 : 24);
                 int px = L, py = leftBottom + ChipGap(), room = W - gridW - px;
+                Size cs = TextRenderer.MeasureText(g, text, Theme.SmallBold, Size.Empty, Flags);
+                if (cs.Width + sides > room && text.EndsWith(ThisTime, StringComparison.Ordinal))   // "5h 16m more than yesterday" says it too
+                {
+                    text = text.Substring(0, text.Length - ThisTime.Length);
+                    cs = TextRenderer.MeasureText(g, text, Theme.SmallBold, Size.Empty, Flags);
+                }
+                int pw = cs.Width + sides;
                 // too long for the room beside the tiles: the end gives way (the whole sentence is in the tray's glance too)
                 int full = cs.Width;
                 if (pw > room) { cs.Width = Math.Max(0, cs.Width - (pw - room)); pw = room; }

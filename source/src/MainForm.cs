@@ -148,6 +148,9 @@ namespace TimeTracker
         public bool UpdateShown { get { return _updateShown; } }
 
         public bool AllowClose;
+        /// <summary>Set around Show: the window comes up without taking the keyboard (Program: a new look while you do something else).</summary>
+        public bool ShowQuietly;
+        protected override bool ShowWithoutActivation { get { return ShowQuietly; } }
         /// <summary>Called after every status read (the tray uses it for its tooltip).</summary>
         public Action<Status> StatusChanged;
         public Action QuitRequested;
@@ -328,10 +331,10 @@ namespace TimeTracker
             _pause = new Toggle { Margin = new Padding(0, 0, Theme.Px(10), 0) };
             _pause.CheckedChanged += delegate { _tracker.Paused = _pause.Checked; RefreshAll(false, false); };
             _pauseMenu = UI.PauseMenu(_tracker, () => RefreshAll(false, false));   // turning it on asks for how long
-            _pause.AskOn = delegate { _pauseMenu.Show(_pause, new Point(0, _pause.Height)); };
+            _pause.AskOn = UI.Opener(_pauseMenu, _pause);
             var pl = UI.MakeLabel("Pause tracking", Theme.Base, Theme.Fg);
             pl.Margin = new Padding(0, Theme.Px(4), 0, 0);
-            pl.Click += delegate { _pause.Checked = !_pause.Checked; };
+            pl.Click += delegate { _pause.Flip(); };
             pauseBox.Controls.Add(_pause); pauseBox.Controls.Add(pl);
             _pauseBox = pauseBox;
             hdr.Controls.Add(hl, 0, 0); hdr.Controls.Add(_game, 1, 0); hdr.Controls.Add(pauseBox, 2, 0);
@@ -351,7 +354,15 @@ namespace TimeTracker
             _period = new Label
             {
                 AutoSize = false, Size = new Size(Theme.Px(170), Theme.Px(32)), TextAlign = ContentAlignment.MiddleCenter,
-                ForeColor = Theme.Fg, Font = Theme.BaseBold, Margin = new Padding(Theme.Px(2), 0, Theme.Px(2), 0), BackColor = Theme.Surface1
+                ForeColor = Theme.Fg, Font = Theme.BaseBold, Margin = new Padding(Theme.Px(2), 0, Theme.Px(2), 0), BackColor = Color.Transparent   // the pill's round ends show at the corners
+            };
+            int rangeW = _range.Width;   // the whole switch: squeezed by the date it would report less
+            // a narrow window: the date gets what the period switch leaves, or it would lie over "All time"
+            rng.Resize += delegate
+            {
+                int arrows = _prev.Width + _prev.Margin.Horizontal + _next.Width + _next.Margin.Horizontal;
+                int room = rng.ClientSize.Width - rangeW - arrows - _period.Margin.Horizontal - right.Padding.Horizontal - Theme.Px(6);
+                _period.Width = Math.Max(Theme.Px(110), Math.Min(Theme.Px(170), room));
             };
             right.Controls.Add(_prev); right.Controls.Add(_period); right.Controls.Add(_next);
             rng.Controls.Add(_range, 0, 0); rng.Controls.Add(right, 1, 0);
@@ -694,8 +705,10 @@ namespace TimeTracker
         /// <summary>Timeline colour: per app, or per category (title rules included) when grouping.</summary>
         Color SegmentColor(Segment seg)
         {
-            if (!_byCategory) return ColorOf(seg.Exe);
-            return ColorOf(SegmentKey(seg));
+            Color c = ColorOf(_byCategory ? SegmentKey(seg) : seg.Exe);
+            // narrowed to a category, as the chart and the list are: the rest of the day only shows faintly
+            bool faint = _filterCat != null && !_byCategory && !string.Equals(SegmentKey(seg), _filterCat, StringComparison.OrdinalIgnoreCase);
+            return faint ? Theme.Blend(c, Theme.Surface1, 0.18) : c;
         }
 
         string NameOf(string exe)
@@ -899,7 +912,7 @@ namespace TimeTracker
 
         void Step(int delta)
         {
-            if (!DayMode) return;
+            if (!DayMode || (delta < 0 && !CanStepBack)) return;
             DateTime today = _svc.Today;
             DateTime nd = _day.AddDays(delta);
             if (nd > today) nd = today;

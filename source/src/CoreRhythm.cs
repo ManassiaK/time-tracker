@@ -45,8 +45,10 @@ namespace TimeTracker
                     total += c[d, h];
                 }
             if (total < 60) return "Nothing recorded " + (string.IsNullOrEmpty(category) ? "" : "for " + category + " ") + "in these weeks yet.";
-            int busy = 0, quiet = 0;
-            for (int d = 1; d < 7; d++) { if (perDay[d] > perDay[busy]) busy = d; if (perDay[d] < perDay[quiet]) quiet = d; }
+            int busy = 0;
+            for (int d = 1; d < 7; d++) if (perDay[d] > perDay[busy]) busy = d;
+            int quiet = busy;   // a weekday that hasn't come round yet isn't a quiet one
+            for (int d = 0; d < 7; d++) if (DaysCounted[d] > 0 && perDay[d] < perDay[quiet]) quiet = d;
             int best = 0;   // that day's own busiest hour, not another day's
             for (int h = 1; h < 24; h++) if (c[busy, h] > c[busy, best]) best = h;
             string s = "Busiest on " + DayNames[busy] + "s (" + Fmt.Dur(perDay[busy]) + " on average), most of all " + HourRange(HourOf(best)) + ".";
@@ -97,13 +99,15 @@ namespace TimeTracker
             var r = new Rhythm { Weeks = weeks, FirstHour = DayStartHour, Start = start, End = end };
             var meta = _store.GetApps();
             List<UsageRow> rows = _store.Rows(start, end);
-            string first = null;   // days before the first one recorded don't count as empty days
+            string first = _store.FirstDay();   // days before the first one recorded don't count as empty days; an app's days without it do
+            if (first == null || string.CompareOrdinal(first, start) < 0) first = start;
+            bool any = false;
             var totals = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             var weekdayOf = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (UsageRow u in rows)
             {
                 if (exe != null && !string.Equals(u.Exe, exe, StringComparison.OrdinalIgnoreCase)) continue;
-                if (first == null || string.CompareOrdinal(u.Day, first) < 0) first = u.Day;
+                any = true;
                 int wd;
                 if (!weekdayOf.TryGetValue(u.Day, out wd))
                 {
@@ -124,7 +128,7 @@ namespace TimeTracker
                 totals.TryGetValue(cat, out t);
                 totals[cat] = t + u.Seconds;
             }
-            if (first == null) return r;
+            if (!any) return r;
             for (DateTime d = Fmt.ParseDay(first); d <= today.AddDays(-1); d = d.AddDays(1)) r.DaysCounted[((int)d.DayOfWeek + 6) % 7]++;
             foreach (double[,] g in r.Cells.Values)
                 for (int d = 0; d < 7; d++)

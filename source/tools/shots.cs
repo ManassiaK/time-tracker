@@ -75,6 +75,7 @@ static class Shots
             using (var f = new MainForm(svc, tracker))
             {
                 f.ShowInTaskbar = false; f.Location = new Point(-30000, -30000); f.Show(); Application.DoEvents();
+                if (Environment.GetEnvironmentVariable("TIMETRACKER_SHOTS") == "narrow") f.Width = f.MinimumSize.Width;
                 f.RefreshAll(true, false); Application.DoEvents();
                 saved += Save("main", f);
                 if (Want("main-header")) { saved++; using (Bitmap b = Grab(f)) using (Bitmap c = b.Clone(new Rectangle(0, 0, b.Width, Math.Max(1, b.Height / 6)), b.PixelFormat)) Write("main-header", c); }

@@ -13,7 +13,8 @@ GETTING STARTED
       Ctrl+Alt+T                  the same from any app, once turned on in Settings
       double-click it             the full window
       right-click it              Open, Pause or Quit
-    The quick look has buttons to open the window, pause, or start a 25-minute focus session.
+    The quick look has buttons to open the window, pause (for a while, or until you resume), or start a
+    25-minute focus session. "Until I resume" lasts through a restart.
   - It stops counting by itself after 5 minutes without keyboard, mouse or controller input, and when
     the PC sleeps or is locked. Watching a video or playing full-screen still counts.
   - A day runs from 4 AM to 4 AM, so a late night counts toward the day before.
@@ -25,7 +26,7 @@ THE WINDOW
                 Click the busiest hour (or day) to see just that, and the most used app for its details.
   Chart         Time per hour; a single day shows quarter hours (where in the hour each app was in front,
                 from the timeline). Click a bar to see just that hour; click a category in the top bar to
-                see just its apps. Esc goes back.
+                see just its apps. Esc shows everything again.
   Timeline      The strip under the chart: which app was in front, and when. Hover over a gap to see
                 whether it was a break or time away. Drag across a stretch to remove it (someone else
                 used the PC, or you forgot to pause).
@@ -67,7 +68,8 @@ MORE, ON THE LEFT
   Progress      Your level, streak, today's quests, rewards and badges.
   Settings      What is tracked, window size, night hours, notifications, start with Windows,
                 the shortcut key, updates, and on the Data tab: backups, export to CSV, the data
-                folder, how long window titles are kept (websites are always kept), the data size
+                folder, how long window titles are kept (it asks before it forgets any, and saves a
+                backup copy first; websites are always kept), the data size
                 and deleting everything. The version number is at the bottom.
 
   Most windows explain themselves in a line at the top; hover over things for details.
@@ -95,8 +97,10 @@ WHAT IT RECORDS, AND YOUR PRIVACY
   - The website in front. Chrome, Edge and similar browsers tell the app what is in their address bar, and
     only the site's name is kept, never the full address. In other browsers it is a guess from the tab
     title. No browser extension is needed. Turn this off in Settings.
-  - Private / incognito browser windows are counted as the browser only; nothing about the page is saved.
-  - Counts of keys, clicks and mouse distance. Never what you type. Turn this off in Settings.
+  - Private / incognito browser windows are counted as the browser only; nothing about the page is saved,
+    and title rules don't look at it.
+  - Counts of keys, clicks and mouse distance. Never what you type, and nothing while
+    you have paused. Turn this off in Settings.
   - Nothing is uploaded. Once a day it reads one small file from its downloads page to see whether a
     newer version exists, and sends nothing about you. Turn this off in Settings > General.
 
@@ -113,7 +117,7 @@ UPDATES
 YOUR DATA AND BACKUPS
   Your data is plain text files in %APPDATA%\TimeTracker (Settings > Data > Open folder).
   A backup is made once a day: the last 14 days are kept, then one a week for 8 weeks and one a month
-  for a year. Deleting data (all of it, or an app's) saves a "before delete" copy first, and restoring
+  for a year. Deleting data (all of it, an app's, or old window titles) saves a "before delete" copy first, and restoring
   saves a "before restore" one: they are listed first. Settings > Data > Backups restores any of them,
   and can also keep a second copy in a folder you pick, such as OneDrive or a USB drive.
   If the power goes out in the middle of a restore, the next start offers your data from just before it.

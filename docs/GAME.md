@@ -120,6 +120,7 @@ gives the steps for a new badge, and `release` for shipping a build.
   (`tf|exe|spicy`) exist only from that build; older days count spicy apps, websites and documents.
 - `Secret` cards show "???" until earned. `Input` families are hidden when key counting is off and no keys were ever counted.
   `Env` families (your setup: renames, categories, rules, limits, from `GameEnv`) are checked on today only and have no date.
+- The limit badges count days from `limit_badges_from` on (`docs/DATA.md`): days before there was any limit are not kept limits.
 - In `Track`, anything that can still change before the day ends (a clean finish, limits, the time of day) waits for `!today`.
 - Family flags: `Meta` (`AboutBadges`: counts other badges, checked in a second pass; `Counted()` keeps the section/gold+/secret
   tallies), `Hidden` (`HideWhen`: not listed while it can't be earned, e.g. no DST here, or the Epoch moment has passed; skipped

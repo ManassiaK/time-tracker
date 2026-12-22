@@ -118,6 +118,9 @@ namespace TimeTracker
             Cursor = Cursors.Default;
         }
 
+        /// <summary>What stands in the middle while there are no rows.</summary>
+        public string EmptyText { get { return _empty.Text; } set { _empty.Text = value; } }
+
         public AppList()
         {
             View = View.Details;
@@ -139,7 +142,6 @@ namespace TimeTracker
             // a 1px-wide image list is the standard trick to set the row height
             SmallImageList = new ImageList { ImageSize = new Size(1, Theme.Px(44)) };   // room for the name and its share bar
 
-            _empty.Text = "Nothing yet. Use your PC and apps will show up here.";
             _empty.ForeColor = Theme.Muted;
             _empty.BackColor = Theme.Bg;
             _empty.AutoSize = true;

@@ -18,7 +18,7 @@ static partial class T
         st.AddUsage("2026-12-03", 9, "code.exe", "", 5000);
         st.AddSegment("2026-12-03", "code.exe", 9 * 3600, 9 * 3600 + 5000);
         st.AddUsage("2026-11-15", 9, "code.exe", "", 900);
-        st.AddUsage("2025-06-01", 9, "code.exe", "", 400);     // last year
+        st.AddUsage("2025-01-20", 9, "code.exe", "", 400);     // last year
 
         Recap w = svc.GetRecap("week", today);
         Check(w.Start == "2026-12-07" && w.End == "2026-12-13" && w.Running && w.DaysCounted == 3, "this week: Monday to Sunday, 3 days so far");

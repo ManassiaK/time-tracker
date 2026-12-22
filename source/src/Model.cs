@@ -151,6 +151,7 @@ namespace TimeTracker
             // otherwise the nearest meaningful folder above the exe (never the drive)
             for (int i = parts.Length - 2; i >= 1; i--)
             {
+                parts[i] = Versionless(parts[i]);
                 string k = Key(parts[i]);
                 if (k.Length == 0 || GenericFolders.Contains(k) || GenericNames.Contains(k)) continue;
                 if (k.StartsWith("v") && k.Length > 1 && char.IsDigit(k[1])) continue;      // "v1.2"
@@ -158,6 +159,20 @@ namespace TimeTracker
                 return cryptic || !IsCryptic(parts[i]) ? Clean(parts[i]) : null;
             }
             return null;
+        }
+
+        static readonly System.Text.RegularExpressions.Regex PackageFolder = new System.Text.RegularExpressions.Regex(
+            @"^(.+?)[_ ]\d+(\.\d+){3}[_ ]+(x64|x86|arm64|arm|neutral)([_ ].*)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        static readonly System.Text.RegularExpressions.Regex VersionedFolder = new System.Text.RegularExpressions.Regex(
+            @"^(.*?)[-_ ]?v?\d+(\.\d+){2,}$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        /// <summary>A folder's name without the version in it, which changes at every update: "Publisher.App_1.2.3.0_x64__8wek" (a
+        /// Store app) is "Publisher.App", "app-1.2.3" is "app". Two numbers ("Quest 1.2") may belong to the name and stay.</summary>
+        public static string Versionless(string folder)
+        {
+            var m = PackageFolder.Match(folder);
+            if (!m.Success) m = VersionedFolder.Match(folder);
+            return m.Success ? m.Groups[1].Value : folder;
         }
 
         static string Clean(string folder)
@@ -238,7 +253,8 @@ namespace TimeTracker
     {
         public string Exe, Name, CustomName, Category, AutoCategory;
         public bool CategoryIsAuto;
-        public double? LimitSeconds;
+        public double? LimitSeconds;            // the every-day limit
+        public string DayLimits = "";           // the ones for weekdays or weekends that replace it (Service.DayLimitsText)
         public bool Ignored;
         public List<DayTotal> Days = new List<DayTotal>();
         public List<TitleTotal> Titles = new List<TitleTotal>();
@@ -289,6 +305,8 @@ namespace TimeTracker
         public bool SpicyOn;                    // spicy content (CoreSpicy.cs): the pepper, its badges and the "spicy" title flag; off unless turned on
         public string SpicyMarks = "";          // your spicy / not spicy marks over the guess (SpicyMarks: "+key|-site:Name")
         public string LimitsFrom;               // the day the first limit was set: the limits streak counts from it; null = the limits are older than this setting (all days count)
+        public string LimitBadgesFrom;          // the limit badges count days from here (set with the first limit); null = every day, as builds before it did: badges earned that way stay
+        public string LimitsShown = "";         // the limits already announced: the day, then one text per limit (Service.NewlyReachedLimits)
         public string QuestsFrom;               // the first day with the 2026-12 quests; days before keep the first ones (CoreQuests.cs); set once
 
         // tray notifications that can be switched off (Settings > Notifications); what they announce is still noted as shown
@@ -431,7 +449,7 @@ namespace TimeTracker
         public int DaysCounted;                 // days from Start to End or today, whichever comes first
         public bool Running;                    // the period has today in it
         public double Total, PrevTotal, DailyAvg;
-        public string PrevLabel;                // "vs the week before", "vs the same days last month"...
+        public string PrevLabel;                // "vs the week before", "vs the same days last month"...; "" = nothing to compare with
         public List<AppTotal> TopApps = new List<AppTotal>();
         public List<AppTotal> TopCategories = new List<AppTotal>();
         public DayTotal BusiestDay;

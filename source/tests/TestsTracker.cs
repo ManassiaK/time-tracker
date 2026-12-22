@@ -545,6 +545,29 @@ static partial class T
         st.EditSettings(s => s.PauseUntil = DateTime.Now.AddMinutes(-5).ToString("yyyy-MM-ddTHH:mm:ss", Fmt.Inv));
         Tracker later = MakeTracker(st);
         Check(!later.Paused && st.GetSettings().PauseUntil == "", "a pause that ended while the app was closed is dropped");
+        later.PauseFor(0, now);
+        Tracker resumed = MakeTracker(st);
+        Check(resumed.Paused && resumed.PausedUntil == null, "a pause until you resume is still on after a restart");
+        resumed.PauseFor(60, DateTime.Now);
+        Check(resumed.PausedUntil != null && st.GetSettings().PauseUntil.StartsWith("20"), "a timed one replaces it");
+        resumed.Paused = false;
+        Check(!MakeTracker(st).Paused && st.GetSettings().PauseUntil == "", "and resuming ends it for good");
+    }
+
+    /// <summary>A title rule doesn't look into a private window: its category would say what the page was.</summary>
+    static void TestPrivateRules()
+    {
+        var st = new UsageStore(NewDir());
+        st.SetRules(new List<TitleRule> { new TitleRule { Contains = "Casino", Exe = "", Category = "Games" } });
+        Tracker tr = MakeTracker(st);
+        DateTime t0 = new DateTime(2026, 12, 3, 10, 0, 0);
+        for (int i = 0; i < 3; i++)
+        {
+            tr.Tick(i, t0.AddSeconds(i), new Sample("chrome.exe", null, "Casino night - Chrome", 0, null, true));
+        }
+        tr.Commit();
+        foreach (UsageRow r in st.Rows(null, null)) Check(string.IsNullOrEmpty(r.Cat), "a private window gets no category from a rule: " + r.Cat);
+        Check(tr.Current != null && !tr.Current[1].Contains("Casino"), "nor is its title handed on");
     }
 
     static void TestOtherScreens()

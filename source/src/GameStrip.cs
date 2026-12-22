@@ -232,11 +232,24 @@ namespace TimeTracker
         /// <summary>The name and the progress line, or the quest's picture, with their margins.</summary>
         public static int PreferredHeight() { return Math.Max(BaseH() + SmallH() + Theme.Px(16), BadgeSize() + Theme.Px(14)); }
 
+        int _rows = 1;
+
+        /// <summary>Four quests in a narrow window go in two rows of two, or their names would be cut off. Progress calls this
+        /// with the width it will have, before it measures the page.</summary>
+        public void FitTo(int width)
+        {
+            int n = _quests.Count;
+            _rows = n > 3 && (width - (n - 1) * Theme.Px(10)) / n < Theme.Px(150) ? 2 : 1;
+            int h = _rows * PreferredHeight() + (_rows - 1) * Theme.Px(10);
+            if (Height != h) Height = h;
+        }
+
         /// <summary>The box of a quest; they share the width equally.</summary>
         public Rectangle BoxRect(int i)
         {
-            int n = Math.Max(1, _quests.Count), gap = Theme.Px(10), w = (ClientSize.Width - (n - 1) * gap) / n;
-            return new Rectangle(i * (w + gap), 0, w, ClientSize.Height);
+            int n = Math.Max(1, (_quests.Count + _rows - 1) / _rows), gap = Theme.Px(10), w = (ClientSize.Width - (n - 1) * gap) / n;
+            int h = (ClientSize.Height - (_rows - 1) * gap) / _rows;
+            return new Rectangle(i % n * (w + gap), i / n * (h + gap), w, h);
         }
 
         /// <summary>A click on this quest does something: it can be swapped for another.</summary>
@@ -323,20 +336,22 @@ namespace TimeTracker
                 TextRenderer.DrawText(g, "No quests yet", Theme.Small, new Point(0, (ClientSize.Height - sh) / 2), Theme.Muted, GamePaint.Flags);
                 return;
             }
-            int pad = Theme.Px(10), d = Math.Max(Theme.Px(16), Math.Min(BadgeSize(), ClientSize.Height - Theme.Px(10))), gap = Theme.Px(9);
+            int pad = Theme.Px(10), d = Math.Max(Theme.Px(16), Math.Min(BadgeSize(), BoxRect(0).Height - Theme.Px(10))), gap = Theme.Px(9);
             int room = Math.Max(0, BoxRect(0).Width - pad - d - gap - Theme.Px(8));
             // the whole sentences when the boxes are wide enough for all of them, else all in short
             bool full = _quests.TrueForAll(q => q.Short == null || Width1(g, q.Text, Theme.Base) <= room);
-            int y = (ClientSize.Height - bh - sh - Theme.Px(2)) / 2;
             for (int i = 0; i < _quests.Count; i++)
             {
                 Quest q = _quests[i];
                 Rectangle r = BoxRect(i);
+                int y = r.Top + (r.Height - bh - sh - Theme.Px(2)) / 2;
                 Color back = BoxColor(i);
                 UI.FillRound(g, r.X, r.Y, r.Width, r.Height, 12, back);
                 GamePaint.QuestBadge(g, new RectangleF(r.Left + pad, r.Top + (r.Height - d) / 2f, d, d), q, back);
                 int x = r.Left + pad + d + gap, py = y + bh + Theme.Px(2);
-                TextRenderer.DrawText(g, full ? q.Text : q.Short, Theme.Base, new Rectangle(x, y, room, bh), q.Missed ? Theme.Muted : Theme.Fg,
+                string name = full ? q.Text : q.Short;
+                Font nf = UI.FitFont(g, name, room, Theme.Base, Theme.Small);   // narrow boxes: smaller letters before a cut
+                TextRenderer.DrawText(g, name, nf, new Rectangle(x, nf == Theme.Base ? y : y + (bh - sh) / 2, room, bh), q.Missed ? Theme.Muted : Theme.Fg,
                                       GamePaint.Flags | TextFormatFlags.EndEllipsis);
                 // what's left of a time quest is shorter than "3h 05m of 4h" (the ring shows how far it is; the hover text has both)
                 string prog = q.IsTime && !q.Done && !q.Missed ? Game.Span(Math.Max(60, q.Target - q.Progress)) + " to go" : q.ProgressText;

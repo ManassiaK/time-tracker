@@ -394,7 +394,12 @@ namespace TimeTracker
             UpdateRail();
             if (top == null) _list.Select();
             else if (top == _progress) { _progress.Fill(); _progress.BackButton.Select(); }
-            else top.Select();
+            else
+            {
+                var under = top is DialogPage ? ((DialogPage)top).Dialog as DialogBase : null;
+                if (under != null) under.Again();
+                top.Select();
+            }
         }
 
         /// <summary>Back one page (the Back button, Esc).</summary>
@@ -463,6 +468,7 @@ namespace TimeTracker
         }
         public void OpenBackups() { Open("backups"); }
 
+        // (no message about what was typed there: see DialogBase.OnFormClosing)
         void OpenSingle(string key, Func<Form> make)
         {
             Form d;
@@ -478,22 +484,24 @@ namespace TimeTracker
         }
 
         /// <summary>The main window's shortcuts (README, "Keyboard"): 1-4 the period, Left/Right a day back or on, C apps or
-        /// categories, Ctrl+F search, Ctrl+, settings. Text boxes keep their keys; the list and the pill switches keep their arrows.</summary>
+        /// categories, Ctrl+F search, Ctrl+, settings. Esc: back, or show everything again when the list is narrowed. Text boxes keep their keys, the pill switches
+        /// their arrows, and the list its arrows on a row that opens or closes.</summary>
         public bool Shortcut(Keys k)
         {
             if (k == (Keys.Control | Keys.F)) { Open("search"); return true; }
             if (k == (Keys.Control | Keys.Oemcomma)) { OpenSettings(); return true; }
             if (PageShowing)   // the keys below act on the view under the page
             {
-                if (k == Keys.Escape) { ClosePage(TopPage); return true; }
+                if (k == Keys.Escape && !UI.DropDownOpen(TopPage)) { ClosePage(TopPage); return true; }
                 return false;
             }
+            if (k == Keys.Escape && Filtering) { ClearFilters(); return true; }
             Control f = FocusedControl();
             if (f is TextBoxBase || f is ComboBox || f is UpDownBase) return false;
             if (k == (Keys.Control | Keys.Z)) return Undo();
             if (k >= Keys.D1 && k <= Keys.D4) { PickRange(Period.All[k - Keys.D1].Key); return true; }
             if (k == Keys.C) { SetGrouping(!_byCategory); return true; }
-            if ((k == Keys.Left || k == Keys.Right) && DayMode && !(f is AppList) && !(f is Segmented))
+            if ((k == Keys.Left || k == Keys.Right) && DayMode && !(f is AppList && ListTakes(k)) && !(f is Segmented))
             {
                 Step(k == Keys.Left ? -1 : 1);
                 return true;
@@ -548,10 +556,44 @@ namespace TimeTracker
             foreach (Form f in new List<Form>(_dialogs.Values)) if (f != keep) { try { f.Close(); } catch { } }
         }
 
+        /// <summary>True while the window is going away with its pages: they save what was typed without asking.</summary>
+        public bool Leaving { get; private set; }
+
         public void CloseDialogs()
         {
+            Leaving = true;
             foreach (Form f in new List<Form>(_dialogs.Values)) { try { f.Close(); } catch { } }
             _dialogs.Clear();
+            Leaving = false;
+        }
+
+        /// <summary>The window that replaces this one (another size or theme) shows the same: the day or period, what the
+        /// list is narrowed to, the open rows. Returns what opens the same pages in it, for once it is on the screen.</summary>
+        public Action HandOverView(MainForm next)
+        {
+            next._mode = _mode; next._day = _day; next._followToday = _followToday;
+            next._filterBucket = _filterBucket; next._filterCat = _filterCat;
+            foreach (string exe in _expanded) next._expanded.Add(exe);
+            next.PaintRange();
+            next.RefreshAll(true, false);
+            var open = new List<Action>();
+            foreach (Control page in _pages)
+            {
+                if (page == _progress) { open.Add(next.ShowProgress); continue; }
+                Form f = page is DialogPage ? ((DialogPage)page).Dialog : null;
+                string key = null;
+                foreach (var kv in _dialogs) if (kv.Value == f) key = kv.Key;
+                if (f == null || key == null) continue;
+                string k = key;
+                var app = f as AppDialog;
+                var report = f as ReportDialog;
+                if (app != null) { int tab = app.Tab; open.Add(delegate { next.OpenApp(k); ((AppDialog)next.TopDialog).ShowTab(tab); }); }
+                else if (f is CategoryDialog) open.Add(delegate { next.OpenCategory(k); });
+                else if (f is SettingsDialog) open.Add(next.OpenSettings);
+                else if (report != null) { string kind = report.Data.Kind; DateTime day = Fmt.ParseDay(report.Data.Start); open.Add(delegate { next.OpenReport(kind, day, true); }); }
+                else open.Add(delegate { next.Open(k.Trim('_'), true); });
+            }
+            return delegate { foreach (Action a in open) Guard(a); };
         }
 
         /// <summary>Tools > Open data folder: the usage files, settings.ini and tracker.log, in Explorer.</summary>

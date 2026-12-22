@@ -16,8 +16,8 @@ namespace TimeTracker
         public GamesDialog(MainForm app) : base(app, "Games")
         {
             var g = Grid(2);
-            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));   // the list of games is short: the sessions get the room
-            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));   // a narrow window still shows the games' names
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
             var note = DialogUi.Note("Apps in the Games category, all time. Launchers like Steam are left out here, though the main window counts them as Games. " +
                                      "A play session ends after 15 minutes away from the game. Not seeing a game? Set its category to Games in its details.", DialogUi.PageWidth);
             g.Controls.Add(note, 0, 0); g.SetColumnSpan(note, 2);
@@ -425,8 +425,14 @@ namespace TimeTracker
             _note.Text = (titles ? "Searches websites, documents and window titles" : "Searches websites and documents") + ". Double-click a result to see that day." +
                          (titles ? "" : " Window titles are only saved while \"Track window titles\" is on in Settings.");
             Shown += delegate { _query.Focus(); };
+            _noteText = _note.Text;
             Place(760, 500);
+            if (_last.Length > 0) SearchFor(_last);
         }
+
+        const int MostHits = 500;
+        static string _last = "";   // looking at a result closes this page: opened again it goes on where it was (until the app closes)
+        readonly string _noteText;
 
         /// <summary>Fill in the box and search (also used by the preview tool).</summary>
         public void SearchFor(string q) { _query.Text = q; Run(); }
@@ -435,7 +441,11 @@ namespace TimeTracker
         {
             try
             {
-                List<SearchHit> hits = App.Svc.Search(_query.Text, 500);
+                List<SearchHit> hits = App.Svc.Search(_query.Text, MostHits + 1);
+                bool more = hits.Count > MostHits;
+                if (more) hits.RemoveAt(MostHits);
+                _note.Text = _noteText + (more ? " These are the newest " + MostHits + " matches: a longer word finds fewer." : "");
+                _last = _query.Text.Trim();
                 var rows = new List<string[]>(); var keys = new List<string>();
                 foreach (SearchHit h in hits)
                 {

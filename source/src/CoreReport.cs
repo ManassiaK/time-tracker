@@ -187,9 +187,10 @@ namespace TimeTracker
             body.Append("<p class=\"sub\">" + H(Fmt.DayLabel(Fmt.ParseDay(sum.Start), false) + " – " + Fmt.DayLabel(Fmt.ParseDay(end), false)) + "</p>");
 
             string busiest = null; double bv = 0;
-            foreach (var kv in days) if (kv.Value > bv) { bv = kv.Value; busiest = kv.Key; }
+            int used = 0;   // days with a minute or more, as in Records and the Calendar
+            foreach (var kv in days) { if (kv.Value >= 60) used++; if (kv.Value > bv) { bv = kv.Value; busiest = kv.Key; } }
             body.Append("<div class=\"stats\">" + Stat("Time on your PC", Fmt.Dur(sum.Total), N(sum.Total / 3600) + " hours") +
-                        Stat("Days used", days.Count.ToString(CultureInfo.CurrentCulture), "avg " + Fmt.Dur(sum.Total / Math.Max(1, days.Count)) + " a day") +
+                        Stat("Days used", used.ToString(CultureInfo.CurrentCulture), "avg " + Fmt.Dur(sum.Total / Math.Max(1, used)) + " a day") +
                         Stat("Top app", sum.Apps.Count > 0 ? sum.Apps[0].Name : "—", sum.Apps.Count > 0 ? Fmt.Dur(sum.Apps[0].Seconds) : null) +
                         Stat("Top category", cats.Apps.Count > 0 ? cats.Apps[0].Name : "—", cats.Apps.Count > 0 ? Fmt.Dur(cats.Apps[0].Seconds) : null) + "</div>");
 
@@ -205,11 +206,7 @@ namespace TimeTracker
             body.Append("<h2>Time per month</h2>" + Bars(months, 1));
 
             body.Append("<div class=\"grid\"><div><h2>Top 5 apps</h2>" + Table("App", "Time", AppsAsRows(sum), 5, false, null) + "</div>");
-            var games = new List<NameTime>();
-            var meta = svc.Store.GetApps();
-            foreach (AppTotal a in sum.Apps)
-                if (Service.CategoryOf(meta, a.Exe) == "Games" && !Service.Launchers.Contains(a.Exe)) games.Add(new NameTime { Name = a.Name, Seconds = a.Seconds });
-            body.Append("<div><h2>Top 5 games</h2>" + Table("Game", "Time", games, 5, false, null) + "</div></div>");
+            body.Append("<div><h2>Top 5 games</h2>" + Table("Game", "Time", svc.GetGameTimes(start, end), 5, false, null) + "</div></div>");
             body.Append("<div class=\"grid\"><div><h2>Top 5 websites</h2>" + Table("Site", "Time", svc.GetSites(start, end), 5, false, null) + "</div>");
             body.Append("<div><h2>Categories</h2>" + Table("Category", "Time", AppsAsRows(cats), 7, false, null) + "</div></div>");
 

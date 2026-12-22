@@ -23,12 +23,14 @@ For Claude. What each file in `source/src` does and what to watch out for, excep
 
 ## Tracking and Windows
 - **`Tracker.cs`, `CoreCollectors.cs`**: `Tick` (credits the previous sample, drops gaps over 5 s), idle, pause, title
-  rules, `LogicalDay`; private windows store `Tracker.PrivateTitle` only. `Collector`s (sites, docs, title flags,
+  rules, `LogicalDay`; private windows store `Tracker.PrivateTitle` only, and no rule sees their title. `Collector`s (sites, docs, title flags,
   other screens, `ProbeCollector`) give the stats keys each interval is credited to: a new tracked thing is one
   collector (the `add-tracker` skill).
 - **`Extract.cs`**: Site/doc names from window titles, `TitleFlags`, `IsPrivateWindow`.
 - **`WinPlatform.cs`, `WinInput.cs`**: Foreground sampling, idle, icons, autostart, single instance; input hooks,
-  media detection.
+  media detection. "Full-screen" (watching counts without input) is a borderless window over the whole screen:
+  `MediaDetect.IsOrdinaryWindow` leaves out a maximized one. `SoundMemory` lets a video be quiet for a minute before it counts
+  as away. Autostart also reads Task Manager's own switch (`StartupSwitchedOff`), which turning it on here clears.
 - **`WinBrowser.cs`**: What a Chrome-like browser says about its window through UI Automation (COM declared by hand,
   on a worker thread: a hung browser must not stop the tracker): whether it is private, since Chrome's title doesn't
   say so (`Extract.IsPrivateName`, `Sample.Private`, `Sample.Hidden`; unknown counts as private), and the host in its
@@ -80,7 +82,8 @@ One class across these files; a feature's numbers, sentences and settings setter
 - **`CoreNotices.cs`**: notifications (`NextNotice`: one rule per kind, first wins; the `add-notice` skill).
 - **`CorePeriod.cs`**: `Period` (Today / 7 / 30 / All time), read by every period switch.
 - **`CoreFocus.cs`**: `FocusSession`, and `InputAggregator` (counts keys, clicks and mouse distance).
-- **`CoreReport.cs`**: the printable report and Year in review (HTML).
+- **`CoreReport.cs`**: the printable report and Year in review (HTML). A period is only compared with one that was
+  recorded (`Service.Recorded`: at most a fifth of its days empty), and averages start at the first recorded day.
 - **`CoreTrends.cs`**: months as averages a day, the past cached by Epoch.
 - **`CoreRhythm.cs`**: weekday × hour averages, cached by Epoch.
 - **`CoreBreaks.cs`**: breaks, read from the timeline (no data of their own); `GapAt`/`GapText` for the timeline's

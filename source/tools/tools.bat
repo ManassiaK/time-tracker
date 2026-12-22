@@ -2,6 +2,7 @@
 rem Developer tools (never shipped). Run from the source folder:
 rem   tools.bat shots [themes] [scales] [names]  PNGs of the main window, menus, glance, card, badge grid and every dialog
 rem                                              defaults: light,dark  90  all   e.g. tools.bat shots dark 120 progress,grid
+rem                                              with TIMETRACKER_SHOTS=narrow set: in the narrowest window
 rem   tools.bat look [accept [names]]            compare those PNGs (light and dark at 90%, a fixed day) with the reference
 rem                                              pictures in tools\out\look\base; diffs in tools\out\look\diff (test.bat runs it)
 rem                                              accept: the current pictures become the reference, all or e.g. main,dlg-app

@@ -38,6 +38,7 @@ static partial class UiTests
         var tracker = new Tracker(store, () => new Sample("code.exe", null, "x", 0), null, 1.0);
         var svc = new Service(store, tracker, () => new DateTime(2026, 12, 3));
         string shipped = Updates.PublicKey;
+        Func<UpdateInfo, string> fetch = SettingsDialog.GetSetup; Action<string> run = SettingsDialog.OpenSetup;
         using (var key = new System.Security.Cryptography.RSACryptoServiceProvider(2048))
         using (var form = new MainForm(svc, tracker))
         try
@@ -79,11 +80,30 @@ static partial class UiTests
             form.UpdateButton.PerformClick(); Application.DoEvents();
             sd = form.TopDialog as SettingsDialog;
             Check(sd != null && sd != before && sd.UpdateButton != null && sd.UpdateButton.Visible, "Settings opened before the version was found gets \"Update now\" on a click");
+
+            // the download goes on when Settings is left, and coming back doesn't start another
+            int fetched = 0; string opened = null;
+            var go = new System.Threading.ManualResetEvent(false);
+            SettingsDialog.GetSetup = u => { System.Threading.Interlocked.Increment(ref fetched); go.WaitOne(10000); return "setup.exe"; };
+            SettingsDialog.OpenSetup = path => opened = path;
+            sd.UpdateButton.PerformClick(); Application.DoEvents();
+            form.ClosePages(); form.OpenUpdate(); Application.DoEvents();
+            sd = (SettingsDialog)form.TopDialog;
+            Check(!sd.UpdateButton.Enabled && sd.UpdateButton.Text.StartsWith("Downloading"), "Settings opened again shows the download still running: " + sd.UpdateButton.Text);
+            form.ClosePages();
+            go.Set();
+            for (int i = 0; i < 200 && opened == null; i++) { System.Threading.Thread.Sleep(10); Application.DoEvents(); }
+            Check(opened == "setup.exe" && fetched == 1, "the setup opens although Settings was closed, and was fetched once");
+            SettingsDialog.GetSetup = u => { throw new UserException("no network"); };
+            form.OpenUpdate(); sd = (SettingsDialog)form.TopDialog;
+            string told = Boxes(DialogResult.OK, () => { sd.UpdateButton.PerformClick(); for (int i = 0; i < 200 && boxes.Count == 0; i++) { System.Threading.Thread.Sleep(10); Application.DoEvents(); } });
+            Check(told == "no network" && sd.UpdateButton.Enabled && sd.UpdateButton.Text == "Update now", "a failed download says why and can be tried again: " + told);
+            form.ClosePages();
             svc.SetUpdateCheck(false);
             form.RefreshAll(false, true); Application.DoEvents();
             Check(!form.UpdateShown && !form.UpdateButton.Visible, "with the check turned off it goes away");
         }
-        finally { Updates.PublicKey = shipped; }
+        finally { Updates.PublicKey = shipped; SettingsDialog.GetSetup = fetch; SettingsDialog.OpenSetup = run; }
     }
 
     static void Near(double want, double got, string what) { Check(Math.Abs(want - got) < 0.01, what + ": " + got + " (want " + want + ")"); }
@@ -681,6 +701,16 @@ static partial class UiTests
                     {
                         f2.HandOverNews(f3);
                         Check(f2.PendingNews == 0 && f3.PendingNews == 1, "a rebuilt window takes over waiting news");
+                        // ... and the day, the narrowed list and the pages
+                        f2.ShowDay(svc.Today.AddDays(-1)); f2.ShowCategory("cat:Games");
+                        f2.OpenReport("month", svc.Today); f2.OpenApp("code.exe"); ((AppDialog)f2.TopDialog).ShowTab(1); Application.DoEvents();
+                        Action pages = f2.HandOverView(f3);
+                        pages(); Application.DoEvents();
+                        Check(f3.Mode == "day" && f3.Day == svc.Today.AddDays(-1) && f3.FilterCategory == f2.FilterCategory, "the new window shows the same day, narrowed the same");
+                        Check(f3.TopDialog is AppDialog && ((AppDialog)f3.TopDialog).Tab == 1, "with the same page up, on its tab");
+                        f3.ClosePage(f3.TopPage); Application.DoEvents();
+                        Check(f3.TopDialog is ReportDialog && ((ReportDialog)f3.TopDialog).Data.Kind == "month", "and the one under it");
+                        f3.ClosePages(); f2.ClosePages();
                         List<GameEvent> taken = f3.TakeNews();   // Program keeps it while the window is freed
                         Check(taken != null && taken.Count == 1 && f3.PendingNews == 0 && f3.TakeNews() == null, "a freed window hands its waiting news to Program");
                         f3.AllowClose = true;
@@ -749,6 +779,17 @@ static partial class UiTests
                 tl.HoverAt((int)tl.XOf(8 * 3600)); Application.DoEvents();
                 Check(tl.HoverGap == null && tl.HoverSegment == null, "before the first stretch: no gap");
                 Check(!form.InfoText.Contains("Break") && !form.InfoText.Contains(" PM"), "and the info line is back to its hint: " + form.InfoText);
+                string hint = form.InfoText;
+                tl.HoverAt((int)tl.XOf(10.5 * 3600)); Application.DoEvents();
+                form.RefreshAll(true, false); Application.DoEvents();
+                Check(form.InfoText != hint && tl.HoverSegment != null, "a refresh keeps the stretch under the mouse, and its text");
+                Leave(tl);
+                Eq(hint, form.InfoText, "and leaving the strip takes the text away");
+                // narrowed to a category the rest of the day is faint
+                Color code = tl.ColorFor(new Segment { Exe = "code.exe" });
+                form.ShowCategory("cat:Browsing"); Application.DoEvents();
+                Check(tl.ColorFor(new Segment { Exe = "code.exe" }) != code, "the When strip follows the category too");
+                Check(form.Shortcut(Keys.Escape) && !form.Filtering, "Esc shows everything again, whatever has the keyboard");
             }, "timeline gaps");
         }
     }
@@ -775,6 +816,24 @@ static partial class UiTests
         Control host = p;   // the page around the dialog, with its Back button
         while (host.Parent != null && !(host is DialogPage)) host = host.Parent;
         CheckSeeThrough(host, name);
+        int was = form.Width;
+        form.Width = form.MinimumSize.Width; Application.DoEvents();
+        Eq("", CutOff(p), name + ": nothing is cut off in the narrowest window");
+        form.Width = was; Application.DoEvents();
+    }
+
+    /// <summary>What reaches past the right edge of the control it is in, "" when all of it shows.</summary>
+    static string CutOff(Control root)
+    {
+        var bad = new List<string>();
+        var stack = new Stack<Control>(); stack.Push(root);
+        while (stack.Count > 0)
+        {
+            Control c = stack.Pop();
+            foreach (Control k in c.Controls) if (k.Visible) stack.Push(k);
+            if (c.Parent != null && c.Right > c.Parent.ClientSize.Width + 1) bad.Add(c.GetType().Name + " '" + Fmt.Clip(c.Text, 30) + "' by " + (c.Right - c.Parent.ClientSize.Width));
+        }
+        return string.Join(", ", bad.ToArray());
     }
 
     /// <summary>Every see-through round button shown under c paints all of its box itself. WinForms paints no background for
@@ -873,6 +932,14 @@ static partial class UiTests
                     if (it.Text == "Site 3 (website) · weekends") weekend = true;
                 }
                 Check(listed, "the website limit is listed by its name");
+                // a limit on something the picker doesn't offer (an app no longer tracked): its row still picks that, nothing else
+                form.Svc.SetLimit("gone.exe", "1h");
+                form.ClosePages(); form.Open("limits"); Application.DoEvents();
+                list = Find<SimpleList>(form.TopDialog)[0]; pick = Find<ComboBox>(form.TopDialog)[0];
+                foreach (ListViewItem it in list.Items) if (it.Text.StartsWith("Gone", StringComparison.OrdinalIgnoreCase)) it.Selected = true;
+                Application.DoEvents();
+                Check(pick.Text.StartsWith("Gone", StringComparison.OrdinalIgnoreCase), "a row picks its own target: " + pick.Text);
+                form.Svc.SetLimit("gone.exe", "");
                 Check(weekend, "the weekend limit is listed with its days");
                 Check(days != null && days.Count == 3, "a pill picks every day / weekdays / weekends");
                 form.ClosePages(); Application.DoEvents();
@@ -1266,13 +1333,14 @@ static partial class UiTests
                 Check(rp != null && rp.Data.Kind == "day" && rp.Data.Start == d, "the day summary opens Reports on today");
                 CheckPage(form, rp);
                 Near(4800, rp.Data.Total, "today's total");
+                Check(rp.DeltaText.Length > 0, "compared with yesterday");
                 Check(rp.TitleText.EndsWith("(today)"), "today is marked: " + rp.TitleText);
                 Check(!rp.CanGoForward && rp.CanGoBack, "nothing after today, yesterday before it");
                 Eq(2, rp.AppsList.Items.Count, "today's two apps");
                 Eq("code.exe", rp.AppsList.Items[0].Tag as string, "rows carry the app, for its details");
                 Check(rp.BusiestLink == null && !rp.FactsText.Exists(f => f.StartsWith("Busiest day")), "a day has no busiest day");
                 rp.ShowPeriod("day", today.AddDays(-1)); Application.DoEvents();
-                Check(rp.Data.Start == y && rp.CanGoForward && rp.DeltaText.Length > 0, "yesterday: forward again, and a change");
+                Check(rp.Data.Start == y && rp.CanGoForward && rp.DeltaText.Length == 0, "yesterday: forward again, and no change shown (nothing was recorded before it)");
                 Near(5400, rp.Data.Total, "yesterday's game");
                 rp.ShowPeriod("year", today); Application.DoEvents();
                 Check(rp.Data.Kind == "year" && rp.Data.Start == today.Year + "-01-01", "the year");

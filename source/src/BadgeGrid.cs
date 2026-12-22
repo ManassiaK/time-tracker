@@ -159,7 +159,7 @@ namespace TimeTracker
             Relayout();
         }
 
-        static int CardH() { return Theme.Px(82); }
+        static int CardH() { return Theme.Px(90); }
         static int RecentH() { return Theme.Px(52); }
         static int Gap() { return Theme.Px(10); }
         static int HeadH() { return TextRenderer.MeasureText("Ag", Theme.BaseBold, Size.Empty, GamePaint.Flags).Height + Theme.Px(14); }
