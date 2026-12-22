@@ -24,6 +24,7 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
+            E("2026.12.22.2", "The day's chart fits the hours you used, the app looks and moves more like Google's, and setup is new: from now on \"Update now\" does the whole update in one click."),
             E("2026.12.22", "A round of fixes: restoring a backup is all or nothing, a late quest swap gives one you can still do, and today's report compares with yesterday at this time."),
             E("2026.12.20.7", "Simpler daily quests: one for play, a break and a habit, with no Work or focus quests. Each has its own picture, and you can swap one a day on Progress."),
             E("2026.12.20.6", "Fixed: the round and outlined buttons, such as Back and the arrows beside the day, showed scraps of other parts of the window around them."),

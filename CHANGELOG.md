@@ -3,6 +3,33 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.22.2
+- Chart: a day's chart and timeline now fit the hours you used. Hours without any fold up into a thin strip, and the
+  hour in progress grows as it passes. Settings > Display > "Fit the chart to your hours" turns it off.
+- Look: closer to Google's apps, dark mode first. Switches are button groups with a filled choice, lists and settings
+  lie on rounded blocks, and depth comes from lighter tones instead of lines.
+- Movement: switches, buttons, the side bar, pages, the chart and the progress bars move on Google's springs. Buttons
+  ripple and get squarer under a click. Nothing moves when "Animation effects" is off in Windows.
+- Hover: everything the mouse explains is one card in the app's own look, instead of Windows' tooltips. The calendar's
+  lists the biggest category first, and "How you earn XP" is a small table.
+- Setup: install, update and remove look like the app. It can bring your tracked time along from another PC, repair an
+  install, or go back to its version, and it no longer freezes while it works. If you delete your tracked time while
+  removing, it goes to the Recycle Bin.
+- Updates: "Update now" gets the newest version even if it came out after the daily check, needs no more clicks, and
+  opens Time Tracker again. A copy you run from a folder of your own is updated where it is.
+- Your data: a restore cut off by a power cut no longer leaves half your data: the next start offers to bring it back.
+  Deleting and restoring stop and say so when the safety copy can't be complete. Forgetting old window titles asks
+  first and keeps a copy.
+- Counting: a maximized window no longer counts as full-screen, a quiet minute in a video isn't time away, keys aren't
+  counted while paused, "Until I resume" lasts over a restart, and an app that updates itself into a new folder stays
+  one app.
+- Numbers: a running week, month or year is compared with the one before up to the same time of day, averages only use
+  days that were recorded, and dates from another year say which year.
+- Limits: a limit notice isn't repeated after a restart, and the limits streak starts with your first limit.
+- Notifications: the weekly recap, app milestones, and levels and badges each have a switch in Settings.
+- Fixed: on the first day of use the app kept a processor core busy while its window was open. Launchers (Epic, EA,
+  Battle.net) are no longer listed as games in Year in review. The saved player card has smooth text in light mode.
+
 ## 2026.12.22
 A round of fixes, from reading the code through.
 - Backups: a restore that can't finish (a file in use, a full disk) now leaves your data as it was. Before, files could
