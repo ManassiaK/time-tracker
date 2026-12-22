@@ -1,0 +1,120 @@
+# The windows: files, rules, look
+
+For Claude. Read this before any UI change, then check it in light and dark at 90% (the `screenshots` skill). The rules
+for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
+
+## Sizes, themes, controls
+- Every pixel value goes through `Theme.Px(v)` (96-DPI px); hand painting uses `* Theme.S`. Fonts go through
+  `Theme.Pt()` or derive from `Theme.*` fonts; never multiply a font by `S`. `S` = DPI × the "Window size" setting
+  (90–200, default 120).
+- Changing the size **rebuilds the main window** (`Program.RebuildWindow` → `NewForm()`): wire main-form hooks in
+  `NewForm()`, never keep a reference to the old form.
+- Check every UI change in light and dark at 90% (the `screenshots` skill; the user dropped the checks at 200%, a size
+  the app still offers). The user has a 4K monitor at ~160% and a 1440×2560 portrait monitor.
+- `ContextMenuStrip`s and submenu `DropDown`s need `Font = Theme.Base`. Combo boxes are `ThemedCombo` (or
+  `Ui3.Combo`): a plain `ComboBox` draws a white border and button in dark mode, and a UI test fails for one. Windows
+  hides `ShortcutKeyDisplayString` on items with submenus: put that text in `Text`. In button or menu text, `&&` shows
+  `&`.
+- Every multi-choice switch is a `Segmented` pill, tick boxes are `ThemedCheckList`, on/off is `Toggle`: no plain
+  WinForms buttons-as-tabs, `CheckBox` or `CheckedListBox`.
+
+## The window and its pages
+- **The window may not exist** (the user asked: heavy while open, minimal in the background). Closing it hides it and
+  calls `MainForm.ClosedToTray` (hiding while closing raises no `VisibleChanged`); two minutes later
+  `Program.FreeWindow` disposes it with its pages, drops the views' caches (`Service.DropViewCaches`) and gives the
+  memory back (`WinPlatform.GiveMemoryBack`); a start with Windows builds none. Background chores (notices, the game's
+  replay, the share file) must not keep the whole history around: `UsageStore.SecondsByApp`, `Rows(…, keep: false)`.
+  `Program.Window()` builds it when something shows it or opens a page, `Program.Live()` is null without one (a
+  refresh that only matters if it is up), and other threads reach the UI thread with `OnUi`, never through the window.
+  So: the tray, notices and the quick glance work without it (the glance has its own colours and icons), and nothing
+  may hold a disposed window. A menu, timer or event handler the window creates is disposed in `MainForm.Dispose`;
+  `TestPages` fails when anything still holds it.
+- **One window** (the user asked: nothing to close twice). Progress and every dialog open as a *page* of the main
+  window (`MainFormMenus.cs`, "pages"): the header and rail stay, the body rows are hidden and `_pageHost` takes their
+  cells in `_root`. Dialogs are still `DialogBase` forms, written as before; `OpenSingle`/`OpenApp`/`OpenSettings`
+  hand them to `ShowDialogPage`, which wraps them in a `DialogPage` (`Dialogs.cs`: Back + title, the form borderless
+  inside, its 18 px margin and Close button dropped, scrolling when the window is smaller than the dialog's minimum
+  size; one whose middle scrolls by itself calls `LeastHeight` after `Place`, or a big window size shows two
+  scrollbars side by side). Never call `Show()` on a dialog in app code. Pages stack: `Open(id)` replaces what is up,
+  `Open(id, true)` and the other `Open*` go on top, Back/Esc pops one. Only the welcome, the tray pop-up, confetti and
+  the setup are windows of their own. `DrawToBitmap` (pictures, tests) draws overlapping siblings wrongly, so never
+  lay a page over `_root`.
+- Rail (`NavRail.cs`, the main window's left edge; no footer): Home, the `Insights` and `Tools` menus, Progress, and
+  Settings at the bottom (Quit is the last Tools item, added in `MainForm.Build`). Insights pages come in groups
+  (`DialogCatalog.Groups`, `CatalogEntry.Group`/`Tab`): one menu item per group opens the page last used in it, and
+  every page of a group shows a pill switch to the others in place of its title (`DialogPage.Tabs`,
+  `MainForm.SwitchPage`: the new page takes the old one's place). No side menus, and Progress is only on the rail. A
+  new dialog is a row in `DialogCatalog` (menu, `Open(id)`, the UI test and the `dlg-<id>` picture, taken as a page,
+  follow); a test fails for a `DialogBase` subclass missing from it.
+- **Never set `Visible = false` on a control placed directly in `_root`** (a TableLayoutPanel without explicit cells):
+  every row below shifts up. Size its row to 0 instead (the folded chart, `chart_folded`, does this). `FitChart` keeps
+  ~170 px for the list; the hero row height comes from `HeroPanel.PreferredHeightNow()`.
+- The `window` and `view` settings are written by the tracker's background flush, not at once.
+- **One home per action**: data actions (backups, export, data folder, delete all) are only on Settings > Data; title
+  rules and limits only in Tools. **One period**: a page's period switch is a `RangePicker(app)`, which opens on the
+  main window's period or past day and moves the main window when clicked. A number that has a page or a filter behind
+  it is clickable (hero facts: `HeroPanel.FactClicks`; days: `DialogUi.Link` + `MainForm.ShowDay`, which closes the
+  pages). Settings rows go on a tab (`SettingsDialog.Groups`, one tab each).
+
+## The main view
+- **`ChartControl.Axis` and `TimelineControl.Axis` must be the same `HourAxis`** (set in `RefreshAll`). Night hours
+  (default 0–8) are narrower: never place hours with `i/24` math, use `Left`/`Width`/`At`/`SlotAt`.
+- Category colours are fixed (`MainForm.CategorySlot`: Work blue, Games orange, Browsing green, Entertainment amber,
+  Social pink, System blue-grey (`Theme.SystemSlot`), Other grey). In the Apps view an app takes its category's
+  colour: its slot is the category slot plus `Theme.ShadeStep` × 0–2 (the 2nd and 3rd app of a category are fainter);
+  always go through `Theme.SlotColor(slot)`. `Categories.Tone` (Work +1; Social, Entertainment −1; Games neutral, the
+  user's choice) makes arrows and the chip green for good news, red for bad.
+- `AppList`: 44 px rows (the icon, or the first letter, on a round avatar in the app's colour; name line + share bar);
+  columns App, Time, Share, Change (`Comparison.PreviousOf`, null for All time; blank for an app with nothing
+  earlier). A row shows its hours milestone only from 90% of the next one (`AppRow.MilestoneClose`). Browsers and
+  editors expand into site/doc rows whose `Exe` is a key (`parent␟kind␟name`): guard app actions with `row.IsDetail`.
+  A click toggles the row; a double-click undoes that and opens the app's details.
+- Drill down: `ClickBar` (hour/week bars set `_filterBucket`, day bars `ShowDay`), `ClickCategory` (`_filterCat`).
+  `_data` is the whole period (hero); `_view` (chart, legend, list) may be one category. A new period drops
+  `_filterBucket`; switching Apps/Categories drops both.
+
+## Files
+- **`MainForm.cs`**: Main window: fields, `Build` (layout, the rail and its menus, `UpdateRail`), placement, drill
+  down, period state, window state.
+- **`MainFormRender.cs`**: `RefreshAll` → `RenderGame`/`RenderHero`/`RenderList`/..., news and `Celebrate`,
+  `FitHeader`.
+- **`MainFormMenus.cs`**: List actions, `BuildCategoryMenu`, `Open(id)` and the few `Open*` shortcuts, `ExportCsv`.
+- **`DialogCatalog.cs`**: Every single-open dialog and rail menu item, in order: a new dialog is one row (menus, UI
+  tests and pictures read it).
+- **`NavRail.cs`**: The rail on the left (`NavRail`, `RailButton`: Home, Insights, Tools, Progress; Update, only when
+  one is found, and Settings at the bottom; `MainForm.UpdateRail` lights the one in use) and the cards:
+  `CardTable.AddCard` paints a rounded card behind a run of `_root`'s rows, `CardPanel` (the page host), `PillRow`.
+- **`Hero.cs`**: `HeroPanel` (total, "vs before" chip, facts, category bar, on a card tinted by the two biggest
+  categories) and `Segmented` (pill switch).
+- **`ChartControl.cs`, `TimelineControl.cs`, `AppList.cs`, `Controls.cs`**: The hourly chart (+ `LegendControl`), the
+  timeline strip, the app list (+`AppRow`); `Controls.cs`: `Toggle`, `SimpleList` (`EmptyText` says why a list is
+  empty; `Align` puts number columns on the right, `NeedsRow` turns a button off while no row is selected), `ListTail`
+  (paints under the last row of a ListView: Windows draws column lines there), `ThemedCheckList`, the `UI` factory and
+  its drawing helpers (`UI.FillBar`: chart bars, `UI.FillRound`: rounded blocks; use them instead of `FillRectangle`).
+- **`SlimScroll.cs`**: The app's scrollbars, a thin thumb and no track: `SlimLook` (the drawing, `Gutter` = the width
+  taken from the content, use it instead of `SystemInformation.VerticalScrollBarWidth`), `SlimBar` (a control, for
+  hand-painted lists), `SlimScroll.Attach(control)` (replaces the native vertical scrollbar of a ListView or an
+  `AutoScroll` panel; horizontal ones stay native).
+- **`Calendar.cs`**: Insights > Calendar: `CalendarStrip` (a column per week, a year always fits), `CalendarDialog`.
+- **`Glance.cs`**: The tray pop-up. Its `Game` field hides the `Game` class: write `TimeTracker.Game.X` there.
+- **Dialogs**, by topic:
+  - `Dialogs.cs`: `DialogBase`, `ListDialog` (note, period switch, list: the small Insights lists), `DialogPage`, `DialogUi`,
+    `RangePicker`, `Ui3`; `AppDialog` (the app hub: Overview / Time per day / Window titles), `CategoryDialog` (a category's
+    hub, from the Categories view) and `OverviewPanel`, the Overview both share.
+  - `DialogsSettings.cs`: Settings.
+  - `DialogsRecords.cs`: Limits, Records, Backups, What's new.
+  - `DialogsInsights.cs`: Games, Sites, Input and heatmaps, Search.
+  - `DialogsTools.cs`: Focus, Rules, `ReportDialog` (Day/Week/Month/Year with ‹ ›, opened by `MainForm.OpenReport` from the
+    summary and recap notices).
+  - `DialogsTrends.cs`: `TrendChart`, `TrendList`, `TrendNotesView`; `RhythmGrid`, `RhythmDialog`.
+  - `DialogsBreaks.cs`: Breaks, Other screens, Calls & sound.
+  - `DialogsWelcome.cs`: the first-run welcome (`Service.WelcomeDueAtStart`, shown once from `Program.ShowWelcome`).
+- **`Theme.cs`, `Fonts.cs`, `Icons.cs`**: Google's Material 3 look. Colours: `Window` behind the cards, `Bg` the
+  cards, `Surface1`/`Surface2` for tiles and tracks, `Accent`/`AccentSoft` (filled and tonal), `Good`/`Bad`/`Warn`
+  (`GoodSoft`: the chip's green container), `Series` (Google's chart colours). Fonts (`Base`, `BaseBold`, `Hero`...)
+  are Google Sans Flex: `Fonts.cs` (`AppFonts`) loads `assets\fonts` (three weights, SIL OFL, resources in every build
+  script like the site icons) from memory, never installed, Segoe UI if that fails. GDI+ can't turn such a font's
+  handle back into a `Font`: .NET then gives up an owner-drawn list header, so `HeaderFiller` gives headers a system
+  font. `Icons.cs`: Material icons as SVG path data (`Icons.Draw`/`DrawCentred`) for the rail, chips and buttons
+  (`RoundButton.Icon`, `UI.MakeIconButton`). `Px`/`Pt` scaling, `Animate` (Windows' "Animation effects" switch; off in
+  tests and pictures: check it before moving anything).

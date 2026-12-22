@@ -5,7 +5,7 @@ description: Add a new window to TimeTracker (an Insights or Tools item, or a di
 
 # Add a dialog
 
-A dialog is one row in `DialogCatalog` (`src\DialogCatalog.cs`). From that row come the footer menu item, `Open(id)`,
+A dialog is one row in `DialogCatalog` (`src\DialogCatalog.cs`). From that row come the rail's menu item, `Open(id)`,
 the UI test that builds and paints it, and the `dlg-<id>` picture. Nothing else lists dialogs.
 
 1. **Core first.** The numbers and any sentence worth checking go in `Service` (the feature's `Core*.cs`), not in the
@@ -20,7 +20,7 @@ the UI test that builds and paints it, and the `dlg-<id>` picture. Nothing else 
    - **Anything else**: subclass `DialogBase`. Use `Grid(cols)`, `DialogUi.Note`, `Ui3.Head`, `SimpleList` (set
      `EmptyText`), `Segmented`, `RangePicker` (the period pill with `Start`/`End`), `ThemedCheckList`, then `DialogUi.Buttons(...)` with Close, and `Place(w, h)` last.
    - Add public read-only accessors for what the UI test checks: `Data`, `List`, `EmptyText`.
-   - Follow the UI rules in CLAUDE.md: `Theme.Px` for pixels and `Theme` fonts and colours. At 200% on the
+   - Follow the UI rules in `docs/UI.md`: `Theme.Px` for pixels and `Theme` fonts and colours. At 200% on the
      1440×2560 screen there's room for about 600 px of width: stack the lists instead of putting them side by side.
 3. **The row** in `DialogCatalog.All`, in menu order:
    `D("myid", "Insights", "My thing", f => new MyDialog(f)),`
@@ -37,4 +37,4 @@ the UI test that builds and paints it, and the `dlg-<id>` picture. Nothing else 
 5. **README**: a line under MORE FEATURES (`Insights > My thing   ...`). Then copy `README.txt` over `source\README.txt`.
 6. **Pictures**: `.\test.bat` reports the new `dlg-myid` (and the changed `menu-insights`) as differing. Look at them
    (the `screenshots` skill: light and dark at 90%). Only once they're right, run `.\tools\tools.bat look accept`.
-7. If it's a new `src` file, add it to the file map in CLAUDE.md (`TestDocs` fails otherwise). Commit.
+7. If it's a new `src` file, add it to the file list in `docs/UI.md` (`TestDocs` fails otherwise). Commit.

@@ -56,7 +56,7 @@ freed when it closes; the tracker records nothing new every second (no screensho
 ### Step 1, built: the closed window is freed
 Closing the window hid it, and the hidden window kept everything and refreshed every 30 s. Now, two minutes after it is
 closed, `Program.FreeWindow` disposes it with its pages, drops the views' caches and hands the memory back to Windows; a
-start with Windows builds no window at all. `CLAUDE.md` ("The window may not exist") has the rules. On the way: the
+start with Windows builds no window at all. `docs/UI.md` ("The window may not exist") has the rules. On the way: the
 window's seven menus were never disposed, and a shown one kept the whole window alive (also the old window after every
 size or theme change); `TestPages` now fails when anything holds a freed window. Measuring the real exe found two more:
 a window open longer than two minutes was never freed (hiding while closing raises no `VisibleChanged`: now

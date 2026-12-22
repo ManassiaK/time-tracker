@@ -1,6 +1,6 @@
 # The game: XP, quests, streaks, badges, rewards
 
-Read this before touching anything in the game. CLAUDE.md has the rules for the rest of the app. The `add-badge` skill
+Read this before touching anything in the game. CLAUDE.md has the rules for all code, `docs/UI.md` those for windows. The `add-badge` skill
 gives the steps for a new badge, and `release` for shipping a build.
 
 ## Files
@@ -160,8 +160,8 @@ gives the steps for a new badge, and `release` for shipping a build.
   badge large, with its `Details`), up for `NewsSeconds`; a window too short for it gets fewer lines.
 - `Program.Chores()`: `NewGameEvents` → `Notify("game")` + `_form.Celebrate()`; the "game" balloon opens Progress.
 - Progress is a page of the main window, not a window of its own (the user asked: one window to close, not two).
-  `MainForm.ShowProgress`/`HideProgress`/`ToggleProgress` (`MainFormMenus.cs`, "pages"; CLAUDE.md, UI rules): the header
-  and footer stay, the rows between them are hidden and the page takes their place; the level pill toggles it, Back and
+  `MainForm.ShowProgress`/`HideProgress`/`ToggleProgress` (`MainFormMenus.cs`, "pages"; `docs/UI.md`): the header
+  and rail stay, the rows between them are hidden and the page takes their place; the level pill toggles it, Back and
   Esc leave, and while it is up the main view's keys do nothing. Customise opens as a page over it. The badges get the room (the user asked: the
   quests are one small row for it): the reward track shows only when they keep 200 px (else its row is 0 high), and only a
   window too short for a heading and one line of cards (`BadgeGrid.LeastHeight`) scrolls as a whole (`FitPage`,

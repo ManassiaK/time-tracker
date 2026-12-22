@@ -1,6 +1,6 @@
 # Data: the files in `%APPDATA%\TimeTracker\`
 
-For Claude. Read this before touching `Store*.cs`, `StatKeys`, a file format, a setting or anything that edits a past day.
+For Claude. Read this before touching any Store file, `StatKeys`, a file format, a setting or anything that edits a past day.
 `CLAUDE.md` has the rules for the rest of the app. **Never touch the real data folder**: run the app on a copy with `--data <dir>`.
 
 ## Files (UTF-8 TSV)

@@ -9,6 +9,8 @@ For Claude. Read this before writing or changing a test. How to run them is in `
   (`Pixels(bmp)` reads it all at once), and fixed `Sleep`s (wait for the condition in short steps, or start the slow thing
   first and look at it at the end, as `TestSetup` does). Running more of it side by side doesn't help: Windows lets one
   program at a time touch windows, so other open programs (a busy browser) slow it down too.
+- `tests\run.cs` starts the programs side by side at below-normal priority. A check that needs a bigger screen prints `SKIP:`
+  (`Skip(what, why)`), never to hide a real failure.
 - Harness: `Check`, `Eq`, `Near`, `Throws` (for `UserException`), `NoThrow`. Write a `TestX()` and add `Run(TestX);` to `Main`: a `Test*` method that never runs fails the suite.
 - `Tests*.cs`: core, also runs on Mono. `Tests.cs` (harness, `Main`), `TestsTracker`, `TestsStore` (files, backups, samples), `TestsLoad` (the loader against the plain loops it replaced), `TestsTitlesOnDisk` (old titles left in their files: every reader and writer against a store that holds everything), `TestsFeatures` (the biggest), `TestsReports`, `TestsEdits`, `TestsSweep`, `TestsEdges` (the first and last of a range, after midnight, exactly the limit, New Year), `TestsSafety` (files in use, saves and backups that fail, the clock jumping), `TestsGame`, `TestsQuests`, `TestsSpicy`. Temp dirs (`NewDir()`, deleted at the end of the run), fake times and samples, "today" injected into `Service`.
 - `UiTests*.cs` (`UiTestsWindow.cs`: `TestMainWindow` and `TestPages`, both on a `SampleWindow`): show forms at (-30000, -30000), location set **before** `Show()` (and `test.bat` runs them through `tests\run.cs` on a desktop that is never shown, as `tools.bat` does its window tools: a shown window takes the focus, from a game too, and a menu is pulled back onto the screen; run `build\uitests.exe` by hand only through `build\run.exe`), and
@@ -27,7 +29,8 @@ For Claude. Read this before writing or changing a test. How to run them is in `
   of its own: welcome, tray menu, the window freed and built again, a new size, each notification's click, Quit. It prints where
   the app is when it hangs.
 - `TestDocs` checks the README copy, the badge counts in the README and `docs/GAME.md`, and that every `src` file is named in a file map
-  (`CLAUDE.md` or any `docs/*.md`).
+  (`docs/MAP.md`, `docs/UI.md`, `docs/GAME.md`). A pattern with a star counts for every file it fits, so don't write one that
+  fits all core files: a new one would pass without a line.
 - Stress: `tests\stress\stress.bat [volume [years] | conc | edges | long | all]`. All-time `RefreshAll` stays under ~20 ms on
   3 years of data (~40 ms at 10; the past part of the summary is cached); slow work (backups) goes on a worker thread, never the UI thread.
   `volume` times the load (10 years: ~0.4 s and 107 MB) and what each kind of file costs; the limits on the load and the

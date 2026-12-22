@@ -1,0 +1,109 @@
+# The code map: core, tracking, setup
+
+For Claude. What each file in `source/src` does and what to watch out for, except the windows (`docs/UI.md`) and the game
+(`docs/GAME.md`). The rules for all code are in `CLAUDE.md`.
+
+## Start, tray, setup, updates
+- **`Program.cs`**: `Main`, tray (click = `ToggleGlance`, double-click = window), `Chores()` (shows
+  `Service.NextNotice`; the rules are in `CoreNotices.cs`), `NewForm()`/`RebuildWindow`,
+  `Window()`/`Live()`/`FreeWindow` (the closed window is freed after two minutes). `OfferCutRestore`: the question at
+  start when a backup's restore was cut off, before anything is tracked.
+- **`Setup.cs`**: The setup wizard for friends: `Installer` (copy to `%LOCALAPPDATA%\Programs\Time Tracker`,
+  shortcuts, the Apps-list entry, uninstall; Settings shows "Uninstall" only in the installed copy,
+  `IsInstalledCopy`), `SetupPaths` (tests point it at temp folders with `Real` off), `SetupWizard`. The setup file is
+  the same exe named `TimeTrackerSetup.exe` (`Installer.Mode`: a name with "setup", or `--uninstall`).
+- **`CoreUpdate.cs`, `CoreWhatsNew.cs`, `Update.cs`**: `WhatsNew.All`: one or two sentences per release (the
+  `whatsnew` notice once after an update, and Tools > What's new; the `release` skill adds the row). Updates:
+  `Updates` (the public downloads address, `version.txt` = version + SHA-256 of the setup file, `version.sig` = its
+  signature checked against `Updates.PublicKey`, version compare) and the `Service` side (`UpdateCheckDue` once a day,
+  `TakeManifest`, the `update` notice); `Updater` does the network part on a worker thread (fetch, download to temp,
+  verify the hash, run the setup). Tests never go online.
+- **`Msg.cs`**: Every message box (`Msg.Show`, never `MessageBox.Show`): the tests put `Msg.Answer` in its place, read
+  what it says and answer it.
+
+## Tracking and Windows
+- **`Tracker.cs`, `CoreCollectors.cs`**: `Tick` (credits the previous sample, drops gaps over 5 s), idle, pause, title
+  rules, `LogicalDay`; private windows store `Tracker.PrivateTitle` only. `Collector`s (sites, docs, title flags,
+  other screens, `ProbeCollector`) give the stats keys each interval is credited to: a new tracked thing is one
+  collector (the `add-tracker` skill).
+- **`Extract.cs`**: Site/doc names from window titles, `TitleFlags`, `IsPrivateWindow`.
+- **`WinPlatform.cs`, `WinInput.cs`**: Foreground sampling, idle, icons, autostart, single instance; input hooks,
+  media detection.
+- **`WinBrowser.cs`**: What a Chrome-like browser says about its window through UI Automation (COM declared by hand,
+  on a worker thread: a hung browser must not stop the tracker): whether it is private, since Chrome's title doesn't
+  say so (`Extract.IsPrivateName`, `Sample.Private`, `Sample.Hidden`; unknown counts as private), and the host in its
+  address bar (`Sample.Host`; never for a private window, never the rest of the address). Firefox is not asked: its
+  sites come from the tab title. **Never read anything of the page itself** (the `Document` and the views around it):
+  that switches on Chrome's accessibility support and slows every page down.
+
+## Names, categories, sites
+- **`Model.cs`**: DTOs, `Settings`, `Categories` (exe→category, `Tone`; the automatic sorting rules are
+  `CategoryGuess` in `CoreCategories.cs`: known program files (about 1,200; `Put` throws on a file listed twice), game
+  folders, the Windows folder, then words in the name and folders, "Other" only as the last resort), `AppNames` (a
+  folder names a generic `game.exe`; `KeyFor` puts that folder into the app key, `<folder>\game.exe`, so two such
+  games are two apps: `FileOf(key)` for the bare file name, and `UsageStore.RekeyGenericApps` moves data stored under
+  a bare one), `HourAxis`, `Fmt`, `Log`, `Release.Version`.
+- **`CoreAppNames.cs`**: The rest of `AppNames`, for a generic exe whose folder says nothing: `FromSteam` (the
+  library's `appmanifest_*.acf`), `InstalledAt` (the pure match behind `WinPlatform.FromAppsList`, the Apps list in
+  the registry), `IsCryptic` (a hash or id as a folder), `FromTitle` (the window title, cleaned: the tracker's last
+  resort in `Remember`), `KnownName` (names for program files that go by a code name, `TslGame.exe`: asked first by
+  `WinPlatform.Describe`, so only apps seen from now on).
+- **`CoreSites.cs`**: Which website an address is: `Sites.HostOf`, `DomainOf`, `NameOf` (its table of well-known sites
+  spells them as the tab titles did and as `CoreKinds.cs` knows them for the badges: a site kind added there gets its
+  domain here), `SiteNames` (a site keeps the name it has in the data, and one with a daily limit goes on counting; a
+  site added to the table later, in `Later`, keeps what the data already calls it), `KnownName` (a site's table name
+  from any spelling or address), `AddressGuard` (half-typed addresses don't count).
+- **`SiteIcons.cs`**: The websites' own icons, built into the exe: `assets\site-icons.bin` (one block of PNGs, 64 px,
+  for the names `Sites.Known()` lists), a resource in every build script
+  (`/resource:assets\site-icons.bin,TimeTracker.site-icons.bin`). Fetched once on the dev machine by `tools.bat icons`
+  (`tools\icons.cs`: the site's own icons, its `Overrides` for the ones it gets wrong, review sheets in
+  `tools\out\icons`; run it again when sites are added). `SiteIcons.Load(name)` finds one by any spelling or address,
+  `Backed` puts a dark logo on a pale tile in the dark theme (and the other way round); `MainForm.SiteIconFor` keeps
+  them while the window is up, a letter tile for a site with none. The app never goes online for them.
+
+## The store
+Read `docs/DATA.md` before changing a day's usage or reading titles.
+- **`Store.cs`, `StoreFiles.cs`, `StoreLoad.cs`, `StoreTitles.cs`, `StoreSettings.cs`, `StoreBackups.cs`,
+  `StoreEdits.cs`**: `UsageStore`: in memory, thread-safe, `_merged` per-day cache; `StoreFiles`: loading, saving
+  (atomic), the file formats, settings.ini text; `StoreLoad`: reading the usage, timeline and stats files at start (a
+  worker per file, each line by hand, equal texts kept once); `StoreSettings`: the settings.ini table (`SettingDefs`);
+  `StoreBackups`: backups and the extra copy; `StoreEdits`: `UndoRecord`, cutting time out of a day, `Undo`;
+  `StoreTitles`: window titles older than 13 months stay in their files, not in memory.
+
+## `Service`: the UI-free API
+One class across these files; a feature's numbers, sentences and settings setters sit together.
+- **`Service.cs`**: the summary for a period (`GetSummary`, the past part cached), comparison, one app's detail, edits
+  of a day's time, categories, limits, the timeline, `GetRecap(kind, day)` (a day, week, month or year, for the
+  Reports page), records, backups.
+- **`CoreFeatures.cs`**: night hours and the `HourAxis`, title rules, focus start and stop, the day summary, sites,
+  documents, search, input, play sessions and games, milestones, the calendar, forgetting old titles, window settings.
+- **`CoreNotices.cs`**: notifications (`NextNotice`: one rule per kind, first wins; the `add-notice` skill).
+- **`CorePeriod.cs`**: `Period` (Today / 7 / 30 / All time), read by every period switch.
+- **`CoreFocus.cs`**: `FocusSession`, and `InputAggregator` (counts keys, clicks and mouse distance).
+- **`CoreReport.cs`**: the printable report and Year in review (HTML).
+- **`CoreTrends.cs`**: months as averages a day, the past cached by Epoch.
+- **`CoreRhythm.cs`**: weekday × hour averages, cached by Epoch.
+- **`CoreBreaks.cs`**: breaks, read from the timeline (no data of their own); `GapAt`/`GapText` for the timeline's
+  hover; the break reminder.
+- **`CoreScreens.cs`**: other screens (`scr` stats), calls and sound.
+- **`CoreEdits.cs`**: `RemoveTime` and the session-long `Undo`.
+- **`CoreApps.cs`**: one app at a glance (`GetAppOverview`).
+- **`CoreQuarters.cs`**: a day's quarter-hour bars (`Summary.Quarters`: the hours spread by the timeline's segments).
+- **`CoreProjects.cs`**: projects (`prj` stats: an editor's workspace or a file's folder from the title,
+  `Extract.ProjectOf`).
+- **`CoreShare.cs`**: the summary for other apps (`summary.tsv` in the data folder, three times a day while
+  `share_summary` is on; Side Quests reads it).
+- **`CoreStatKeys.cs`**: every kind of per-day stats key.
+
+## Spicy content
+- **`CoreSpicy.cs`**: Spicy content (the user asked: adult sites and videos, fan-service games):
+  `Spicy.IsName`/`IsApp`/`IsTitle` guess from known titles, words, folders and the `spicy` title flag
+  (`Extract.TitleFlags`), never online; `SpicyMarks` (right-click > Spicy, settings.ini `spicy_marks`) win;
+  `Service.IsSpicyApp`/`IsSpicyName` feed the pepper on `AppList` rows (`AppRow.Spicy`, `GamePaint.DrawPepper`) and
+  the spicy badges (`docs/GAME.md`). The pepper is a picture (`PepperIcon.cs`: `assets\pepper.png`, a resource in
+  every build script like the site icons; about 25 KB: 15 sizes from 8 px, each about a fifth bigger, drawn on their
+  own by `tools.bat pepper write`, `tools\pepper.cs`: a chili modelled in 3D up to 62 px, plus the medals' two-tone
+  mask up to 88; `PepperIcon.Snap` picks the nearest, so it is drawn pixel for pixel). All of it, the `spicy` title
+  flag included, is **off unless turned on** (settings.ini `spicy`, the last row of Settings > General), and kept out
+  of the README, What's new, the changelog and the page on purpose (the user asked: keep it buried). Never put spicy
+  items in the pictures' made-up data: they are on the public page.
