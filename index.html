@@ -136,7 +136,7 @@
     <h2 class="title">Look inside</h2>
     <div class="tour">
       <div class="tabs" role="tablist" aria-label="Pages of the app" aria-orientation="vertical">
-        <button role="tab" id="t0" aria-controls="shots" aria-selected="true" type="button"><b>Your day</b><span>Today's total against yesterday's, a chart in quarter hours, and every app with its time. Go back to any day you like.</span></button>
+        <button role="tab" id="t0" aria-controls="shots" aria-selected="true" type="button"><b>Your day</b><span>Today's total against yesterday's, a chart that fits the hours you used, and every app with its time. Go back to any day you like.</span></button>
         <button role="tab" id="t1" aria-controls="shots" aria-selected="false" tabindex="-1" type="button"><b>Websites and documents</b><span>Open a browser to see each website, or an editor to see each document. No browser extension needed.</span></button>
         <button role="tab" id="t2" aria-controls="shots" aria-selected="false" tabindex="-1" type="button"><b>Trends</b><span>Month by month, per category or per app, and how it compares with a year ago.</span></button>
         <button role="tab" id="t3" aria-controls="shots" aria-selected="false" tabindex="-1" type="button"><b>Your week</b><span>When in the week you are usually at the PC. The stronger the colour, the more time.</span></button>
@@ -207,10 +207,15 @@
       <a class="btn big get" href="https://github.com/ManassiaK/time-tracker/releases/latest/download/TimeTrackerSetup.exe"><svg><use href="#i-download"/></svg>Download for Windows</a>
       <p class="under"><span class="version">TimeTrackerSetup.exe, for Windows 10 and 11.</span></p>
     </div>
+    <div class="win">
+      <div class="bar"><svg><use href="#i-clock"/></svg>Time Tracker Setup<i class="min"></i><i class="max off"></i><i class="close"></i></div>
+      <img class="d" src="img/dark/setup-install.webp" width="1097" height="635" loading="lazy" alt="The setup: a desktop shortcut, Start with Windows, time from another PC, and the Install button">
+      <img class="l" src="img/light/setup-install.webp" width="1097" height="635" loading="lazy" alt="The setup: a desktop shortcut, Start with Windows, time from another PC, and the Install button">
+    </div>
     <ol>
       <li><div><h3>Open TimeTrackerSetup.exe</h3><p>It is in your Downloads folder, or in the browser's list of downloads.</p></div></li>
-      <li><div><h3>If Windows stops it, choose Run anyway</h3><p>"Windows protected your PC" shows because the file is not code-signed. Click <b>More info</b>, then <b>Run anyway</b>.</p></div></li>
-      <li><div><h3>Click Install</h3><p>Tick a desktop shortcut and "Start with Windows" if you want them. That's all: it starts counting.</p></div></li>
+      <li><div><h3>Allow it if Windows asks</h3><p>"Windows protected your PC" shows because the file is not code-signed. Click <b>More info</b>, then <b>Run anyway</b>.</p></div></li>
+      <li><div><h3>Click Install</h3><p>That's all: open it once, and it counts from then on. Coming from another PC? Choose a backup there, and your tracked time comes along.</p></div></li>
     </ol>
   </section>
 
@@ -219,10 +224,10 @@
     <div class="list">
       <details><summary>What exactly does it record?<svg><use href="#i-down"/></svg></summary><div><p>Which program is in front and for how long. If you leave them on: the name of the website in front (never the full address), window titles (for time per document) and counts of key presses, clicks and mouse distance. Pages in private windows are left out. It never records what you type.</p></div></details>
       <details><summary>Does it use the internet?<svg><use href="#i-down"/></svg></summary><div><p>Once a day it reads one small text file from this project's GitHub page to see whether a newer version exists. It sends nothing about you or your PC, and you can turn the check off in Settings.</p></div></details>
-      <details><summary>How do updates work?<svg><use href="#i-down"/></svg></summary><div><p>When a newer version is out, "Update" shows on the left of the window, above Settings. Click it, then "Update now". Your tracked time and settings are kept. Every release is signed with a key that is kept off the internet, and Time Tracker only offers an update that carries that signature.</p></div></details>
+      <details><summary>How do updates work?<svg><use href="#i-down"/></svg></summary><div><p>When a newer version is out, "Update" shows on the left of the window, above Settings. Click it, then "Update now": it downloads the new version, checks it, and opens again by itself. Your tracked time and settings are kept. Every release is signed with a key that is kept off the internet, and Time Tracker only offers an update that carries that signature.</p></div></details>
       <details><summary>Will it slow my PC down?<svg><use href="#i-down"/></svg></summary><div><p>No. It takes one look a second and saves once a minute, less often while you are away. Measured with a year of made-up data and its window closed, it used about 23 MB of memory in Task Manager. With a few days of data it was about 5 MB.</p></div></details>
       <details><summary>Can I turn things off?<svg><use href="#i-down"/></svg></summary><div><p>Yes. Window titles, websites, key and click counts, notifications and the update check each have their own switch in Settings. You can also pause for 15 minutes, an hour, until tomorrow or until you resume.</p></div></details>
-      <details><summary>How do I remove it?<svg><use href="#i-down"/></svg></summary><div><p>In Time Tracker, open Settings and choose Uninstall Time Tracker. Or use Windows Settings &gt; Apps &gt; Installed apps. Your tracked time is kept unless you tick the box to delete it.</p></div></details>
+      <details><summary>How do I remove it?<svg><use href="#i-down"/></svg></summary><div><p>In Time Tracker, open Settings and choose Uninstall Time Tracker. Or use Windows Settings &gt; Apps &gt; Installed apps. Your tracked time is kept unless you choose to delete it, and even then it goes to the Recycle Bin.</p></div></details>
       <details><summary>Where is the source code?<svg><use href="#i-down"/></svg></summary><div><p>On <a href="https://github.com/ManassiaK/time-tracker">GitHub</a>, along with the <a href="https://github.com/ManassiaK/time-tracker/blob/main/CHANGELOG.md">list of changes</a> in each version and the <a href="https://github.com/ManassiaK/time-tracker/blob/main/README.txt">user guide</a>.</p></div></details>
     </div>
   </section>
