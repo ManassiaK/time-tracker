@@ -95,6 +95,7 @@ main > * { max-width: 1280px; margin-inline: auto; }
 .win .bar i.max::before { border: 1px solid currentColor; border-radius: 2px; }
 .win .bar i.close::before, .win .bar i.close::after { left: 13px; top: 16px; width: 13px; height: 1px; background: currentColor; transform: rotate(45deg); }
 .win .bar i.close::after { transform: rotate(-45deg); }
+.win .bar i.off { opacity: .35; }
 .win img { width: 100%; }
 
 /* ---- the cards */
@@ -164,10 +165,11 @@ main > * { max-width: 1280px; margin-inline: auto; }
 .install { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 64px); align-items: center; background: var(--soft); color: var(--on-soft); border-radius: 36px; padding: clamp(24px, 4vw, 56px); }
 .install .words p { margin: 16px 0 28px; max-width: 30em; }
 .install .words .under { color: inherit; margin: 16px 0 0; }
-.install ol { counter-reset: s; display: grid; gap: 4px; }
+.install .win { border-radius: 12px; }
+.install ol { grid-column: 1 / -1; counter-reset: s; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .install li { counter-increment: s; display: flex; gap: 18px; padding: 20px 24px; border-radius: 8px; background: var(--card); color: var(--fg); }
-.install li:first-child { border-radius: 24px 24px 8px 8px; }
-.install li:last-child { border-radius: 8px 8px 24px 24px; }
+.install li:first-child { border-radius: 24px 8px 8px 24px; }
+.install li:last-child { border-radius: 8px 24px 24px 8px; }
 .install li::before { content: counter(s); flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 500; }
 .install h3 { font-size: 18px; line-height: 1.35; padding-top: 5px; }
 .install li p { color: var(--muted); font-size: 16px; margin-top: 4px; }
@@ -202,6 +204,9 @@ footer { color: var(--muted); font-size: 14px; padding: 40px 0 36px; }
 .snack a { color: inherit; font-weight: 500; white-space: nowrap; }
 
 /* ---- narrower */
+@media (min-width: 961px) and (max-width: 1240px) {
+  .install li { flex-direction: column; gap: 10px; }   /* three narrow cards: the number above the text */
+}
 @media (max-width: 960px) {
   .live, .sorted, .glance { grid-column: span 12; grid-row: auto; }
   .glance .peek { flex: none; height: 440px; }
@@ -213,6 +218,9 @@ footer { color: var(--muted); font-size: 14px; padding: 40px 0 36px; }
   .brand .tile svg { width: 22px; height: 22px; }
   html { scroll-padding-top: 76px; }
   .hero, .tour, .pair, .install, .questions { grid-template-columns: minmax(0, 1fr); }
+  .install ol { grid-template-columns: minmax(0, 1fr); }
+  .install li:first-child { border-radius: 24px 24px 8px 8px; }
+  .install li:last-child { border-radius: 8px 8px 24px 24px; }
   .hero { padding-top: 24px; }
   .hero .stage { max-height: 600px; }
   /* the tour's tabs side by side, with what the picked one is about under them */

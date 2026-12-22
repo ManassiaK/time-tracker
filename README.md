@@ -14,14 +14,15 @@ actually using, runs quietly in the tray next to the clock, and keeps everything
 1. Open the downloaded file.
 2. Windows may say "Windows protected your PC", because the file is not code-signed.
    Click **More info**, then **Run anyway**.
-3. Click **Install**. No administrator rights are needed.
+3. Click **Install**. No administrator rights are needed. Coming from another PC? Choose a backup there, and your tracked time comes along.
 
 Works on Windows 10 and 11.
 
 ## Updates
 
 Once a day Time Tracker checks this page for a newer version. It sends nothing about you or your PC.
-When there is one, **Update** shows on the left of the window, above Settings; it opens Settings > General, where **Update now** installs it. You can turn the check off there.
+When there is one, **Update** shows on the left of the window, above Settings; it opens Settings > General, where **Update now** does the rest:
+it downloads the new version, checks it and opens again by itself. You can turn the check off there.
 After an update, one notification says in a sentence what changed; **Tools > What's new** keeps the last few.
 An update is only offered when it carries Time Tracker's signature, made with a key that is kept off this site.
 
@@ -29,7 +30,7 @@ An update is only offered when it carries Time Tracker's signature, made with a 
 
 In Time Tracker: Settings > General > Uninstall Time Tracker.
 Or Windows Settings > Apps > Installed apps > Time Tracker > Uninstall.
-Your tracked time is kept unless you tick the box to delete it.
+Your tracked time is kept unless you choose to delete it, and even then it goes to the Recycle Bin.
 
 ## More
 

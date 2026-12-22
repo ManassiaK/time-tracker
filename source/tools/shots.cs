@@ -279,7 +279,14 @@ static class Shots
         {
             Directory.CreateDirectory(p.Desktop);
             Installer.Recycle = d => { Directory.Delete(d, true); return true; };
-            using (SetupWizard w = open("install", null, "2026.12.20.4"))
+            // tools.bat site: the web page shows the setup with its real version, in a frame of the page's own
+            string shown = "2026.12.20.4";
+            if (Environment.GetEnvironmentVariable("TIMETRACKER_SHOTS") == "site")
+            {
+                shown = System.Diagnostics.FileVersionInfo.GetVersionInfo(typeof(Installer).Assembly.Location).ProductVersion;
+                _clientOnly = true;
+            }
+            using (SetupWizard w = open("install", null, shown))
             {
                 if (_only != null && Array.IndexOf(_only, "motion-setup") >= 0)   // only when asked for: a few hundred pictures
                 {

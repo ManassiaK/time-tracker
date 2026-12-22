@@ -22,8 +22,8 @@ rem   tools.bat art [names]                      the badges' pictures: assets\ba
 rem                                              assets\badge-art.bin (built into the exe); review sheets in tools\out\art
 rem   tools.bat pepper [write]                   draw the spicy pepper (every size, in colour and as the medals' mask): sheets
 rem                                              in tools\out\pepper; write: also assets\pepper.png, built into the exe
-rem   tools.bat site [folder]                    the web page's pictures (..\site\img\dark and light), from the accepted ones in
-rem                                              tools\out\look\base or that folder; needs ffmpeg (as video does)
+rem   tools.bat site                             the web page's pictures (..\site\img\dark and light), from the accepted ones in
+rem                                              tools\out\look\base, and the setup with its real version; needs ffmpeg
 rem Output goes to tools\out\<tool>\ (ignored by git). Fake data in temp folders only: never your real data.
 setlocal
 cd /d "%~dp0.."
@@ -101,15 +101,18 @@ exit /b 0
 
 :site
 rem lossless WebP: under half a PNG's size, and every pixel the app drew
-set "FROM=%~2"
-if "%FROM%"=="" set "FROM=tools\out\look\base"
 set ARGS=
 call :ffmpeg
 if not defined FF goto :fail
-for %%t in (dark light) do for %%n in (main main-expanded glance card dlg-trends dlg-rhythm dlg-games dlg-calls) do (
-  "%FF%" -y -loglevel error -i "%FROM%\%%t-90\%%n.png" -c:v libwebp -lossless 1 -compression_level 6 -quality 100 "..\site\img\%%t\%%n.webp" || goto :fail
+set TIMETRACKER_SHOTS=site
+call "%~f0" shots dark,light 90 setup || goto :fail
+for %%t in (dark light) do for %%n in (main main-expanded glance card dlg-trends dlg-rhythm dlg-games dlg-calls setup-install) do (
+  set "FROM=tools\out\look\base"
+  if %%n==setup-install set "FROM=tools\out\shots"
+  call set "PIC=%%FROM%%\%%t-90\%%n.png"
+  call "%FF%" -y -loglevel error -i "%%PIC%%" -c:v libwebp -lossless 1 -compression_level 6 -quality 100 "..\site\img\%%t\%%n.webp" || goto :fail
 )
-echo The web page has the pictures from %FROM%.
+echo The web page has this version's pictures.
 exit /b 0
 
 :usage

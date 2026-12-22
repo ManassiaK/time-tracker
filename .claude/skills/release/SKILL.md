@@ -37,6 +37,8 @@ Run from `C:\Users\manas\OneDrive\Desktop\TimeTracker\source` in PowerShell (`Se
    changelog entry in plain words), commit ("Publish <v>"), then `git tag v<v>`, `git push origin main`, `git push origin v<v>`.
    The workflow checks the hash and the tag and creates the release. After about half a minute
    `curl -sL https://github.com/ManassiaK/time-tracker/releases/latest/download/version.txt` must show `<v>`.
+   The web page's Download buttons and version line follow by themselves (the line can take two minutes: GitHub's API lags):
+   check it on the live page, before changing the page.
    Installed copies offer the update within a day. Do not rebuild between the build and this step: every build has a
    different hash. In the same step bring the public wording in line with what the download now does: `README.md` and
    `site\index.html` (its version and size come from GitHub by themselves), run `.\tools\tools.bat site` for its pictures (look at
