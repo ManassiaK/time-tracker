@@ -42,8 +42,12 @@ For Claude. Read this before writing or changing a test. How to run them is in `
   user's running app to quit. Exercise `Installer` with a `SetupPaths` in temp folders and `Real = false`, as `UiTestsSetup.cs`
   does. There `OtherRegistry` gives what does write the registry an empty key of the test's own, and `Installer.Recycle` is
   replaced: nothing of a test's goes into the user's Recycle Bin.
+- **A whole install, "Update now" and removal, for real**: `.\tools\tools.bat update` (about 16 s, hidden). It builds the source under
+  other names (registry keys, folders, mutex, signing key, a downloads page on this PC), starts it and clicks its buttons.
+  `tools.bat update v2026.12.20.7` starts from a published version instead: what friends' copies will do with this source. Run
+  both after a change to the setup or the update, and before a release. It stops when a real name is left in the source.
 - Not covered: the real tray icon, live resize, the file pickers (Export, the extra copy's folder), what opens another program
-  (Open folder, Print, Year in review in the browser), the download of an update. Ask the user to try these by hand.
+  (Open folder, Print, Year in review in the browser). Ask the user to try these by hand.
 - **The screen matters.** On a narrow screen (a remote or phone session, under ~1300 px wide) dialogs are capped to
   the screen: the pictures differ, and a few window checks fail ("the track is shown"). Check
   `[System.Windows.Forms.Screen]::AllScreens` before blaming a change, and never `look accept` on such a screen.

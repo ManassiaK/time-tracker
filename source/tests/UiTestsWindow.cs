@@ -39,6 +39,8 @@ static partial class UiTests
         var svc = new Service(store, tracker, () => new DateTime(2026, 12, 3));
         string shipped = Updates.PublicKey;
         Func<UpdateInfo, string> fetch = SettingsDialog.GetSetup; Action<string> run = SettingsDialog.OpenSetup;
+        Action<Service> again = SettingsDialog.CheckAgain;
+        SettingsDialog.CheckAgain = s => { throw new InvalidOperationException("offline"); };   // never online here
         using (var key = new System.Security.Cryptography.RSACryptoServiceProvider(2048))
         using (var form = new MainForm(svc, tracker))
         try
@@ -94,6 +96,17 @@ static partial class UiTests
             go.Set();
             for (int i = 0; i < 200 && opened == null; i++) { System.Threading.Thread.Sleep(10); Application.DoEvents(); }
             Check(opened == "setup.exe" && fetched == 1, "the setup opens although Settings was closed, and was fetched once");
+            // a release between the daily check and the click: that one, for only the newest is online
+            string m2 = Updates.Manifest("2999.1.2", new string('b', 64)), asked = null;
+            string sig2 = Convert.ToBase64String(key.SignHash(Updates.SignedHash(Updates.Parse(m2)), System.Security.Cryptography.CryptoConfig.MapNameToOID("SHA256")));
+            opened = null;
+            SettingsDialog.CheckAgain = s => s.TakeManifest(m2, sig2);
+            SettingsDialog.GetSetup = u => { asked = u.Version + " " + u.Sha256[0]; return "newest.exe"; };
+            form.OpenUpdate(); ((SettingsDialog)form.TopDialog).UpdateButton.PerformClick();
+            for (int i = 0; i < 200 && opened == null; i++) { System.Threading.Thread.Sleep(10); Application.DoEvents(); }
+            Check(asked == "2999.1.2 b" && opened == "newest.exe", "a version published since the check is the one that is fetched: " + asked);
+            SettingsDialog.CheckAgain = s => { throw new InvalidOperationException("offline"); };
+            form.ClosePages();
             SettingsDialog.GetSetup = u => { throw new UserException("no network"); };
             form.OpenUpdate(); sd = (SettingsDialog)form.TopDialog;
             string told = Boxes(DialogResult.OK, () => { sd.UpdateButton.PerformClick(); for (int i = 0; i < 200 && boxes.Count == 0; i++) { System.Threading.Thread.Sleep(10); Application.DoEvents(); } });
@@ -103,7 +116,7 @@ static partial class UiTests
             form.RefreshAll(false, true); Application.DoEvents();
             Check(!form.UpdateShown && !form.UpdateButton.Visible, "with the check turned off it goes away");
         }
-        finally { Updates.PublicKey = shipped; SettingsDialog.GetSetup = fetch; SettingsDialog.OpenSetup = run; }
+        finally { Updates.PublicKey = shipped; SettingsDialog.GetSetup = fetch; SettingsDialog.OpenSetup = run; SettingsDialog.CheckAgain = again; }
     }
 
     static void Near(double want, double got, string what) { Check(Math.Abs(want - got) < 0.01, what + ": " + got + " (want " + want + ")"); }

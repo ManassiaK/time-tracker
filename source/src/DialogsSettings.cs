@@ -32,7 +32,8 @@ namespace TimeTracker
         static string _updateState = UpdateNow;
         const string UpdateNow = "Update now", Downloading = "Downloading...", SetupOpen = "Setup is open";
         static SettingsDialog _latest;   // the page to show it on, if it is still there
-        /// <summary>What fetches the setup and what opens it (the tests put their own here).</summary>
+        /// <summary>What asks for the newest version once more, what fetches the setup and what opens it (the tests put their own here).</summary>
+        public static Action<Service> CheckAgain = Updater.Check;
         public static Func<UpdateInfo, string> GetSetup = Updater.Download;
         public static Action<string> OpenSetup = Updater.RunSetup;
 
@@ -49,7 +50,7 @@ namespace TimeTracker
         }
 
         /// <summary>Downloads the new setup on a worker thread, then opens it (it closes this copy and replaces it).</summary>
-        static void StartUpdate(UpdateInfo u)
+        static void StartUpdate(Service svc, UpdateInfo u)
         {
             if (_updateState == Downloading) return;
             SetUpdateState(Downloading);
@@ -58,7 +59,9 @@ namespace TimeTracker
             {
                 Exception problem = null;
                 string path = null;
-                try { path = GetSetup(u); } catch (Exception ex) { problem = ex; }
+                // the version on the button can be a day old: a release since then is the one to get (and the only one still online)
+                try { CheckAgain(svc); } catch (Exception ex) { Log.Info("looking for the newest version failed: " + ex.Message); }
+                try { path = GetSetup(svc.AvailableUpdate ?? u); } catch (Exception ex) { problem = ex; }
                 try
                 {
                     ui.Post(delegate
@@ -276,7 +279,7 @@ namespace TimeTracker
             UpdateInfo newer = App.Svc.AvailableUpdate;
             if (newer != null)
             {
-                UpdateButton = UI.MakeButton(UpdateNow, delegate { StartUpdate(newer); }, true);
+                UpdateButton = UI.MakeButton(UpdateNow, delegate { StartUpdate(App.Svc, newer); }, true);
                 _latest = this;
                 ShowUpdateState();
                 add(UpdateGroup, "Version " + newer.Version + " is available", "Downloads it, and Time Tracker opens again as the new version. Your data is kept.", UpdateButton);

@@ -43,7 +43,7 @@ namespace TimeTracker
 
             string setup = preview == null ? Installer.Mode(Application.ExecutablePath, args) : null;
             _forcedTheme = Environment.GetEnvironmentVariable("TIMETRACKER_THEME");   // "dark" / "light": for screenshots and testing
-            if (setup != null) { RunSetup(setup); return 0; }   // the setup file is this exe under a name with "Setup" in it; --uninstall comes from Windows' Apps list
+            if (setup != null) { RunSetup(setup, args); return 0; }   // the setup file is this exe under a name with "Setup" in it; --uninstall comes from Windows' Apps list
 
             string dir = preview ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TimeTracker");
             try
@@ -177,9 +177,9 @@ namespace TimeTracker
         }
 
         /// <summary>The setup's window instead of the program: as big as the app is set to, as far as the screen has room.</summary>
-        static void RunSetup(string mode)
+        static void RunSetup(string mode, string[] args)
         {
-            SetupPaths p = SetupPaths.ForThisPc();
+            SetupPaths p = SetupPaths.ForThisPc(args);
             if (Directory.Exists(p.DataDir)) Log.Path = Path.Combine(p.DataDir, "tracker.log");
             if (!WinShell.OnlySetup(SetupWizard.Caption)) return;
             Theme.Init(WantDark(), SetupWizard.Fit(DataFolder.UiScale(p.DataDir), Theme.ScreenScale(), Screen.FromPoint(Control.MousePosition).WorkingArea.Size));
@@ -606,7 +606,7 @@ namespace TimeTracker
             if (_checkUpdates && _svc.UpdateCheckDue(now))
                 System.Threading.ThreadPool.QueueUserWorkItem(delegate
                 {
-                    try { UpdateInfo u = _svc.TakeManifest(Updater.FetchManifest(), Updater.FetchSignature()); if (u != null) Log.Info("update available: " + u.Version); }
+                    try { Updater.Check(_svc); UpdateInfo u = _svc.AvailableUpdate; if (u != null) Log.Info("update available: " + u.Version); }
                     catch (Exception ex) { _svc.UpdateCheckFailed(now); Log.Info("update check skipped: " + ex.Message); }   // offline is normal
                 });
 

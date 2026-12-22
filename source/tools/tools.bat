@@ -14,6 +14,8 @@ rem   tools.bat video [ffmpeg.exe] [dark^|light]  a ~20 s demo video on made-up 
 rem                                              ffmpeg: the path given, else TIMETRACKER_FFMPEG, else the one on PATH; none: PNG frames
 rem   tools.bat sign [key ^| backup file ^| restore file]  sign dist\version.txt as dist\version.sig with the release key (after
 rem                                              build.bat); key: make or show the key; backup/restore: its private half
+rem   tools.bat update [tag or commit]           install, "Update now" and remove for real, by stand-ins with other names: the
+rem                                              user's copy is never touched. With a tag: what that version does with this update
 rem   tools.bat icons [all ^| A,B ^| drop A,B ^| sheet]  fetch the well-known sites' icons (online, on this PC only) into
 rem                                              assets\site-icons.bin, built into the exe; sheets to check in tools\out\icons
 rem   tools.bat art [names]                      the badges' pictures: assets\badges\*.svg drawn by a headless Edge into
@@ -44,6 +46,7 @@ if /i "%TOOL%"=="video"  goto :app
 if /i "%TOOL%"=="pepper" goto :app
 if /i "%TOOL%"=="art"    goto :app
 if /i "%TOOL%"=="look"   goto :look
+if /i "%TOOL%"=="update" goto :update
 if /i "%TOOL%"=="sim"    goto :core
 if /i "%TOOL%"=="counts" goto :core
 if /i "%TOOL%"=="sign"   goto :core
@@ -64,6 +67,10 @@ rem look.cs renders with shots.cs, so they build together
 "%CSC%" /nologo /out:%BIN%\run.exe tests\run.cs || goto :fail
 set HIDE=1
 goto :go
+
+:update
+"%CSC%" /nologo /out:%BIN%\run.exe tests\run.cs || goto :fail
+set HIDE=1
 
 :core
 "%CSC%" /nologo /target:library /out:%BIN%\core.dll src\Model.cs src\Store*.cs src\Tracker.cs src\Service.cs src\Extract.cs src\Core*.cs || goto :fail
@@ -90,7 +97,7 @@ if defined FF (set ARGS="%FF%" %ARGS%) else echo No ffmpeg.exe found: writing PN
 exit /b 0
 
 :usage
-echo Usage: tools.bat shots^|look^|sim^|glyphs^|counts^|video^|sign^|icons^|pepper^|art [args]   (see the top of tools\tools.bat)
+echo Usage: tools.bat shots^|look^|sim^|glyphs^|counts^|video^|sign^|update^|icons^|pepper^|art [args]   (see the top of tools\tools.bat)
 exit /b 1
 
 :fail

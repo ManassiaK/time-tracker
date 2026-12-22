@@ -30,6 +30,9 @@ namespace TimeTracker
         /// <summary>The text of version.sig, the release key's signature of version.txt. Throws like FetchManifest.</summary>
         public static string FetchSignature() { return FetchText(Updates.SignatureUrl); }
 
+        /// <summary>Asks the downloads page which version is the newest and tells the service. Throws like FetchManifest.</summary>
+        public static void Check(Service svc) { svc.TakeManifest(FetchManifest(), FetchSignature()); }
+
         static string FetchText(string url)
         {
             using (var resp = (HttpWebResponse)Request(url).GetResponse())
@@ -86,7 +89,10 @@ namespace TimeTracker
         }
 
         /// <summary>Opens the downloaded setup: it asks this running copy to quit, replaces it and starts the new one.</summary>
-        public static void RunSetup(string path) { Process.Start(path, Installer.UpdateArgs).Dispose(); }
+        public static void RunSetup(string path)
+        {
+            Process.Start(path, Installer.UpdateCall(System.Windows.Forms.Application.ExecutablePath, SetupPaths.ForThisPc())).Dispose();
+        }
 
         /// <summary>Deletes the setup files of earlier updates from the temp folder. One that is still open stays until next time.</summary>
         public static void CleanUp(string folder)

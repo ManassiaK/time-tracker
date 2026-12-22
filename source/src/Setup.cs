@@ -17,13 +17,16 @@ namespace TimeTracker
         public string AppDir, Desktop, StartMenu, DataDir;
         /// <summary>Write the registry (Apps list, start with Windows) and ask a running copy to quit.</summary>
         public bool Real;
+        /// <summary>A copy run from a folder of someone's own, updated where it is: only its exe changes, whatever its name.</summary>
+        public bool Loose;
+        public string FileName = Installer.ExeName;
         /// <summary>The version this setup installs.</summary>
         public string Version = Release.Version;
         /// <summary>For tests and pictures: the version that is installed, when it isn't the file's own; and what day it is.</summary>
         public string Installed;
         public DateTime Today = DateTime.Today;
 
-        public string Exe { get { return Path.Combine(AppDir, Installer.ExeName); } }
+        public string Exe { get { return Path.Combine(AppDir, FileName); } }
         public string DesktopLink { get { return Path.Combine(Desktop, Installer.LinkName); } }
         public string StartLink { get { return Path.Combine(StartMenu, Installer.LinkName); } }
 
@@ -38,6 +41,17 @@ namespace TimeTracker
                 DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TimeTracker"),
                 Real = true
             };
+        }
+
+        /// <summary>The same, but for the exe behind --copy when Settings sent one (<see cref="Installer.UpdateCall"/>).</summary>
+        public static SetupPaths ForThisPc(string[] args)
+        {
+            SetupPaths p = ForThisPc();
+            int i = Array.IndexOf(args, "--copy") + 1;
+            if (i == 0 || i >= args.Length || !Installer.IsTimeTracker(args[i])) return p;   // never anyone else's file
+            string exe = Path.GetFullPath(args[i]);
+            p.AppDir = Path.GetDirectoryName(exe); p.FileName = Path.GetFileName(exe); p.Loose = true;
+            return p;
         }
     }
 
@@ -70,6 +84,12 @@ namespace TimeTracker
         public const string Publisher = "ManassiaK", WebPage = "https://manassiak.github.io/time-tracker/";
         /// <summary>What Settings' "Update now" starts the new setup with: install at once, nothing left to choose.</summary>
         public const string UpdateArgs = "--setup --update";
+
+        /// <summary>The same for the copy that is running: one that isn't installed is updated where it is, not installed beside itself.</summary>
+        public static string UpdateCall(string exe, SetupPaths installed)
+        {
+            return IsInstalledCopy(exe, installed) ? UpdateArgs : UpdateArgs + " --copy \"" + exe + "\"";
+        }
 
         /// <summary>Puts a folder in the Recycle Bin, true when it is gone (the tests have a bin of their own).</summary>
         public static Func<string, bool> Recycle = WinShell.Recycle;
@@ -122,6 +142,7 @@ namespace TimeTracker
                 Directory.CreateDirectory(p.AppDir);
                 CopyExe(p);
                 if (bring != null) { run.Say("Bringing your tracked time over", 0.6); bring.CopyTo(p.DataDir); }
+                if (p.Loose) return;
                 run.Say("Adding it to Windows", 0.8);
                 if (p.Real) Register(p, autostart);
             }
@@ -324,9 +345,16 @@ namespace TimeTracker
             try
             {
                 string f = pr.MainModule.FileName;
-                return FileVersionInfo.GetVersionInfo(f).ProductName == "Time Tracker" ? f : null;
+                return IsTimeTracker(f) ? f : null;
             }
             catch { return null; }
+        }
+
+        /// <summary>True when the file is a Time Tracker, by what it says about itself.</summary>
+        public static bool IsTimeTracker(string file)
+        {
+            try { return FileVersionInfo.GetVersionInfo(file).ProductName == "Time Tracker"; }
+            catch { return false; }
         }
     }
 }

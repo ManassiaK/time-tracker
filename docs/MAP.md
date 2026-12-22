@@ -12,7 +12,8 @@ For Claude. What each file in `source/src` does and what to watch out for, excep
   Apps-list entry, uninstall; Settings shows "Uninstall" only in the installed copy, `IsInstalledCopy`), `SetupPaths` (tests
   point it at temp folders with `Real` off), `SetupRun` (what a run says as it goes, and what it leaves). The setup file is the
   same exe named `TimeTrackerSetup.exe` (`Installer.Mode`: a name with "setup", `--uninstall`, or `--setup --update` from
-  Settings, which goes straight on and opens the program again). Its order matters: the exe is copied beside the old one and
+  Settings, which goes straight on and opens the program again; `--copy <exe>` with it names a copy that is run from a folder
+  and is updated where it is, `SetupPaths.Loose`: only its exe changes). Its order matters: the exe is copied beside the old one and
   then swapped; whatever only makes it nicer (a shortcut) is a warning, not a failure; the Apps-list entry goes last, so a
   removal that failed can be tried again; the copy it closed is started again, new or old, so counting never stays off.
 - **`SetupWizard.cs`**: its window and pages (listed at the top), laid out by `StepPage` (`docs/UI.md`). The work runs on a
@@ -23,7 +24,8 @@ For Claude. What each file in `source/src` does and what to watch out for, excep
   and lock files), found from whichever folder someone picks, and copied to a new PC (never onto tracked time).
 - **`CoreUpdate.cs`, `CoreWhatsNew.cs`, `Update.cs`**: `WhatsNew.All`: one or two sentences per release (the
   `whatsnew` notice once after an update, and Tools > What's new; the `release` skill adds the row). Updates:
-  `Updates` (the public downloads address, `version.txt` = version + SHA-256 of the setup file, `version.sig` = its
+  "Update now" looks once more first (`SettingsDialog.CheckAgain`): the page only ever has the newest setup, so the version found
+  up to a day ago may be gone. `Updates` (the public downloads address, `version.txt` = version + SHA-256 of the setup file, `version.sig` = its
   signature checked against `Updates.PublicKey`, version compare) and the `Service` side (`UpdateCheckDue` once a day,
   `TakeManifest`, the `update` notice); `Updater` does the network part on a worker thread (fetch, download to temp,
   verify the hash, run the setup; `CleanUp` deletes used setup files from temp at a later start). Tests never go online.

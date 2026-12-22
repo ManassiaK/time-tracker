@@ -111,6 +111,7 @@ UPDATES
   When a newer version is out, you get one notification, and "Update" shows on the left of the
   window, above Settings, until you update. Click it: Settings opens on General, where "Update now" is.
   It downloads the new setup, checks that it is the genuine file, and Time Tracker opens again as the new version.
+  A copy you run from a folder of your own is updated where it is.
   An update is only offered when it carries Time Tracker's own signature, made with a key that is not online.
   Your tracked time and settings are kept. After an update, one notification says in a sentence what
   changed; Tools > What's new keeps the last few. CHANGELOG.md lists every detail of each version.

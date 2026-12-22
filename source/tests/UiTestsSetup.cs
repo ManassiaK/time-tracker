@@ -227,6 +227,8 @@ static partial class UiTests
         });
     }
 
+    static string NotOurs() { string f = Path.Combine(NewDir(), "TimeTracker.exe"); File.WriteAllText(f, "not a program"); return f; }
+
     // ---- the window
     static SetupWizard OpenSetup(SetupPaths p, string mode, List<string> started)
     {
@@ -372,8 +374,31 @@ static partial class UiTests
             Check(w.IsDisposed, "and ends by itself");
             Eq("TimeTracker.exe", string.Join("|", started.ToArray()), "back in the program");
         }
-        SetupPaths portable = TempSetup();
-        using (w = OpenSetup(portable, "update", started)) Eq("install", w.Page, "from a copy that isn't installed there are choices to make");
+        SetupPaths none = TempSetup();
+        using (w = OpenSetup(none, "update", started)) Eq("install", w.Page, "with nothing there to update there are choices to make");
+
+        // a copy run from someone's own folder, whatever they named it, is updated where it is
+        string own = Path.Combine(NewDir(), "My tracker (2).exe");
+        File.Copy(typeof(Installer).Assembly.Location, own);   // says it is a Time Tracker, which the test program does not
+        Eq(Installer.UpdateArgs, Installer.UpdateCall(p.Exe, p), "the installed copy is updated as installed");
+        string call = Installer.UpdateCall(own, p);
+        Eq(Installer.UpdateArgs + " --copy \"" + own + "\"", call, "another one is named to the setup");
+        Eq("update", Installer.Mode(@"C:\Temp\TimeTrackerSetup-2026.12.22.exe", call.Split(' ')), "which goes straight on as well");
+        SetupPaths loose = SetupPaths.ForThisPc(new[] { "--setup", "--update", "--copy", own });
+        Check(loose.Loose && loose.Exe == own, "and finds it: " + loose.Exe);
+        foreach (string[] odd in new[] { new[] { "--copy" }, new[] { "--copy", NotOurs() }, new[] { "--copy", own + "x" }, new[] { "--setup" } })
+            Check(!SetupPaths.ForThisPc(odd).Loose, "nothing that isn't a Time Tracker is ever replaced: " + string.Join(" ", odd));
+        SetupPaths rest = TempSetup();   // everywhere else: nothing may appear there
+        loose.Desktop = rest.Desktop; loose.StartMenu = rest.StartMenu; loose.DataDir = rest.DataDir; loose.Real = false; loose.Version = p.Version;
+        File.AppendAllText(own, "an older one");
+        started.Clear();
+        using (w = OpenSetup(loose, "update", started))
+        {
+            for (int i = 0; i < 1000 && !w.IsDisposed; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(5); }
+            Check(w.IsDisposed && string.Join("|", started.ToArray()) == "My tracker (2).exe", "it opens again: " + string.Join("|", started.ToArray()));
+        }
+        Eq(new FileInfo(p.Source).Length, new FileInfo(own).Length, "as the new version");
+        Check(Directory.GetFiles(Path.GetDirectoryName(own)).Length == 1 && Directory.GetFiles(rest.Desktop).Length == 0 && !Directory.Exists(rest.StartMenu), "and nothing else is made");
 
         // the same version, and a newer one
         started.Clear();

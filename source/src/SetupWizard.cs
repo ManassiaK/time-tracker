@@ -57,7 +57,7 @@ namespace TimeTracker
             string copies = DataFolder.Setting(_p.DataDir, "backup_copy");   // looked at only when it is needed: a network drive that is gone takes seconds
             try { if (!string.IsNullOrEmpty(copies)) _extraCopies = Path.Combine(copies, UsageStore.CopyFolderName); }
             catch (ArgumentException) { }   // not a path
-            _direct = mode == "update" && _old != null && Updates.Compare(_p.Version, _old) > 0;
+            _direct = mode == "update" && _old != null && (_p.Loose || Updates.Compare(_p.Version, _old) > 0);
 
             AutoScaleMode = AutoScaleMode.None;
             Text = Caption;

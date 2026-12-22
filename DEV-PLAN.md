@@ -186,11 +186,9 @@ The rules are in `docs/DATA.md` ("Old titles stay on disk") and at the top of `S
 
 ## Still yours to do
 
-- **Try the setup for real**: the tests install into temp folders only, and nobody has reported a real install yet. On a PC
-  (a friend's, or yours) run `TimeTrackerSetup.exe`; check the desktop shortcut, the Apps-list entry, Settings > Uninstall, and
-  with a copy running: an update closes it and it counts again afterwards.
-- **Try an update for real**: someone with an installed 2026.12.4.7 or later should see "Update now" in Settings within a
-  day of the next published release. Unproven until one person has done it.
+- **Try the setup and an update on a friend's PC**: install, update and removal run for real here with stand-ins under other names
+  (`tools.bat update`, 2026-12-22), and every published version reads the live downloads page and accepts its signature. What
+  only another PC can show: Windows' warning about an unknown program, antivirus, the shortcut on a real desktop.
 - **GitHub's command-line tool** (optional): `gh` is not installed. With it, signed in once, Claude could read issues and
   test logs and change repository settings; without it only pushes and public pages work.
 - **A licence** (optional): the public repository has none, so others may read the code but not reuse it.
