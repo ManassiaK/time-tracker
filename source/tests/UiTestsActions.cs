@@ -158,9 +158,9 @@ static partial class UiTests
             Check(l.Items.Count > n, "Right opens the selected app's websites");
             Key(l, Keys.Left);
             Eq(n, l.Items.Count, "Left closes them");
-            l.TopItem.EnsureVisible();
             ListViewItem chrome = null;
             foreach (ListViewItem it in l.Items) if (((AppRow)it.Tag).Exe == "chrome.exe") chrome = it;
+            chrome.EnsureVisible();   // (a small screen has a short list)
             var mid = new Point(chrome.Bounds.Left + Theme.Px(60), chrome.Bounds.Top + chrome.Bounds.Height / 2);
             Mouse(l, "Move", mid.X, mid.Y);
             Check(l.Cursor == Cursors.Hand, "a row that opens has the hand cursor");
