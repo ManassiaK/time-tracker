@@ -145,7 +145,6 @@ namespace TimeTracker
         sealed class Key { public string Label; public int Vk; public float X, Y, W; }
         static readonly List<Key> KeyLayout = BuildLayout();
         public Dictionary<int, double> Counts = new Dictionary<int, double>();
-        public event Action<string> HoverChanged;
         int _hover = -1;
 
         public KeyboardHeatmap()
@@ -235,15 +234,12 @@ namespace TimeTracker
             if (found == _hover) return;
             _hover = found;
             Invalidate();
-            var h = HoverChanged;
-            if (h != null)
-            {
-                if (found < 0) h(null);
-                else { double c; Counts.TryGetValue(KeyLayout[found].Vk, out c); h(KeyLayout[found].Label + ": " + Ui3.Count(c) + (c == 1 ? " press" : " presses")); }
-            }
+            double c = 0;
+            if (found >= 0) Counts.TryGetValue(KeyLayout[found].Vk, out c);
+            HoverTip.Set(this, found < 0 ? null : new HoverText(KeyLayout[found].Label, Ui3.Count(c) + (c == 1 ? " press" : " presses")));
         }
 
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = -1; Invalidate(); var h = HoverChanged; if (h != null) h(null); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = -1; Invalidate(); }
     }
 
     /// <summary>Where on screen you click, over all monitors.</summary>
@@ -301,7 +297,7 @@ namespace TimeTracker
         readonly KeyboardHeatmap _kb;
         readonly ClickHeatmap _clicks;
         readonly SimpleList _apps;
-        readonly Label _hover, _note;
+        readonly Label _note;
 
         public InputDialog(MainForm app) : base(app, "Keyboard & mouse")
         {
@@ -332,10 +328,8 @@ namespace TimeTracker
             var kh = Ui3.Head("Keyboard");
             g.Controls.Add(kh, 0, row); g.SetColumnSpan(kh, 2); row++;
             _kb = new KeyboardHeatmap { Dock = DockStyle.Fill, Margin = new Padding(0) };
-            _hover = UI.MakeLabel(" ", Theme.Small, Theme.Muted);
-            _kb.HoverChanged += t => _hover.Text = t ?? "Hover over a key to see its count";
+
             g.Controls.Add(_kb, 0, row); g.SetColumnSpan(_kb, 2); row++;
-            g.Controls.Add(_hover, 0, row); g.SetColumnSpan(_hover, 2); row++;
 
             g.Controls.Add(Ui3.Head("Where you click"), 0, row);
             g.Controls.Add(Ui3.Head("By app"), 1, row); row++;
@@ -345,12 +339,11 @@ namespace TimeTracker
             g.Controls.Add(_clicks, 0, row); g.Controls.Add(_apps, 1, row); row++;
             var bt = DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false));
             g.Controls.Add(bt, 0, row); g.SetColumnSpan(bt, 2);
-            // note, range, stats, "Keyboard", the keyboard, hover, heads, click map + apps, buttons
+            // note, range, stats, "Keyboard", the keyboard, heads, click map + apps, buttons
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Absolute, Theme.Px(200))); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Absolute, Theme.Px(200)));
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(g);
-            _hover.Text = "Hover over a key to see its count";
             Reload();
             Place(780, 720);
         }

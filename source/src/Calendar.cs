@@ -11,10 +11,8 @@ namespace TimeTracker
     /// click to open it.</summary>
     public sealed class CalendarStrip : Control
     {
-        readonly ToolTip _tip = new ToolTip { InitialDelay = 200, AutoPopDelay = 15000, ShowAlways = true };
         CalendarYear _year;
         int _metric;
-        string _tipFor;
         DateTime _hover = DateTime.MinValue;
 
         /// <summary>Raised with the day you click (only days up to today).</summary>
@@ -29,8 +27,8 @@ namespace TimeTracker
 
         public void SetData(CalendarYear year, int metric)
         {
-            _year = year; _metric = metric; _tipFor = null;
-            _tip.SetToolTip(this, null);
+            _year = year; _metric = metric;
+            HoverTip.Off(this);
             Invalidate();
         }
 
@@ -104,24 +102,25 @@ namespace TimeTracker
             }
         }
 
-        /// <summary>The hover text for a point, or null.</summary>
-        public string TipAt(Point p)
+        /// <summary>The hover card for a point, or null: the day, its total and its categories.</summary>
+        public HoverText TipAt(Point p)
         {
             DateTime d = DayAt(p);
             if (d == DateTime.MinValue || _year == null) return null;
             string head = d.ToString("ddd, MMM d, yyyy", CultureInfo.CurrentCulture);
-            if (d > _year.Today) return head;
+            if (d > _year.Today) return new HoverText(head);
             double total = _year.At(d, 0);
-            if (total < CalendarYear.MinSeconds) return head + "\nNot used";
-            string s = head + "\n" + Fmt.Dur(total);
-            var parts = new List<string>();
+            if (total < CalendarYear.MinSeconds) return new HoverText(head).Add("Nothing tracked");
+            var t = new HoverText(head, Fmt.Dur(total));
+            var cats = new List<KeyValuePair<string, double>>();
             for (int m = 1; m <= _year.Categories.Count; m++)   // every real category with a minute or more
             {
                 double v = _year.At(d, m);
-                if (v >= CalendarYear.MinSeconds) parts.Add(_year.CategoryOf(m) + " " + Fmt.Dur(v));
+                if (v >= CalendarYear.MinSeconds) cats.Add(new KeyValuePair<string, double>(_year.CategoryOf(m), v));
             }
-            if (parts.Count > 0) s += "  ·  " + string.Join("  ·  ", parts.ToArray());
-            return s + "\nClick to open this day";
+            cats.Sort((a, b) => b.Value.CompareTo(a.Value));
+            foreach (var c in cats) t.Add(c.Key, Fmt.Dur(c.Value), CategoryColor != null ? CategoryColor(c.Key) : Color.Empty);
+            return t;
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -131,17 +130,13 @@ namespace TimeTracker
             bool clickable = d != DateTime.MinValue && _year != null && d <= _year.Today;
             Cursor = clickable ? Cursors.Hand : Cursors.Default;
             if (d != _hover) { _hover = d; Invalidate(); }
-            string t = TipAt(e.Location);
-            if (t == _tipFor) return;
-            _tipFor = t;
-            _tip.SetToolTip(this, t);
+            HoverTip.Set(this, TipAt(e.Location));
         }
 
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
-            _hover = DateTime.MinValue; _tipFor = null;
-            _tip.SetToolTip(this, null);
+            _hover = DateTime.MinValue;
             Invalidate();
         }
 
@@ -218,12 +213,6 @@ namespace TimeTracker
             string hint = "Click a day to open it";
             if (TextRenderer.MeasureText(hint, Theme.Small, Size.Empty, Flags).Width < lx - LeftPad - Theme.Px(12))
                 TextRenderer.DrawText(g, hint, Theme.Small, new Point(LeftPad, ly), Theme.Muted, Flags);
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) _tip.Dispose();
-            base.Dispose(disposing);
         }
     }
 

@@ -141,11 +141,11 @@ static partial class T
         };
         Break b = Service.GapAt(segs, 10 * 3600 + 120);
         Check(b != null && b.Start == 10 * 3600 && b.End == 10 * 3600 + 300, "the gap between two stretches");
-        Eq("Break \u00b7 " + Fmt.Dur(300), Service.GapText(b), "5 minutes is a break");
+        Eq("Break", Service.GapName(b), "5 minutes is a break");
         Break away = Service.GapAt(segs, 11 * 3600);
         Check(away != null && away.Long, "2h 10m is time away");
-        Eq("Away \u00b7 " + Fmt.Dur(away.Length), Service.GapText(away), "and says so");
-        Eq("Not tracked \u00b7 " + Fmt.Dur(60), Service.GapText(Service.GapAt(segs, 13 * 3600 + 30)), "a minute is too short for a break");
+        Eq("Away", Service.GapName(away), "and says so");
+        Eq("Not tracked", Service.GapName(Service.GapAt(segs, 13 * 3600 + 30)), "a minute is too short for a break");
         Check(Service.GapAt(segs, 9.5 * 3600) == null, "nothing on a stretch of use");
         Check(Service.GapAt(segs, 8 * 3600) == null && Service.GapAt(segs, 15 * 3600) == null, "nothing before the first or after the last");
         Check(Service.GapAt(new List<Segment>(), 9 * 3600) == null, "nothing on an empty day");

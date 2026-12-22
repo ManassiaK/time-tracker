@@ -80,6 +80,22 @@ static class Shots
                 if (Environment.GetEnvironmentVariable("TIMETRACKER_SHOTS") == "narrow") f.Width = f.MinimumSize.Width;
                 f.RefreshAll(true, false); Application.DoEvents();
                 saved += Save("main", f);
+                if (Want("main-hover"))
+                {
+                    // the mouse on the 3 PM bar: the hover card, laid over the picture where the window would show it
+                    using (Grab(f)) { }   // where the bars are comes from the chart's last paint
+                    Point at = Point.Empty;
+                    for (int x = 0; x < f.Chart.Width && at.IsEmpty; x += 2) { MoveOver(f.Chart, x, f.Chart.Height / 2); if (HoverTip.TextOn(f.Chart).StartsWith("3:00")) at = new Point(x + 4, f.Chart.Height / 2); }
+                    if (at.IsEmpty) throw new Exception("no 3 PM bar under the mouse");
+                    using (Bitmap b = Grab(f))
+                    {
+                        Point o = f.Chart.PointToScreen(at), w = _clientOnly ? f.PointToScreen(Point.Empty) : f.Location;
+                        Card(b, HoverTip.CardOn(f.Chart), new Point(o.X - w.X, o.Y - w.Y));
+                        saved++; Write("main-hover", b);
+                    }
+                    HoverTip.Off(f.Chart);
+                }
+                if (Want("hover")) { saved++; using (Bitmap b = Cards(f, svc)) Write("hover", b); }
                 if (Want("main-header")) { saved++; using (Bitmap b = Grab(f)) using (Bitmap c = b.Clone(new Rectangle(0, 0, b.Width, Math.Max(1, b.Height / 6)), b.PixelFormat)) Write("main-header", c); }
                 if (Want("main-folded")) { f.SetChartFolded(true); Application.DoEvents(); saved += Save("main-folded", f); f.SetChartFolded(false); Application.DoEvents(); }
                 if (Want("main-hour"))
@@ -250,6 +266,68 @@ static class Shots
         Bitmap inside = b.Clone(r, b.PixelFormat);
         b.Dispose();
         return inside;
+    }
+
+    static void MoveOver(Control c, int x, int y)
+    {
+        typeof(Control).GetMethod("OnMouseMove", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                       .Invoke(c, new object[] { new MouseEventArgs(MouseButtons.None, 0, x, y, 0) });
+    }
+
+    /// <summary>A hover card on a picture. Windows rounds its window and draws the edge; here that is done by hand.</summary>
+    static Rectangle Card(Bitmap b, HoverText t, Point mouse)
+    {
+        Rectangle r = HoverTip.Place(HoverTip.SizeOf(t), mouse, new Rectangle(0, 0, b.Width, b.Height));
+        using (var on = new Label())
+        using (var card = new Bitmap(r.Width, r.Height))
+        {
+            // the real window's picture: text painted straight on a bitmap gets dark edges
+            HoverTip.Live = true;
+            try { HoverTip.Now(on, t); HoverTip.Window.DrawToBitmap(card, new Rectangle(Point.Empty, r.Size)); HoverTip.Off(on); }
+            finally { HoverTip.Live = false; }
+            using (Graphics g = Graphics.FromImage(b))
+            using (var br = new TextureBrush(card))
+            using (var path = HeroPanel.Rounded(new RectangleF(0, 0, r.Width - 1, r.Height - 1), 8 * Theme.S / Theme.Zoom))
+            using (var pen = new Pen(HoverTip.Edge))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.TranslateTransform(r.X, r.Y);
+                g.FillPath(br, path);
+                g.DrawPath(pen, path);
+            }
+        }
+        return r;
+    }
+
+    /// <summary>Hover cards of every kind under each other, on the colour of the pages.</summary>
+    static Bitmap Cards(MainForm f, Service svc)
+    {
+        GameState s = svc.GetGame();
+        var all = new List<HoverText>
+        {
+            new HoverText("Hide the hourly chart to see more apps"),
+            HoverText.Of(GamePaint.StreakTip(s)), HoverText.Of(GamePaint.LevelTip(s)), HoverText.Of(GamePaint.QuestTip(s))
+        };
+        var strip = new CalendarStrip { Size = new Size(Theme.Px(640), CalendarStrip.HeightFor(Theme.Px(640))), CategoryColor = f.CategoryColor };
+        strip.SetData(svc.GetCalendar(svc.Today.Year), 0);
+        Rectangle day = strip.CellRect(svc.Today.AddDays(-1));
+        all.Add(strip.TipAt(new Point(day.Left + day.Width / 2, day.Top + day.Height / 2)));
+        AppRow row = null;
+        foreach (ListViewItem it in f.ListControl.Items) if (row == null && ((AppRow)it.Tag).Tip.Length > 0) row = (AppRow)it.Tag;
+        if (row != null) all.Add(HoverText.Of(f.ListControl.TipOf(row)));
+        var badges = new List<Badge>(s.Badges);
+        string family = Game.RecentBadges(badges, 8).Find(b => b.Tier != Game.SpecialTier).Family;
+        all.Add(HoverText.Of(BadgeGrid.FamilyTip(BadgeGrid.Group(badges.FindAll(b => b.Family == family))[0], svc.Today)));
+        f.ShowProgress(); Application.DoEvents();
+        all.Add(HoverText.Of(f.ProgressView.XpDetails));
+        f.HideProgress(); Application.DoEvents();
+        int gap = Theme.Px(14), h = gap;
+        foreach (HoverText t in all) h += HoverTip.SizeOf(t).Height + gap;
+        var bmp = new Bitmap(Theme.Px(400), h);
+        using (Graphics g = Graphics.FromImage(bmp)) g.Clear(Theme.Bg);
+        int y = gap;
+        foreach (HoverText t in all) y = Card(bmp, t, new Point(gap - Theme.Px(12), y - Theme.Px(22))).Bottom + gap;
+        return bmp;
     }
 
     static int Save(string name, Control c)

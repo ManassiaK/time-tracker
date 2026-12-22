@@ -588,22 +588,25 @@ static partial class UiTests
             ChartControl chart = form.Chart;
             using (draw(chart)) { }   // where its bars are comes from its last paint
             float y = chart.Height / 2f, at10 = 0;
-            for (int x = 0; x < chart.Width && at10 == 0; x++) { Mouse(chart, "Move", x, y); if (form.InfoText.Contains("Code ")) at10 = x + 2; }
+            for (int x = 0; x < chart.Width && at10 == 0; x++) { Mouse(chart, "Move", x, y); if (HoverTip.TextOn(chart).Contains("\nCode ")) at10 = x + 2; }
             Mouse(chart, "Move", at10, y);
-            Check(at10 > 0 && form.InfoText.StartsWith("10:00") && chart.Cursor == Cursors.Hand, "hovering a bar says what it holds: " + form.InfoText);
+            Check(at10 > 0 && HoverTip.TextOn(chart).StartsWith("10:00") && chart.Cursor == Cursors.Hand, "hovering a bar says what it holds: " + HoverTip.TextOn(chart));
+            Color inBar = HoverTip.CardOn(chart).Rows[0].Dot;
+            Check(inBar == Theme.SlotColor(form.CategorySlot("Work")), "with a dot in the bar's colour: " + inBar);
             ClickAt(chart, at10, y);
             Eq("10", form.FilterBucket, "a click on it narrows the list to its hour");
             ClickAt(chart, at10, y);
             Eq(null, form.FilterBucket, "and another shows everything");
             Leave(chart);
-            Check(form.InfoText.StartsWith("Hover ") && chart.Cursor == Cursors.Default, "leaving it puts the hint back: " + form.InfoText);
+            Check(HoverTip.CardOn(chart) == null && chart.Cursor == Cursors.Default, "leaving it takes the card away");
+            Check(form.InfoText.StartsWith("Hover "), "and the hint of the first week stays put: " + form.InfoText);
 
             // the category bar and the facts in the hero
             HeroPanel hero = form.Hero;
             using (draw(hero)) { }
             Point part = Point.Empty, fact = Point.Empty;
-            for (int hy = 0; hy < hero.Height && part.IsEmpty; hy += 2) { Mouse(hero, "Move", Theme.Px(40), hy); if (form.InfoText.Contains("% of the time")) part = new Point(Theme.Px(40), hy); }
-            Check(!part.IsEmpty && form.InfoText.StartsWith(hero.Parts[0].Name + " · "), "hovering the category bar names the part: " + form.InfoText);
+            for (int hy = 0; hy < hero.Height && part.IsEmpty; hy += 2) { Mouse(hero, "Move", Theme.Px(40), hy); if (HoverTip.TextOn(hero).Contains("% of the time")) part = new Point(Theme.Px(40), hy); }
+            Check(!part.IsEmpty && HoverTip.TextOn(hero).StartsWith(hero.Parts[0].Name + " · "), "hovering the category bar names the part: " + HoverTip.TextOn(hero));
             ClickAt(hero, part.X, part.Y);
             Eq("cat:" + hero.Parts[0].Name, form.FilterCategory, "a click narrows the list to it");
             using (draw(hero)) { }
@@ -611,16 +614,18 @@ static partial class UiTests
             Eq(null, form.FilterCategory, "and another shows everything");
             for (int hy = 0; hy < hero.Height && fact.IsEmpty; hy += 3) for (int hx = 0; hx < hero.Width && fact.IsEmpty; hx += 5) if (hero.FactAt(new Point(hx, hy)) >= 0) fact = new Point(hx, hy);
             Mouse(hero, "Move", fact.X, fact.Y);
-            Check(!fact.IsEmpty && hero.Cursor == Cursors.Hand, "a fact with a page behind it has the hand cursor");
+            Check(!fact.IsEmpty && hero.Cursor == Cursors.Hand && HoverTip.TextOn(hero).StartsWith("Click "), "a fact with a page behind it has the hand cursor, and says what a click does");
+            Mouse(hero, "Move", part.X, part.Y);
+            Check(HoverTip.TextOn(hero).Contains("% of the time"), "from a fact straight onto the bar: the bar's card");
             Leave(hero);
-            Check(hero.Cursor == Cursors.Default && form.InfoText.StartsWith("Hover "), "and it goes with the mouse");
+            Check(hero.Cursor == Cursors.Default && HoverTip.CardOn(hero) == null, "and it goes with the mouse");
 
             // a drag on the timeline (released, it opens the menu TestRemoveTimeWindow presses: stopped short here)
             TimelineControl tl = form.TimelineStrip;
             float a = tl.XOf(10.25 * 3600), b2 = tl.XOf(10.75 * 3600);
             Mouse(tl, "Down", a, 5, MouseButtons.Left);
             Mouse(tl, "Move", b2, 5, MouseButtons.Left);
-            Check(tl.IsDragging && tl.HasSelection && form.InfoText.Contains(" – ") && form.InfoText.Contains("("), "dragging says which stretch it is: " + form.InfoText);
+            Check(tl.IsDragging && tl.HasSelection && HoverTip.TextOn(tl).Contains(" – ") && HoverTip.TextOn(tl).EndsWith(" · 30m"), "dragging says which stretch it is: " + HoverTip.TextOn(tl));
             Mouse(tl, "Up", a, 5, MouseButtons.Left);
             Check(!tl.IsDragging && !tl.HasSelection, "let go where it began: nothing is chosen");
             Leave(tl);
@@ -662,12 +667,12 @@ static partial class UiTests
             form.Open("input"); Application.DoEvents();
             Form p = form.TopDialog;
             KeyboardHeatmap kb = Find<KeyboardHeatmap>(p)[0];
-            Predicate<string> says = t => Find<Label>(p).Exists(l => l.Text == t);
+
             bool found = false;
-            for (int ky = 2; ky < kb.Height && !found; ky += 6) for (int kx = 2; kx < kb.Width && !found; kx += 6) { Mouse(kb, "Move", kx, ky); found = says("A: 5 presses"); }
+            for (int ky = 2; ky < kb.Height && !found; ky += 6) for (int kx = 2; kx < kb.Width && !found; kx += 6) { Mouse(kb, "Move", kx, ky); found = HoverTip.TextOn(kb) == "A \u00b7 5 presses"; }
             Check(found, "hovering a key says how often it was pressed");
             Leave(kb);
-            Check(says("Hover over a key to see its count"), "and the hint comes back");
+            Eq("", HoverTip.TextOn(kb), "and nothing once the mouse is gone");
             using (Bitmap b = draw(kb)) Check(HasColour(b, Ui3Heat(1)), "the key pressed most is in the strongest colour");
             using (Bitmap b = draw(Find<ClickHeatmap>(p)[0])) Check(HasColour(b, Ui3Heat(1)), "so is the corner clicked most");
             SimpleList apps = Find<SimpleList>(p)[0];
@@ -681,9 +686,9 @@ static partial class UiTests
             Eq(Rhythm.WeekChoices[0], rhythm.Data.Weeks, "the switch picks the weeks");
             Mouse(rhythm.View, "Move", rhythm.View.Width - 3, rhythm.View.Height - 3);
             string last = rhythm.View.TextOf(6, 23);
-            Check(last.StartsWith("Sunday") && Find<Label>(rhythm).Exists(l => l.Text == last), "hovering an hour says how much it usually is: " + last);
+            Check(last.StartsWith("Sunday") && HoverTip.TextOn(rhythm.View) == last, "hovering an hour says how much it usually is: " + last);
             Leave(rhythm.View);
-            Check(!Find<Label>(rhythm).Exists(l => l.Text == last), "and the line goes with the mouse");
+            Eq("", HoverTip.TextOn(rhythm.View), "and the card goes with the mouse");
             form.ClosePages();
         }
 

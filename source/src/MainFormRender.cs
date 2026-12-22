@@ -71,7 +71,7 @@ namespace TimeTracker
                 _chart.SetData(view, _slots);
                 _chart.Selected = sel;
                 RenderFilterHint();
-                if (_info.Text.StartsWith("Hover ", StringComparison.Ordinal)) _info.Text = HoverHint;
+                ShowHint();
                 RenderGame();   // before the list: its rows show each app's milestone from the game's all-time totals
                 RenderList();
                 RenderTimeline();
@@ -382,13 +382,15 @@ namespace TimeTracker
         /// <summary>An app's icon (cached by this window; don't dispose it).</summary>
         public Bitmap IconFor(string exe, string name) { return IconOf(exe, name); }
 
-        void OnHeroHover(int i)
+        /// <summary>The hover card of a part of the category bar.</summary>
+        HoverText PartCard(int i)
         {
             List<SplitPart> parts = _hero.Parts;
-            if (i < 0 || i >= parts.Count) { _info.Text = HoverHint; return; }
+            if (i < 0 || i >= parts.Count) return null;
             double total = 0;
             foreach (SplitPart p in parts) total += p.Seconds;
-            _info.Text = parts[i].Name + " \u00b7 " + Fmt.Dur(parts[i].Seconds) + " \u00b7 " + Math.Round(parts[i].Seconds / Math.Max(1, total) * 100).ToString(Fmt.Inv) + "% of the time";
+            return new HoverText(parts[i].Name, Fmt.Dur(parts[i].Seconds), CategoryColor(parts[i].Name))
+                .Add(Math.Round(parts[i].Seconds / Math.Max(1, total) * 100).ToString(Fmt.Inv) + "% of the time");
         }
         void RenderLegend()
         {
@@ -592,27 +594,32 @@ namespace TimeTracker
             if (show) { _timeline.Origin = _svc.DayStartHour * 3600.0; _timeline.SetSegments(_svc.GetTimeline(Fmt.Iso(_day))); }
         }
 
-        void OnChartHover(int i)
+        /// <summary>The hover card of a chart bar: when, how long, and the apps in it, in the bar's colours.</summary>
+        HoverText BarCard(int i)
         {
+            const int most = 5;
             Summary d = _view;
             List<Bucket> bars = d != null ? ChartControl.Bars(d) : null;   // a day's quarter hours, or the buckets
-            if (i < 0 || d == null || i >= bars.Count) { _info.Text = HoverHint; return; }
+            if (i < 0 || d == null || i >= bars.Count) return null;
             Bucket b = bars[i];
             string label = ChartControl.BucketLabel(ChartControl.BarKind(d), b.Key, false, _svc.Today);
-            if (b.Total <= 0) { _info.Text = label + " · no usage"; return; }
+            if (b.Total <= 0) return new HoverText(label).Add("Nothing tracked");
             var names = new Dictionary<string, string>();
             foreach (AppTotal a in d.Apps) names[a.Exe] = a.Name;
             var parts = new List<KeyValuePair<string, double>>(b.Apps);
             parts.Sort((x, y) => y.Value.CompareTo(x.Value));
-            var sb = new StringBuilder(label + " · " + Fmt.Dur(b.Total) + "  —  ");
-            for (int k = 0; k < parts.Count && k < 4; k++)
+            var t = new HoverText(label, Fmt.Dur(b.Total));
+            double rest = 0;
+            int shown = parts.Count > most + 1 ? most : parts.Count;   // "+1 more" would take the line that one needs
+            for (int k = 0; k < parts.Count; k++)
             {
                 string nm;
+                if (k >= shown) { rest += parts[k].Value; continue; }
                 if (!names.TryGetValue(parts[k].Key, out nm)) nm = parts[k].Key;
-                if (k > 0) sb.Append("  ·  ");
-                sb.Append(Fmt.Clip(nm, 20)).Append(' ').Append(Fmt.Dur(parts[k].Value));
+                t.Add(Fmt.Clip(nm, 30), Fmt.Dur(parts[k].Value), ColorOf(parts[k].Key));
             }
-            _info.Text = sb.ToString();
+            if (shown < parts.Count) t.Add("+" + (parts.Count - shown) + " more", Fmt.Dur(rest), Color.Empty);
+            return t;
         }
     }
 }

@@ -202,8 +202,7 @@ namespace TimeTracker
     {
         readonly string _kind;
         readonly List<Reward> _rewards;
-        readonly ToolTip _tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 15000, ShowAlways = true };
-        int _tipFor = -2, _level = 1, _hover = -1;
+        int _level = 1, _hover = -1;
         string _selected, _habit;
 
         public event Action<string> Picked;
@@ -217,12 +216,6 @@ namespace TimeTracker
             Cursor = Cursors.Hand;
         }
 
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) _tip.Dispose();
-            base.Dispose(disposing);
-        }
-
         public string Kind { get { return _kind; } }
         public int Tiles { get { return _rewards.Count; } }
         public string Selected { get { return _selected; } }
@@ -232,7 +225,6 @@ namespace TimeTracker
         public void Set(int level, string selected, string habitTitle)
         {
             _level = level; _selected = selected; _habit = habitTitle;
-            _tipFor = -2;
             Invalidate();
         }
 
@@ -302,9 +294,7 @@ namespace TimeTracker
             int i = TileAt(e.Location);
             if (i != _hover) { _hover = i; Invalidate(); }
             Cursor = i >= 0 && _rewards[i].Level <= _level ? Cursors.Hand : Cursors.Default;
-            if (i == _tipFor) return;
-            _tipFor = i;
-            _tip.SetToolTip(this, TipFor(i));
+            HoverTip.Set(this, TipFor(i));
         }
 
         protected override void OnMouseLeave(EventArgs e)
@@ -556,8 +546,6 @@ namespace TimeTracker
     {
         GameState _s;
         readonly List<int> _levels = new List<int>();
-        readonly ToolTip _tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 15000, ShowAlways = true };
-        int _tipFor = -2;
         public const int Shown = 4;
 
         public RewardTrack()
@@ -565,12 +553,6 @@ namespace TimeTracker
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             TabStop = false;
             Height = PreferredHeight();
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) _tip.Dispose();
-            base.Dispose(disposing);
         }
 
         public static int NodeSize { get { return Theme.Px(30); } }
@@ -593,7 +575,6 @@ namespace TimeTracker
             for (int i = 0; i < all.Count; i++) if (all[i] <= s.Level) last = i;
             int start = Math.Max(0, Math.Min(last, all.Count - Shown));
             for (int i = start; i < all.Count && _levels.Count < Shown; i++) _levels.Add(all[i]);
-            _tipFor = -2;
             Invalidate();
         }
 
@@ -617,10 +598,9 @@ namespace TimeTracker
         {
             if (_s == null || i < 0 || i >= _levels.Count) return null;
             int lv = _levels[i];
-            var sb = new System.Text.StringBuilder("Level " + lv + ":");
-            foreach (Reward r in Game.RewardsAt(lv)) sb.Append("\n").Append(r.Name).Append(". ").Append(r.Text).Append(".");
             long need = Game.XpForLevel(lv) - _s.Xp;
-            sb.Append("\n").Append(lv <= _s.Level ? "Unlocked" : Game.Num(need) + " XP to go");
+            var sb = new System.Text.StringBuilder("Level " + lv + "\t" + (lv <= _s.Level ? "Unlocked" : Game.Num(need) + " XP to go"));
+            foreach (Reward r in Game.RewardsAt(lv)) sb.Append("\n").Append(r.Name).Append(". ").Append(r.Text).Append(".");
             return sb.ToString();
         }
 
@@ -641,10 +621,7 @@ namespace TimeTracker
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            int i = NodeAt(e.Location);
-            if (i == _tipFor) return;
-            _tipFor = i;
-            _tip.SetToolTip(this, i < 0 ? null : TipFor(i));
+            HoverTip.Set(this, TipAt(e.Location));
         }
 
         protected override void OnPaint(PaintEventArgs e)

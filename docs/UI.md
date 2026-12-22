@@ -42,6 +42,12 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
 - **An explaining text is one short line**: the test fails for a setting's line that wraps.
 - The rail's icons are outlined, and filled for the page you are on: a new one needs an `<icon>_outline` twin in `Icons.cs`.
 - Different from Google on purpose: a chart colour per category, streaks and levels.
+- **Everything the mouse explains is one hover card, `HoverTip`** (the user asked: one look, not Windows'): `Surface2` with a
+  `Surface3` hairline, a heading in the medium weight, small lines under it, values at the right edge, a dot in the colour a
+  line has in the chart. A control calls `HoverTip.Set(this, text)` on every mouse move (null: nothing there), or
+  `HoverTip.Attach` for one text; `HoverText.Of` reads "heading\nline\tvalue". Never a `ToolTip`, `ShowItemToolTips` or
+  `AutoEllipsis` (a `ClipLabel` says what is cut off; `SimpleList` and `AppList` do it themselves), and no line of text that
+  changes with the mouse: tests fail for the first three. Only the tray icon's text is Windows' own: the taskbar draws it.
 
 ## The window and its pages
 - **The window may not exist** (the user asked: heavy while open, minimal in the background). Closing it hides it and
@@ -124,6 +130,8 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   (paints under the last row of a ListView: Windows draws column lines there), `ThemedCheckList`, `RoundTextBox`,
   `ThemedCombo`, `BlockRow`, `BlockGrid`, the `UI` factory and its drawing helpers (`UI.FillBar`: chart bars,
   `UI.FillRound`, `UI.FillBlock`: rounded blocks; use them instead of `FillRectangle`).
+- **`HoverTip.cs`**: The hover card: `HoverText`/`HoverRow` (what it says), `HoverTip` (when and where it shows; `Live` is off in
+  tests and pictures, which read `TextOn`/`CardOn`), `ClipLabel`. Pictures: `main-hover`, `hover` (every kind of card).
 - **`SlimScroll.cs`**: The app's scrollbars, a thin thumb and no track: `SlimLook` (the drawing, `Gutter` = the width
   taken from the content, use it instead of `SystemInformation.VerticalScrollBarWidth`), `SlimBar` (a control, for
   hand-painted lists), `SlimScroll.Attach(control)` (replaces the native vertical scrollbar of a ListView or an

@@ -15,7 +15,7 @@ The UI rule: every UI change is checked in **light and dark, at 90%** (the user 
    `test.bat` also compares all of these, at light-90 and dark-90, with the last accepted pictures (`tools\out\look`): when it reports changes, the
    diff PNGs in `tools\out\look\diff` show exactly what moved, often quicker than reading whole screenshots. Accept with
    `.\tools\tools.bat look accept` only once every change is intended.
-2. **Names**: `main`, `main-header`, `main-folded`, `main-hour`, `main-games`, `main-expanded`, `main-7days`, `main-alltime`, `main-early` (a day two hours old), `main-pastday`, `main-categories`, `dlg-trends-apps`,
+2. **Names**: `main`, `main-hover` (the hover card on a bar), `hover` (every kind of hover card), `main-header`, `main-folded`, `main-hour`, `main-games`, `main-expanded`, `main-7days`, `main-alltime`, `main-early` (a day two hours old), `main-pastday`, `main-categories`, `dlg-trends-apps`,
    `menu-*`, `glance`, `progress`, `progress-badges` (scrolled), `card`, `grid-top`, `grid-secret`, `grid-bottom`, `confetti`, `confetti-news`, and `dlg-<id>` for every
    dialog row in `src\DialogCatalog.cs` (`dlg-games`, `dlg-breaks`, `dlg-screens`...), plus `dlg-app`, `dlg-settings` and
    `dlg-recap`.

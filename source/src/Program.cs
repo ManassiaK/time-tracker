@@ -97,6 +97,7 @@ namespace TimeTracker
             _forcedTheme = Environment.GetEnvironmentVariable("TIMETRACKER_THEME");   // "dark" / "light": for screenshots and testing
             Theme.Init(WantDark(), store.GetSettings().UiScale);
             Theme.Animate = WinPlatform.AnimationsOn();
+            HoverTip.Live = true;
 
             _tracker = new Tracker(store, WinPlatform.SampleForeground, WinPlatform.Describe, 1.0);
             // Insights > Calls & sound: apps with the microphone or camera, and apps playing sound behind the one in front

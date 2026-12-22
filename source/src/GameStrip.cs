@@ -13,8 +13,6 @@ namespace TimeTracker
     {
         GameState _s;
         bool _compact;
-        readonly ToolTip _tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 15000, ShowAlways = true };
-        string _tipText;
         Rectangle _flameZone, _levelZone, _questZone;
         readonly Timer _anim = new Timer { Interval = 16 };
         readonly Stopwatch _animClock = new Stopwatch();
@@ -40,7 +38,7 @@ namespace TimeTracker
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { _anim.Dispose(); _tip.Dispose(); }
+            if (disposing) _anim.Dispose();
             base.Dispose(disposing);
         }
 
@@ -159,11 +157,7 @@ namespace TimeTracker
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if (_s == null) return;
-            string text = _flameZone.Contains(e.Location) ? GamePaint.StreakTip(_s)
-                        : _levelZone.Contains(e.Location) ? GamePaint.LevelTip(_s)
-                        : _questZone.Contains(e.Location) ? GamePaint.QuestTip(_s) : "Your progress: click for quests and badges";
-            if (text != _tipText) { _tipText = text; _tip.SetToolTip(this, text); }
+            if (_s != null) HoverTip.Set(this, TipAt(e.Location) ?? "Your progress: click for quests and badges");
         }
 
         /// <summary>The hover text at a point (for tests).</summary>
@@ -191,8 +185,7 @@ namespace TimeTracker
     public sealed class QuestList : Control
     {
         List<Quest> _quests = new List<Quest>();
-        readonly ToolTip _tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 15000, ShowAlways = true };
-        int _tipFor = -2, _hover = -1;
+        int _hover = -1;
         bool _swapUsed;
 
         /// <summary>A quest's box was clicked: its place in the list, and the point under the box to open a menu at.</summary>
@@ -205,12 +198,6 @@ namespace TimeTracker
             Height = PreferredHeight();
         }
 
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) _tip.Dispose();
-            base.Dispose(disposing);
-        }
-
         public List<Quest> Quests { get { return _quests; } }
 
         /// <summary>Today's quests, and whether today's swap is used (the hover text says when one can still be swapped).</summary>
@@ -218,7 +205,6 @@ namespace TimeTracker
         {
             _quests = quests ?? new List<Quest>();
             _swapUsed = swapUsed;
-            _tipFor = -2;
             _hover = Math.Min(_hover, _quests.Count - 1);
             Invalidate();
         }
@@ -294,9 +280,7 @@ namespace TimeTracker
                 Cursor = Clickable(at) ? Cursors.Hand : Cursors.Default;
                 Invalidate();
             }
-            if (at == _tipFor) return;
-            _tipFor = at;
-            _tip.SetToolTip(this, TipFor(at));
+            HoverTip.Set(this, TipFor(at));
         }
 
         protected override void OnMouseLeave(EventArgs e)
@@ -323,7 +307,7 @@ namespace TimeTracker
         {
             Quest q = _quests[i];
             Color c = q.Done ? Theme.Blend(Theme.Good, Theme.Bg, Theme.Dark ? 0.18 : 0.10) : Theme.Surface1;
-            return i == _hover && Clickable(i) ? Theme.Blend(Theme.Fg, c, Theme.Dark ? 0.07 : 0.045) : c;
+            return i == _hover && Clickable(i) ? Theme.Blend(Theme.Fg, c, 0.08) : c;   // Material's hover, as on buttons
         }
 
         protected override void OnPaint(PaintEventArgs e)

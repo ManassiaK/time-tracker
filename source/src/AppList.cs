@@ -103,6 +103,7 @@ namespace TimeTracker
             AppRow r = it != null ? (AppRow)it.Tag : null;
             int hot = r != null && (r.Expandable || r.MoreRow) ? it.Index : -1;
             Cursor = hot >= 0 ? Cursors.Hand : Cursors.Default;
+            HoverTip.Set(this, r != null ? TipOf(r) : null);
             if (hot == _hot) return;
             int old = _hot;
             _hot = hot;
@@ -126,7 +127,7 @@ namespace TimeTracker
             View = View.Details;
             FullRowSelect = true;
             HideSelection = false;
-            ShowItemToolTips = true;   // the milestone hover text
+
             MultiSelect = true;   // Ctrl+click or Shift+click several apps, then right-click: MainForm.BuildManyMenu
             HeaderStyle = ColumnHeaderStyle.Nonclickable;
             OwnerDraw = true;
@@ -168,7 +169,23 @@ namespace TimeTracker
             Theme.DarkControl(this);
             SlimScroll.Attach(this);
             _filler = HeaderFiller.Attach(this);
+            HoverTip.NoWindowsTips(this);
             FitColumns();
+        }
+
+        readonly HashSet<string> _cut = new HashSet<string>(StringComparer.Ordinal);   // the rows whose name was last painted cut off
+
+        /// <summary>A row's hover card: its name, then its limit and milestone. Null when that is all on the row already.</summary>
+        public string TipOf(AppRow row)
+        {
+            string more = row.Tip;
+            return more.Length > 0 ? row.Name + "\n" + more : _cut.Contains(row.Exe) ? row.Name : null;
+        }
+
+        void NoteCut(AppRow row, string text, int room)
+        {
+            const TextFormatFlags f = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
+            if (TextRenderer.MeasureText(text, Theme.Base, Size.Empty, f).Width > room) _cut.Add(row.Exe); else _cut.Remove(row.Exe);
         }
 
         void CenterEmpty()
@@ -260,7 +277,7 @@ namespace TimeTracker
                         it.SubItems[1].Text = Text1(rows[i]);
                         it.SubItems[2].Text = Text2(rows[i]);
                         it.SubItems[3].Text = Text3(rows[i]);
-                        it.ToolTipText = rows[i].Tip;
+
                     }
                 }
                 else
@@ -277,7 +294,7 @@ namespace TimeTracker
                         it.SubItems.Add(Text1(r));
                         it.SubItems.Add(Text2(r));
                         it.SubItems.Add(Text3(r));
-                        it.ToolTipText = r.Tip;
+
                         items[i] = it;
                     }
                     Items.AddRange(items);
@@ -349,6 +366,7 @@ namespace TimeTracker
                 if (!row.MoreRow && row.DetailKind == StatKeys.Site && SiteIconFor != null)
                     DrawSiteIcon(g, row, new Rectangle(x - Theme.Px(22), b.Top + (b.Height - BarSpace - Theme.Px(16)) / 2, Theme.Px(16), Theme.Px(16)), back);
                 var tr = new Rectangle(x, b.Top, Math.Max(0, right - x - Theme.Px(6) - PepperRoom(row)), b.Height - (row.MoreRow ? 0 : BarSpace));
+                NoteCut(row, e.SubItem.Text, tr.Width);
                 TextRenderer.DrawText(g, e.SubItem.Text, Theme.Base, tr, row.MoreRow ? Theme.Accent : fore, flags | TextFormatFlags.Left);
                 DrawPepperAfter(g, row, e.SubItem.Text, tr);
                 if (!row.MoreRow)
@@ -390,6 +408,7 @@ namespace TimeTracker
                     }
                 }
                 var tr = new Rectangle(x, b.Top, Math.Max(0, nameRight - x - Theme.Px(6) - PepperRoom(row)), b.Height - BarSpace);
+                NoteCut(row, e.SubItem.Text, tr.Width);
                 TextRenderer.DrawText(g, e.SubItem.Text, Theme.Base, tr, fore, flags | TextFormatFlags.Left);
                 DrawPepperAfter(g, row, e.SubItem.Text, tr);
                 DrawShareBar(g, x, right - Theme.Px(16), b.Bottom - BarSpace, Theme.Px(4), row.Share, row.Ignored ? Theme.Muted : c);

@@ -100,11 +100,7 @@ namespace TimeTracker
 
         /// <summary>What a gap is, as the timeline says under the mouse: "Break \u00b7 12m", "Away \u00b7 2h 10m" (two hours or
         /// more), or "Not tracked \u00b7 1m" (shorter than a break).</summary>
-        public static string GapText(Break b)
-        {
-            string what = b.Long ? "Away" : b.Length >= BreakGap ? "Break" : "Not tracked";
-            return what + " \u00b7 " + Fmt.Dur(b.Length);
-        }
+        public static string GapName(Break b) { return b.Long ? "Away" : b.Length >= BreakGap ? "Break" : "Not tracked"; }
 
         /// <summary>Breaks for the last <paramref name="days"/> days (today included). <paramref name="now"/> gives
         /// <see cref="BreakInfo.SinceBreak"/>.</summary>

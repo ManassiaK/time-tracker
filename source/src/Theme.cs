@@ -243,6 +243,12 @@ namespace TimeTracker
             try { int round = 2; return DwmSetWindowAttribute(hwnd, 33, ref round, 4) == 0; } catch { return false; }
         }
 
+        /// <summary>The colour of the hairline Windows 11 draws around a window with rounded corners.</summary>
+        public static void EdgeColor(IntPtr hwnd, Color c)
+        {
+            try { int bgr = ColorTranslator.ToWin32(c); DwmSetWindowAttribute(hwnd, 34, ref bgr, 4); } catch { }
+        }
+
         /// <summary>The corner radius of text boxes and drop-downs (buttons are pills).</summary>
         public static int Radius { get { return Px(12); } }
 

@@ -388,7 +388,7 @@ static partial class UiTests
                 ci = idx("chrome.exe");
                 Check(((AppRow)l.Items[idx("code.exe")].Tag).Spicy && ((AppRow)l.Items[ci + 1].Tag).Spicy && !((AppRow)l.Items[ci + 2].Tag).Spicy
                       && !((AppRow)l.Items[ci].Tag).Spicy, "the pepper on the marked app and website only");
-                Check(l.Items[idx("code.exe")].ToolTipText.Contains("Spicy"), "its hover text says so");
+                Check(l.TipOf((AppRow)l.Items[idx("code.exe")].Tag).Contains("Spicy"), "its hover text says so");
                 using (Bitmap b = new Bitmap(form.Width, form.Height))
                 {
                     form.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
@@ -772,19 +772,18 @@ static partial class UiTests
                 TimelineControl tl = form.TimelineStrip;
                 tl.HoverAt((int)tl.XOf(11.25 * 3600)); Application.DoEvents();
                 Check(tl.HoverGap != null && Math.Abs(tl.HoverGap.Length - 1800) < 1, "the 30 minutes between Code and Chrome are a gap");
-                Check(form.InfoText.Contains("Break") && form.InfoText.EndsWith(Fmt.Dur(1800)), "and the info line calls it a break: " + form.InfoText);
+                Check(HoverTip.TextOn(tl).StartsWith("Break \u00b7 " + Fmt.Dur(1800) + "\n"), "and the hover card calls it a break: " + HoverTip.TextOn(tl));
                 tl.HoverAt((int)tl.XOf(10.5 * 3600)); Application.DoEvents();
                 Check(tl.HoverGap == null && tl.HoverSegment != null && tl.HoverSegment.Exe == "code.exe", "over Code: the stretch, not a gap");
-                Check(!form.InfoText.Contains("Break"), "and the info line names the app: " + form.InfoText);
+                Check(HoverTip.TextOn(tl).StartsWith("Code"), "and the card names the app: " + HoverTip.TextOn(tl));
                 tl.HoverAt((int)tl.XOf(8 * 3600)); Application.DoEvents();
                 Check(tl.HoverGap == null && tl.HoverSegment == null, "before the first stretch: no gap");
-                Check(!form.InfoText.Contains("Break") && !form.InfoText.Contains(" PM"), "and the info line is back to its hint: " + form.InfoText);
-                string hint = form.InfoText;
+                Eq("", HoverTip.TextOn(tl), "and the card is gone");
                 tl.HoverAt((int)tl.XOf(10.5 * 3600)); Application.DoEvents();
                 form.RefreshAll(true, false); Application.DoEvents();
-                Check(form.InfoText != hint && tl.HoverSegment != null, "a refresh keeps the stretch under the mouse, and its text");
+                Check(HoverTip.TextOn(tl).StartsWith("Code") && tl.HoverSegment != null, "a refresh keeps the stretch under the mouse, and its card");
                 Leave(tl);
-                Eq(hint, form.InfoText, "and leaving the strip takes the text away");
+                Eq("", HoverTip.TextOn(tl), "and leaving the strip takes the card away");
                 // the chart and the strip share one axis, fitted to the hours used, and a category filter doesn't move them
                 Check(tl.Axis == form.Chart.Axis && !tl.Axis.IsNarrow(tl.Axis.SlotOf(10)) && !tl.Axis.IsNarrow(tl.Axis.SlotOf(11)) && tl.Axis.IsNarrow(tl.Axis.SlotOf(15)), "the hours used have the room");
                 float tenAt = tl.XOf(10 * 3600), elevenAt = tl.XOf(11 * 3600);
@@ -823,6 +822,7 @@ static partial class UiTests
         Control host = p;   // the page around the dialog, with its Back button
         while (host.Parent != null && !(host is DialogPage)) host = host.Parent;
         CheckSeeThrough(host, name);
+        Check(!Find<Label>(host).Exists(l => l.AutoEllipsis && !(l is ClipLabel)) && !Find<ListView>(host).Exists(l => l.ShowItemToolTips), name + ": no Windows tooltip on a label or a list");
         Size was = form.Size;
         form.Size = form.MinimumSize; Application.DoEvents();
         Eq("", CutOff(p), name + ": nothing is cut off in the smallest window");
@@ -1096,8 +1096,8 @@ static partial class UiTests
                     var mid = new Point(tr.Left + tr.Width / 2, tr.Top + tr.Height / 2);
                     Eq(Fmt.Iso(today), Fmt.Iso(cs.DayAt(mid)), "the square under the mouse is the right day");
                     Check(cs.DayAt(new Point(tr.Right + 1, tr.Top + 1)) == DateTime.MinValue || cs.DayAt(new Point(tr.Right + 1, tr.Top + 1)) != today, "the gap between squares isn't a day");
-                    string tip = cs.TipAt(mid);
-                    Check(tip != null && tip.Contains(today.Year.ToString()) && tip.Contains("Work"), "calendar hover text: " + tip);
+                    string tip = cs.TipAt(mid).ToString();
+                    Check(tip.Contains(today.Year.ToString()) && tip.Contains("Work"), "calendar hover text: " + tip);
                     Check(!cd.CanGoForward, "no years after this one");
                     Check(cd.FactsText.Contains("with the PC on"), "calendar facts: " + cd.FactsText);
                     int browsing = Array.IndexOf(cd.MetricLabels, "Browsing");

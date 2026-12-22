@@ -651,6 +651,12 @@ namespace TimeTracker
             };
         }
 
+        /// <summary>A label that may get too little room: it ends in "…" then, and says the rest on hover.</summary>
+        public static Label MakeClipLabel(string text, Font font, Color color)
+        {
+            return new ClipLabel { Text = text, Font = font, ForeColor = color, BackColor = Color.Transparent, AutoSize = true, Margin = new Padding(0) };
+        }
+
         public static TextBox MakeTextBox(int widthPx)
         {
             return new RoundTextBox
@@ -1041,7 +1047,36 @@ namespace TimeTracker
             Theme.DarkControl(this);
             SlimScroll.Attach(this);
             _filler = HeaderFiller.Attach(this);
+            HoverTip.NoWindowsTips(this);
             Fit();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            HoverTip.Set(this, TipAt(e.Location));
+        }
+
+        /// <summary>All of a text that is cut off in its cell, or null.</summary>
+        public string TipAt(Point p)
+        {
+            ListViewItem it = GetItemAt(p.X, p.Y);
+            if (it == null) return null;
+            int c = 0, x = it.Bounds.Left;
+            while (c < Columns.Count - 1 && p.X >= x + Columns[c].Width) x += Columns[c++].Width;
+            if (c >= it.SubItems.Count) return null;
+            string text = it.SubItems[c].Text;
+            Rectangle room = TextRoom(new Rectangle(x, it.Bounds.Top, Columns[c].Width, it.Bounds.Height), c, it);
+            return TextRenderer.MeasureText(text, Theme.Base, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width > room.Width ? text : null;
+        }
+
+        /// <summary>The part of a cell its text has: after the icon, before the pepper.</summary>
+        Rectangle TextRoom(Rectangle cell, int column, ListViewItem it)
+        {
+            Rectangle r = TextArea(cell, column);
+            if (column != 0) return r;
+            int icon = IconFor != null ? Theme.Px(18) + Theme.Px(8) : 0;
+            return new Rectangle(r.Left + icon, r.Top, r.Width - icon - (Pepper != null && Pepper(it) ? AppList.PepperRoom(true) : 0), r.Height);
         }
 
         void Fit()
@@ -1088,10 +1123,9 @@ namespace TimeTracker
                     e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
                     e.Graphics.DrawImage(bmp, new Rectangle(tr.Left, b.Top + (b.Height - icon) / 2, icon, icon));
                 }
-                tr = new Rectangle(tr.Left + icon + Theme.Px(8), tr.Top, tr.Width - icon - Theme.Px(8), tr.Height);
             }
             bool pepper = e.ColumnIndex == 0 && Pepper != null && Pepper(e.Item);
-            if (pepper) tr.Width -= AppList.PepperRoom(true);
+            tr = TextRoom(b, e.ColumnIndex, e.Item);
             TextRenderer.DrawText(e.Graphics, e.SubItem.Text, Theme.Base, tr, e.Item.Selected ? Theme.AccentSoftText : Theme.Fg, flags);
             if (pepper) AppList.DrawPepperAfter(e.Graphics, true, e.SubItem.Text, tr);
         }

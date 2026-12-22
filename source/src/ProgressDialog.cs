@@ -45,15 +45,13 @@ namespace TimeTracker
         public void SetCard(PlayerCard card, GameState state)
         {
             _card = card; _state = state;
-            // filled again every few seconds: a tip that says the same stays up
-            if (_tipKey != null && TipFor(_tipKey) != _tipText) { _tipText = TipFor(_tipKey); _tip.SetToolTip(this, _tipText); }
+            if (_tipKey != null) HoverTip.Set(this, TipFor(_tipKey));   // filled again every few seconds: the card under the mouse follows
             Invalidate();
         }
 
         // hover: where each part of the card was last painted on the control, with a key for its text (TipFor)
         readonly List<KeyValuePair<Rectangle, string>> _zones = new List<KeyValuePair<Rectangle, string>>();
-        readonly ToolTip _tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 20000, ShowAlways = true };
-        string _tipKey, _tipText;
+        string _tipKey;
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -64,23 +62,14 @@ namespace TimeTracker
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            string key = KeyAt(e.Location);
-            if (key == _tipKey) return;
-            _tipKey = key;
-            _tipText = key == null ? null : TipFor(key);
-            _tip.SetToolTip(this, _tipText);
+            _tipKey = KeyAt(e.Location);
+            HoverTip.Set(this, _tipKey == null ? null : TipFor(_tipKey));
         }
 
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
             _tipKey = null;
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) _tip.Dispose();
-            base.Dispose(disposing);
         }
 
         string KeyAt(Point p)
@@ -286,7 +275,7 @@ namespace TimeTracker
     public sealed class ProgressPage : Panel
     {
         readonly MainForm App;
-        readonly ToolTip _xpTip = new ToolTip { InitialDelay = 300, AutoPopDelay = 20000 };
+
         /// <summary>How XP is earned, in full: the hover text of the note at the bottom.</summary>
         public string XpDetails { get; private set; }
         readonly PlayerCardPanel _card;
@@ -363,9 +352,8 @@ namespace TimeTracker
             var rh = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Margin = new Padding(0, Theme.Px(14), 0, Theme.Px(4)), BackColor = Theme.Bg };
             rh.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             rh.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            _rewardHead = UI.MakeLabel("Rewards", Theme.Head, Theme.Fg);
+            _rewardHead = UI.MakeClipLabel("Rewards", Theme.Head, Theme.Fg);
             _rewardHead.Anchor = AnchorStyles.Left;
-            _rewardHead.AutoEllipsis = true;
             _customize = UI.MakeButton("Customise", delegate { App.OpenRewards(); }, false);
             _customize.Anchor = AnchorStyles.Right;
             _customize.Margin = new Padding(Theme.Px(8), 0, 0, 0);
@@ -380,9 +368,8 @@ namespace TimeTracker
             var qh = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Margin = new Padding(0, Theme.Px(16), 0, Theme.Px(6)), BackColor = Theme.Bg };
             qh.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             qh.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            _questHead = UI.MakeLabel("Today's quests", Theme.Head, Theme.Fg);
+            _questHead = UI.MakeClipLabel("Today's quests", Theme.Head, Theme.Fg);
             _questHead.Anchor = AnchorStyles.Left;
-            _questHead.AutoEllipsis = true;
             _questHead.Margin = new Padding(0);
             _questNote = UI.MakeLabel("", Theme.Small, Theme.Muted);
             _questNote.Anchor = AnchorStyles.Right;
@@ -407,11 +394,13 @@ namespace TimeTracker
 
             // one plain line; the numbers are in its hover text
             var note = DialogUi.Note("XP comes from time at the PC, quests, badges, focus and streaks. Hover for the numbers.", Theme.Px(560));
-            XpDetails = "1 XP a minute at the PC (Work 2)\nQuests: 50 each, all three +" + Game.AllQuestsBonus + ". You can swap one a day: click it."
-                + "\nBadges: " + Game.TierXp[1] + "–" + Game.TierXp[Game.TopTier] + " (one-offs " + Game.TierXp[Game.SpecialTier] + ")"
-                + "\nFocus sessions: " + Game.FocusXpPerMinute + " a minute\nStreaks of 3, 7, 30 and 100 days: a bonus. A day with a quest done keeps your streak."
+            XpDetails = "How you earn XP\nTime at the PC, a minute\t1 (Work 2)\nFocus sessions, a minute\t" + Game.FocusXpPerMinute
+                + "\nQuests\t50 each, all three +" + Game.AllQuestsBonus
+                + "\nBadges\t" + Game.TierXp[1] + "–" + Game.Num(Game.TierXp[Game.TopTier]) + ", one-offs " + Game.TierXp[Game.SpecialTier]
+                + "\nStreaks of 3, 7, 30 and 100 days\ta bonus"
+                + "\nA day with a quest done keeps your streak. You can swap one quest a day: click it."
                 + "\nLevels unlock looks (Customise), more streak freezes and, from level " + Game.BonusQuestLevel + ", an optional bonus quest.";
-            _xpTip.SetToolTip(note, XpDetails);
+            HoverTip.Attach(note, () => XpDetails);
             note.Margin = new Padding(0, Theme.Px(10), 0, 0);
             add(note, SizeType.AutoSize, 0);
             Controls.Add(g);
@@ -626,7 +615,7 @@ namespace TimeTracker
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { _timer.Dispose(); _xpTip.Dispose(); _questMenu.Dispose(); }
+            if (disposing) { _timer.Dispose(); _questMenu.Dispose(); }
             base.Dispose(disposing);
         }
     }

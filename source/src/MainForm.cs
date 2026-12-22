@@ -52,7 +52,7 @@ namespace TimeTracker
         Label _listHint;
         TimelineControl _timeline;
         TableLayoutPanel _root;
-        int _timelineRow, _chartRow;
+        int _timelineRow, _chartRow, _infoRow;
         bool _fittingChart;
         const int ChartMax = 172, ChartMin = 90, ListMin = 170;   // 96-DPI px: the chart gives up height (down to ChartMin) so the list keeps ListMin
 
@@ -73,7 +73,7 @@ namespace TimeTracker
         }
         bool _chartFolded;
         FoldSwitch _fold;
-        readonly ToolTip _foldTip = new ToolTip();
+
         public bool ChartFolded { get { return _chartFolded; } }   // for tests
 
         /// <summary>Fold the hourly chart away (or back). Remembered in settings; the timeline always stays.</summary>
@@ -89,8 +89,7 @@ namespace TimeTracker
             if (_root == null) return;
             _root.SuspendLayout();
             _fold.Set(!_chartFolded, "Show hourly chart");
-            _foldTip.SetToolTip(_fold, _chartFolded ? "Show the hourly chart" : "Hide the hourly chart to see more apps");
-            if (_info.Text.StartsWith("Hover ", StringComparison.Ordinal)) _info.Text = HoverHint;
+            ShowHint();
             _legend.Visible = !_chartFolded;   // inside its own panel with fixed cells, so hiding it is safe
             // Never hide _chart itself: a hidden control gives up its cell in _root and every row below shifts up one.
             _chart.Margin = new Padding(Theme.Px(CardPad), _chartFolded ? 0 : Theme.Px(4), Theme.Px(CardPad), 0);
@@ -320,9 +319,8 @@ namespace TimeTracker
             var title = UI.MakeLabel("Time Tracker", Theme.Title, Theme.Fg);
             _dot = UI.MakeLabel("●", Theme.Small, Theme.Muted);
             _dot.Margin = new Padding(Theme.Px(16), Theme.Px(9), Theme.Px(4), 0);
-            _status = UI.MakeLabel("Starting…", Theme.Base, Theme.Muted);
+            _status = UI.MakeClipLabel("Starting…", Theme.Base, Theme.Muted);
             _status.Margin = new Padding(0, Theme.Px(7), 0, 0);
-            _status.AutoEllipsis = true;
             _titleLabel = title;
             hl.Controls.Add(title); hl.Controls.Add(_dot); hl.Controls.Add(_status);
             _game = new GameStrip { Margin = new Padding(Theme.Px(12), Theme.Px(2), Theme.Px(18), 0), Anchor = AnchorStyles.Right };
@@ -370,9 +368,9 @@ namespace TimeTracker
 
             // hero: the total in large type, "vs before" chip, facts on the right, the day split by category; a card of its own
             _hero = new HeroPanel { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, Theme.Px(10)) };
-            _hero.HoverChanged += OnHeroHover;
+            _hero.HoverChanged += delegate { HoverTip.Set(_hero, _hero.PartHover >= 0 ? PartCard(_hero.PartHover) : _hero.FactTip != null ? new HoverText(_hero.FactTip) : null); };
             _hero.PartClicked += i => ClickCategory(i);
-            _hero.FactHover += tip => { if (!_timeline.IsDragging && !_timeline.HasSelection) _info.Text = tip ?? HoverHint; };
+
             root.Controls.Add(_hero); row(SizeType.Absolute, HeroPanel.PreferredHeightNow() + Theme.Px(20));   // plus its margins
 
             // the hours card
@@ -384,27 +382,29 @@ namespace TimeTracker
             ch.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             _fold = new FoldSwitch { Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, Theme.Px(8), 0) };
             _fold.Click += delegate { SetChartFolded(!_chartFolded); };
+            HoverTip.Attach(_fold, () => _chartFolded ? "Show the hourly chart" : "Hide the hourly chart to see more apps");
             _legend = new LegendControl { Dock = DockStyle.Fill, Margin = new Padding(0) };
             ch.Controls.Add(_fold, 0, 0); ch.Controls.Add(_legend, 1, 0);
             root.Controls.Add(ch); row(SizeType.Absolute, Theme.Px(22) + Theme.Px(10));
             _chart = new ChartControl { Dock = DockStyle.Fill, Margin = new Padding(pad, Theme.Px(4), pad, 0) };
-            _chart.HoverChanged += OnChartHover;
+            _chart.HoverChanged += i => HoverTip.Set(_chart, BarCard(i));
             _chart.BarClicked += i => ClickBar(i);
             _chartRow = root.RowStyles.Count;
             root.Controls.Add(_chart); row(SizeType.Absolute, Theme.Px(ChartMax));
             _timeline = new TimelineControl { Dock = DockStyle.Fill, Margin = new Padding(pad, Theme.Px(2), pad, 0), ColorFor = SegmentColor };
-            _timeline.HoverChanged += OnTimelineHover;
-            _timeline.GapHoverChanged += OnTimelineGap;
-            _timeline.Dragging += (a, b) => _info.Text = RangeText(a, b);
+            _timeline.HoverChanged += delegate { TimelineHover(); };
+            _timeline.GapHoverChanged += delegate { TimelineHover(); };
+            _timeline.Dragging += (a, b) => HoverTip.Now(_timeline, new HoverText(SpanText(a, b), Fmt.Dur(b - a)));
             _timeline.RangeSelected += (a, b) => ShowRangeMenu(RangeMenu(a, b));
             _timelineRow = root.RowStyles.Count;
             root.Controls.Add(_timeline); row(SizeType.Absolute, Theme.Px(22));
-            _info = new Label
+            _info = new ClipLabel
             {
                 Text = HoverHint, AutoSize = false, Dock = DockStyle.Fill, Font = Theme.Small, ForeColor = Theme.Muted, BackColor = Theme.Bg,
-                AutoEllipsis = true, Margin = new Padding(pad, 0, pad, Theme.Px(6)), TextAlign = ContentAlignment.MiddleLeft
+                Margin = new Padding(pad, 0, pad, Theme.Px(6)), TextAlign = ContentAlignment.MiddleLeft
             };
-            root.Controls.Add(_info); row(SizeType.Absolute, Theme.Px(22) + Theme.Px(6));
+            _infoRow = root.RowStyles.Count;
+            root.Controls.Add(_info); row(SizeType.Absolute, InfoHeight);
             root.AddCard(cardTop, root.RowStyles.Count - 1);
 
             root.Controls.Add(Line()); row(SizeType.Absolute, Theme.Px(10));   // the gap between the cards
@@ -562,6 +562,15 @@ namespace TimeTracker
         }
 
 
+        /// <summary>The line under the timeline: how-to's in the first week, afterwards only the card's bottom margin.</summary>
+        void ShowHint()
+        {
+            _info.Text = HoverHint;
+            RowStyle row = _root.RowStyles[_infoRow];
+            if (row.Height != InfoHeight) row.Height = InfoHeight;
+        }
+        int InfoHeight { get { return Theme.Px(_svc.HintsWanted ? 28 : 14); } }
+
         string HoverHint
         {
             get
@@ -658,11 +667,14 @@ namespace TimeTracker
             return true;
         }
 
-        string RangeText(double a, double b)
+        string RangeText(double a, double b) { return SpanText(a, b) + "  (" + Fmt.Dur(b - a) + ")"; }
+
+        /// <summary>"1:05 PM – 1:17 PM", from timeline seconds.</summary>
+        string SpanText(double a, double b)
         {
             DateTime d = _day.Date;   // timeline seconds count from midnight
             var cul = System.Globalization.CultureInfo.CurrentCulture;
-            return d.AddSeconds(a).ToString("h:mm tt", cul) + " – " + d.AddSeconds(b).ToString("h:mm tt", cul) + "  (" + Fmt.Dur(b - a) + ")";
+            return d.AddSeconds(a).ToString("h:mm tt", cul) + " – " + d.AddSeconds(b).ToString("h:mm tt", cul);
         }
 
         /// <summary>What a stretch chosen on the timeline offers: removing it (with undo), or nothing.</summary>
@@ -680,12 +692,12 @@ namespace TimeTracker
             menu.Items.Add("Cancel", null, delegate { _timeline.ClearSelection(); });
             menu.Closed += delegate
             {
-                BeginInvoke((Action)delegate { _timeline.ClearSelection(); _info.Text = HoverHint; menu.Dispose(); });
+                BeginInvoke((Action)delegate { _timeline.ClearSelection(); menu.Dispose(); });
             };
             return menu;
         }
 
-        void ShowRangeMenu(ContextMenuStrip menu) { menu.Show(Cursor.Position); }
+        void ShowRangeMenu(ContextMenuStrip menu) { HoverTip.Off(_timeline); menu.Show(Cursor.Position); }
 
         // the how-to lines show during the first week of use only (Service.HintsWanted)
         string AppsHint { get { return _svc.HintsWanted ? "Double-click an app to edit it" : ""; } }
@@ -717,29 +729,24 @@ namespace TimeTracker
             return (_meta.TryGetValue(exe, out a) ? a : new AppInfo { Exe = exe }).DisplayName;
         }
 
-        void OnTimelineHover(Segment seg)
+        /// <summary>The hover card of the timeline: the stretch under the mouse ("Code · 47m", then when), or the gap between
+        /// two ("Break · 12m").</summary>
+        void TimelineHover()
         {
-            if (_timeline.IsDragging || _timeline.HasSelection) return;   // the info line shows the stretch being chosen
-            if (seg == null) { OnTimelineGap(_timeline.HoverGap); return; }
-            DateTime d = _day.Date;   // timeline seconds count from midnight
-            string who = NameOf(seg.Exe);
-            if (_byCategory || seg.Cat != null) who += " (" + Categories.NameOf(SegmentKey(seg)) + ")";
-            _info.Text = d.AddSeconds(seg.Start).ToString("h:mm tt", System.Globalization.CultureInfo.CurrentCulture) + " – "
-                       + d.AddSeconds(seg.End).ToString("h:mm tt", System.Globalization.CultureInfo.CurrentCulture)
-                       + "  ·  " + who + "  ·  " + Fmt.Dur(seg.Length);
+            if (_timeline.IsDragging || _timeline.HasSelection) return;   // the card shows the stretch being chosen
+            Segment seg = _timeline.HoverSegment;
+            Break gap = _timeline.HoverGap;
+            HoverText t = null;
+            if (seg != null)
+            {
+                string who = NameOf(seg.Exe);
+                if (_byCategory || seg.Cat != null) who += " (" + Categories.NameOf(SegmentKey(seg)) + ")";
+                t = new HoverText(who, Fmt.Dur(seg.Length), SegmentColor(seg)).Add(SpanText(seg.Start, seg.End));
+            }
+            else if (gap != null) t = new HoverText(Service.GapName(gap), Fmt.Dur(gap.Length)).Add(SpanText(gap.Start, gap.End));
+            HoverTip.Set(_timeline, t);
         }
-
-        /// <summary>The gap under the mouse on the timeline: "1:05 PM – 1:17 PM  ·  Break · 12m".</summary>
-        void OnTimelineGap(Break b)
-        {
-            if (_timeline.IsDragging || _timeline.HasSelection || _timeline.HoverSegment != null) return;
-            if (b == null) { _info.Text = HoverHint; return; }
-            DateTime d = _day.Date;
-            _info.Text = d.AddSeconds(b.Start).ToString("h:mm tt", System.Globalization.CultureInfo.CurrentCulture) + " \u2013 "
-                       + d.AddSeconds(b.End).ToString("h:mm tt", System.Globalization.CultureInfo.CurrentCulture)
-                       + "  \u00b7  " + Service.GapText(b);
-        }
-        /// <summary>The info line under the list (for tests).</summary>
+        /// <summary>The line under the timeline (for tests).</summary>
         public string InfoText { get { return _info.Text; } }
 
         string SegmentKey(Segment seg)

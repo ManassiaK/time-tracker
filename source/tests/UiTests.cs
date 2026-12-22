@@ -160,6 +160,7 @@ static partial class UiTests
         Run(TestListTail);
         Run(TestControls);
         Run(TestShapes);
+        Run(TestHoverCard);
         Run(TestMainWindow);
         Run(TestGameWindow);
         Run(TestPages);
@@ -177,6 +178,7 @@ static partial class UiTests
         Theme.Init(true, Service.UiScales[0]);
         Run(TestControls);      // the dark theme draws with different colours, and the smallest size with the least room
         Run(TestShapes);
+        Run(TestHoverCard);
         Run(TestSmallWindow);
         Run(TestScale);
         CheckAllRan(typeof(UiTests));
@@ -399,7 +401,7 @@ static partial class UiTests
             lim.Columns[0].Width = Theme.Px(300);
             using (Bitmap b = Render(lim, Theme.Px(900), Theme.Px(200)))   // wide enough for the marker: the three fixed columns take about 300 px
                 Check(HasColour(b, Theme.Warn) && HasColour(b, Theme.Bad), "near draws amber, reached draws red");
-            Check(lim.Items[1].ToolTipText.StartsWith("Daily limit"), "the hover text carries the limit");
+            Check(lim.TipOf(near).StartsWith(near.Name + "\nDaily limit"), "the hover card carries the limit under the app's name");
         }
 
         // an expandable app (chevron + "N sites") and its website rows, tinted under it
@@ -435,7 +437,8 @@ static partial class UiTests
             Check(ms.MsTip.StartsWith("Next milestone: 50 hours (4h") && ms.MsTip.Contains("Reached 20 hours"), "milestone hover text");
             Check(!new AppRow { Parent = "x", Lifetime = 99 * 3600 }.HasMilestone, "detail rows have no milestone");
             msList.SetRows(new List<AppRow> { ms, small, done });
-            Eq(ms.MsTip, msList.Items[0].ToolTipText, "the row's tooltip is the milestone text");
+            Eq("Code\n" + ms.MsTip, msList.TipOf(ms), "the row's hover card is the milestone text");
+            Eq(null, msList.TipOf(small), "none for a row that says it all");
             msList.Columns[0].Width = Theme.Px(320);
             using (Bitmap b = Render(msList, Theme.Px(560), Theme.Px(160)))
             {
@@ -610,6 +613,110 @@ static partial class UiTests
             Check(Icons.Has(icon) && Icons.Has(icon + "_outline"), icon + " has an outlined twin");
             int full = Ink(icon), line = Ink(icon + "_outline");
             Check(line > 0 && line < full * 0.95, icon + ": the outline is lighter than the filled icon (" + line + " of " + full + ")");
+        }
+    }
+
+    // ------------------------------------------------------------------ the hover card: one look, everywhere
+    static void TestHoverCard()
+    {
+        var windows = new List<string>();
+        foreach (Type type in typeof(HoverTip).Assembly.GetTypes())
+            foreach (System.Reflection.FieldInfo f in type.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                if (f.FieldType == typeof(ToolTip)) windows.Add(type.Name + "." + f.Name);
+        Eq("", string.Join(", ", windows.ToArray()), "Windows' tooltip has another look: use HoverTip");
+
+        // the text: a heading, then lines with a value at the right edge
+        HoverText t = HoverText.Of("Badge\n\u2713 Bronze\t+10 XP\nA line");
+        Check(t.Head.Text == "Badge" && t.Head.Value == null && t.Rows.Count == 2 && t.Rows[0].Value == "+10 XP" && t.Rows[0].Mark == "\u2713" && t.Rows[0].Text == "Bronze" && t.Rows[1].Value == null && !t.Rows[1].Led, "a plain text becomes a card");
+        Eq("Badge\n\u2713 Bronze +10 XP\nA line", t.ToString(), "and is a text again");
+        Eq("Code \u00b7 47m\n1 PM 5m", new HoverText("Code", "47m").Add("1 PM", "5m", Color.Red).ToString(), "a card in words");
+        string longer = new System.Text.StringBuilder().Insert(0, "word ", 40).ToString().Trim();
+        Size one = HoverTip.SizeOf(new HoverText("word")), wrapped = HoverTip.SizeOf(new HoverText(longer));
+        Check(wrapped.Width <= Theme.Px(380) && wrapped.Height > one.Height * 3, "a long line wraps: " + wrapped);
+        var card = new HoverText("3 PM", "19m").Add("Code", "14m", Theme.Accent);
+        Size size = HoverTip.SizeOf(card);
+        using (var b = new Bitmap(size.Width, size.Height))
+        {
+            using (Graphics g = Graphics.FromImage(b)) { g.Clear(HoverTip.Back); HoverTip.Paint(g, card, Point.Empty); }
+            Check(HasColour(b, Theme.Accent), "a line's dot is painted in its colour");
+            int first = b.Width, last = 0;
+            for (int x = 0; x < b.Width; x++)
+                for (int y = 0; y < b.Height; y++)
+                    if (b.GetPixel(x, y).ToArgb() != HoverTip.Back.ToArgb()) { first = Math.Min(first, x); last = x; }
+            Check(Math.Abs(first - (b.Width - 1 - last)) <= Theme.Px(3), "as much room right as left: " + first + " and " + (b.Width - 1 - last));
+            for (int y = 0; y < b.Height; y++)
+                if (b.GetPixel(b.Width - 1, y).ToArgb() != HoverTip.Back.ToArgb() || b.GetPixel(0, y).ToArgb() != HoverTip.Back.ToArgb()) { Check(false, "nothing touches the card's edge"); break; }
+        }
+
+        // never off the screen, never under the pointer
+        var screen = new Rectangle(0, 0, 1000, 800);
+        foreach (Point p in new[] { new Point(5, 5), new Point(995, 5), new Point(5, 795), new Point(995, 795), new Point(500, 400) })
+        {
+            Rectangle r = HoverTip.Place(size, p, screen);
+            Check(screen.Contains(r) && !r.Contains(p), "the card at " + p + ": " + r);
+        }
+
+        // on screen: after a moment, following the mouse, gone with it
+        Func<Control, bool> over = HoverTip.Over;
+        bool there = true;
+        Action<int> wait = ms => { DateTime until = DateTime.Now.AddMilliseconds(ms); while (DateTime.Now < until) { Application.DoEvents(); System.Threading.Thread.Sleep(5); } };
+        Action<bool> shows = yes => { DateTime until = DateTime.Now.AddSeconds(5); while ((HoverTip.Window != null) != yes && DateTime.Now < until) { Application.DoEvents(); System.Threading.Thread.Sleep(5); } };
+        using (var a = new Label()) using (var c = new Label())
+        try
+        {
+            HoverTip.Live = true; HoverTip.Over = x => there;
+            HoverTip.Set(a, "One");
+            Check(HoverTip.Window == null, "not at once");
+            shows(true);
+            Check(HoverTip.Window != null && HoverTip.Window.Visible && HoverTip.Window.Size == HoverTip.SizeOf(new HoverText("One")), "the card comes, as big as its text");
+            Form first = HoverTip.Window;
+            using (var b = new Bitmap(first.Width, first.Height))
+            {
+                first.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+                Check(b.GetPixel(b.Width / 2, Theme.Px(3)).ToArgb() == HoverTip.Back.ToArgb() && Colours(b) > 3, "in the app's colours, with its text");
+            }
+            HoverTip.Set(a, "Another, longer one\nwith a line");
+            Check(HoverTip.Window == first && first.Size == HoverTip.SizeOf(HoverText.Of("Another, longer one\nwith a line")), "another text: the same card, in its size");
+            Mouse(a, "Down", 1, 1, MouseButtons.Left);
+            Check(HoverTip.Window == null && first.IsDisposed, "a click takes it away");
+            HoverTip.Set(a, "Another, longer one\nwith a line"); wait(150);
+            Check(HoverTip.Window == null, "and that text doesn't come back under the same mouse");
+            HoverTip.Set(a, "One"); shows(true);
+            Check(HoverTip.Window != null, "another one does");
+            HoverTip.Set(c, "Two");
+            Check(HoverTip.CardOn(a) == null && HoverTip.TextOn(c) == "Two", "one card at a time");
+            shows(true);
+            Leave(c);
+            Check(HoverTip.Window == null && HoverTip.CardOn(c) == null, "it goes with the mouse");
+            HoverTip.Set(c, "Two"); shows(true);
+            there = false; shows(false);
+            Check(HoverTip.Window == null, "and when another window comes over it");
+            there = true;
+            var gone = new Label();
+            HoverTip.Set(gone, "Three"); gone.Dispose();
+            Check(HoverTip.CardOn(gone) == null, "nothing is kept of a control that is closed");
+            HoverTip.Now(a, new HoverText("Dragged"));
+            Check(HoverTip.Window != null, "a drag shows its card at once");
+            HoverTip.Off(a);
+        }
+        finally { HoverTip.Live = false; HoverTip.Over = over; }
+
+        // a text that is cut off says the rest
+        var clip = new ClipLabel { AutoSize = false, Text = longer, Font = Theme.Base, Size = new Size(Theme.Px(80), Theme.Px(20)) };
+        Mouse(clip, "Move", 2, 2);
+        Eq(longer, HoverTip.TextOn(clip), "a label with too little room");
+        clip.Text = "word"; Mouse(clip, "Move", 2, 2);
+        Eq("", HoverTip.TextOn(clip), "one with enough says nothing");
+        using (var host = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ClientSize = new Size(Theme.Px(300), Theme.Px(200)) })
+        {
+            var list = new SimpleList("Name", "Time") { Dock = DockStyle.Fill };
+            host.Controls.Add(list); host.Show();
+            list.SetRows(new List<string[]> { new[] { longer, "1h" }, new[] { "short", "2h" } }, null);
+            Application.DoEvents();
+            Rectangle r0 = list.Items[0].Bounds, r1 = list.Items[1].Bounds;
+            Eq(longer, list.TipAt(new Point(r0.Left + 10, r0.Top + r0.Height / 2)), "a name cut off in a list");
+            Eq(null, list.TipAt(new Point(r0.Right - 10, r0.Top + r0.Height / 2)), "not over the time beside it");
+            Eq(null, list.TipAt(new Point(r1.Left + 10, r1.Top + r1.Height / 2)), "nor for one that fits");
         }
     }
 

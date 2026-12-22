@@ -283,8 +283,7 @@ namespace TimeTracker
         public static string StreakTip(GameState s)
         {
             string head = s.Streak == 0 ? (s.TodayCounts ? "Streak started today!" : "No streak yet. Finish a daily quest to start one.")
-                : s.TodayCounts ? Days(s.Streak) + " streak. Today counts!"
-                : Days(s.Streak) + " streak. Finish a quest today to keep it going.";
+                : s.Streak + "-day streak. " + (s.TodayCounts ? "Today counts!" : "Finish a quest today to keep it going.");
             return head + "\nBest: " + Days(s.BestStreak) + "\nFreezes: " + s.Freezes + " of " + s.FreezeMax
                  + " (you earn one every " + Game.FreezeEvery + " days; it saves your streak on a missed day)\nDays with the PC off don't count against it.";
         }
@@ -298,9 +297,9 @@ namespace TimeTracker
 
         public static string QuestTip(GameState s)
         {
-            var sb = new System.Text.StringBuilder("Today's quests (" + s.QuestsDoneToday + " of " + s.MainQuestCount + " done):");
+            var sb = new System.Text.StringBuilder("Today's quests\t" + s.QuestsDoneToday + " of " + s.MainQuestCount + " done");
             foreach (Quest q in s.Quests)
-                sb.Append("\n").Append(q.Done ? "✓ " : q.Missed ? "✕ " : "○ ").Append(q.Bonus ? "Bonus: " : "").Append(q.Text).Append(q.Done ? "" : "  (" + q.ProgressText + ")").Append("  +").Append(q.Xp).Append(" XP");
+                sb.Append("\n").Append(q.Done ? "✓ " : q.Missed ? "✕ " : "○ ").Append(q.Bonus ? "Bonus: " : "").Append(q.Text).Append(q.Done ? "" : " (" + q.ProgressText + ")").Append("\t+").Append(q.Xp).Append(" XP");
             string left = QuestsLeft(s);
             if (left != null) sb.Append("\n").Append(left);
             return sb.ToString();

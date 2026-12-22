@@ -30,11 +30,14 @@ namespace TimeTracker
         public List<Action> FactClicks = new List<Action>();
         /// <summary>The line shown for each clickable fact under the mouse, in the order of <see cref="Facts"/>.</summary>
         public List<string> FactTips = new List<string>();
-        /// <summary>The mouse moved onto a clickable fact (its tip) or off it (null).</summary>
-        public event Action<string> FactHover;
+        /// <summary>The hover text of the clickable fact under the mouse, or null.</summary>
+        public string FactTip { get { return _hoverFact >= 0 && _hoverFact < FactTips.Count ? FactTips[_hoverFact] : null; } }
+        /// <summary>The part of the category bar under the mouse, or -1.</summary>
+        public int PartHover { get { return _hover; } }
 
         /// <summary>Index into Parts under the mouse, or -1.</summary>
-        public event Action<int> HoverChanged;
+        /// <summary>The mouse is over another part or fact, or over none (PartHover, FactTip).</summary>
+        public event Action HoverChanged;
         /// <summary>A part of the split bar was clicked (index into Parts).</summary>
         public event Action<int> PartClicked;
         /// <summary>The part the app list is narrowed to (others drawn faded), or -1.</summary>
@@ -242,8 +245,8 @@ namespace TimeTracker
             _hover = i;
             Cursor = _hover >= 0 || _hoverFact >= 0 ? Cursors.Hand : Cursors.Default;
             Invalidate();
-            Action<int> h = HoverChanged;
-            if (h != null) h(i);
+            Action h = HoverChanged;
+            if (h != null) h();
         }
 
         void SetFactHover(int i)
@@ -252,8 +255,8 @@ namespace TimeTracker
             _hoverFact = i;
             Cursor = _hover >= 0 || _hoverFact >= 0 ? Cursors.Hand : Cursors.Default;
             Invalidate();
-            Action<string> h = FactHover;
-            if (h != null) h(i >= 0 && i < FactTips.Count ? FactTips[i] : null);
+            Action h = HoverChanged;
+            if (h != null) h();
         }
 
         /// <summary>The clickable fact at this point, or -1.</summary>

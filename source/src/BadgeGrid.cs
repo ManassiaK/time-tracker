@@ -38,8 +38,6 @@ namespace TimeTracker
         int _layoutWidth = -1, _contentH = 1, _offset;
         bool _syncing;   // Items() is setting the bar up: its ValueChanged is not the user scrolling
         readonly SlimBar _bar = new SlimBar { Dock = DockStyle.Right, Visible = false };
-        readonly ToolTip _tip = new ToolTip { InitialDelay = 300, AutoPopDelay = 20000, ShowAlways = true };
-        int _tipFor = -2;
 
         /// <summary>The grid is only as tall as its view and scrolls its cards itself: with every badge unfolded at a big
         /// window size they come to more than 64K px, past what a window (and so a scrolling panel's child) can be.</summary>
@@ -81,8 +79,7 @@ namespace TimeTracker
 
         void Scrolled()
         {
-            _tipFor = -2;
-            _tip.SetToolTip(this, null);
+            HoverTip.Off(this);
             Invalidate();
         }
 
@@ -101,12 +98,6 @@ namespace TimeTracker
             int lines = SystemInformation.MouseWheelScrollLines;
             int step = lines < 0 ? ClientSize.Height : Math.Max(1, lines) * Theme.Px(20);   // -1 = a page per notch
             return -e.Delta * step / 120;
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) _tip.Dispose();
-            base.Dispose(disposing);
         }
 
         public List<FamilyView> Families { get { return _families; } }
@@ -155,7 +146,6 @@ namespace TimeTracker
             }
             near.Sort((a, b) => _families[b].Next.Fraction.CompareTo(_families[a].Next.Fraction));
             for (int i = 0; i < near.Count && i < 4; i++) _closest.Add(near[i]);
-            _tipFor = -2;
             Relayout();
         }
 
@@ -409,7 +399,7 @@ namespace TimeTracker
                 sb.Append(b.Text);
                 if (b.Earned) sb.Append(f.NoDate ? "" : " (" + Fmt.ShortDay(Fmt.ParseDay(b.EarnedDay), today) + ")");
                 else if (!(b.Tier == Game.SpecialTier && b.Target <= 1)) sb.Append(" (" + b.ProgressText + ")");
-                sb.Append("  +").Append(Game.Num(b.Xp)).Append(" XP");
+                sb.Append("\t+").Append(Game.Num(b.Xp)).Append(" XP");
             }
             if (f.Next != null && f.Next.Retired) sb.Append("\nIt stops here: the quests changed, and what it counts isn't given any more.");
             return sb.ToString();
@@ -444,10 +434,7 @@ namespace TimeTracker
         {
             base.OnMouseMove(e);
             Cursor = SectionAt(e.Location) != null ? Cursors.Hand : Cursors.Default;
-            int i = CardAt(e.Location);
-            if (i == _tipFor) return;
-            _tipFor = i;
-            _tip.SetToolTip(this, i < 0 ? null : TipFor(i));
+            HoverTip.Set(this, TipFor(CardAt(e.Location)));
         }
 
         protected override void OnMouseClick(MouseEventArgs e)

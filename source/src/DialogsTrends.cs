@@ -511,7 +511,7 @@ namespace TimeTracker
         public Rhythm Data;
         public string Category = "";
         public Color Tint = Theme.Accent;
-        public event Action<string> HoverChanged;   // "Tuesday 10–11 AM: 42m on average", or "" off the grid
+
         int _hoverD = -1, _hoverC = -1;
 
         public RhythmGrid()
@@ -571,8 +571,7 @@ namespace TimeTracker
             if (d == _hoverD && c == _hoverC) return;
             _hoverD = d; _hoverC = c;
             Invalidate();
-            var h = HoverChanged;
-            if (h != null) h(d < 0 ? "" : TextOf(d, c));
+            HoverTip.Set(this, d < 0 ? null : TextOf(d, c));
         }
 
         protected override void OnMouseLeave(EventArgs e)
@@ -580,16 +579,14 @@ namespace TimeTracker
             base.OnMouseLeave(e);
             _hoverD = _hoverC = -1;
             Invalidate();
-            var h = HoverChanged;
-            if (h != null) h("");
         }
 
-        /// <summary>"Tuesday 10–11 AM: 42m on average".</summary>
+        /// <summary>The hover card's text: "Tuesday 10–11 AM", then "42m on average".</summary>
         public string TextOf(int d, int c)
         {
             int hour = Data.HourOf(c);
             double v = Data.Of(Category)[d, c];
-            return Rhythm.DayNames[d] + " " + Fmt.HourLabel(hour, false) + "–" + Fmt.HourLabel((hour + 1) % 24, false) + ": " +
+            return Rhythm.DayNames[d] + " " + Fmt.HourLabel(hour, false) + "–" + Fmt.HourLabel((hour + 1) % 24, false) + "\n" +
                    (v < 30 ? "almost nothing" : Fmt.Dur(v) + " on average");
         }
     }
@@ -598,7 +595,7 @@ namespace TimeTracker
     {
         readonly Segmented _weeks;
         readonly ComboBox _cat;
-        readonly Label _facts, _hover;
+        readonly Label _facts;
         readonly RhythmGrid _grid;
         readonly List<string> _cats = new List<string>();   // "" first, then the categories in the combo's order
 
@@ -634,14 +631,10 @@ namespace TimeTracker
             g.Controls.Add(_facts, 0, 2);
             _grid = new RhythmGrid { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0), BackColor = Theme.Bg };
             g.Controls.Add(_grid, 0, 3);
-            _hover = UI.MakeLabel(" ", Theme.Small, Theme.Muted);
-            _hover.Margin = new Padding(0, Theme.Px(4), 0, 0);
-            _grid.HoverChanged += t => _hover.Text = t.Length == 0 ? " " : t;
-            g.Controls.Add(_hover, 0, 4);
-            g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 5);
+            g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 4);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(g);
             Reload();
             Place(600, 470);

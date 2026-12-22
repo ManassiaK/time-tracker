@@ -51,9 +51,8 @@ namespace TimeTracker
             BackButton.Text = "";
             BackButton.Anchor = AnchorStyles.Left;
             BackButton.Margin = new Padding(0);
-            Label title = UI.MakeLabel(f.Text, Theme.Title, Theme.Fg);
+            Label title = UI.MakeClipLabel(f.Text, Theme.Title, Theme.Fg);
             title.Anchor = AnchorStyles.Left;
-            title.AutoEllipsis = true;
             title.Margin = new Padding(Theme.Px(8), 0, 0, 0);
             f.TextChanged += delegate { title.Text = f.Text; };
             top.Controls.Add(BackButton, 0, 0);
@@ -369,7 +368,7 @@ namespace TimeTracker
             p.Controls.Add(_rhythm, 0, row); p.SetColumnSpan(_rhythm, 2); row++;
             _rhythmText = DialogUi.Note("", Theme.Px(520));
             _rhythmText.Margin = new Padding(0, Theme.Px(4), 0, 0);
-            _rhythm.HoverChanged += t => _rhythmText.Text = t.Length == 0 ? RhythmFacts() : t;
+
             p.Controls.Add(_rhythmText, 0, row); p.SetColumnSpan(_rhythmText, 2); row++;
 
             var sitesHead = Ui3.Head("Top websites");
