@@ -51,7 +51,7 @@ namespace TimeTracker
             string[,] points =
             {
                 { "It counts the window in front", "Only the app you are using, second by second. It pauses by itself when you step away from the PC." },
-                { "It lives next to the clock", "Click the little clock icon for a quick look at today. Double-click it to open this window. Closing the window keeps it counting." },
+                { "It lives next to the clock", "Click the little clock icon for a quick look at today. Double-click it for the full window. Closing the window keeps it counting." },
                 { "Everything stays on this PC", "No account and nothing uploaded. It only looks for a new version once a day, which you can turn off in Settings." }
             };
             for (int i = 0; i < points.GetLength(0); i++)

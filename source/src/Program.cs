@@ -549,7 +549,7 @@ namespace TimeTracker
         {
             if (n.Kind == "recap") _pendingRecap = n.Recap;
             if (n.Kind == "year") _pendingYear = n.Year;
-            Notify(n.Kind, n.Title, n.Text, n.Warning ? ToolTipIcon.Warning : ToolTipIcon.Info);
+            if (!n.Silent) Notify(n.Kind, n.Title, n.Text, n.Warning ? ToolTipIcon.Warning : ToolTipIcon.Info);
             try
             {
                 MainForm f = Live();

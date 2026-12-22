@@ -18,10 +18,11 @@ namespace TimeTracker
             var g = Grid(2);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));   // the list of games is short: the sessions get the room
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
-            var note = DialogUi.Note("Apps in the Games category. A play session ends after 15 minutes away from the game. " +
-                                     "Not seeing a game? Set its category to Games in its details window.", DialogUi.PageWidth);
+            var note = DialogUi.Note("Apps in the Games category, all time. Launchers like Steam are left out here, though the main window counts them as Games. " +
+                                     "A play session ends after 15 minutes away from the game. Not seeing a game? Set its category to Games in its details.", DialogUi.PageWidth);
             g.Controls.Add(note, 0, 0); g.SetColumnSpan(note, 2);
             _games = new SimpleList(new[] { "Game", "Played", "Sessions" }, new[] { 80, 70 }) { EmptyText = "No games yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), Theme.Px(12), 0) };
+            _games.Align(HorizontalAlignment.Right, 1);
             _games.IconFor = app.IconFor;
             Dictionary<string, AppInfo> meta = app.Svc.Store.GetApps();
             Dictionary<string, bool> marks = app.Svc.SpicyMarksNow();
@@ -66,7 +67,10 @@ namespace TimeTracker
             var cul = CultureInfo.CurrentCulture;
             var rows = new List<string[]>();
             foreach (PlaySession p in s)
-                rows.Add(new[] { p.Start.ToString("ddd MMM d", cul) + "  " + p.Start.ToString("h:mm tt", cul) + " – " + p.End.ToString("h:mm tt", cul), Fmt.Dur(p.Length) });
+            {
+                DateTime day = Tracker.LogicalDay(p.Start, App.Svc.DayStartHour);   // a game after midnight is on the day before, as everywhere
+                rows.Add(new[] { Fmt.DayLabel(day, day.Year != App.Svc.Today.Year) + "  " + p.Start.ToString("h:mm tt", cul) + " – " + p.End.ToString("h:mm tt", cul), Fmt.Dur(p.Length) });
+            }
             _sessions.SetRows(rows, null);
         }
     }
@@ -339,6 +343,7 @@ namespace TimeTracker
             g.Controls.Add(Ui3.Head("By app"), 1, row); row++;
             _clicks = new ClickHeatmap { Dock = DockStyle.Fill, Margin = new Padding(0, 0, Theme.Px(12), 0) };
             _apps = new SimpleList(new[] { "App", "Keys", "Clicks" }, new[] { 80, 70 }) { EmptyText = "Nothing counted in this period.", Dock = DockStyle.Fill, Margin = new Padding(0) };
+            _apps.Align(HorizontalAlignment.Right, 1);
             g.Controls.Add(_clicks, 0, row); g.Controls.Add(_apps, 1, row); row++;
             var bt = DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false));
             g.Controls.Add(bt, 0, row); g.SetColumnSpan(bt, 2);
@@ -406,7 +411,7 @@ namespace TimeTracker
             _note = DialogUi.Note("", DialogUi.PageWidth);
             g.Controls.Add(_note, 0, 0);
             g.Controls.Add(bar, 0, 1);
-            _list = new SimpleList(new[] { "Found", "App", "Type", "Day", "Time" }, new[] { 120, 80, 90, 70 }) { EmptyText = "Type a word above, then Search.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            _list = new SimpleList(new[] { "Found", "App", "Type", "Day", "Time" }, new[] { 120, 80, 100, 70 }) { EmptyText = "Type a word above, then Search.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _list.ItemActivate += delegate
             {
                 if (_list.SelectedItems.Count > 0) { App.ShowDay(Fmt.ParseDay((string)_list.SelectedItems[0].Tag)); }
@@ -434,7 +439,7 @@ namespace TimeTracker
                 var rows = new List<string[]>(); var keys = new List<string>();
                 foreach (SearchHit h in hits)
                 {
-                    rows.Add(new[] { h.Text, h.AppName, h.Kind, Fmt.ShortDay(Fmt.ParseDay(h.Day)), Fmt.Dur(h.Seconds) });
+                    rows.Add(new[] { h.Text, h.AppName, h.Kind, Fmt.ShortDay(Fmt.ParseDay(h.Day), App.Svc.Today), Fmt.Dur(h.Seconds) });
                     keys.Add(h.Day);
                 }
                 _list.SetRows(rows, keys);

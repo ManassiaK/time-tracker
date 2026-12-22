@@ -63,10 +63,10 @@ namespace TimeTracker
         /// <summary>The row itself shows the milestone only when the next one is close (90%); the hover text always has it.</summary>
         public bool MilestoneClose { get { return HasMilestone && MsNext > 0 && MsFraction >= 0.9; } }
         public double MsFraction { get { return MsNext > 0 ? Math.Min(1, Lifetime / (MsNext * 3600.0)) : 1; } }
-        /// <summary>"42h / 50h", or "5,000h" when every milestone is passed.</summary>
+        /// <summary>"46h of 50h" (a limit is "20m / 1h": the two never look alike), or "5,000h" when every milestone is passed.</summary>
         public string MsText
         {
-            get { string h = Game.Num(Lifetime / 3600) + "h"; return MsNext > 0 ? h + " / " + Game.Num(MsNext) + "h" : h; }
+            get { string h = Game.Num(Lifetime / 3600) + "h"; return MsNext > 0 ? h + " of " + Game.Num(MsNext) + "h" : h; }
         }
         public string MsTip
         {
@@ -223,6 +223,12 @@ namespace TimeTracker
         }
 
         /// <summary>What the first column lists: "App", or "Category" in the Categories view.</summary>
+        /// <summary>The "Change" heading only while the rows can have one (not for All time, or one hour).</summary>
+        public bool ChangeHeader
+        {
+            set { string t = value ? "Change" : ""; if (Columns[3].Text != t) Columns[3].Text = t; }
+        }
+
         public string NameHeader
         {
             get { return Columns[0].Text; }
@@ -414,7 +420,7 @@ namespace TimeTracker
         const TextFormatFlags MsFlags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
         static int MsRing { get { return Theme.Px(12); } }
 
-        /// <summary>Width of the milestone marker: a progress ring and "42h / 50h".</summary>
+        /// <summary>Width of the milestone marker: a progress ring and "46h of 50h".</summary>
         public static int MilestoneWidth(Graphics g, AppRow r)
         {
             return MsRing + Theme.Px(5) + TextRenderer.MeasureText(g, r.MsText, Theme.Small, Size.Empty, MsFlags).Width;

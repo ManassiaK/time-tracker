@@ -202,11 +202,13 @@ namespace TimeTracker
                 string name = Parts[i].Name, dur = Fmt.Dur(Parts[i].Seconds);
                 Size ns = TextRenderer.MeasureText(g, name, Theme.Small, Size.Empty, Flags), ds = TextRenderer.MeasureText(g, dur, Theme.Small, Size.Empty, Flags);
                 int need = dot + Theme.Px(8) + ns.Width + Theme.Px(6) + ds.Width;
+                bool time = lx + need <= W;   // no room for its time: the name alone says what the colour is
+                if (!time) need -= Theme.Px(6) + ds.Width;
                 if (lx + need > W) break;
                 bool lit = _hover < 0 && Selected < 0 || i == _hover || i == Selected;
                 UI.FillRound(g, lx, ly + (ns.Height - dot) / 2f, dot, dot, 5, Parts[i].Color);
                 TextRenderer.DrawText(g, name, Theme.Small, new Point(lx + dot + Theme.Px(8), ly), lit ? Theme.Fg : quiet, Flags);
-                TextRenderer.DrawText(g, dur, Theme.Small, new Point(lx + dot + Theme.Px(8) + ns.Width + Theme.Px(6), ly), quiet, Flags);
+                if (time) TextRenderer.DrawText(g, dur, Theme.Small, new Point(lx + dot + Theme.Px(8) + ns.Width + Theme.Px(6), ly), quiet, Flags);
                 lx += need + Theme.Px(20);
             }
         }

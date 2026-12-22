@@ -149,7 +149,7 @@ namespace TimeTracker
                 {
                     mi.Text += "  (title rule)";
                     mi.DropDownItems.Add(new ToolStripMenuItem("Counted here by a title rule (" + app.Category + " otherwise)") { Enabled = false });
-                    var rules = new ToolStripMenuItem("Title rules…");
+                    var rules = new ToolStripMenuItem("Title rules");
                     rules.Click += delegate { OpenRules(); };
                     mi.DropDownItems.Add(rules);
                 }
@@ -178,7 +178,7 @@ namespace TimeTracker
                     if (app.RuleSeconds > 0.5)
                         mi.DropDownItems.Add(new ToolStripMenuItem(Fmt.Dur(app.RuleSeconds) + " of this is from a title rule and stays") { Enabled = false });
                 }
-                var details = new ToolStripMenuItem("Details…");
+                var details = new ToolStripMenuItem("Details");
                 details.Click += delegate { OpenApp(app.Exe); };
                 mi.DropDownItems.Add(new ToolStripSeparator());
                 mi.DropDownItems.Add(details);
@@ -195,7 +195,7 @@ namespace TimeTracker
                 menu.Items.Add(open);
             }
             menu.Items.Add(new ToolStripSeparator());
-            var hub = new ToolStripMenuItem("Details…");   // the category's hub (its double-click too)
+            var hub = new ToolStripMenuItem("Details");   // the category's hub (its double-click too)
             hub.Click += delegate { OpenCategory(catKey); };
             menu.Items.Add(hub);
             return menu;

@@ -440,10 +440,10 @@ namespace TimeTracker
 
             // ---------------------------------------------------------------- your setup
             Env(One("Setup", "tidy", "Tidy Up", "pencil", "Rename an app", r => r.Env.Renamed)),
-            Env(One("Setup", "organizer", "Organizer", "tag", "Pick a category for an app", r => r.Env.Categorized)),
+            Env(One("Setup", "organizer", "Organiser", "tag", "Pick a category for an app", r => r.Env.Categorized)),
             Env(One("Setup", "rulemaker", "Rule Maker", "list", "Make a title rule", r => r.Env.Rules)),
             Env(One("Setup", "selfcontrol", "Self-Control", "shield", "Set a daily limit", r => r.Env.Limits)),
-            Env(One("Setup", "dressup", "Dress Up", "palette", "Change your game colour or frame (Progress, Customize)", r => r.Env.Dressed)),
+            Env(One("Setup", "dressup", "Dress Up", "palette", "Change your game colour or frame (Progress, Customise)", r => r.Env.Dressed)),
             Env(One("Setup", "fashion", "Fashion Week", "palette", "Try 5 different looks", r => r.Env.Looks, 5)),
             Env(One("Setup", "timelord", "Time Lord", "clock", "Change when your day starts", r => r.Env.DayStart)),
             Env(One("Setup", "belt", "Belt and Braces", "save", "Set an extra backup copy folder", r => r.Env.BackupCopy)),

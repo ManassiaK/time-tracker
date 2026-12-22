@@ -495,14 +495,8 @@ namespace TimeTracker
             var meta = _store.GetApps();
             foreach (UsageRow r in _store.Rows(Fmt.Iso(ps), Fmt.Iso(pe)))
             {
-                double secs = r.Seconds;
-                if (live && r.Day == cutDay)
-                {
-                    int li = (r.Hour - shift + 24) % 24;
-                    if (li + 1 <= cutoff) { }
-                    else if (li < cutoff) secs = r.Seconds * (cutoff - li);
-                    else continue;
-                }
+                double secs = live && r.Day == cutDay ? UpTo(r, shift, cutoff) : r.Seconds;
+                if (secs <= 0) continue;
                 c.Previous += secs;
                 double v;
                 c.PrevApps.TryGetValue(r.Exe, out v); c.PrevApps[r.Exe] = v + secs;
@@ -512,6 +506,13 @@ namespace TimeTracker
             c.Label = n == 1 ? (live ? "vs yesterday at this time" : "vs the day before")
                     : n == 7 ? "vs the 7 days before" : "vs the " + n.ToString(Fmt.Inv) + " days before";
             return c;
+        }
+
+        /// <summary>A row's seconds up to <paramref name="cutoff"/> hours into its day: an hour the cut falls in counts in part.</summary>
+        static double UpTo(UsageRow r, int shift, double cutoff)
+        {
+            int li = (r.Hour - shift + 24) % 24;
+            return li + 1 <= cutoff ? r.Seconds : li < cutoff ? r.Seconds * (cutoff - li) : 0;
         }
 
         // ---------------------------------------------------------------- daily limits
@@ -537,6 +538,8 @@ namespace TimeTracker
             double secs = string.IsNullOrWhiteSpace(duration) ? 0 : ParseDuration(duration);
             if (secs > 24 * 3600) throw new UserException("A day only has 24 hours.");
             if (secs > 0 && secs < 60) throw new UserException("Limits must be at least 1 minute.");
+            // the first limit starts the "within your limits" streak today: the days before it had none to keep
+            if (secs > 0 && _store.GetLimitRules().Count == 0) { string from = Fmt.Iso(Today); _store.EditSettings(s => s.LimitsFrom = from); }
             _store.SetLimit(key, secs, scope);
             _tracker.Reload();   // a website with a limit keeps its name (SiteNames)
             _store.Save();
@@ -651,8 +654,8 @@ namespace TimeTracker
 
         /// <summary>
         /// A day, week, month or year at a glance (Insights > Reports; the Monday recap is last week). A period still
-        /// running counts up to today and is compared with the same days of the one before (today: with yesterday at
-        /// this time), so a half-finished week isn't set against a whole one.
+        /// running counts up to now and is compared with the one before up to the same point (its last day cut off at this
+        /// time of day), so neither a half-finished week nor a half-finished day is set against a whole one.
         /// </summary>
         public Recap GetRecap(string kind, DateTime day)
         {
@@ -669,12 +672,12 @@ namespace TimeTracker
             r.DailyAvg = sum.Total / r.DaysCounted;
 
             string[] before = { "the day before", "the week before", "the month before", "the year before" };
-            string[] sameDays = { "", "the same days last week", "the same days last month", "the same days last year" };
+            string[] samePoint = { "", "the same point last week", "the same point last month", "the same point last year" };
             int k = Array.IndexOf(RecapKinds, kind);
+            DateTime now = Clock();   // on another day only in a test or a picture with a made-up day: today as a whole day then
+            if (Tracker.LogicalDay(now, DayStartHour) != today) now = today.AddHours(DayStartHour + 24).AddSeconds(-1);
             if (kind == "day" && r.Running)
             {
-                DateTime now = Clock();   // on another day only in a test or a picture with a made-up day: all of yesterday then
-                if (Tracker.LogicalDay(now, DayStartHour) != today) now = today.AddHours(DayStartHour + 24).AddSeconds(-1);
                 Comparison c = GetComparison(a, b, now);
                 r.PrevTotal = c != null ? c.Previous : 0;
                 r.PrevLabel = "vs yesterday at this time";
@@ -683,11 +686,15 @@ namespace TimeTracker
             {
                 DateTime ps, pe;
                 RecapRange(kind, RecapStep(kind, s, -1), out ps, out pe);
-                bool part = last < e;
-                DateTime plast = part ? ps.AddDays(r.DaysCounted - 1) : pe;
+                DateTime plast = r.Running ? ps.AddDays(r.DaysCounted - 1) : pe;
+                bool cut = r.Running && plast <= pe;   // a longer month's last days have no match: the whole month before then
                 if (plast > pe) plast = pe;
-                r.PrevTotal = GetSummary(Fmt.Iso(ps), Fmt.Iso(plast)).Total;
-                r.PrevLabel = "vs " + (part ? sameDays[k] : before[k]);
+                int shift = DayStartHour;
+                double cutoff = (now - today.AddHours(shift)).TotalHours;
+                string cutDay = Fmt.Iso(plast);
+                foreach (UsageRow row in _store.Rows(Fmt.Iso(ps), cutDay))
+                    r.PrevTotal += cut && row.Day == cutDay ? UpTo(row, shift, cutoff) : row.Seconds;
+                r.PrevLabel = "vs " + (r.Running ? samePoint[k] : before[k]);
             }
 
             for (int i = 0; i < sum.Apps.Count && i < 5; i++) r.TopApps.Add(sum.Apps[i]);
@@ -826,6 +833,7 @@ namespace TimeTracker
             if (first == null) return rec;
             DateTime d0 = Fmt.ParseDay(first);
             int runOk = 0, runActive = 0;
+            string limitsFrom = _store.GetSettings().LimitsFrom;
             for (DateTime d = d0; d <= today; d = d.AddDays(1))
             {
                 string key = Fmt.Iso(d);
@@ -835,7 +843,8 @@ namespace TimeTracker
                 bool ok = true;
                 Dictionary<string, double> m;
                 if (rec.HasLimits && dayKeys.TryGetValue(key, out m))
-                    foreach (var lim in LimitScope.ForDay(rules, d)) { double u; if (m.TryGetValue(lim.Key, out u) && u >= lim.Value) { ok = false; break; } }
+                    foreach (var lim in LimitScope.ForDay(rules, d)) { double u; if (m.TryGetValue(lim.Key, out u) && u > lim.Value) { ok = false; break; } }   // exactly the limit is within it, as in the game
+                if (limitsFrom != null && string.CompareOrdinal(key, limitsFrom) < 0) ok = false;   // no limits yet
                 runOk = ok ? runOk + 1 : 0;
                 // today with no use yet doesn't break the active streak
                 runActive = active ? runActive + 1 : (d == today ? runActive : 0);

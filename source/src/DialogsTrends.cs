@@ -28,8 +28,8 @@ namespace TimeTracker
         {
             var g = _grid = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            var note = DialogUi.Note("Average time a day, month by month (this month, still going, is faded). \"vs before\" compares the last " +
-                                     "3 months with the 3 before; \"vs a year ago\" compares the last 30 days with the same days a year earlier.", DialogUi.PageWidth);
+            var note = DialogUi.Note("Average time a day, month by month (this month, still going, is faded). \"A day lately\": the last 3 months; \"vs before\": " +
+                                     "against the 3 before; \"vs a year ago\": the last 30 days against the same days a year earlier.", DialogUi.PageWidth);
             g.Controls.Add(note, 0, 0);
 
             var bar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(0, Theme.Px(10), 0, 0) };
@@ -62,6 +62,7 @@ namespace TimeTracker
             Controls.Add(g);
             Reload();
             Place(780, 760);
+            LeastHeight(520);
         }
 
         /// <summary>The notes' row as tall as they need at the current width (a long one wraps).</summary>
@@ -195,7 +196,7 @@ namespace TimeTracker
             foreach (TrendNote n in _notes)
             {
                 int h = NoteHeight(n, Width);
-                Icons.DrawCentred(g, n.Direction > 0 ? "arrow_upward" : "arrow_downward", Theme.Px(8), y + pad + TextRenderer.MeasureText("Ag", Theme.Base, Size.Empty, Flags).Height / 2f,
+                Icons.DrawCentred(g, n.Direction > 0 ? "arrow_upward" : "arrow_downward", Theme.Px(8), y + pad + TextRenderer.MeasureText("Ag", Theme.Base, Size.Empty, Flags).Height * 0.74f,
                                   Theme.Px(16), ToneColor(n.Direction, n.Tone));   // Material's arrow for the way it went
                 TextRenderer.DrawText(g, n.Text, Theme.Base, new Rectangle(arrowW, y + pad, Width - arrowW, h - pad), Theme.Fg, Wrap);
                 y += h;

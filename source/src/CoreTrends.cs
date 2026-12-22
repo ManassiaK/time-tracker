@@ -275,7 +275,7 @@ namespace TimeTracker
                 t.Notes.Add(new TrendNote
                 {
                     Key = "", Direction = dir, Tone = 0,
-                    Text = "All apps: " + Fmt.Dur(all.Month) + " a day this past month, " + Pct(all.YearChange) + (dir > 0 ? " more" : " less") +
+                    Text = "Everything: " + Fmt.Dur(all.Month) + " a day this past month, " + Pct(all.YearChange) + (dir > 0 ? " more" : " less") +
                            " than a year ago (" + Fmt.Dur(all.YearAgo) + ")"
                 });
             }

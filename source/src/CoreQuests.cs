@@ -137,6 +137,8 @@ namespace TimeTracker
         static readonly QuestDef Morning = Fixed("morning", "work", "sunny", "Do 1 hour of Work before noon", "1h Work by noon", 3600, true, 50, f => f.MorningWork,
                                                  "Work from the start of your day until noon counts.", 12 * 3600);
         static readonly QuestDef Work3h = Fixed("work3h", "work", "work", "Work for 3 hours", "3 hours of Work", 10800, true, 75, f => f.Work, WorkHint);
+        // tracking stops only after the pause-when-away time, so a break takes that much longer unless the PC is locked
+        const string AwayHint = "It starts once tracking pauses: at once when you lock the PC, else after the pause-when-away time in Settings.";
         static readonly QuestDef Games1h = Fixed("games1h", "play", "gamepad", "Play games for over an hour", "1 hour of games", 3600, true, 50, f => f.Games,
                                                  "Time in apps in the Games category counts.");
         static readonly QuestDef Apps5 = Fixed("apps5", "play", "apps", "Use 5 different apps", "5 different apps", 5, false, 50, f => f.AppsUsed,
@@ -148,14 +150,14 @@ namespace TimeTracker
         static readonly QuestDef Early1 = Fixed("early", "habit", "alarm", "Get going before 10 AM", "Early start", 1, false, 50,
                                                 f => f.FirstStart >= 0 && f.FirstStart < 10 * 3600 ? 1 : 0, "Your first use of the PC today counts.", 10 * 3600);
         static readonly QuestDef Break = Fixed("break", "habit", "coffee", "Take a 15-minute break", "15-minute break", 1, false, 50, f => f.HadBreak ? 1 : 0,
-                                               "15 minutes away from the PC, between two stretches of use.");
+                                               "15 minutes or more with nothing tracked, between two stretches of use. " + AwayHint);
         static readonly QuestDef Keys1 = Fixed("keys", "habit", "keyboard", "Type 2,000 keys", "Type 2,000 keys", 2000, false, 50, f => f.Keys, KeysHint);
 
         // the 2026-12 book: no Work or focus quests; one for play, a break, and a habit whose goal follows your usual day
         static readonly QuestDef AllRound = Fixed("allround", "play", "category", "Spend 15 minutes in 3 categories", "Mix 3 categories", 3, false, 50, CategoriesUsed,
                                                   "Any three of Work, Games, Browsing, Social, Entertainment and your own.");
         static readonly QuestDef Breaks3 = Fixed("breaks3", "habit", "self_improvement", "Take three 10-minute breaks", "3 breaks of 10m", 3, false, 50, f => f.Breaks10,
-                                                 "Each time you're away from the PC for 10 minutes or more counts.");
+                                                 "Each time nothing is tracked for 10 minutes or more counts, a long time away too. " + AwayHint);
         static readonly QuestDef Early2 = new QuestDef
         {
             Id = "early", Kind = "habit", Icon = "alarm", YesNo = true, Hint = "Your first use of the PC today counts. The time follows when you usually start.",

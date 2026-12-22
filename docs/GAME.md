@@ -149,7 +149,7 @@ gives the steps for a new badge, and `release` for shipping a build.
 ## In the window
 - Header: 3 columns (title + `_status`, `GameStrip`, pause). `FitHeader` (on resize and in `RenderGame`) switches the strip to
   compact (no XP bar) when narrow; `_status` ellipsizes. Game visuals reuse `GamePaint` (`TierColor`, `DrawFlame`, `DrawMedal`, `Pill`, `Bar`).
-- App rows show their all-time milestone (ring + "46h / 50h") at the right of the name line only from 90% of the next
+- App rows show their all-time milestone (ring + "46h of 50h") at the right of the name line only from 90% of the next
   one (`AppRow.MilestoneClose`); the row's hover text and app details always have it. Data: `GameState.AppTotals`
   (`MainForm.AddMilestones`; so `RenderGame` runs before `RenderList`). Ring colour by hours (`Service.MedalHours`: 10 bronze,
   20 silver, 50 gold, 100 platinum, 200 diamond = `TierColor(5)`). Dropped when the name would get under 90 px.
@@ -162,7 +162,7 @@ gives the steps for a new badge, and `release` for shipping a build.
 - Progress is a page of the main window, not a window of its own (the user asked: one window to close, not two).
   `MainForm.ShowProgress`/`HideProgress`/`ToggleProgress` (`MainFormMenus.cs`, "pages"; CLAUDE.md, UI rules): the header
   and footer stay, the rows between them are hidden and the page takes their place; the level pill toggles it, Back and
-  Esc leave, and while it is up the main view's keys do nothing. Customize opens as a page over it. The badges get the room (the user asked: the
+  Esc leave, and while it is up the main view's keys do nothing. Customise opens as a page over it. The badges get the room (the user asked: the
   quests are one small row for it): the reward track shows only when they keep 200 px (else its row is 0 high), and only a
   window too short for a heading and one line of cards (`BadgeGrid.LeastHeight`) scrolls as a whole (`FitPage`,
   `ScrollsWhole`), which puts a second scrollbar next to the badge list's: keep that from happening at the normal window
@@ -176,7 +176,7 @@ gives the steps for a new badge, and `release` for shipping a build.
 ## Level rewards
 - The user wants them a light extra that never gets in the way: no new main-window controls or menu items, no new
   notifications (the level-up balloon just names what unlocked), confetti only under Celebrations. Everything lives in
-  Progress (Rewards heading + `RewardTrack`, "Customize…" → `RewardsDialog`).
+  Progress (Rewards heading + `RewardTrack`, "Customise" → `RewardsDialog`).
 - `Game.Rewards` is the whole table (immutable; unlocked = `level >= Level`, nothing stored). Kinds: color, confetti, frame,
   title (one level-1 default each) and perk. Only your choices are stored: `game_color/confetti/frame/title` in settings.ini
   ("" = default). `Service.GetLook(state)` checks them against the level (`Game.Equipped`: locked = default, choice kept);

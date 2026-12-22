@@ -224,6 +224,11 @@ namespace TimeTracker
 
         Size _layoutFor = Size.Empty;
 
+        bool _ownBar = true;
+        /// <summary>Off while the page around it scrolls as a whole and shows a scrollbar there: never two side by side (the
+        /// wheel moves both, ProgressPage.ScrollPage).</summary>
+        public bool OwnBar { get { return _ownBar; } set { if (_ownBar == value) return; _ownBar = value; Relayout(); } }
+
         /// <summary>Lays the cards out for the current size (once per size or change), showing the scroll bar when they
         /// don't fit and keeping the scroll position inside the content.</summary>
         List<Item> Items()
@@ -234,7 +239,7 @@ namespace TimeTracker
             List<Item> items = LayoutItems(full, out h);
             bool need = cs.Height > 0 && h > cs.Height;
             int w = full;
-            if (need) { w = Math.Max(1, full - SlimLook.Gutter); items = LayoutItems(w, out h); }
+            if (need && _ownBar) { w = Math.Max(1, full - SlimLook.Gutter); items = LayoutItems(w, out h); }
             _items = items; _contentH = h; _layoutWidth = w; _layoutFor = cs;
             _offset = Math.Max(0, Math.Min(_offset, h - cs.Height));
             if (need)
@@ -247,7 +252,7 @@ namespace TimeTracker
                 _bar.Value = _offset;
                 _syncing = false;
             }
-            if (_bar.Visible != need) _bar.Visible = need;
+            _bar.Visible = need && _ownBar;
             return _items;
         }
 
@@ -378,7 +383,7 @@ namespace TimeTracker
             }
             else
             {
-                string when = f.NoDate || best.EarnedDay == null ? "" : " \u00b7 " + Fmt.ShortDay(Fmt.ParseDay(best.EarnedDay));
+                string when = f.NoDate || best.EarnedDay == null ? "" : " \u00b7 " + Fmt.ShortDay(Fmt.ParseDay(best.EarnedDay), _today);
                 string done = (best.Tier == Game.SpecialTier ? "Unlocked" : "All tiers earned") + when;
                 TextRenderer.DrawText(g, done, Theme.Small, new Point(x, y), GamePaint.TierColor(best.Tier), GamePaint.Flags);
             }
@@ -388,12 +393,12 @@ namespace TimeTracker
         public string TipFor(int i)
         {
             if (i < 0 || i >= _families.Count) return null;
-            return FamilyTip(_families[i]);
+            return FamilyTip(_families[i], _today);
         }
 
         /// <summary>A family's hover text: its name, then every tier with what it takes, when it was earned or how far you
         /// are, and its XP. The player card's medals say the same.</summary>
-        public static string FamilyTip(FamilyView f)
+        public static string FamilyTip(FamilyView f, DateTime today)
         {
             if (f.Hidden) return "Secret badge\nIt shows itself when you earn it.";
             var sb = new System.Text.StringBuilder(f.Name);
@@ -402,7 +407,7 @@ namespace TimeTracker
                 sb.Append("\n").Append(b.Earned ? "\u2713 " : "\u25CB ");
                 if (b.Tier != Game.SpecialTier) sb.Append(b.TierName).Append(": ");
                 sb.Append(b.Text);
-                if (b.Earned) sb.Append(f.NoDate ? "" : " (" + Fmt.ShortDay(Fmt.ParseDay(b.EarnedDay)) + ")");
+                if (b.Earned) sb.Append(f.NoDate ? "" : " (" + Fmt.ShortDay(Fmt.ParseDay(b.EarnedDay), today) + ")");
                 else if (!(b.Tier == Game.SpecialTier && b.Target <= 1)) sb.Append(" (" + b.ProgressText + ")");
                 sb.Append("  +").Append(Game.Num(b.Xp)).Append(" XP");
             }

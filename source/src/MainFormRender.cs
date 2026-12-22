@@ -32,7 +32,7 @@ namespace TimeTracker
                 _meta = _svc.Store.GetApps();
                 _limits = _svc.Store.GetLimits(_day);   // the limits that hold on the day shown
                 double now = _clock.Elapsed.TotalSeconds;
-                if (forceSlots || _slots.Count == 0 || now - _slotsAt > 30)
+                if (forceSlots || _slots.Count == 0 || now - _slotsAt > 30 || _slotsCat != _filterCat)
                 {
                     Summary ranked = _mode == "all" ? data : _svc.GetSummary(null, end, _byCategory);
                     var slots = new Dictionary<string, int>();
@@ -43,18 +43,13 @@ namespace TimeTracker
                         // the top apps take their category's colour (as the bar above and the tray pop-up show it); a
                         // category's 2nd and 3rd app are each a shade fainter, so they still differ in the chart
                         var perCat = new Dictionary<int, int>();
-                        for (int i = 0; i < ranked.Apps.Count && i < Theme.Slots; i++)
-                        {
-                            AppInfo info;
-                            string exe = ranked.Apps[i].Exe;
-                            int cat = CategorySlot(_meta.TryGetValue(exe, out info) ? info.CategoryName : Categories.Guess(exe, null)), n;
-                            perCat.TryGetValue(cat, out n);
-                            perCat[cat] = n + 1;
-                            slots[exe] = cat + Theme.ShadeStep * Math.Min(2, n);
-                        }
+                        AddSlots(slots, perCat, ranked.Apps);
+                        // narrowed to a category: its own top apps too, or they'd be a grey "Other" in their own view
+                        if (_filterCat != null) AddSlots(slots, perCat, _svc.GetSummary(start, end, false, _filterCat).Apps);
                     }
                     _slots = slots;
                     _slotsAt = now;
+                    _slotsCat = _filterCat;
                 }
                 _data = data;
                 // a category picked in the hero narrows the chart, legend and list; the hero keeps the whole period
@@ -87,6 +82,21 @@ namespace TimeTracker
                 if (ex.ToString() != _lastRefreshError) Log.Error("refresh failed", ex);
                 _lastRefreshError = ex.ToString();
                 try { _status.Text = "Error: " + Fmt.Clip(ex.Message, 60); } catch { }
+            }
+        }
+
+        /// <summary>Colour slots for the first of these apps that have none yet.</summary>
+        void AddSlots(Dictionary<string, int> slots, Dictionary<int, int> perCat, List<AppTotal> apps)
+        {
+            for (int i = 0; i < apps.Count && i < Theme.Slots; i++)
+            {
+                AppInfo info;
+                string exe = apps[i].Exe;
+                if (slots.ContainsKey(exe)) continue;
+                int cat = CategorySlot(_meta.TryGetValue(exe, out info) ? info.CategoryName : Categories.Guess(exe, null)), n;
+                perCat.TryGetValue(cat, out n);
+                perCat[cat] = n + 1;
+                slots[exe] = cat + Theme.ShadeStep * Math.Min(2, n);
             }
         }
 
@@ -239,9 +249,10 @@ namespace TimeTracker
             if (DayMode)
                 _period.Text = _day == today ? "Today" : Fmt.DayLabel(_day, _day.Year != today.Year);
             else
-                _period.Text = Fmt.ShortDay(Fmt.ParseDay(d.Start)) + " – " + Fmt.ShortDay(Fmt.ParseDay(d.End));
-            _prev.Enabled = DayMode;
-            _next.Enabled = DayMode && _day < today;
+                _period.Text = Fmt.ShortDay(Fmt.ParseDay(d.Start), today) + " – " + Fmt.ShortDay(Fmt.ParseDay(d.End), today);
+            // the arrows step through days: without a day there is nothing to step through
+            _prev.Visible = _next.Visible = DayMode;
+            _next.Enabled = _day < today;
         }
 
         // categories keep one colour everywhere (hero bar, Categories chart and list): Work blue, Games orange, ...
@@ -252,8 +263,7 @@ namespace TimeTracker
 
         public Color CategoryColor(string name)
         {
-            int s = CategorySlot(name);
-            return s < Theme.Slots ? Theme.Series[s] : Theme.Other;
+            return Theme.SlotColor(CategorySlot(name));
         }
 
         void RenderHero(string start, string end)
@@ -319,7 +329,7 @@ namespace TimeTracker
                 {
                     string key = busiest.Key, kind = d.Kind;
                     bool day = kind == "day";
-                    fact(kind == "week" ? "Busiest week" : "Busiest day", ChartControl.BucketLabel(kind, key, true) + " \u00b7 " + Fmt.Dur(busiest.Total),
+                    fact(kind == "week" ? "Busiest week" : "Busiest day", Fmt.ShortDay(Fmt.ParseDay(key), today) + " \u00b7 " + Fmt.Dur(busiest.Total),
                          day ? (Action)(() => ShowDay(Fmt.ParseDay(key))) : () => ToggleBucket(key),
                          day ? "Click to open that day" : "Click to see only that week");
                 }
@@ -413,6 +423,7 @@ namespace TimeTracker
                 }
                 AddMilestones(rows);
                 AddPeppers(rows);
+                _list.ChangeHeader = false;
                 _list.SetRows(rows);
                 return;
             }
@@ -468,6 +479,7 @@ namespace TimeTracker
             }
             AddMilestones(rows);
             AddPeppers(rows);
+            _list.ChangeHeader = _cmp != null;
             _list.SetRows(rows);
         }
 
@@ -563,7 +575,7 @@ namespace TimeTracker
             List<Bucket> bars = d != null ? ChartControl.Bars(d) : null;   // a day's quarter hours, or the buckets
             if (i < 0 || d == null || i >= bars.Count) { _info.Text = HoverHint; return; }
             Bucket b = bars[i];
-            string label = ChartControl.BucketLabel(ChartControl.BarKind(d), b.Key, false);
+            string label = ChartControl.BucketLabel(ChartControl.BarKind(d), b.Key, false, _svc.Today);
             if (b.Total <= 0) { _info.Text = label + " · no usage"; return; }
             var names = new Dictionary<string, string>();
             foreach (AppTotal a in d.Apps) names[a.Exe] = a.Name;

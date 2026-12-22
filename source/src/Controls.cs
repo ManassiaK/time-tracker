@@ -608,6 +608,28 @@ namespace TimeTracker
         {
             base.OnHandleCreated(e);
             if (DropDownStyle == ComboBoxStyle.DropDown) Theme.PadText(this);   // the typed text lines up with the drawn items
+            FitLater();
+        }
+
+        protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); FitLater(); }
+        protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); FitLater(); }
+
+        bool _fitting;
+        /// <summary>FitText once Windows is done with the box: it places the text field and selects the text after telling us.</summary>
+        void FitLater()
+        {
+            if (_fitting || DropDownStyle != ComboBoxStyle.DropDown || !IsHandleCreated) return;
+            _fitting = true;
+            BeginInvoke((Action)delegate { _fitting = false; if (!IsDisposed) FitText(); });
+        }
+
+        /// <summary>The text field of an editable box: Windows makes it too short for Google Sans Flex (the text sat low, cut
+        /// off at the bottom) and selects all of it whenever the box is resized. Centred here, and nothing selected.</summary>
+        void FitText()
+        {
+            if (DropDownStyle != ComboBoxStyle.DropDown || !IsHandleCreated) return;
+            Theme.CentreEdit(this, TextRenderer.MeasureText("Ag", Font, Size.Empty, TextFormatFlags.NoPadding).Height);
+            if (!Focused && SelectionLength > 0) Select(0, 0);
         }
 
         protected override void OnFontChanged(EventArgs e)
@@ -743,6 +765,24 @@ namespace TimeTracker
             SizeChanged += delegate { Fit(); };
         }
 
+        /// <summary>Numbers line up on the right, words on the left: for columns that aren't what the constructor assumes
+        /// (the last right, the others left).</summary>
+        public SimpleList Align(HorizontalAlignment side, params int[] cols)
+        {
+            foreach (int c in cols) Columns[c].TextAlign = side;
+            return this;
+        }
+
+        /// <summary>A button that works on the selected row is off while there is none.</summary>
+        public void NeedsRow(Button b)
+        {
+            Action set = delegate { b.Enabled = SelectedIndices.Count > 0; };
+            SelectedIndexChanged += delegate { set(); };
+            RowsSet += set;
+            set();
+        }
+        event Action RowsSet;
+
         HeaderFiller _filler;
 
         /// <summary>The header's empty end that HeaderFiller paints (for tests).</summary>
@@ -784,7 +824,7 @@ namespace TimeTracker
             using (var br = new SolidBrush(back)) e.Graphics.FillRectangle(br, b);
             var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine
                         | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding
-                        | (e.ColumnIndex == Columns.Count - 1 && e.ColumnIndex > 0 ? TextFormatFlags.Right : TextFormatFlags.Left);
+                        | (Columns[e.ColumnIndex].TextAlign == HorizontalAlignment.Right ? TextFormatFlags.Right : TextFormatFlags.Left);
             var tr = new Rectangle(b.Left + Theme.Px(8), b.Top, b.Width - Theme.Px(16), b.Height);
             if (e.ColumnIndex == 0 && IconFor != null)
             {
@@ -818,6 +858,7 @@ namespace TimeTracker
                 }
             }
             finally { EndUpdate(); }
+            if (RowsSet != null) RowsSet();
         }
     }
 

@@ -17,7 +17,7 @@ namespace TimeTracker
             if (ago <= 0) return "Today";
             if (ago == 1) return "Yesterday";
             if (ago < 7) return ago + " days ago";
-            return d.Year == today.Year ? Fmt.ShortDay(d) : d.ToString("MMM d, yyyy", CultureInfo.CurrentCulture);
+            return Fmt.ShortDay(d, today);
         }
 
         /// <summary>The badges earned last, newest first (the better tier first within a day), one per family: the

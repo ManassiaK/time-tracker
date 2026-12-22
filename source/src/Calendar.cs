@@ -231,7 +231,7 @@ namespace TimeTracker
     public sealed class CalendarDialog : DialogBase
     {
         readonly CalendarStrip _strip;
-        readonly Segmented _metric;
+        readonly ComboBox _metric;   // a drop-down: a switch cut off the last categories, your own among them
         readonly Label _yearLabel;
         readonly Button _prev, _next;
         readonly Label[] _factValue = new Label[4], _factText = new Label[4];
@@ -241,9 +241,9 @@ namespace TimeTracker
 
         public CalendarStrip Strip { get { return _strip; } }
         public int Year { get { return _year; } }
-        /// <summary>The metric switch's labels: "All", then every real category (for tests).</summary>
+        /// <summary>The metric drop-down's labels: "All categories", then every real category (for tests).</summary>
         public readonly string[] MetricLabels;
-        public void PickMetric(int metric) { _metric.Selected = metric; Render(); }
+        public void PickMetric(int metric) { _metric.SelectedIndex = metric; }
         public string FactsText { get { var l = new List<string>(); for (int i = 0; i < 4; i++) l.Add(_factValue[i].Text + " " + _factText[i].Text); return string.Join(" | ", l.ToArray()); } }
         public bool CanGoBack { get { return _prev.Enabled; } }
         public bool CanGoForward { get { return _next.Enabled; } }
@@ -261,11 +261,14 @@ namespace TimeTracker
             _next = UI.MakeNavButton(true, delegate { ShowYear(_year + 1); });
             yr.Controls.Add(_prev); yr.Controls.Add(_yearLabel); yr.Controls.Add(_next);
             g.Controls.Add(yr, 0, 0);
-            var labels = new List<string> { "All" };
+            var labels = new List<string> { "All categories" };
             labels.AddRange(app.Svc.AllCategories());
             MetricLabels = labels.ToArray();
-            _metric = new Segmented(MetricLabels) { Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 0, Theme.Px(14)) };
-            _metric.Picked += delegate { Render(); };
+            _metric = Ui3.Combo(false, Theme.Px(180));
+            _metric.Margin = new Padding(0, 0, 0, Theme.Px(14));
+            _metric.Items.AddRange(MetricLabels);
+            _metric.SelectedIndex = 0;
+            _metric.SelectedIndexChanged += delegate { Render(); };
             g.Controls.Add(_metric, 0, 1);
 
             _strip = new CalendarStrip { Dock = DockStyle.Fill, Margin = new Padding(0), CategoryColor = app.CategoryColor };
@@ -358,23 +361,18 @@ namespace TimeTracker
         void Render()
         {
             if (_data == null) return;
-            int m = _metric.Selected;
+            int m = _metric.SelectedIndex;
             _strip.SetData(_data, m);
             int used, run; double total, best; string bestDay;
             _data.Facts(m, out used, out total, out bestDay, out best, out run);
             string cat = _data.CategoryOf(m);
             Set(0, used == 1 ? "1 day" : used.ToString("#,0", CultureInfo.CurrentCulture) + " days", cat == null ? "with the PC on" : "with " + cat);
-            Set(1, Hours(total), cat == null ? "in all" : "of " + cat);
-            Set(2, bestDay == null ? "–" : Fmt.Dur(best), bestDay == null ? "best day" : "best day, " + Fmt.ParseDay(bestDay).ToString("MMM d", CultureInfo.CurrentCulture));
+            Set(1, Fmt.Dur(total), cat == null ? "in all" : "of " + cat);
+            Set(2, bestDay == null ? "–" : Fmt.Dur(best), bestDay == null ? "busiest day" : "busiest day, " + Fmt.ShortDay(Fmt.ParseDay(bestDay)));
             Set(3, run == 1 ? "1 day" : run.ToString("#,0", CultureInfo.CurrentCulture) + " days", "longest run in a row");
         }
 
         void Set(int i, string value, string text) { _factValue[i].Text = value; _factText[i].Text = text; }
 
-        /// <summary>"2,353 h" for big totals, otherwise the usual "5h 20m".</summary>
-        public static string Hours(double seconds)
-        {
-            return seconds >= 100 * 3600 ? Math.Round(seconds / 3600).ToString("#,0", CultureInfo.CurrentCulture) + " h" : Fmt.Dur(seconds);
-        }
     }
 }

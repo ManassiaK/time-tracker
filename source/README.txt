@@ -31,7 +31,7 @@ THE WINDOW
                 used the PC, or you forgot to pause).
   App list      Each app with its time, share and change. Click a browser or an editor to see its
                 websites or documents. Double-click any app for its details: an overview (its year,
-                when in the week you use it, its best day, websites and documents), its time per day
+                when in the week you use it, its busiest day, websites and documents), its time per day
                 to edit, and its window titles. A category in the Categories view has the same
                 overview. In an app's details you rename it, change its category, set a daily
                 limit or stop tracking it. Right-click an app for the same, including its daily limit;
@@ -74,9 +74,10 @@ MORE, ON THE LEFT
 
 
 NOTIFICATIONS
-  You get one when you reach a daily limit, an end-of-day summary (10 PM, can be turned off), a
-  recap of last week on Mondays, and one when an app passes 10, 20, 50, 100... hours. Click the
-  summary or the recap to open Reports on that day or week.
+  You get one when you reach a daily limit, an end-of-day summary (10 PM), a recap of last week on
+  Mondays, one when an app passes 10, 20, 50, 100... hours, and one when you level up or earn a
+  badge. Click the summary or the recap to open Reports on that day or week. Settings >
+  Notifications turns off the ones you don't want.
   A break reminder is available in Settings; it is off by default.
 
 

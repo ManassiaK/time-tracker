@@ -177,7 +177,17 @@ namespace TimeTracker
             foreach (int m in brkMins) brk.Items.Add(m == 0 ? "Off" : Fmt.Dur(m * 60));
             brk.SelectedIndex = Math.Max(0, Array.IndexOf(brkMins, App.Svc.BreakReminder));
             brk.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.SetBreakReminder(brkMins[brk.SelectedIndex]); }); };
-            add("Notifications", "Break reminder", "One quiet notification after this long at the PC without a break (3 minutes away counts as one).", brk);
+            add("Notifications", "Break reminder", "One quiet notification after this long at the PC without a break (3 minutes with tracking paused or the PC locked counts as one).", brk);
+
+            Action<string, bool, string, string> notify = (key, on, title, text) =>
+            {
+                var t = new Toggle { Checked = on, BackColor = Theme.Bg };
+                t.CheckedChanged += delegate { Save2(delegate { App.Svc.SetNotify(key, t.Checked); }); };
+                add("Notifications", title, text, t);
+            };
+            notify("recap", s2.NotifyRecap, "Weekly recap", "Last week at a glance on Monday mornings, and your year in review once a year.");
+            notify("milestones", s2.NotifyMilestones, "App milestones", "When an app passes 10, 20, 50, 100… hours in all.");
+            notify("game", s2.NotifyGame, "Levels and badges", "When you level up or earn a badge. The confetti is under Display.");
 
             var party = new Toggle { Checked = App.Svc.Celebrate, BackColor = Theme.Bg };
             party.CheckedChanged += delegate { Save2(delegate { App.Svc.SetCelebrate(party.Checked); }); };
@@ -185,12 +195,12 @@ namespace TimeTracker
 
 
             // your data: everything you do with the files is on this tab, and only here (title rules are in Tools, with limits)
-            var backups = UI.MakeButton("Backups…", delegate { App.Open("backups", true); }, false);
+            var backups = UI.MakeButton("Backups", delegate { App.Open("backups", true); }, false);
             add("Data", "Backups", "Your data is copied automatically once a day: " + UsageStore.KeptText + ". Restore one, or keep a second copy in a folder you pick.", backups);
             ExportButton = UI.MakeButton("Export CSV…", delegate { App.ExportCsv(this); }, false);
             add("Data", "Export to CSV", "Every app's time per day, in a file a spreadsheet opens.", ExportButton);
             var folder = UI.MakeButton("Open folder", delegate { App.OpenDataFolder(); }, false);
-            add("Data", "Data folder", "Plain text files: your time, settings and backups. Everything stays on this PC.", folder);
+            add("Data", "Data folder", "Plain text files: your time, settings and backups. They stay on this PC, unless you pick a folder like OneDrive for an extra copy (Backups).", folder);
             var titles = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg, Font = Theme.Base, Width = Theme.Px(110) };
             int[] titleMonths = Service.TitleMonthsChoices;
             foreach (int m in titleMonths) titles.Items.Add(m == 0 ? "Always" : m == 1 ? "1 month" : m + " months");
@@ -202,7 +212,7 @@ namespace TimeTracker
             add("Data", "Summary for other apps", "Saves your time per game, app, project and website to summary.tsv three times a day. Nothing is sent.", share);
             long backupBytes, dataBytes = App.Svc.DataBytes(out backupBytes);
             var sizeText = UI.MakeLabel(Fmt.Bytes(dataBytes) + (backupBytes > 0 ? ", backups " + Fmt.Bytes(backupBytes) : ""), Theme.Base, Theme.Fg);
-            add("Data", "Data size", "Your time and settings on this PC, and the backups apart.", sizeText);
+            add("Data", "Data size", "The room your time and settings take on this PC, and the backups.", sizeText);
             var wipe = UI.MakeButton("Delete all data…", delegate { ClearAll(); }, false);
             add("Data", "Delete all data", "Removes every recorded minute. It asks first and saves a \"before delete\" copy in Backups.", wipe);
 
@@ -225,7 +235,7 @@ namespace TimeTracker
             bool installed = Installer.IsInstalledCopy(Application.ExecutablePath, setup);
             if (installed)
             {
-                UninstallButton = UI.MakeButton("Uninstall...", delegate
+                UninstallButton = UI.MakeButton("Uninstall…", delegate
                 {
                     try { Installer.OpenUninstall(setup); } catch (Exception ex) { Fail(ex); }
                 }, false);

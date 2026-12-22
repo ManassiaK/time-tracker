@@ -25,7 +25,7 @@ static partial class T
         Near(6000, w.Total, "this week's total");
         Near(2000, w.DailyAvg, "a day on average, over the days so far");
         Near(1800, w.PrevTotal, "compared with the same days of last week (Mon-Wed), not all of it");
-        Eq("vs the same days last week", w.PrevLabel, "and it says so");
+        Eq("vs the same point last week", w.PrevLabel, "and it says so");
         Eq("2026-12-07", w.BusiestDay.Day, "busiest day this week");
 
         Recap lw = svc.GetRecap("week", Service.RecapStep("week", today, -1));
@@ -50,7 +50,7 @@ static partial class T
         Check(y.Start == "2026-01-01" && y.DaysCounted == today.DayOfYear, "this year so far");
         Near(13700, y.Total, "the year's total");
         Near(400, y.PrevTotal, "last year up to the same day");
-        Eq("vs the same days last year", y.PrevLabel, "the year label");
+        Eq("vs the same point last year", y.PrevLabel, "the year label");
         Eq("2026-12-03", y.BusiestDay.Day, "a year's busiest day is a day, not a week");
         Eq("2026", Service.RecapTitle(y), "the year's title");
 
@@ -58,6 +58,24 @@ static partial class T
         Check(d.Total == 1800 && d.PrevTotal == 3600 && d.PrevLabel == "vs the day before" && d.BusiestDay == null, "a past day against the day before");
         Recap t = svc.GetRecap("day", today);
         Check(t.Running && t.Total == 600 && t.PrevLabel == "vs yesterday at this time", "today: compared with yesterday at this time");
+        // at 9:30 AM the days being compared are cut off at 9:30 too, a part of the hour it falls in
+        svc.Clock = () => today.AddHours(9.5);
+        st.AddUsage("2026-12-02", 9, "code.exe", "", 1000);    // last Wednesday: half of this hour counts
+        st.AddUsage("2026-12-02", 15, "code.exe", "", 3000);   // and none of this one
+        Near(1800 + 500, svc.GetRecap("week", today).PrevTotal, "last week up to this time on Wednesday");
+        svc.Clock = () => today.AddHours(20);
+        Recap late = svc.GetRecap("week", today);
+        Near(1800 + 4000, late.PrevTotal, "in the evening: that whole day");
+        string page = Report.Period(svc, late.Start, late.End, "Report", late);
+        Check(page.Contains(Fmt.Delta(late.Total, late.PrevTotal, late.PrevLabel)) && page.Contains(Fmt.Dur(late.DailyAvg)), "the printed report compares with what the page does");
+        // March 31 has no match in February: the whole month before, not cut short at this hour
+        var mst = new UsageStore(NewDir());
+        mst.AddUsage("2026-02-28", 20, "code.exe", "", 700);
+        mst.AddUsage("2026-03-30", 9, "code.exe", "", 100);
+        var msvc = Svc(mst, new DateTime(2026, 3, 31));
+        msvc.Clock = () => new DateTime(2026, 3, 31, 10, 0, 0);
+        Near(700, msvc.GetRecap("month", new DateTime(2026, 3, 31)).PrevTotal, "a longer month's last days: all of the shorter one");
+
         Recap future = svc.GetRecap("week", today.AddDays(7));
         Check(future.Total == 0 && future.DaysCounted == 0 && future.TopApps.Count == 0, "a period still to come is empty");
 

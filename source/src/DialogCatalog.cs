@@ -46,14 +46,13 @@ namespace TimeTracker
         /// <summary>The Insights groups, in menu order: one item each, opening the page last used in it.</summary>
         public static readonly CatalogGroup[] Groups =
         {
-            new CatalogGroup { Id = "time", Text = "Over time: calendar, trends, rhythm", Separator = true },
+            new CatalogGroup { Id = "time", Text = "Over time: calendar, trends, rhythm" },
             new CatalogGroup { Id = "where", Text = "Where it goes: sites, games, screens, calls" },
             new CatalogGroup { Id = "habits", Text = "Habits: records, breaks, keyboard" },
         };
 
         public static readonly CatalogEntry[] All =
         {
-            new CatalogEntry { Id = "progress", Menu = "Insights", Text = "Progress && badges", Run = f => f.ShowProgress(), Shot = false },   // a page of the main window, not a dialog
             In("time", "Calendar", D("calendar", "Insights", "Calendar", f => new CalendarDialog(f))),
             In("time", "Trends", D("trends", "Insights", "Trends", f => new TrendsDialog(f))),
             In("time", "Rhythm", D("rhythm", "Insights", "Rhythm", f => new RhythmDialog(f))),
@@ -64,12 +63,12 @@ namespace TimeTracker
             In("habits", "Records", D("records", "Insights", "Records && streaks", f => new RecordsDialog(f))),
             In("habits", "Breaks", D("breaks", "Insights", "Breaks", f => new BreaksDialog(f))),
             In("habits", "Keyboard & mouse", D("input", "Insights", "Keyboard && mouse", f => new InputDialog(f))),
-            Sep(D("search", "Insights", "Search titles…", f => new SearchDialog(f))),
-            D("reports", "Insights", "Reports…", f => new ReportDialog(f)),   // a day, week, month or year; print; the year in review
+            Sep(D("search", "Insights", "Search titles", f => new SearchDialog(f))),
+            D("reports", "Insights", "Reports", f => new ReportDialog(f)),   // a day, week, month or year; print; the year in review
 
-            D("focus", "Tools", "Focus session…", f => new FocusDialog(f)),
-            D("limits", "Tools", "Daily limits…", f => new LimitsDialog(f)),
-            D("rules", "Tools", "Title rules…", f => new RulesDialog(f)),
+            D("focus", "Tools", "Focus session", f => new FocusDialog(f)),
+            D("limits", "Tools", "Daily limits", f => new LimitsDialog(f)),
+            D("rules", "Tools", "Title rules", f => new RulesDialog(f)),
             Sep(D("whatsnew", "Tools", "What's new", f => new WhatsNewDialog(f))),
 
             D("rewards", null, "Rewards", f => new RewardsDialog(f)),   // from Progress

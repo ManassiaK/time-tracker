@@ -203,6 +203,11 @@ static partial class UiTests
     /// <summary>The header's three parts sit side by side, at the window's normal size and its smallest.</summary>
     static void CheckHeaderFits(MainForm form)
     {
+        if (form.MinimumSize.Width < Theme.Px(720))   // the window's least width, cut to the screen: too narrow for any header
+        {
+            Skip("the header doesn't overlap at " + Theme.ScalePercent + "%", "the screen is narrower than the window's smallest size");
+            return;
+        }
         GameStrip gs = form.GameStrip;
         Func<bool> fits = () =>
         {
@@ -567,14 +572,14 @@ static partial class UiTests
                 foreach (ToolStripItem it in form.ToolsMenu.Items) all.Add(it.Text);
                 var insights = new List<string>();
                 foreach (ToolStripItem it in form.InsightsMenu.Items) if (!(it is ToolStripSeparator)) insights.Add(it.Text);
-                Eq("Progress && badges | Over time: calendar, trends, rhythm | Where it goes: sites, games, screens, calls | Habits: records, breaks, keyboard | Search titles… | Reports…",
+                Eq("Over time: calendar, trends, rhythm | Where it goes: sites, games, screens, calls | Habits: records, breaks, keyboard | Search titles | Reports",
                    string.Join(" | ", insights.ToArray()), "Insights: three groups of pages, no side menu");
                 foreach (ToolStripItem it in form.InsightsMenu.Items)
                     Check(!(it is ToolStripMenuItem) || ((ToolStripMenuItem)it).DropDownItems.Count == 0, "no side menus in Insights: " + it.Text);
-                foreach (string want in new[] { "Progress && badges", "Over time", "Where it goes", "Habits", "Reports", "Daily limits", "Focus session", "Title rules", "What's new", "Search titles" })
+                foreach (string want in new[] { "Over time", "Where it goes", "Habits", "Reports", "Daily limits", "Focus session", "Title rules", "What's new", "Search titles" })
                     Check(all.Exists(t => t.StartsWith(want, StringComparison.Ordinal)), "rail menus have " + want);
-                foreach (string gone in new[] { "Export CSV", "Backups", "Open data folder" })
-                    Check(!all.Exists(t => t.StartsWith(gone, StringComparison.Ordinal)), "one home for each action: " + gone + " is in Settings > Data, not in Tools");
+                foreach (string gone in new[] { "Export CSV", "Backups", "Open data folder", "Progress" })
+                    Check(!all.Exists(t => t.StartsWith(gone, StringComparison.Ordinal)), "one home for each action: " + gone + " has its own place, not in the menus");
                 Check(form.InsightsMenu.Font.Equals(Theme.Base) && form.ToolsMenu.Font.Equals(Theme.Base), "rail menus use the theme font");
                 Eq(MainForm.QuitText, form.ToolsMenu.Items[form.ToolsMenu.Items.Count - 1].Text, "Quit is the last item of Tools");
             }, "rail menus");
@@ -696,7 +701,7 @@ static partial class UiTests
                     Eq(null, form.RootLayoutProblem(), "closing Progress brings every row of the main view back");
                     form.ToggleProgress(); Check(form.ProgressShowing, "the level pill opens it");
                     form.ToggleProgress(); Check(!form.ProgressShowing, "and closes it again");
-                    form.Open("progress"); Check(form.ProgressShowing, "Insights > Progress & badges opens the same page");
+                    form.ToggleProgress();
                     pp.BackButton.PerformClick(); Check(!form.ProgressShowing, "Back closes it");
                     using (Bitmap whole = new Bitmap(form.Width, form.Height))
                     {
@@ -1334,7 +1339,7 @@ static partial class UiTests
                     ClosePage(form, cd);
                 }
                 using (ContextMenuStrip m = form.BuildCategoryMenu("cat:Work"))
-                    Check(m.Items[m.Items.Count - 1].Text == "Details…", "the category menu ends with Details…");
+                    Check(m.Items[m.Items.Count - 1].Text == "Details", "the category menu ends with Details");
             }, "app details and a category's hub");
 
             NoThrow(() =>
@@ -1384,7 +1389,7 @@ static partial class UiTests
                     Check(!cd.CanGoForward, "no years after this one");
                     Check(cd.FactsText.Contains("with the PC on"), "calendar facts: " + cd.FactsText);
                     int browsing = Array.IndexOf(cd.MetricLabels, "Browsing");
-                    Check(cd.MetricLabels[0] == "All" && browsing > 0 && cd.MetricLabels.Length == 1 + svc.AllCategories().Count, "the metric switch lists the real categories: " + string.Join(" ", cd.MetricLabels));
+                    Check(cd.MetricLabels[0] == "All categories" && browsing > 0 && cd.MetricLabels.Length == 1 + svc.AllCategories().Count, "the metric drop-down lists the real categories: " + string.Join(" ", cd.MetricLabels));
                     cd.PickMetric(browsing); Application.DoEvents();
                     Check(cd.FactsText.Contains("with Browsing") && cd.FactsText.Contains("of Browsing"), "facts for one category: " + cd.FactsText);
                     cd.PickMetric(0); Application.DoEvents();
@@ -1435,7 +1440,7 @@ static partial class UiTests
                     OpenPage(form, bd);
                     Eq(1, bd.TodayList.Items.Count, "breaks: today's one break listed");
                     Eq(2, bd.DayList.Items.Count, "breaks: a row per day with use");
-                    Check(bd.FactsText.StartsWith("1 break today, 30m away"), "breaks: the facts line: " + bd.FactsText);
+                    Check(bd.FactsText.StartsWith("1 break today (30m)"), "breaks: the facts line: " + bd.FactsText);
                     ClosePage(form, bd);
                 }
                 using (var wn = new WhatsNewDialog(form))
@@ -1758,6 +1763,8 @@ static partial class UiTests
             form.Height = form.Height - form.ClientSize.Height + Theme.Px(640); Application.DoEvents();
             pd.ScrollPage(pd.FoldHeight); Application.DoEvents();
             Check(!pd.HorizontalScroll.Visible && pd.VerticalScroll.Visible == pd.ScrollsWhole, "a short window: no stray scroll bars");
+            pd.ToTop(); Application.DoEvents();
+            Check(!(pd.ScrollsWhole && bg.Controls[0].Visible), "a short window: one scrollbar, not the page's and the badges' side by side");
             form.Size = size; Application.DoEvents();
 
             pd.ScrollPage(full * 2);

@@ -272,8 +272,7 @@ namespace TimeTracker
         Color ColorOf(string category)
         {
             if (_main != null) return _main.ColorOfCategory(category);
-            int s = Theme.CategorySlot(category, _customCats);
-            return s < Theme.Slots ? Theme.Series[s] : Theme.Other;
+            return Theme.SlotColor(Theme.CategorySlot(category, _customCats));
         }
 
         Bitmap IconOf(string exe, string name)

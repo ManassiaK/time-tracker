@@ -447,7 +447,7 @@ namespace TimeTracker
 
         public List<RewardPicker> Pickers { get { return _pickers; } }
 
-        public RewardsDialog(MainForm app) : base(app, "Customize")
+        public RewardsDialog(MainForm app) : base(app, "Customise")
         {
             _grid = Grid(1);
             _grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));

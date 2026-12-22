@@ -42,7 +42,7 @@ For Claude. Read this before touching `Store*.cs`, `StatKeys`, a file format, a 
   the cached past part of long summaries (`Service.SummaryPast`, checked by `TestSummaryCache`) go stale.
 - A new setting is a `Settings` field plus one row in `SettingDefs` (`StoreSettings.cs`): the `add-setting` skill.
 - `milestones.tsv` is a set of keys, one a line, written by the game: badges seen (`badge|<family>|<tier>`), the day's quest
-  swap (`quest|swap|<yyyy-MM-dd>|<index>`, 10 higher for a late one) and other one-time marks. `quests_from` (settings.ini, a day) is when the second
+  swap (`quest|swap|<yyyy-MM-dd>|<index>`, 10 higher for a late one) and other one-time marks. `limits_from` (settings.ini, a day): when the first daily limit was set; the "Within your daily limits" streak in Records counts from it (missing = limits older than this setting: every day counts). `quests_from` (settings.ini, a day) is when the second
   quest book starts (`docs/GAME.md`): days before it keep their old quests. Older builds keep both and ignore them.
 - Other versions: settings.ini keys this build doesn't know are kept and written back. `data_version`
   (`UsageStore.DataVersion`, now 1) goes up only when a file format changes in a way older builds would misread: data with a

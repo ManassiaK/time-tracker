@@ -202,6 +202,13 @@ namespace TimeTracker
             Location = new Point(x, y);
         }
 
+        /// <summary>For a dialog whose middle scrolls by itself: as a page it may be this short (96-DPI px) before the page
+        /// scrolls too, so a big window size doesn't put two scrollbars side by side. Call after <see cref="Place"/>.</summary>
+        protected void LeastHeight(int h)
+        {
+            MinimumSize = new Size(MinimumSize.Width, Math.Min(MinimumSize.Height, Theme.Px(h) + Height - ClientSize.Height));
+        }
+
         /// <summary>Resize to a remembered client size ("w,h" in 96-DPI px, from <see cref="SizeText"/>), kept
         /// within the default minimum and the screen, then centre on the main window again. Bad text is ignored.</summary>
         protected void RestoreSize(string saved)
@@ -372,20 +379,20 @@ namespace TimeTracker
             catch (Exception ex) { Log.Error("overview failed", ex); return; }
             AppOverview o = _overview;
             DateTime today = _app.Svc.Today;
-            _factValue[0].Text = Fmt.Dur(o.Total); _factText[0].Text = o.FirstDay == null ? "in total" : "since " + Fmt.ShortDay(Fmt.ParseDay(o.FirstDay)) + (Fmt.ParseDay(o.FirstDay).Year != today.Year ? " " + Fmt.ParseDay(o.FirstDay).Year : "");
+            _factValue[0].Text = Fmt.Dur(o.Total); _factText[0].Text = o.FirstDay == null ? "in total" : "since " + Fmt.ShortDay(Fmt.ParseDay(o.FirstDay), today);
             _factValue[1].Text = o.DaysUsed.ToString(CultureInfo.CurrentCulture); _factText[1].Text = o.DaysUsed == 1 ? "day used" : "days used";
             if (o.BestDay != null)
             {
                 DateTime bd = Fmt.ParseDay(o.BestDay.Day);
                 _factValue[2].Text = Fmt.Dur(o.BestDay.Seconds);
-                _factText[2].Text = "best day, " + Fmt.ShortDay(bd) + (bd.Year != today.Year ? " " + bd.Year : "");
+                _factText[2].Text = "busiest day, " + Fmt.ShortDay(bd, today);
             }
-            else { _factValue[2].Text = "\u2014"; _factText[2].Text = "best day"; }
+            else { _factValue[2].Text = "\u2014"; _factText[2].Text = "busiest day"; }
             _factValue[2].Cursor = o.BestDay != null ? Cursors.Hand : Cursors.Default;
             if (o.LongestSession != null)
             {
                 _factValue[3].Text = Fmt.Dur(o.LongestSession.Length);
-                _factText[3].Text = "longest session, " + Fmt.ShortDay(Fmt.ParseDay(o.LongestSessionDay));
+                _factText[3].Text = "longest session, " + Fmt.ShortDay(Fmt.ParseDay(o.LongestSessionDay), today);
             }
             else { _factValue[3].Text = "\u2014"; _factText[3].Text = "longest session"; }
 
@@ -463,6 +470,7 @@ namespace TimeTracker
             Controls.Add(g);
             Fill();
             Place(560, 700);
+            LeastHeight(440);
         }
 
         void Fill()
@@ -606,6 +614,7 @@ namespace TimeTracker
 
             LoadDetail();
             Place(560, 760);
+            LeastHeight(500);
             ShowTab(0);
         }
 
@@ -660,9 +669,7 @@ namespace TimeTracker
             _detail = App.Svc.GetAppDetail(_exe, null, null);
             Text = _detail.Name;
             _name.Text = _detail.Name;
-            double total = 0;
-            foreach (DayTotal d in _detail.Days) total += d.Seconds;
-            _sub.Text = _exe + " · " + Fmt.Dur(total) + " in total" + (_detail.Ignored ? " · not tracked" : "");
+            _sub.Text = _exe + (_detail.Ignored ? " · not tracked" : "");
             int prevMs, nextMs;
             double msTotal = App.Svc.AppMilestone(_exe, out prevMs, out nextMs);
             _milestone.Set(msTotal, prevMs, nextMs);

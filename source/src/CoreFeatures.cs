@@ -297,7 +297,7 @@ namespace TimeTracker
             if (sum.Total < 60) return null;
             var sb = new StringBuilder(Fmt.Dur(sum.Total) + " today");
             Comparison c = GetComparison(Fmt.Iso(day), Fmt.Iso(day), now);
-            if (c != null && Math.Abs(c.Delta) >= 60) sb.Append(" (" + (c.Delta > 0 ? "+" : "−") + Fmt.Dur(Math.Abs(c.Delta)) + " vs yesterday)");
+            if (c != null && Math.Abs(c.Delta) >= 60) sb.Append(" (" + (c.Delta > 0 ? "+" : "−") + Fmt.Dur(Math.Abs(c.Delta)) + " vs yesterday at this time)");
             sb.Append(". Top: ");
             for (int i = 0; i < sum.Apps.Count && i < 3; i++)
                 sb.Append(i > 0 ? ", " : "").Append(Fmt.Clip(sum.Apps[i].Name, 22)).Append(' ').Append(Fmt.Dur(sum.Apps[i].Seconds));

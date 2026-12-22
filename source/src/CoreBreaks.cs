@@ -10,7 +10,7 @@ namespace TimeTracker
         public double Start, End;
         public double Length { get { return End - Start; } }
         /// <summary>Two hours or more: time away (out, asleep, PC off), not a break. It ends a stretch, and is listed,
-        /// but stays out of the break count and the time away.</summary>
+        /// but stays out of the break count and the break time.</summary>
         public bool Long { get { return Length >= Service.LongBreak; } }
     }
 
@@ -24,7 +24,7 @@ namespace TimeTracker
         public readonly List<Break> Breaks = new List<Break>();   // every gap, long ones too
         /// <summary>The breaks that count: not the long gaps.</summary>
         public int Count { get { int n = 0; foreach (Break b in Breaks) if (!b.Long) n++; return n; } }
-        public double Away { get { double s = 0; foreach (Break b in Breaks) if (!b.Long) s += b.Length; return s; } }
+        public double BreakTime { get { double s = 0; foreach (Break b in Breaks) if (!b.Long) s += b.Length; return s; } }
         public double Longest { get { double m = 0; foreach (Break b in Breaks) if (!b.Long) m = Math.Max(m, b.Length); return m; } }
     }
 
@@ -35,12 +35,15 @@ namespace TimeTracker
         public double SinceBreak;        // how long you have gone without a break, now (0 when away)
         public readonly List<BreakDay> Days = new List<BreakDay>();   // newest first, today included, only days with use
 
-        /// <summary>The line at the top of Insights > Breaks: "2 breaks today, 30m away. Longest stretch 2h 00m; without a break now for 1h 01m."</summary>
+        /// <summary>The line at the top of Insights > Breaks: "2 breaks today (30m), and 1 longer time away. Longest stretch
+        /// 2h 00m; without a break now for 1h 01m." Only a gap of two hours or more is called "away".</summary>
         public string Facts()
         {
             if (Today == null) return "Nothing tracked yet today.";
             int n = Today.Count;
-            string s = n == 0 ? "No breaks yet today" : (n == 1 ? "1 break" : n + " breaks") + " today, " + Fmt.Dur(Today.Away) + " away";
+            int longer = Today.Breaks.Count - n;
+            string s = n == 0 ? "No breaks yet today" : (n == 1 ? "1 break" : n + " breaks") + " today (" + Fmt.Dur(Today.BreakTime) + ")";
+            if (longer > 0) s += (n == 0 ? ", but " : ", and ") + (longer == 1 ? "1 longer time away" : longer + " longer times away");
             s += ". Longest stretch " + Fmt.Dur(Today.LongestStretch);
             if (SinceBreak >= 60) s += "; without a break now for " + Fmt.Dur(SinceBreak);
             return s + ".";

@@ -40,7 +40,7 @@ namespace TimeTracker
         static int BarH { get { return Theme.Px(7); } }
         static int Gap { get { return Theme.Px(10); } }
         static int Medal { get { return Theme.Px(28); } }
-        static int RowGap { get { return Theme.Px(10); } }
+        static int RowGap { get { return Theme.Px(18); } }
 
         public void SetCard(PlayerCard card, GameState state)
         {
@@ -107,12 +107,12 @@ namespace TimeTracker
                     string why = word == null ? "" : word == _card.HabitTitle ? "; \"" + word + "\" is from where your time went in the last 30 days"
                                : "; \"" + word + "\" is the title you picked";
                     return "Your title: " + _card.Title + "\n\"" + rank + "\" grows with your level" + why
-                         + ".\nTitles you unlock are under Customize…";
+                         + ".\nTitles you unlock are under Customise";
                 }
                 case "streak": return GamePaint.StreakTip(_state);
                 case "tracked":
                     return Fmt.Dur(_card.TotalSeconds) + " tracked in all"
-                         + (_card.Since != null ? "\nSince " + Fmt.ShortDay(Fmt.ParseDay(_card.Since)) : "");
+                         + (_card.Since != null ? "\nSince " + Fmt.ShortDay(Fmt.ParseDay(_card.Since), _card.Today) : "");
                 case "top":
                     if (_card.TopApp == null) return "Your most used app shows here once something is tracked.";
                     return "Your most used app: " + _card.TopApp + "\n" + Fmt.Dur(_card.TopAppSeconds) + " in all"
@@ -125,7 +125,7 @@ namespace TimeTracker
             {
                 string family = key.Substring(6);
                 var tiers = _state.Badges.FindAll(b => b.Family == family);
-                if (tiers.Count > 0) return BadgeGrid.FamilyTip(BadgeGrid.Group(tiers)[0]);
+                if (tiers.Count > 0) return BadgeGrid.FamilyTip(BadgeGrid.Group(tiers)[0], _card.Today);
             }
             return null;
         }
@@ -135,10 +135,14 @@ namespace TimeTracker
         {
             int w = Math.Max(Theme.Px(520), Width), h = PreferredHeight() + Theme.Px(24);
             var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
-            using (Graphics g = Graphics.FromImage(bmp))
+            // through a buffer, as on screen: Windows draws text with ragged edges straight onto a picture
+            using (Graphics to = Graphics.FromImage(bmp))
+            using (BufferedGraphics buf = BufferedGraphicsManager.Current.Allocate(to, new Rectangle(0, 0, w, h)))
             {
+                Graphics g = buf.Graphics;
                 g.Clear(Theme.Bg);
                 PaintCard(g, new Rectangle(Theme.Px(12), Theme.Px(12), w - Theme.Px(24), h - Theme.Px(24)), Theme.Bg, null);
+                buf.Render(to);
             }
             return bmp;
         }
@@ -242,7 +246,7 @@ namespace TimeTracker
                 PaintBadges(g, "Highest", _card.Showcase, false, bx, x0, right, by, bh, sh, zones);
                 if (_card.Recent.Count > 0) PaintBadges(g, "Newest", _card.Recent, true, bx, x0, right, by + msz + RowGap, bh, sh, zones);
             }
-            string brand = "Time Tracker" + (_card.Since != null ? " · since " + Fmt.ShortDay(Fmt.ParseDay(_card.Since)) : "");
+            string brand = "Time Tracker" + (_card.Since != null ? " · since " + Fmt.ShortDay(Fmt.ParseDay(_card.Since), _card.Today) : "");
             Size brs = TextRenderer.MeasureText(g, brand, Theme.Small, Size.Empty, GamePaint.Flags);
             if (_card.Showcase.Count < 3)
                 TextRenderer.DrawText(g, brand, Theme.Small, new Point(right - brs.Width, by + (msz - sh) / 2), Theme.Blend(Theme.Fg, Theme.Bg, 0.40), GamePaint.Flags);
@@ -359,7 +363,7 @@ namespace TimeTracker
             _rewardHead = UI.MakeLabel("Rewards", Theme.Head, Theme.Fg);
             _rewardHead.Anchor = AnchorStyles.Left;
             _rewardHead.AutoEllipsis = true;
-            _customize = UI.MakeButton("Customize…", delegate { App.OpenRewards(); }, false);
+            _customize = UI.MakeButton("Customise", delegate { App.OpenRewards(); }, false);
             _customize.Anchor = AnchorStyles.Right;
             _customize.Margin = new Padding(Theme.Px(8), 0, 0, 0);
             rh.Controls.Add(_rewardHead, 0, 0);
@@ -403,7 +407,7 @@ namespace TimeTracker
             XpDetails = "1 XP a minute at the PC (Work 2)\nQuests: 50 each, all three +" + Game.AllQuestsBonus + ". You can swap one a day: click it."
                 + "\nBadges: " + Game.TierXp[1] + "–" + Game.TierXp[Game.TopTier] + " (one-offs " + Game.TierXp[Game.SpecialTier] + ")"
                 + "\nFocus sessions: " + Game.FocusXpPerMinute + " a minute\nStreaks of 3, 7, 30 and 100 days: a bonus. A day with a quest done keeps your streak."
-                + "\nLevels unlock looks (Customize…), more streak freezes and, from level " + Game.BonusQuestLevel + ", an optional bonus quest.";
+                + "\nLevels unlock looks (Customise), more streak freezes and, from level " + Game.BonusQuestLevel + ", an optional bonus quest.";
             _xpTip.SetToolTip(note, XpDetails);
             note.Margin = new Padding(0, Theme.Px(10), 0, 0);
             add(note, SizeType.AutoSize, 0);
@@ -460,6 +464,7 @@ namespace TimeTracker
             int shown = _foldH - _hidden, need = rest + shown;
             // the width is worked out here, not read back: the scrollbar only comes or goes on the next layout
             bool whole = Height < need;
+            _badges.OwnBar = !whole;   // one scrollbar, the page's
             var want = new Size(Width - (whole ? SlimLook.Gutter : 0), Math.Max(Height, need));
             // turned off by hand: Windows counts with its own scrollbar's width, not the slim one's, and would keep both bars
             if (!whole && AutoScroll) AutoScroll = false;

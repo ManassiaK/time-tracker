@@ -136,16 +136,19 @@ namespace TimeTracker
         }
 
         // ------------------------------------------------------------------ period report
-        public static string Period(Service svc, string start, string end, string title)
+        /// <summary>The printable report. <paramref name="recap"/> is what the Reports page shows: the comparison is then the
+        /// page's, so the two never disagree; without one it is the same number of days just before.</summary>
+        public static string Period(Service svc, string start, string end, string title, Recap recap = null)
         {
             DateTime s = Fmt.ParseDay(start), e = Fmt.ParseDay(end);
             Summary sum = svc.GetSummary(start, end);
             Summary cats = svc.GetSummary(start, end, true);
-            Comparison cmp = svc.GetComparison(start, end, DateTime.Now);
+            Comparison cmp = recap != null ? null : svc.GetComparison(start, end, DateTime.Now);
             var body = new StringBuilder();
             body.Append("<h1>" + H(title) + "</h1><p class=\"sub\">" + H(Fmt.DayLabel(s, true) + " – " + Fmt.DayLabel(e, true)) + "</p>");
-            string cmpText = cmp == null ? null : (Math.Abs(cmp.Delta) < 60 ? "about the same " : (cmp.Delta > 0 ? "+" : "−") + Fmt.Dur(Math.Abs(cmp.Delta)) + " ") + cmp.Label;
-            body.Append("<div class=\"stats\">" + Stat("Total", Fmt.Dur(sum.Total), cmpText) + Stat("Daily average", Fmt.Dur(sum.DailyAvg), null) +
+            string cmpText = recap != null ? Fmt.Delta(recap.Total, recap.PrevTotal, recap.PrevLabel) : cmp != null ? Fmt.Delta(cmp.Current, cmp.Previous, cmp.Label) : null;
+            if (string.IsNullOrEmpty(cmpText)) cmpText = null;
+            body.Append("<div class=\"stats\">" + Stat("Total", Fmt.Dur(sum.Total), cmpText) + Stat("Daily average", Fmt.Dur(recap != null ? recap.DailyAvg : sum.DailyAvg), null) +
                         Stat("Most used", sum.Apps.Count > 0 ? sum.Apps[0].Name : "—", null) + Stat("Apps", sum.Apps.Count.ToString(CultureInfo.CurrentCulture), null) + "</div>");
 
             var days = svc.DayTotals(start, end);

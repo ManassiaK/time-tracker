@@ -36,21 +36,20 @@ namespace TimeTracker
         public string Facts(string category)
         {
             double[,] c = Of(category);
-            double total = 0, best = 0;
-            int bestD = -1, bestH = -1;
+            double total = 0;
             var perDay = new double[7];
             for (int d = 0; d < 7; d++)
                 for (int h = 0; h < 24; h++)
                 {
                     perDay[d] += c[d, h];
                     total += c[d, h];
-                    if (c[d, h] > best) { best = c[d, h]; bestD = d; bestH = h; }
                 }
             if (total < 60) return "Nothing recorded " + (string.IsNullOrEmpty(category) ? "" : "for " + category + " ") + "in these weeks yet.";
             int busy = 0, quiet = 0;
             for (int d = 1; d < 7; d++) { if (perDay[d] > perDay[busy]) busy = d; if (perDay[d] < perDay[quiet]) quiet = d; }
-            string s = "Busiest on " + DayNames[busy] + "s (" + Fmt.Dur(perDay[busy]) + " on average), most of all " + DayNames[bestD] +
-                       " " + HourRange(HourOf(bestH)) + ".";
+            int best = 0;   // that day's own busiest hour, not another day's
+            for (int h = 1; h < 24; h++) if (c[busy, h] > c[busy, best]) best = h;
+            string s = "Busiest on " + DayNames[busy] + "s (" + Fmt.Dur(perDay[busy]) + " on average), most of all " + HourRange(HourOf(best)) + ".";
             if (quiet != busy) s += " Quietest: " + DayNames[quiet] + " (" + Fmt.Dur(perDay[quiet]) + ").";
             return s;
         }

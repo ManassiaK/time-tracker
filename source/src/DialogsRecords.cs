@@ -56,6 +56,7 @@ namespace TimeTracker
             g.Controls.Add(DialogUi.Note("Pick the days and the target, type a time like 2h or 45m, then Set limit.", Theme.Px(460)), 0, 4);
 
             var remove = UI.MakeButton("Remove selected", delegate { Remove(); }, false);
+            _list.NeedsRow(remove);
             g.Controls.Add(DialogUi.Buttons(remove, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 5);
 
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -142,7 +143,8 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             int row = 0;
             // note first, then the content, then the actions: the order of every page
-            var note = DialogUi.Note("Longest session = the longest unbroken stretch in one app. Click a day to open it.", DialogUi.PageWidth);
+            var note = DialogUi.Note("Longest session = the longest unbroken stretch in one app. The limits streak starts on the day you set your first limit; " +
+                                     "the quest streak skips days the PC was off. Click a day to open it.", DialogUi.PageWidth);
             note.Margin = new Padding(0, 0, 0, Theme.Px(10));
             g.Controls.Add(note, 0, row); g.SetColumnSpan(note, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
             var head = UI.MakeLabel("Records", Theme.Head, Theme.Fg);
@@ -152,7 +154,7 @@ namespace TimeTracker
             DialogUi.Fact(g, ref row, "Total time tracked", Fmt.Dur(r.AllTime) + " over " + r.DaysTracked + (r.DaysTracked == 1 ? " day" : " days"));
             DialogUi.Fact(g, ref row, "Most used app", r.MostUsedApp == null ? "—" : r.MostUsedApp.Name + " · " + Fmt.Dur(r.MostUsedApp.Seconds));
             Label longest = DialogUi.Fact(g, ref row, "Longest session", r.LongestSession == null ? "Not enough data yet"
-                : r.LongestSessionName + " · " + Fmt.Dur(r.LongestSession.Length) + " on " + Fmt.ShortDay(Fmt.ParseDay(r.LongestSessionDay)));
+                : r.LongestSessionName + " · " + Fmt.Dur(r.LongestSession.Length) + " on " + Fmt.ShortDay(Fmt.ParseDay(r.LongestSessionDay), app.Svc.Today));
             if (r.LongestSession != null) DayLink(longest, Fmt.ParseDay(r.LongestSessionDay));
 
             var td = UI.MakeLabel("Top 5 days", Theme.Head, Theme.Fg);
@@ -190,7 +192,7 @@ namespace TimeTracker
             }
             if (game.Milestones.Count > 3) DialogUi.Fact(g, ref row, "", "+" + (game.Milestones.Count - 3) + " earlier");
 
-            var recap = UI.MakeButton("Last week's report…", delegate
+            var recap = UI.MakeButton("Last week's report", delegate
             {
                 try { App.OpenReport("week", App.Svc.Today.AddDays(-7), true); }
                 catch (Exception ex) { Fail(ex); }
@@ -252,7 +254,9 @@ namespace TimeTracker
             g.Controls.Add(box, 0, 2);
 
             var left = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
-            left.Controls.Add(UI.MakeButton("Restore…", delegate { Restore(); }, false));
+            var restore = UI.MakeButton("Restore…", delegate { Restore(); }, false);
+            _list.NeedsRow(restore);
+            left.Controls.Add(restore);
             left.Controls.Add(UI.MakeButton("Back up now", delegate { BackupNow(); }, false));
             left.Controls.Add(UI.MakeButton("Open folder", delegate { OpenFolder(App.Svc.Store.BackupRoot); }, false));
             g.Controls.Add(DialogUi.Buttons(left, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 3);

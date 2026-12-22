@@ -428,6 +428,14 @@ static partial class T
         st2.AddUsage("2026-11-30", 9, "chrome.exe", "", 2000);   // over the limit on Nov 30
         rec = svc2.GetRecords(now.Date);
         Check(rec.HasLimits, "has limits");
+        Eq("2026-12-02", st2.GetSettings().LimitsFrom, "the first limit notes its day");
+        Check(rec.CurrentStreak == 1 && rec.BestStreak == 1, "the streak starts with the first limit, not in the years before it");
+        svc2.SetLimit("code.exe", "9h");
+        st2.EditSettings(x => x.LimitsFrom = "2026-11-01");
+        svc2.SetLimit("code.exe", "");
+        Eq("2026-11-01", st2.GetSettings().LimitsFrom, "later limits don't move it");
+        st2.EditSettings(x => x.LimitsFrom = null);   // limits from before this was noted: every day counts, as it did
+        rec = svc2.GetRecords(now.Date);
         Eq(2, rec.CurrentStreak, "under limits Dec 1 and Dec 2");
         Eq(6, rec.BestStreak, "best: Nov 18-23 (Nov 24 was over too)");
         svc2.SetLimit("site:Reddit", "10m");
@@ -884,7 +892,7 @@ static partial class T
         BreakDay bd = Service.BreaksOf("2026-12-02", segs);
         Eq(2, bd.Breaks.Count, "two breaks: 11:00-11:20 and 12:00-13:00");
         Near(20 * 60, bd.Breaks[0].Length, "first break 20 minutes");
-        Near(80 * 60, bd.Away, "80 minutes away in all");
+        Near(80 * 60, bd.BreakTime, "80 minutes of breaks in all");
         Near(3600, bd.Longest, "longest break an hour");
         Near(2 * 3600, bd.LongestStretch, "longest stretch 9:00-11:00, the short gap inside it counts");
         Near(9 * 3600, bd.First, "first activity");
@@ -897,7 +905,7 @@ static partial class T
         Eq(3, bd.Breaks.Count, "the 5-hour gap is listed");
         Check(bd.Breaks[2].Long && !bd.Breaks[1].Long, "and marked long; an hour is not");
         Eq(2, bd.Count, "but not counted as a break");
-        Near(80 * 60, bd.Away, "nor as time away");
+        Near(80 * 60, bd.BreakTime, "nor as break time");
         Near(3600, bd.Longest, "nor as the longest break");
         Near(2 * 3600, bd.LongestStretch, "it still ends a stretch");
         segs.RemoveAt(segs.Count - 1);
@@ -913,8 +921,10 @@ static partial class T
         Eq("2026-12-02", info.Days[0].Day, "today first");
         Check(info.Today != null && info.Today.Count == 2, "today's breaks");
         Near(61 * 60, info.SinceBreak, "without a break since 13:00");
-        Eq("2 breaks today, " + Fmt.Dur(info.Today.Away) + " away. Longest stretch " + Fmt.Dur(info.Today.LongestStretch) + "; without a break now for 1h 01m.", info.Facts(), "the facts line");
+        Eq("2 breaks today (" + Fmt.Dur(info.Today.BreakTime) + "). Longest stretch " + Fmt.Dur(info.Today.LongestStretch) + "; without a break now for 1h 01m.", info.Facts(), "the facts line");
         Eq("Nothing tracked yet today.", new BreakInfo().Facts(), "facts with nothing today");
+        var one = new BreakInfo { Today = Service.BreaksOf("2026-12-02", new List<Segment> { new Segment { Exe = "a.exe", Start = 0, End = 3600 }, new Segment { Exe = "a.exe", Start = 5 * 3600, End = 6 * 3600 } }) };
+        Check(one.Facts().StartsWith("No breaks yet today, but 1 longer time away. "), "a long time away is named, not counted: " + one.Facts());
         Near(0, svc.GetBreaks(30, today.AddHours(15)).SinceBreak, "away for an hour: no stretch running");
         Check(svc.GetBreaks(30, today.AddHours(15)).Days.Count == 2 && Svc(new UsageStore(NewDir()), today).GetBreaks(30, today).Today == null, "nothing tracked: no today");
     }
@@ -987,6 +997,27 @@ static partial class T
         st.AddUsage("2026-12-02", 22, "a.exe", "", 60 * 3600);
         Check(!DrainNotices(svc, now.AddMinutes(1)).Contains("milestone"), "a minute later: milestones not looked at yet");
         Check(DrainNotices(svc, now.AddMinutes(6)).Contains("milestone"), "after 5 minutes: the milestone");
+
+        // switched off: nothing in the tray, but it is noted as shown, so switching on again doesn't bring up old news
+        svc.SetNotify("milestones", false); svc.SetNotify("recap", false); svc.SetNotify("game", false);
+        Throws(() => { try { svc.SetNotify("nonsense", true); } catch (ArgumentException ex) { throw new UserException(ex.Message); } }, "an unknown group is refused");
+        st.AddUsage("2026-12-02", 20, "b.exe", "", 60 * 3600);
+        Check(!DrainNotices(svc, now.AddMinutes(20)).Contains("milestone"), "milestones off: none shown");
+        svc.SetNotify("milestones", true);
+        Check(!DrainNotices(svc, now.AddMinutes(40)).Contains("milestone"), "back on: not the one passed meanwhile");
+        DateTime monday = new DateTime(2026, 12, 7, 12, 0, 0);
+        Check(!DrainNotices(svc, monday).Contains("recap"), "recap off: none on Monday");
+        svc.SetNotify("recap", true);
+        Check(!DrainNotices(svc, monday.AddHours(1)).Contains("recap"), "back on: from next week");
+        var gst = new UsageStore(NewDir());
+        gst.EditSettings(x => x.DayStartHour = 0);
+        Service gsvc = Svc(gst, now.Date);
+        gsvc.NewGameEvents();
+        gsvc.SetNotify("game", false);
+        gst.AddUsage("2026-12-02", 9, "code.exe", "", 5 * 3600);
+        Notice g = null;
+        for (int i = 0; i < 20 && (g == null || g.Kind != "game"); i++) { g = gsvc.NextNotice(now); if (g == null) break; }
+        Check(g != null && g.Silent && g.Events.Count > 0, "levels and badges off: no balloon, but the window still gets its confetti");
     }
 
     static void TestWelcome()
@@ -1252,7 +1283,7 @@ static partial class T
         Near(0, r.Of("Games")[1, 6], "Tuesday has no games");
         Near(0, r.Of("")[3, 6], "today (a Thursday) isn't counted");
         Eq("Games,Work", string.Join(",", r.Categories.ToArray()), "categories, most first");
-        Check(r.Facts("").StartsWith("Busiest on Saturdays (2h 00m on average), most of all Saturday 9 PM"), "facts: " + r.Facts(""));
+        Check(r.Facts("").StartsWith("Busiest on Saturdays (2h 00m on average), most of all 9 PM"), "facts: " + r.Facts(""));
         Check(r.Facts("Social").StartsWith("Nothing recorded for Social"), "facts for a category with nothing");
         int hits = svc.RhythmCacheHits;
         svc.GetRhythm(4);
@@ -1308,7 +1339,7 @@ static partial class T
             Eq("Entertainment: new lately, 20m a day", t.Notes[1].Text, "trends: a new category");
             Check(t.Notes[1].Direction * t.Notes[1].Tone < 0, "trends: more Entertainment is bad news");
             Check(t.Notes[2].Key == "code.exe" && t.Notes[2].Text.EndsWith("a day lately, down 50% from 2h 00m"), "trends: then the biggest app change: " + t.Notes[2].Text);
-            Eq("All apps: 1h 50m a day this past month, 27% less than a year ago (2h 30m)", t.Notes[3].Text, "trends: the year on year change of everything");
+            Eq("Everything: 1h 50m a day this past month, 27% less than a year ago (2h 30m)", t.Notes[3].Text, "trends: the year on year change of everything");
         }
         Trends all = svc.GetTrends(0);
         Eq("2025-10", all.Months[0], "trends: all months from the first");

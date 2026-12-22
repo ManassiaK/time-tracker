@@ -95,7 +95,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 | `MainFormMenus.cs` | List actions, `BuildCategoryMenu`, `Open(id)` and the few `Open*` shortcuts, `ExportCsv` |
 | `DialogCatalog.cs` | Every single-open dialog and rail menu item, in order: a new dialog is one row (menus, UI tests and pictures read it) |
 | `Hero.cs` | `HeroPanel` (total, "vs before" chip, facts, category bar, on a card tinted by the two biggest categories) and `Segmented` (pill switch) |
-| `ChartControl.cs`, `TimelineControl.cs`, `AppList.cs`, `Controls.cs` | The hourly chart (+ `LegendControl`), the timeline strip, the app list (+`AppRow`); `Controls.cs`: `Toggle`, `SimpleList` (`EmptyText` says why a list is empty), `ListTail` (paints under the last row of a ListView: Windows draws column lines there), `ThemedCheckList`, the `UI` factory and its drawing helpers (`UI.FillBar`: chart bars, `UI.FillRound`: rounded blocks; use them instead of `FillRectangle`) |
+| `ChartControl.cs`, `TimelineControl.cs`, `AppList.cs`, `Controls.cs` | The hourly chart (+ `LegendControl`), the timeline strip, the app list (+`AppRow`); `Controls.cs`: `Toggle`, `SimpleList` (`EmptyText` says why a list is empty; `Align` puts number columns on the right, `NeedsRow` turns a button off while no row is selected), `ListTail` (paints under the last row of a ListView: Windows draws column lines there), `ThemedCheckList`, the `UI` factory and its drawing helpers (`UI.FillBar`: chart bars, `UI.FillRound`: rounded blocks; use them instead of `FillRectangle`) |
 | `SlimScroll.cs` | The app's scrollbars, a thin thumb and no track: `SlimLook` (the drawing, `Gutter` = the width taken from the content, use it instead of `SystemInformation.VerticalScrollBarWidth`), `SlimBar` (a control, for hand-painted lists), `SlimScroll.Attach(control)` (replaces the native vertical scrollbar of a ListView or an `AutoScroll` panel; horizontal ones stay native) |
 | `Calendar.cs` | Insights > Calendar: `CalendarStrip` (a column per week, a year always fits), `CalendarDialog` |
 | `Dialogs*.cs` | By topic: `Dialogs.cs` (`DialogBase`, `ListDialog` (note, period switch, list: the small Insights lists), `DialogUi`, `RangePicker`, `Ui3`, `AppDialog`: the app hub, Overview / Time per day / Window titles; `OverviewPanel`, the Overview both hubs share; `CategoryDialog`: a category's hub, from the Categories view), `DialogsSettings.cs`, `DialogsRecords.cs` (Limits, Records, Backups), `DialogsInsights.cs` (Games, Sites, Input + heatmaps, Search), `DialogsTools.cs` (Focus, Rules, `ReportDialog`: Day/Week/Month/Year with ‹ ›, opened by `MainForm.OpenReport` from the summary and recap notices), `DialogsTrends.cs` (`TrendChart`, `TrendList`, `TrendNotesView`; `RhythmGrid`, `RhythmDialog`), `DialogsBreaks.cs` (Breaks, Other screens), `DialogsWelcome.cs` (the first-run welcome: `Service.WelcomeDueAtStart`, shown once from `Program.ShowWelcome`) |
@@ -128,7 +128,7 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
 - **`ChartControl.Axis` and `TimelineControl.Axis` must be the same `HourAxis`** (set in `RefreshAll`). Night hours (default
   0–8) are narrower: never place hours with `i/24` math, use `Left`/`Width`/`At`/`SlotAt`.
 - Category colours are fixed (`MainForm.CategorySlot`: Work blue, Games orange, Browsing green, Entertainment amber, Social
-  pink, System/Other grey). In the Apps view an app takes its category's colour: its slot is the category slot plus
+  pink, System blue-grey (`Theme.SystemSlot`), Other grey). In the Apps view an app takes its category's colour: its slot is the category slot plus
   `Theme.ShadeStep` × 0–2 (the 2nd and 3rd app of a category are fainter); always go through `Theme.SlotColor(slot)`. `Categories.Tone` (Work +1; Social, Entertainment −1; Games neutral, the user's choice) makes
   arrows and the chip green for good news, red for bad.
 - `AppList`: 44 px rows (the icon, or the first letter, on a round avatar in the app's colour; name line + share bar); columns App, Time, Share, Change (`Comparison.PreviousOf`, null for All time; blank for
@@ -145,14 +145,14 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
   and limits only in Tools. **One period**: a page's period switch is a `RangePicker(app)`, which opens on the main window's
   period or past day and moves the main window when clicked. A number that has a page or a filter behind it is clickable
   (hero facts: `HeroPanel.FactClicks`; days: `DialogUi.Link` + `MainForm.ShowDay`, which closes the pages).
-- Rail (`NavRail.cs`, the main window's left edge; no footer): Home, the `Insights` and `Tools` menus, Progress, and Settings at the bottom (Quit is the last Tools item, added in `MainForm.Build`). Insights pages come in groups (`DialogCatalog.Groups`, `CatalogEntry.Group`/`Tab`): one menu item per group opens the page last used in it, and every page of a group shows a pill switch to the others in place of its title (`DialogPage.Tabs`, `MainForm.SwitchPage`: the new page takes the old one's place). No side menus. A new dialog is a row in `DialogCatalog` (menu, `Open(id)`, the
+- Rail (`NavRail.cs`, the main window's left edge; no footer): Home, the `Insights` and `Tools` menus, Progress, and Settings at the bottom (Quit is the last Tools item, added in `MainForm.Build`). Insights pages come in groups (`DialogCatalog.Groups`, `CatalogEntry.Group`/`Tab`): one menu item per group opens the page last used in it, and every page of a group shows a pill switch to the others in place of its title (`DialogPage.Tabs`, `MainForm.SwitchPage`: the new page takes the old one's place). No side menus, and Progress is only on the rail. A new dialog is a row in `DialogCatalog` (menu, `Open(id)`, the
   UI test and the `dlg-<id>` picture, taken as a page, follow); a test fails for a `DialogBase` subclass missing from it.
 - The `window` and `view` settings are written by the tracker's background flush, not at once.
 - **One window** (the user asked: nothing to close twice). Progress and every dialog open as a *page* of the main window
   (`MainFormMenus.cs`, "pages"): the header and rail stay, the body rows are hidden and `_pageHost` takes their cells in
   `_root`. Dialogs are still `DialogBase` forms, written as before; `OpenSingle`/`OpenApp`/`OpenSettings` hand them to
   `ShowDialogPage`, which wraps them in a `DialogPage` (`Dialogs.cs`: Back + title, the form borderless inside, its 18 px
-  margin and Close button dropped, scrolling when the window is smaller than the dialog's minimum size). Never call
+  margin and Close button dropped, scrolling when the window is smaller than the dialog's minimum size; one whose middle scrolls by itself calls `LeastHeight` after `Place`, or a big window size shows two scrollbars side by side). Never call
   `Show()` on a dialog in app code. Pages stack: `Open(id)` replaces what is up, `Open(id, true)` and the other `Open*`
   go on top, Back/Esc pops one. Only the welcome, the tray pop-up, confetti and the setup are windows of their own.
   `DrawToBitmap` (pictures, tests) draws overlapping siblings wrongly, so never lay a page over `_root`.
@@ -167,6 +167,7 @@ thread): the tracker must never wait on the disk, because `Tick` drops gaps over
 - Time is `double` seconds. Days are `yyyy-MM-dd` strings compared ordinally. `Fmt.Inv` for anything persisted.
 - "Today" = `Tracker.LogicalDay(now, DayStartHour)`: the day starts at 4 AM by default, so 1 AM counts toward yesterday.
 - When proposing visual options, show mockups or real screenshots, not ASCII.
+- A date that can be from another year goes through `Fmt.ShortDay(day, today)`, which adds the year then. The app's texts are in British spelling (colour, Customise); a menu item or button ends in "…" only when it asks something first, not when it just opens a page.
 - `Fmt.Dur` is for display only ("2,031h 05m"): never parse it back or persist it.
 - Every multi-choice switch is a `Segmented` pill, tick boxes are `ThemedCheckList`, on/off is `Toggle`: no plain WinForms
   buttons-as-tabs, `CheckBox` or `CheckedListBox`.

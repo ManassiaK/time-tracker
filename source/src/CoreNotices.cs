@@ -10,6 +10,7 @@ namespace TimeTracker
         public string Title, Text;
         public const int MaxText = 250;  // Windows holds 255 characters
         public bool Warning;             // a warning icon instead of info
+        public bool Silent;              // no balloon: only what follows it (game: the confetti)
         public Recap Recap;              // recap: the week a click opens
         public int Year;                 // year: the review a click opens
         public List<GameEvent> Events;   // game: the level-ups and badges (the window celebrates them)
@@ -46,6 +47,22 @@ namespace TimeTracker
         static KeyValuePair<string, Func<DateTime, Notice>> Rule(string name, Func<DateTime, Notice> f)
         {
             return new KeyValuePair<string, Func<DateTime, Notice>>(name, f);
+        }
+
+        /// <summary>The notifications that can be switched off as a group: "recap" (the week and the year), "milestones" or "game".</summary>
+        public void SetNotify(string group, bool on)
+        {
+            _store.EditSettings(s =>
+            {
+                switch (group)
+                {
+                    case "recap": s.NotifyRecap = on; break;
+                    case "milestones": s.NotifyMilestones = on; break;
+                    case "game": s.NotifyGame = on; break;
+                    default: throw new ArgumentException("no notification group " + group);
+                }
+            });
+            _store.Save();
         }
 
         /// <summary>The notification due now, or null. A rule that throws is logged and skipped.</summary>
@@ -92,6 +109,7 @@ namespace TimeTracker
             Recap r = DueRecap(now);
             if (r == null) return null;
             MarkRecapShown(now);
+            if (!_store.GetSettings().NotifyRecap) return null;
             string top = r.TopApps.Count > 0 ? " Top app: " + r.TopApps[0].Name + "." : "";
             return new Notice
             {
@@ -113,6 +131,7 @@ namespace TimeTracker
             int year = DueYearReview(now);
             if (year <= 0) return null;
             MarkYearReviewShown(year);
+            if (!_store.GetSettings().NotifyRecap) return null;
             return new Notice
             {
                 Kind = "year", Year = year, Title = "Your " + year + " in review is ready",
@@ -124,7 +143,8 @@ namespace TimeTracker
         {
             List<GameEvent> evs = NewGameEvents();
             if (evs.Count == 0) return null;
-            return new Notice { Kind = "game", Title = evs[0].Title, Events = evs, Text = GameText(evs) };
+            // switched off: no balloon, but the window still gets its confetti (that has a switch of its own)
+            return new Notice { Kind = "game", Title = evs[0].Title, Events = evs, Text = GameText(evs), Silent = !_store.GetSettings().NotifyGame };
         }
 
         /// <summary>The notification's text: what the first event is about, the best badge when that came with a level-up,
@@ -151,7 +171,7 @@ namespace TimeTracker
             if (_lastMilestoneCheck != DateTime.MinValue && (now - _lastMilestoneCheck).TotalSeconds < MilestoneEvery) return null;
             _lastMilestoneCheck = now;
             var ms = NewMilestones();
-            if (ms.Count == 0) return null;
+            if (ms.Count == 0 || !_store.GetSettings().NotifyMilestones) return null;   // off: noted as reached all the same
             return new Notice
             {
                 Kind = "milestone", Title = "Milestone reached",

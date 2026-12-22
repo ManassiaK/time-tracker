@@ -288,7 +288,13 @@ namespace TimeTracker
         public bool ShareSummary;               // write summary.tsv (time per day per game, app, project, site) for other apps, three times a day (CoreShare.cs)
         public bool SpicyOn;                    // spicy content (CoreSpicy.cs): the pepper, its badges and the "spicy" title flag; off unless turned on
         public string SpicyMarks = "";          // your spicy / not spicy marks over the guess (SpicyMarks: "+key|-site:Name")
+        public string LimitsFrom;               // the day the first limit was set: the limits streak counts from it; null = the limits are older than this setting (all days count)
         public string QuestsFrom;               // the first day with the 2026-12 quests; days before keep the first ones (CoreQuests.cs); set once
+
+        // tray notifications that can be switched off (Settings > Notifications); what they announce is still noted as shown
+        public bool NotifyRecap = true;         // last week's recap on Mondays, and the year in review
+        public bool NotifyMilestones = true;    // an app passing 10, 20, 50, 100... hours
+        public bool NotifyGame = true;          // level-ups and badges (the confetti has its own switch)
 
         public Settings Clone() { return (Settings)MemberwiseClone(); }
     }
@@ -638,6 +644,8 @@ namespace TimeTracker
         }
 
         public static string ShortDay(DateTime d) { return d.ToString("MMM d", CultureInfo.CurrentCulture); }
+        /// <summary>"Dec 2", or "Dec 2, 2025" for a day in another year than today: for any day that can be long ago.</summary>
+        public static string ShortDay(DateTime d, DateTime today) { return d.Year == today.Year ? ShortDay(d) : d.ToString("MMM d, yyyy", CultureInfo.CurrentCulture); }
 
         public static string DayLabel(DateTime d, bool withYear)
         {

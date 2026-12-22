@@ -186,6 +186,7 @@ static partial class UiTests
         }
         Eq(Theme.Series[1].ToArgb(), Theme.SlotColor(1).ToArgb(), "a plain slot is its series colour");
         Eq(Theme.Other.ToArgb(), Theme.SlotColor(Theme.Slots).ToArgb(), "past the series: grey");
+        Check(Theme.SlotColor(Theme.CategorySlot("System", new Dictionary<string, int>())).ToArgb() != Theme.Other.ToArgb(), "System doesn't look like Other");
         Check(Theme.SlotColor(1 + Theme.ShadeStep).ToArgb() != Theme.Series[1].ToArgb() && Theme.SlotColor(1 + 2 * Theme.ShadeStep).ToArgb() != Theme.SlotColor(1 + Theme.ShadeStep).ToArgb(), "shades of one colour differ");
         var order = new List<int> { 101, 2, 1, 201, 0 };
         order.Sort(Theme.SlotOrder);
@@ -385,7 +386,7 @@ static partial class UiTests
         }, "app list draws expandable and detail rows");
         Eq("", tree.Items[2].SubItems[1].Text, "the +N more row has no time");
 
-        // all-time milestones at the right of the name line: a ring in the last medal's colour and "42h / 50h"
+        // all-time milestones at the right of the name line: a ring in the last medal's colour and "46h of 50h"
         var msList = new AppList { ColorFor = exe => Theme.Series[0], IconFor = (exe, name) => null };
         NoThrow(() =>
         {
@@ -393,7 +394,7 @@ static partial class UiTests
             var small = new AppRow { Exe = "a.exe", Name = "A", Seconds = 60, Share = 0.1, Lifetime = 0.9 * 3600, MsNext = 10 };
             var done = new AppRow { Exe = "b.exe", Name = "B", Seconds = 60, Share = 0.1, Lifetime = 5200 * 3600, MsPrev = 5000 };
             Check(ms.HasMilestone && !small.HasMilestone && done.HasMilestone, "milestones show from 1 hour");
-            Eq("46h / 50h", ms.MsText, "milestone text");
+            Eq("46h of 50h", ms.MsText, "milestone text");
             Check(ms.MilestoneClose && !new AppRow { Lifetime = 42 * 3600, MsPrev = 20, MsNext = 50 }.MilestoneClose && !done.MilestoneClose, "the row shows a milestone only when the next one is close");
             Eq("5,200h", done.MsText, "every milestone passed: just the total");
             Check(ms.MsTip.StartsWith("Next milestone: 50 hours (4h") && ms.MsTip.Contains("Reached 20 hours"), "milestone hover text");

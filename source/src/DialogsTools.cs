@@ -112,6 +112,7 @@ namespace TimeTracker
                                          "Rules apply from now on and change the Categories view, category limits and the timeline; " +
                                          "app totals stay the same.", DialogUi.PageWidth), 0, 0);
             _list = new SimpleList(new[] { "Title contains", "App", "Category" }, new[] { 140, 120 }) { EmptyText = "No rules yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            _list.Align(HorizontalAlignment.Left, 2);
             g.Controls.Add(_list, 0, 1);
             var add = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0) });
             _contains = UI.MakeTextBox(Theme.Px(150));
@@ -123,6 +124,7 @@ namespace TimeTracker
             g.Controls.Add(add, 0, 2);
             g.Controls.Add(DialogUi.Note("Text the title contains  ·  in which app (or any)  ·  counts as which category", Theme.Px(560)), 0, 3);
             var remove = UI.MakeButton("Remove selected", delegate { Remove(); }, false);
+            _list.NeedsRow(remove);
             g.Controls.Add(DialogUi.Buttons(remove, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 4);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -256,7 +258,7 @@ namespace TimeTracker
 
             var left = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
             left.Controls.Add(UI.MakeButton("Print or save…", delegate { Print(); }, false));
-            _review = UI.MakeButton("Year in review…", delegate { App.OpenYearInReview(Fmt.ParseDay(Data.Start).Year); }, false);
+            _review = UI.MakeButton("Year in review", delegate { App.OpenYearInReview(Fmt.ParseDay(Data.Start).Year); }, false);
             left.Controls.Add(_review);
             g.Controls.Add(DialogUi.Buttons(left, UI.MakeButton("Close", delegate { Close(); }, false)), 0, row++);
             for (int i = 0; i < row; i++) g.RowStyles.Add(i == 7 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));   // the app list takes the room
@@ -330,7 +332,7 @@ namespace TimeTracker
             if (r == null || r.DaysCounted == 0) return;
             DateTime today = App.Svc.Today, e = Fmt.ParseDay(r.End);
             string end = Fmt.Iso(e < today ? e : today);
-            App.Guard(delegate { App.OpenHtml("report-" + r.Start + "-to-" + end + ".html", Report.Period(App.Svc, r.Start, end, "Time report · " + Service.RecapTitle(r))); });
+            App.Guard(delegate { App.OpenHtml("report-" + r.Start + "-to-" + end + ".html", Report.Period(App.Svc, r.Start, end, "Time report · " + Service.RecapTitle(r), r)); });
         }
     }
 

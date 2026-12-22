@@ -31,6 +31,7 @@ namespace TimeTracker
         string _filterCat;             // only this category ("cat:Name"), or null
         Dictionary<string, int> _slots = new Dictionary<string, int>();
         double _slotsAt = -999;
+        string _slotsCat;   // the category filter _slots was made for
         double _lastHiddenPoll;
         string _lastRefreshError;
 
@@ -472,7 +473,7 @@ namespace TimeTracker
 
             // right-click menu for the list
             _menu = new ContextMenuStrip { Font = Theme.Base };
-            var open = new ToolStripMenuItem("Edit time / details…");
+            var open = new ToolStripMenuItem("Edit time / details");
             open.Click += delegate { OpenSelected(); };
             var limit = new ToolStripMenuItem("Set daily limit…");
             limit.Click += delegate { SetLimitSelected(); };
@@ -627,7 +628,7 @@ namespace TimeTracker
             }
             var what = new List<string>();
             if (_filterCat != null) what.Add(Categories.NameOf(_filterCat));
-            if (_filterBucket != null && _view != null) what.Add(ChartControl.BucketLabel(_view.Kind, _filterBucket, false));
+            if (_filterBucket != null && _view != null) what.Add(ChartControl.BucketLabel(_view.Kind, _filterBucket, false, _svc.Today));
             _listHint.Text = "Only " + string.Join(" at ", what.ToArray()) + "     ✕ Show all";
             _listHint.ForeColor = Theme.Accent;
             _listHint.Cursor = Cursors.Hand;

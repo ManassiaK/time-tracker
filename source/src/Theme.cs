@@ -56,17 +56,20 @@ namespace TimeTracker
         /// <summary>Slots at or above this carry a shade: slot = colour + ShadeStep * shade (1, 2: the 2nd and 3rd app of a
         /// category in the Apps view, each a step fainter, so apps keep their category's colour and still differ).</summary>
         public const int ShadeStep = 100;
+        /// <summary>The System category's slot: a blue-grey of its own, so it isn't taken for "Other".</summary>
+        public static int SystemSlot { get { return Slots + 1; } }
+        static Color SystemGrey;
         public static Color SlotColor(int slot)
         {
             int c = slot % ShadeStep, shade = slot / ShadeStep;
-            Color col = c < Slots ? Series[c] : Other;
+            Color col = c < Slots ? Series[c] : c == SystemSlot ? SystemGrey : Other;
             return shade == 0 ? col : Blend(col, Bg, 1 - 0.3 * Math.Min(2, shade));
         }
         /// <summary>Orders slots by colour, then shade, so one category's apps sit together in a stacked bar.</summary>
         public static readonly Comparison<int> SlotOrder = (a, b) => a % ShadeStep != b % ShadeStep ? (a % ShadeStep).CompareTo(b % ShadeStep) : a.CompareTo(b);
 
         /// <summary>A category's colour slot: Work blue, Games orange, Browsing green, Entertainment amber, Social pink,
-        /// System and Other grey (= Slots), and the first two custom categories asked about get cyan and purple, in
+        /// System blue-grey, Other grey (= Slots), and the first two custom categories asked about get cyan and purple, in
         /// the order asked (<paramref name="custom"/> keeps that order: one per window or pop-up).</summary>
         public static int CategorySlot(string name, System.Collections.Generic.Dictionary<string, int> custom)
         {
@@ -77,7 +80,8 @@ namespace TimeTracker
                 case "browsing": return 2;
                 case "entertainment": return 3;
                 case "social": return 4;
-                case "system": case "other": return Slots;
+                case "system": return SystemSlot;
+                case "other": return Slots;
             }
             int s;
             name = name ?? "";
@@ -138,7 +142,7 @@ namespace TimeTracker
                 Outline = ColorTranslator.FromHtml("#8e918f"); Border = ColorTranslator.FromHtml("#444746");
                 Good = ColorTranslator.FromHtml("#6dd58c"); GoodSoft = ColorTranslator.FromHtml("#0f5223");
                 Warn = ColorTranslator.FromHtml("#e0a030"); Bad = ColorTranslator.FromHtml("#f2b8b5");
-                Other = ColorTranslator.FromHtml("#80868b"); Series = SeriesDark;
+                Other = ColorTranslator.FromHtml("#80868b"); SystemGrey = ColorTranslator.FromHtml("#b3c3d1"); Series = SeriesDark;
             }
             else
             {
@@ -151,7 +155,7 @@ namespace TimeTracker
                 Outline = ColorTranslator.FromHtml("#747775"); Border = ColorTranslator.FromHtml("#c4c7c5");
                 Good = ColorTranslator.FromHtml("#146c2e"); GoodSoft = ColorTranslator.FromHtml("#c4eed0");
                 Warn = ColorTranslator.FromHtml("#b36b00"); Bad = ColorTranslator.FromHtml("#b3261e");
-                Other = ColorTranslator.FromHtml("#9aa0a6"); Series = SeriesLight;
+                Other = ColorTranslator.FromHtml("#9aa0a6"); SystemGrey = ColorTranslator.FromHtml("#4f6577"); Series = SeriesLight;
             }
             Grid = Blend(Fg, Bg, 0.12);
             Hover = Blend(Fg, Bg, 0.08);   // Material's hover: the text colour at 8% over the surface
@@ -180,6 +184,9 @@ namespace TimeTracker
 
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd, int cmd);
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, int flags);
 
         /// <summary>Room between a text box's border and its text (Windows puts the text right against it). For an
         /// editable combo box this pads the text field inside it. Call once the handle exists.</summary>
@@ -191,6 +198,20 @@ namespace TimeTracker
                 IntPtr h = c is ComboBox ? GetWindow(c.Handle, 5) : c.Handle;   // GW_CHILD: the combo's edit field
                 int m = Px(4);
                 if (h != IntPtr.Zero) SendMessage(h, 0xD3, (IntPtr)3, (IntPtr)(m | (m << 16)));   // EM_SETMARGINS, left and right
+            }
+            catch { }
+        }
+
+        /// <summary>Centres an editable combo box's text field, <paramref name="textHeight"/> high (inside the border).</summary>
+        public static void CentreEdit(ComboBox c, int textHeight)
+        {
+            try
+            {
+                IntPtr h = GetWindow(c.Handle, 5);
+                RECT r;
+                if (h == IntPtr.Zero || !GetWindowRect(h, out r)) return;
+                int top = Math.Max(1, (c.ClientSize.Height - textHeight) / 2), left = c.PointToClient(new Point(r.Left, r.Top)).X;
+                SetWindowPos(h, IntPtr.Zero, left, top, r.Right - r.Left, Math.Min(textHeight, c.ClientSize.Height - 2), 0x14);   // no z-order, no activate
             }
             catch { }
         }

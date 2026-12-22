@@ -209,6 +209,8 @@ namespace TimeTracker
             // 1) the edges of squeezed night blocks (night start, and the first day hour after it), 2) the regular every-N nh.
             // Inside a night block only its first hour is labelled; in-between labels would sit next to the wrong bar.
             var taken = new List<float[]>();
+            bool years = d.Kind != "hour" && nh > 1 && Fmt.ParseDay(d.Buckets[0].Key).Year != Fmt.ParseDay(d.Buckets[nh - 1].Key).Year;
+            int yearShown = 0;   // days or weeks over a new year: the first label of each year says which one
             for (int pass = 0; pass < 2; pass++)
                 for (int i = 0; i < nh; i++)
                 {
@@ -216,14 +218,18 @@ namespace TimeTracker
                     bool regular = ax == null ? i % every == 0 : !night[i] && clock[i] % every == 0;
                     if (pass == 0 ? !edge : (edge || !regular)) continue;
                     string label = BucketLabel(d.Kind, d.Buckets[i].Key, true);
+                    int labelYear = years ? Fmt.ParseDay(d.Buckets[i].Key).Year : 0;
+                    if (labelYear != yearShown) label += ", " + labelYear.ToString(Fmt.Inv);
                     Size ls = TextRenderer.MeasureText(label, Theme.Small, Size.Empty, Flags);
                     float hx = bx[i * per], hw = bwid[i * per] * per;
                     float lx = hx + hw / 2 - ls.Width / 2f;
                     if (night[i]) lx = Math.Max(ml - 4 * S, hx);   // night start: left-align at the block's edge
+                    else if (years) lx = Math.Max(0, Math.Min(lx, W - ls.Width));
                     float rx = lx + ls.Width, gap = 4 * S;
                     bool clash = false;
                     foreach (float[] t in taken) if (lx < t[1] + gap && rx + gap > t[0]) { clash = true; break; }
                     if (clash) continue;
+                    yearShown = labelYear;
                     taken.Add(new[] { lx, rx });
                     TextRenderer.DrawText(g, label, Theme.Small,
                         new Point((int)lx, (int)(H - mb / 2 - ls.Height / 2f + 2 * S)), Theme.Muted, Flags);
@@ -237,13 +243,17 @@ namespace TimeTracker
         /// <summary>What a bar stands for: "quarter" for a quarter-hour bar, else the summary's kind.</summary>
         public static string BarKind(Summary d) { return Bars(d) == d.Quarters ? "quarter" : d.Kind; }
 
-        public static string BucketLabel(string kind, string key, bool shortForm)
+        /// <summary>What a bar is: "1p" or "1 PM", "Nov 30" or "Week of Nov 30". With <paramref name="today"/>, a day or
+        /// week of another year says which.</summary>
+        public static string BucketLabel(string kind, string key, bool shortForm, DateTime today = default(DateTime))
         {
             if (kind == "hour") return Fmt.HourLabel(int.Parse(key, Fmt.Inv), shortForm);
             if (kind == "quarter") return QuarterLabel(key, shortForm);
             DateTime dd = Fmt.ParseDay(key);
-            if (kind == "week") return (shortForm ? "" : "Week of ") + Fmt.ShortDay(dd);
-            return shortForm ? Fmt.ShortDay(dd) : Fmt.DayLabel(dd, false);
+            bool year = today.Year > 1 && dd.Year != today.Year;
+            string day = year ? Fmt.ShortDay(dd, today) : Fmt.ShortDay(dd);
+            if (kind == "week") return (shortForm ? "" : "Week of ") + day;
+            return shortForm ? day : Fmt.DayLabel(dd, year);
         }
 
         /// <summary>A quarter hour "13:15" as "1:15p", or "1:15–1:30 PM" (the hour's label style, with minutes).</summary>
