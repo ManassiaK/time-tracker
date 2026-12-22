@@ -122,16 +122,16 @@ namespace TimeTracker
             RefreshAll(false, false);
         }
 
-        /// <summary>Keep the header on one line: the game strip drops its XP bar when space is tight, and the status
-        /// text gets an ellipsis rather than running under the strip.</summary>
+        /// <summary>Keep the header on one line: the game strip drops its XP bar when the window is narrow, and the status
+        /// text gets an ellipsis rather than running under the strip. What the text says doesn't count: when it did, the bar came
+        /// and went with every other app and every pause, and pushed the flame and the level about.</summary>
         void FitHeader()
         {
             if (_game == null || _status == null || _pauseBox == null || _root == null) return;
             int inner = _root.ClientSize.Width - _root.Padding.Horizontal;
             int right = _pauseBox.Width + _game.Margin.Horizontal;
             int leftFixed = _titleLabel.PreferredWidth + _dot.PreferredWidth + _dot.Margin.Horizontal + _status.Margin.Horizontal;
-            int statusWant = TextRenderer.MeasureText(_status.Text, _status.Font).Width + Theme.Px(4);
-            bool compact = _gameState != null && leftFixed + Math.Min(statusWant, Theme.Px(170)) + _game.WidthFor(_gameState, false) + right > inner;
+            bool compact = _gameState != null && leftFixed + Theme.Px(170) + _game.WidthFor(_gameState, false) + right > inner;
             int strip = _gameState == null ? 0 : _game.WidthFor(_gameState, compact);
             var max = new Size(Math.Max(Theme.Px(60), inner - right - strip - leftFixed), _status.Font.Height + Theme.Px(4));
             if (_status.MaximumSize != max) _status.MaximumSize = max;

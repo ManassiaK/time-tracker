@@ -194,6 +194,11 @@ static partial class UiTests
         {
             CheckRows(window.Form);
             CheckHeaderFits(window.Form);
+            // at the smallest size a window wide enough for the XP bar fits this screen
+            MainForm form = window.Form; GameStrip gs = form.GameStrip;
+            form.Width = Theme.Px(980); Application.DoEvents(); form.RefreshAll(false, false); Application.DoEvents();
+            if (form.Width < Theme.Px(980)) Skip("a wide window has the XP bar", "the screen is too narrow");
+            else Eq(gs.WidthFor(gs.State, false), gs.Width, "a wide window has the XP bar");
         }
     }
 
@@ -234,6 +239,21 @@ static partial class UiTests
         form.Size = form.MinimumSize; Application.DoEvents(); form.RefreshAll(false, false); Application.DoEvents();
         Check(fits(), "the header doesn't overlap at the smallest size");
         Check(gs.Width < gs.WidthFor(gs.State, false), "the strip drops its XP bar when space is tight");
+
+        // what the status says moves nothing beside it, at any width: pausing took room from it, and the strip grew its bar there
+        Toggle pause = Find<Toggle>(form).Find(t => t.AskOn != null);
+        for (int w = form.MinimumSize.Width; w <= before.Width + Theme.Px(240); w += Theme.Px(30))
+        {
+            form.Width = w; Application.DoEvents(); form.RefreshAll(false, false); Application.DoEvents();
+            if (form.Width < w) break;   // as wide as the screen lets it
+            string said = form.StatusText;
+            Rectangle strip = gs.Bounds, level = gs.LevelZone, box = pause.Parent.Bounds;
+            pause.Checked = true; Application.DoEvents();
+            bool same = gs.Bounds == strip && gs.LevelZone == level && pause.Parent.Bounds == box, other = form.StatusText.Length != said.Length;
+            pause.Checked = false; Application.DoEvents();
+            if (!same || !other) { Check(false, "pausing moves nothing in the header at " + form.Width + " wide: " + strip + " and " + gs.Bounds); break; }
+            else Check(true, "pausing moves nothing in the header");
+        }
         form.Size = before; Application.DoEvents(); form.RefreshAll(false, false);
     }
 
