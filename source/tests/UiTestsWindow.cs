@@ -816,10 +816,10 @@ static partial class UiTests
         Control host = p;   // the page around the dialog, with its Back button
         while (host.Parent != null && !(host is DialogPage)) host = host.Parent;
         CheckSeeThrough(host, name);
-        int was = form.Width;
-        form.Width = form.MinimumSize.Width; Application.DoEvents();
-        Eq("", CutOff(p), name + ": nothing is cut off in the narrowest window");
-        form.Width = was; Application.DoEvents();
+        Size was = form.Size;
+        form.Size = form.MinimumSize; Application.DoEvents();
+        Eq("", CutOff(p), name + ": nothing is cut off in the smallest window");
+        form.Size = was; Application.DoEvents();
     }
 
     /// <summary>What reaches past the right edge of the control it is in, "" when all of it shows.</summary>

@@ -204,12 +204,10 @@ namespace TimeTracker
             g.Controls.Add(b, 0, row); g.SetColumnSpan(b, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
             g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             Controls.Add(g);
-            Rectangle wa = Screen.FromControl(app).WorkingArea;
-            // as tall as its rows, so no empty band under the buttons
-            int need = (int)Math.Ceiling(g.GetPreferredSize(new Size(Theme.Px(580), 0)).Height / Theme.S) + 2;
-            Place(580, Math.Min((int)(wa.Height / Theme.S) - 40, Math.Max(400, Math.Min(800, need))));
-            g.AutoScroll = true;
-            Shown += delegate { g.AutoScrollPosition = Point.Empty; };
+            // as tall as its rows in the narrowest window, where the note and the long facts wrap: in a shorter one the page
+            // scrolls (not this grid too: two scrollbars side by side, and the rows under them)
+            int need = (int)Math.Ceiling(g.GetPreferredSize(new Size(Theme.Px(500), 0)).Height / Theme.S) + 2;
+            Place(580, Math.Max(400, need));
         }
 
         static string Days(int n) { return n + (n == 1 ? " day" : " days"); }

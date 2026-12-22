@@ -11,7 +11,7 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   main-form hooks in `NewForm()`, never keep a reference to the old form. The new one takes over the day, filters and
   pages (`MainForm.HandOverView`) and doesn't come to the front by itself (`ShowQuietly`).
 - **The narrowest window** (720 px wide) leaves a page about 500 px: nothing may be cut off there. `CheckPage` narrows the window for
-  every page and fails on a control past the edge; `$env:TIMETRACKER_SHOTS='narrow'` before `tools.bat shots` renders it. A value
+  every page and fails on a control past the edge (in the smallest window, 640 px high); `$env:TIMETRACKER_SHOTS='narrow'` before `tools.bat shots` renders it. A value
   that may not fit gets smaller letters first (`UI.FitFont`), then an ellipsis.
 - Check every UI change in light and dark at 90% (the `screenshots` skill; the user dropped the checks at 200%, a size
   the app still offers). The user has a 4K monitor at ~160% and a 1440×2560 portrait monitor.
