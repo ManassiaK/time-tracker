@@ -191,7 +191,11 @@ namespace TimeTracker
         {
             var f = new MainForm(_svc, _tracker);
             f.Shown += delegate { try { f.BeginInvoke(new Action(() => ShowWelcome(f))); } catch { } };
-            f.ClosedToTray = FreeWindowSoon;
+            f.ClosedToTray = delegate
+            {
+                FreeWindowSoon();
+                if (f.Unminimized != null) OnUi(() => RebuildWindow(false));   // closed from the taskbar with a new look waiting
+            };
             // closed for real from outside (a WM_CLOSE with no reason, as Task Manager's "End task" sends): Window() builds a
             // new one when asked, and what this one held goes back to Windows as after the X
             f.FormClosed += delegate { if (!f.AllowClose) FreeWindowSoon(); };
@@ -304,6 +308,12 @@ namespace TimeTracker
                 if (old != null) FreeWindow();
                 Theme.Init(dark, scale);
                 Log.Info("new look for the next window: size " + scale + "%, " + (dark ? "dark" : "light"));
+                return;
+            }
+            if (old.WindowState == FormWindowState.Minimized)
+            {
+                // it has no place on the screen now, and a new window would come up over what you are doing: when it is back
+                old.Unminimized = () => OnUi(() => RebuildWindow(fromSettings));
                 return;
             }
             bool maximized = old.WindowState == FormWindowState.Maximized;
@@ -527,7 +537,7 @@ namespace TimeTracker
                 System.Threading.ThreadPool.QueueUserWorkItem(delegate
                 {
                     try { UpdateInfo u = _svc.TakeManifest(Updater.FetchManifest(), Updater.FetchSignature()); if (u != null) Log.Info("update available: " + u.Version); }
-                    catch (Exception ex) { Log.Info("update check skipped: " + ex.Message); }   // offline is normal
+                    catch (Exception ex) { _svc.UpdateCheckFailed(now); Log.Info("update check skipped: " + ex.Message); }   // offline is normal
                 });
 
             // limits, recap, day summary, year in review, level-ups and badges, milestones: one at a time (CoreNotices.cs)

@@ -81,7 +81,8 @@ gives the steps for a new badge, and `release` for shipping a build.
   `Service.Clock` (the tests' `Svc` sets it off today; a test that wants it sets its own).
 - One swap a day: a click on a quest on Progress (`ProgressPage.FillQuestMenu`) calls `Service.SwapQuest(index)`, which
   stores the milestone; `QuestsFor` then puts another quest of that place's pool, not already on the list, in its place
-  (`Hash(day|swap)`), keeping the bonus flag. Never a done quest; `Quest.Swappable` says another is free,
+  (`Hash(day|swap)`), keeping the bonus flag. Once that one's deadline has passed, a swap (`Quest.SwapLate`) is stored with
+  `Game.LateSwap` (10) added to its place and picks from the quests without a deadline. Never a done quest; `Quest.Swappable` says another is free,
   `GameState.SwapUsed` that today's swap is spent.
 - Adding a quest: a `QuestDef` in the second book's pools (`Variety`, `Rest`, `Habits` with `v2`), a Material icon in
   `Icons.cs` (a UI test checks each), plus any new `DayFacts` field filled in `Service.Facts`. Its short name (`Quest.Short`,

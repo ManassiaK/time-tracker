@@ -84,6 +84,8 @@ namespace TimeTracker
         }
 
         static readonly Dictionary<uint, string> NameCache = new Dictionary<uint, string>();
+        static int _namesSince;
+        const int NamesForMs = 60000;   // Windows gives a closed program's id to another one: ask again each minute
 
         /// <summary>
         /// Exe name for a process we aren't allowed to open (protected / anti-cheat games). Never returns a
@@ -92,6 +94,7 @@ namespace TimeTracker
         static string ExeNameByPid(uint pid)
         {
             string name;
+            if (unchecked(Environment.TickCount - _namesSince) > NamesForMs) { NameCache.Clear(); _namesSince = Environment.TickCount; }
             if (NameCache.TryGetValue(pid, out name)) return name;
             name = "unknown.exe";
             try

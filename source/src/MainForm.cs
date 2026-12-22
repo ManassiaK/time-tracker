@@ -192,7 +192,10 @@ namespace TimeTracker
 
         // ------------------------------------------------------------ remembered size, position and view
         string _lastPlacement;
-        FormWindowState _lastState = FormWindowState.Normal;
+        FormWindowState _lastState = FormWindowState.Normal;   // never Minimized: what the window goes back to
+        bool _wasMinimized;
+        /// <summary>Called once when the window comes back from the taskbar (Program: a new look that waited for it).</summary>
+        public Action Unminimized;
 
         /// <summary>Put the window back where it was. The saved size is scaled by how much Theme.S changed since
         /// (a new "Window size" or display scaling), and a spot on a monitor that is gone falls back to the default.</summary>
@@ -259,6 +262,9 @@ namespace TimeTracker
         {
             base.OnResize(e);
             FitHeader();
+            bool back = _wasMinimized && WindowState != FormWindowState.Minimized;
+            _wasMinimized = WindowState == FormWindowState.Minimized;
+            if (back && Unminimized != null) { Action a = Unminimized; Unminimized = null; a(); }
             if (WindowState != _lastState && WindowState != FormWindowState.Minimized)
             {
                 _lastState = WindowState;
@@ -934,7 +940,7 @@ namespace TimeTracker
         {
             if (IsDisposed) return;
             if (!Visible) Show();
-            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            if (WindowState == FormWindowState.Minimized) WindowState = _lastState;   // maximized before: maximized again
             Activate();
             BringToFront();
             RefreshAll(false, false);

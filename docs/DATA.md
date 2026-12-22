@@ -29,7 +29,7 @@ For Claude. Read this before touching `Store*.cs`, `StatKeys`, a file format, a 
   (plus an optional copy in `backup_copy`: `CopyBackupOut` never creates that folder and never throws).
 - `backups\`: a dated folder a day, pruned by `UsageStore.BackupsToKeep` (the last 14, then the last of each of 8 weeks and
   of 12 months; the extra copy the same way), and two never pruned: `before-delete` (made by `Service.ClearAll` and by
-  deleting all of an app's time) and `before-restore`. Anything new that deletes data in bulk makes `before-delete` first.
+  deleting all of an app's time) and `before-restore`. A restore is all or nothing (`PutFilesBack`). Anything new that deletes data in bulk makes `before-delete` first.
   Every data file is written by `WriteAtomic`: a `.tmp` flushed to the disk, then swapped in.
 - `icons\`: a PNG per app (`MainForm.LoadAppIcon`, `KeptIcon`), its exe's icon, written when the window first shows the
   app and again after a month; read only when the exe gives none (uninstalled, moved). A cache: not in the backups or the
@@ -42,7 +42,7 @@ For Claude. Read this before touching `Store*.cs`, `StatKeys`, a file format, a 
   the cached past part of long summaries (`Service.SummaryPast`, checked by `TestSummaryCache`) go stale.
 - A new setting is a `Settings` field plus one row in `SettingDefs` (`StoreSettings.cs`): the `add-setting` skill.
 - `milestones.tsv` is a set of keys, one a line, written by the game: badges seen (`badge|<family>|<tier>`), the day's quest
-  swap (`quest|swap|<yyyy-MM-dd>|<index>`) and other one-time marks. `quests_from` (settings.ini, a day) is when the second
+  swap (`quest|swap|<yyyy-MM-dd>|<index>`, 10 higher for a late one) and other one-time marks. `quests_from` (settings.ini, a day) is when the second
   quest book starts (`docs/GAME.md`): days before it keep their old quests. Older builds keep both and ignore them.
 - Other versions: settings.ini keys this build doesn't know are kept and written back. `data_version`
   (`UsageStore.DataVersion`, now 1) goes up only when a file format changes in a way older builds would misread: data with a

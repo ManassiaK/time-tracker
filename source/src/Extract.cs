@@ -114,10 +114,18 @@ namespace TimeTracker
                 int idx = t.LastIndexOf(" - ", StringComparison.Ordinal);
                 if (idx > 0 && (t.Substring(idx + 3).StartsWith("Profile", StringComparison.OrdinalIgnoreCase) || t.Substring(idx + 3) == "Personal" || t.Substring(idx + 3) == "Work"))
                 { t = t.Substring(0, idx).TrimEnd(); changed = true; }
-                int more = t.IndexOf(" and ", StringComparison.Ordinal);
-                if (more > 0 && t.EndsWith("more pages", StringComparison.Ordinal)) { t = t.Substring(0, more).TrimEnd(); changed = true; }
+                int more = t.LastIndexOf(" and ", StringComparison.Ordinal);
+                if (more > 0 && IsMorePages(t.Substring(more + 5))) { t = t.Substring(0, more).TrimEnd(); changed = true; }
             }
             return t;
+        }
+
+        /// <summary>"3 more pages" or "1 more page", as Edge counts a window's other tabs.</summary>
+        static bool IsMorePages(string s)
+        {
+            int n = 0;
+            while (n < s.Length && char.IsDigit(s[n])) n++;
+            return n > 0 && (s.Substring(n) == " more pages" || s.Substring(n) == " more page");
         }
 
         /// <summary>Website name for a browser window, or null.</summary>

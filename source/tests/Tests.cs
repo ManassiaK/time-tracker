@@ -126,6 +126,11 @@ static partial class T
         Run(TestProjects);
         Run(TestCallsAndSound);
         Run(TestRemoveTime);
+        Run(TestRestoreIsWhole);
+        Run(TestRemoveTimeProjects);
+        Run(TestTodaysReport);
+        Run(TestEdgePages);
+        Run(TestLateSwap);
         Run(TestUndoAppChanges);
         Run(TestRecapPeriods);
         Run(TestAppOverview);

@@ -405,6 +405,7 @@ namespace TimeTracker
             _tracker.Commit();
             _store.CreateBackup(UsageStore.BeforeDelete);
             _store.ClearUsage();
+            DropUndo();
             _store.EditSettings(s => s.GameLevel = 0);   // the badges and level earned again from new data are announced quietly
             _store.Save();
         }
@@ -672,7 +673,9 @@ namespace TimeTracker
             int k = Array.IndexOf(RecapKinds, kind);
             if (kind == "day" && r.Running)
             {
-                Comparison c = GetComparison(a, b, _today());
+                DateTime now = Clock();   // on another day only in a test or a picture with a made-up day: all of yesterday then
+                if (Tracker.LogicalDay(now, DayStartHour) != today) now = today.AddHours(DayStartHour + 24).AddSeconds(-1);
+                Comparison c = GetComparison(a, b, now);
                 r.PrevTotal = c != null ? c.Previous : 0;
                 r.PrevLabel = "vs yesterday at this time";
             }
@@ -698,13 +701,10 @@ namespace TimeTracker
                 }
                 else
                 {
-                    // a year's chart has weeks: add the days up here, the way the summary counts them (no ignored apps)
-                    var meta = _store.GetApps();
+                    // a year's chart has weeks: add the days up here, the way the summary counts them (apps no longer tracked too)
                     var perDay = new Dictionary<string, double>(StringComparer.Ordinal);
                     foreach (UsageRow row in _store.Rows(a, b))
                     {
-                        AppInfo info;
-                        if (meta.TryGetValue(row.Exe, out info) && info.Ignored) continue;
                         double t; perDay.TryGetValue(row.Day, out t); perDay[row.Day] = t + row.Seconds;
                     }
                     foreach (var kv in perDay)
@@ -901,6 +901,8 @@ namespace TimeTracker
         {
             _tracker.Commit();
             _store.RestoreBackup(name);
+            DropUndo();
+            _tracker.DataReplaced();
             _tracker.Reload();
         }
 

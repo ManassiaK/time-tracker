@@ -377,6 +377,7 @@ namespace TimeTracker
                 App.Svc.RestoreBackup(name);
                 App.RefreshAll(true, false);
                 MessageBox.Show(this, "Restored.", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                App.Svc.SettingsRestored();   // last: another window size builds the window again
             }
             catch (Exception ex) { Fail(ex); }
         }

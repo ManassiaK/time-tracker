@@ -38,6 +38,9 @@ namespace TimeTracker
         /// <summary>Raised after settings change (the app uses it to start/stop the input hooks and to resize the window).</summary>
         public event Action SettingsChanged;
 
+        /// <summary>A restored backup brought its own settings: the input hooks, the shortcut key and the window size follow them.</summary>
+        public void SettingsRestored() { var h = SettingsChanged; if (h != null) h(); }
+
         // ================================================================ apps inside a category
         /// <summary>The apps whose time makes up a category in a day range, biggest first. RuleSeconds is the part
         /// counted here by a title rule: moving the app to another category doesn't move that part.</summary>

@@ -391,7 +391,9 @@ namespace TimeTracker
                 _gameMarks.RemoveAt(i);   // ReplayDays sets it again (the same state)
             }
             _gamePast = run;
-            int days = ReplayDays(run, from, today, meta, s, _gameMarks);
+            int days;
+            try { days = ReplayDays(run, from, today, meta, s, _gameMarks); }
+            catch { _gamePast = null; throw; }   // half applied: count every day again rather than some of them twice
             GameDaysReplayed += days;
             if (days > 0) _gameThrough = today.AddDays(-1);
             return true;

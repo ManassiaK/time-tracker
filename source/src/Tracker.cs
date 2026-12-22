@@ -288,6 +288,8 @@ namespace TimeTracker
                 catch (Exception ex) { Log.Error("segment failed", ex); }
             }
 
+            if (_forget) { _forget = false; _known.Clear(); _siteNames = null; _limitedUsed = null; }
+
             // Decide what is active now.
             string exe = null, title = null, cat = null;
             List<string> keys = _nextKeys;   // the two lists swap each second: no garbage on the hot path
@@ -351,6 +353,12 @@ namespace TimeTracker
             }
         }
         string _lastCollectError;
+
+        volatile bool _forget;
+
+        /// <summary>All the data was replaced (a restored backup): the apps and website names already seen are learned again,
+        /// on the tracker's own thread.</summary>
+        public void DataReplaced() { _forget = true; }
 
         void Remember(Sample sample)
         {

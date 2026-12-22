@@ -35,6 +35,9 @@ namespace TimeTracker
             _store.Save();
         }
 
+        /// <summary>All the data was replaced or deleted: an undo from before it would add to data it doesn't belong to.</summary>
+        void DropUndo() { _undo = null; _undoPut = null; _undoPutText = null; }
+
         void Keep(UndoRecord rec, string text)
         {
             rec.Text = text;
@@ -66,7 +69,7 @@ namespace TimeTracker
 
         /// <summary>
         /// Remove [from, to) (timeline seconds: since midnight at the start of the logical day, past 24h after midnight) from a
-        /// day: the timeline, the app times of those hours, and the stats that went with them (sites, documents, title flags in
+        /// day: the timeline, the app times of those hours, and the stats that went with them (sites, documents, projects, title flags in
         /// proportion to each app's time; other screens, calls and sound in proportion to the day's). PC-on time and input are
         /// kept. Returns the seconds removed.
         /// </summary>
@@ -116,11 +119,11 @@ namespace TimeTracker
             }
 
             double dayKeep = dayTotal > 0 ? 1 - removed / dayTotal : 1;
-            string site = StatKeys.Prefix(StatKeys.Site), doc = StatKeys.Prefix(StatKeys.Doc), flag = StatKeys.Prefix(StatKeys.TitleFlag);
+            string site = StatKeys.Prefix(StatKeys.Site), doc = StatKeys.Prefix(StatKeys.Doc), flag = StatKeys.Prefix(StatKeys.TitleFlag), prj = StatKeys.Prefix(StatKeys.Project);
             string scr = StatKeys.Prefix(StatKeys.Screen), call = StatKeys.Prefix(StatKeys.Call), aud = StatKeys.Prefix(StatKeys.Sound);
             _store.ScaleStats(day, delegate(string key)
             {
-                if (key.StartsWith(site, StringComparison.Ordinal) || key.StartsWith(doc, StringComparison.Ordinal) || key.StartsWith(flag, StringComparison.Ordinal))
+                if (key.StartsWith(site, StringComparison.Ordinal) || key.StartsWith(doc, StringComparison.Ordinal) || key.StartsWith(flag, StringComparison.Ordinal) || key.StartsWith(prj, StringComparison.Ordinal))
                 {
                     string[] parts = key.Split(UsageStore.Sep);
                     double gone, total;

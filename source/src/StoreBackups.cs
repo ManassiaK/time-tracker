@@ -213,7 +213,8 @@ namespace TimeTracker
         }
 
         /// <summary>Replace all current data with a backup. The current data is first saved to backups/before-restore, so
-        /// restoring that copy itself swaps the two: it is written under a passing name and takes its place at the end.</summary>
+        /// restoring that copy itself swaps the two: it is written under a passing name and takes its place at the end.
+        /// All or nothing: when a file can't be read or replaced (in use, a full disk), the files go back as they were.</summary>
         public void RestoreBackup(string name)
         {
             string src = Path.Combine(BackupRoot, name ?? "");
@@ -226,10 +227,15 @@ namespace TimeTracker
             {
                 lock (_lock)
                 {
-                    foreach (string f in Directory.GetFiles(_dir))
-                        if (IsDataFile(Path.GetFileName(f))) File.Delete(f);
-                    foreach (string f in Directory.GetFiles(src))
-                        if (IsDataFile(Path.GetFileName(f))) File.Copy(f, Path.Combine(_dir, Path.GetFileName(f)), true);
+                    try { ReplaceFiles(src); }
+                    catch (Exception ex)
+                    {
+                        Log.Error("restore failed", ex);
+                        string saved = Path.Combine(BackupRoot, fresh);
+                        if (!PutFilesBack(saved)) throw new UserException("The backup couldn't be restored: " + ex.Message + "\n\nYour data from just before is in " + saved);
+                        try { Directory.Delete(saved, true); } catch (Exception ex2) { Log.Error("deleting the restore's copy failed", ex2); }
+                        throw new UserException("The backup couldn't be restored, so your data is as it was: " + ex.Message);
+                    }
                     string keepBackupDay = _settings.LastBackup;
                     Load();
                     _settings.LastBackup = keepBackupDay ?? _settings.LastBackup;
@@ -240,6 +246,33 @@ namespace TimeTracker
                 Directory.Move(Path.Combine(BackupRoot, fresh), dest);
             }
             Save();
+        }
+
+        /// <summary>The data files in the data folder replaced by the ones in src.</summary>
+        void ReplaceFiles(string src)
+        {
+            foreach (string f in Directory.GetFiles(_dir))
+                if (IsDataFile(Path.GetFileName(f))) File.Delete(f);
+            foreach (string f in Directory.GetFiles(src))
+                if (IsDataFile(Path.GetFileName(f))) File.Copy(f, Path.Combine(_dir, Path.GetFileName(f)), true);
+        }
+
+        /// <summary>After a restore that failed: the data folder as it was, from the copy made just before. File by file, so
+        /// one that is stuck doesn't keep the others away. False when a file couldn't be put back.</summary>
+        bool PutFilesBack(string saved)
+        {
+            bool all = true;
+            foreach (string f in Directory.GetFiles(_dir))
+            {
+                if (!IsDataFile(Path.GetFileName(f)) || File.Exists(Path.Combine(saved, Path.GetFileName(f)))) continue;
+                try { File.Delete(f); } catch (Exception ex) { all = false; Log.Error("restore: " + f, ex); }
+            }
+            foreach (string f in Directory.GetFiles(saved))
+            {
+                try { File.Copy(f, Path.Combine(_dir, Path.GetFileName(f)), true); }
+                catch (Exception ex) { all = false; Log.Error("restore: " + f, ex); }
+            }
+            return all;
         }
     }
 }

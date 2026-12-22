@@ -18,7 +18,10 @@ namespace TimeTracker
         public double ClosesAt = -1;      // seconds after the day's midnight when it can't be done any more; -1 = all day
         public bool Missed;               // closed and not done (today's, from the clock: Service.QuestClock)
         public bool Swapped;              // today's swap put it here (Service.SwapQuest)
-        public bool Swappable;            // another quest of its kind is free to swap it for
+        public bool SwapAny, SwapOpen;    // another quest of its kind is free to swap it for; and one of those without a deadline
+        public double SwapCloses = -1;    // when the quest a swap gives can't be done any more; -1 = all day
+        public bool SwapLate;             // that time has passed: a swap now picks from the quests without a deadline
+        public bool Swappable { get { return SwapLate ? SwapOpen : SwapAny; } }
         public bool Done { get { return Progress >= Target; } }
         public double Fraction { get { return Target <= 0 ? 1 : Math.Max(0, Math.Min(1, Progress / Target)); } }
 
@@ -272,10 +275,13 @@ namespace TimeTracker
                 }
             }
             int at = f.QuestSwap;
+            bool late = at >= LateSwap;   // swapped once the usual pick had closed: one without a deadline
+            if (late) at -= LateSwap;
             if (at >= 0 && at < list.Count)
             {
                 // the day's swap: another quest that can stand in that place, not one already on the list
                 List<QuestDef> alt = Free(PoolFor(at, list[at].Bonus, v2, gamer, sites, keys), list);
+                if (late) alt.RemoveAll(d => d.Closes != null);
                 if (alt.Count > 0)
                 {
                     Quest n = Pick(alt, f.Day + "|swap" + salt).Make(f, basis);
@@ -285,9 +291,20 @@ namespace TimeTracker
                     list[at] = n;
                 }
             }
-            for (int i = 0; i < list.Count; i++) list[i].Swappable = Free(PoolFor(i, list[i].Bonus, v2, gamer, sites, keys), list).Count > 0;
+            for (int i = 0; i < list.Count; i++)
+            {
+                List<QuestDef> alt = Free(PoolFor(i, list[i].Bonus, v2, gamer, sites, keys), list);
+                if (alt.Count == 0) continue;
+                QuestDef next = Pick(alt, f.Day + "|swap" + salt);
+                list[i].SwapAny = true;
+                list[i].SwapOpen = alt.Exists(d => d.Closes == null);
+                list[i].SwapCloses = next.Closes != null ? next.Closes(next.Goal(basis ?? NoBasis, f)) : -1;
+            }
             return list;
         }
+
+        /// <summary>Added to the swapped quest's place when the swap came too late for the usual pick (DayFacts.QuestSwap).</summary>
+        public const int LateSwap = 10;
 
         public static List<Quest> QuestsFor(DayFacts f, bool gamer, bool sites, bool keys, bool bonus) { return QuestsFor(f, gamer, sites, keys, bonus, null); }
         public static List<Quest> QuestsFor(DayFacts f, bool gamer, bool sites, bool keys) { return QuestsFor(f, gamer, sites, keys, false, null); }
@@ -327,7 +344,8 @@ namespace TimeTracker
             return _store.GetSettings().QuestsFrom;
         }
 
-        /// <summary>The day -> place of each day's swap (milestones.tsv quest|swap|day|place).</summary>
+        /// <summary>The day -> place of each day's swap (milestones.tsv quest|swap|day|place; a late one Game.LateSwap higher,
+        /// so the replay picks the same quest).</summary>
         Dictionary<string, int> QuestSwaps()
         {
             var d = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -348,7 +366,11 @@ namespace TimeTracker
             double now = (Clock() - today).TotalSeconds, end = (24 + dayStart) * 3600.0;
             if (now < dayStart * 3600.0 || now >= end) return;
             g.QuestSecondsLeft = end - now;
-            foreach (Quest q in g.Quests) q.Missed = !q.Done && q.ClosesAt >= 0 && now >= q.ClosesAt;
+            foreach (Quest q in g.Quests)
+            {
+                q.Missed = !q.Done && q.ClosesAt >= 0 && now >= q.ClosesAt;
+                q.SwapLate = q.SwapCloses >= 0 && now >= q.SwapCloses;
+            }
         }
 
         /// <summary>Trades one of today's quests that isn't done yet for another that can stand in its place: once a day.
@@ -361,7 +383,7 @@ namespace TimeTracker
             if (g.SwapUsed) throw new UserException("You swapped a quest today already. You get a new swap tomorrow.");
             if (q.Done) throw new UserException("That quest is done already.");
             if (!q.Swappable) throw new UserException("There's no other quest to swap that one for today.");
-            _store.AddMilestone(SwapKey + Fmt.Iso(Today) + "|" + index);
+            _store.AddMilestone(SwapKey + Fmt.Iso(Today) + "|" + (q.SwapLate ? index + Game.LateSwap : index).ToString(Fmt.Inv));
             _store.Save();
             return GetGame().Quests[index];
         }

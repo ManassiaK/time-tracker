@@ -165,6 +165,14 @@ namespace TimeTracker
             }
         }
 
+        const double UpdateRetryAfter = 3600;   // seconds
+
+        /// <summary>The check couldn't be made (no internet yet, right after the PC started): look again in an hour, not tomorrow.</summary>
+        public void UpdateCheckFailed(DateTime now)
+        {
+            lock (_updateGate) _lastUpdateCheck = now.AddSeconds(UpdateRetryAfter - UpdateCheckEvery);
+        }
+
         /// <summary>Takes what the check downloaded (version.txt and version.sig). Returns the update when it is a newer
         /// version signed with the release key, else null.</summary>
         public UpdateInfo TakeManifest(string text, string signature)

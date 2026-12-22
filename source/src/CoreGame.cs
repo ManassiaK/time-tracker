@@ -140,7 +140,7 @@ namespace TimeTracker
         public List<string> Browsers = new List<string>();   // browsers used 5+ minutes
         public int Editors;                            // code editors used 5+ minutes
         public bool NewQuests;                         // the day has the 2026-12 quests (settings.ini quests_from, CoreQuests.cs)
-        public int QuestSwap = -1;                     // the quest swapped that day (its place in the list), or -1
+        public int QuestSwap = -1;                     // the quest swapped that day (its place in the list, Game.LateSwap higher for a late one), or -1
         public double Spicy, SpicyGames;               // seconds of spicy content / of it in Games (CoreSpicy.cs, Service.AddSpicy)
         public List<string> SpicyNames;                // spicy apps and names with a minute ("app:exe", "site:Name"); null = none
 

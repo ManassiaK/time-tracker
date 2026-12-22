@@ -1046,6 +1046,24 @@ static partial class UiTests
                     }
                     f2.AllowClose = true;
                 }
+                // minimized while maximized, then opened from the tray; and a new look that waited for the window to be back
+                using (var f4 = new MainForm(svc, tracker))
+                {
+                    int came = 0;
+                    f4.ShowWindow();
+                    f4.WindowState = FormWindowState.Maximized;
+                    f4.WindowState = FormWindowState.Minimized;
+                    f4.Unminimized = () => came++;
+                    Eq(0, came, "nothing while it is minimized");
+                    f4.ShowWindow();
+                    Eq(FormWindowState.Maximized, f4.WindowState, "a maximized window comes back maximized");
+                    Eq(1, came, "and says it is back");
+                    f4.WindowState = FormWindowState.Minimized;
+                    f4.ShowWindow();
+                    Eq(1, came, "once");
+                    f4.AllowClose = true;
+                    f4.Close();
+                }
                 svc.SetWindowPlacement(null); svc.SetLastView(null);
             }, "remembered window");
             NoThrow(() => form.ShowDay(today.AddDays(-1)), "show yesterday");

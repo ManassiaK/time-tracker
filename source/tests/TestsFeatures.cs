@@ -1141,6 +1141,9 @@ static partial class T
         Check(svc.UpdateCheckDue(now), "the first look is due at once");
         Check(!svc.UpdateCheckDue(now.AddHours(23)), "not again within a day");
         Check(svc.UpdateCheckDue(now.AddHours(24)), "again a day later");
+        svc.UpdateCheckFailed(now.AddHours(24));   // offline, as right after the PC started
+        Check(!svc.UpdateCheckDue(now.AddHours(24.9)), "a check that failed isn't repeated at once");
+        Check(svc.UpdateCheckDue(now.AddHours(25)), "but in an hour, not a day later");
         // the shipped key, before the tests swap in their own (the real private half is never used here)
         string shipped = Updates.PublicKey;
         using (var real = new System.Security.Cryptography.RSACryptoServiceProvider())

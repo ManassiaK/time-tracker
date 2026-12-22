@@ -213,11 +213,14 @@ namespace TimeTracker
         }
 
         static readonly Dictionary<uint, string> PidNames = new Dictionary<uint, string>();
+        static int _namesSince;
+        const int NamesForMs = 60000;   // Windows gives a closed program's id to another one: ask again each minute
         static readonly Stopwatch Clock = Stopwatch.StartNew();
 
         static string NameOf(uint pid)
         {
             string n;
+            if (unchecked(Environment.TickCount - _namesSince) > NamesForMs) { PidNames.Clear(); _namesSince = Environment.TickCount; }
             if (PidNames.TryGetValue(pid, out n)) return n;
             n = "";
             try { using (Process p = Process.GetProcessById((int)pid)) n = p.ProcessName.ToLowerInvariant() + ".exe"; } catch { }
