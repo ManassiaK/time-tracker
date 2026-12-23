@@ -106,11 +106,11 @@ One class across these files; a feature's numbers, sentences and settings setter
 - **`CoreProjects.cs`**: projects (`prj` stats: an editor's workspace or a file's folder from the title,
   `Extract.ProjectOf`).
 - **`CoreShare.cs`**: the summary for other apps (`summary.tsv` in the data folder, three times a day while
-  `share_summary` is on; Side Quests reads it).
+  `share_summary` is on).
 - **`CoreStatKeys.cs`**: every kind of per-day stats key.
 
 ## Spicy content
-- **`CoreSpicy.cs`**: Spicy content (the user asked: adult sites and videos, fan-service games):
+- **`CoreSpicy.cs`**: an optional marker for adult sites, videos and games:
   `Spicy.IsName`/`IsApp`/`IsTitle` guess from known titles, words, folders and the `spicy` title flag
   (`Extract.TitleFlags`), never online; `SpicyMarks` (right-click > Spicy, settings.ini `spicy_marks`) win;
   `Service.IsSpicyApp`/`IsSpicyName` feed the pepper on `AppList` rows (`AppRow.Spicy`, `GamePaint.DrawPepper`) and
@@ -119,5 +119,5 @@ One class across these files; a feature's numbers, sentences and settings setter
   own by `tools.bat pepper write`, `tools\pepper.cs`: a chili modelled in 3D up to 62 px, plus the medals' two-tone
   mask up to 88; `PepperIcon.Snap` picks the nearest, so it is drawn pixel for pixel). All of it, the `spicy` title
   flag included, is **off unless turned on** (settings.ini `spicy`, the last row of Settings > General), and kept out
-  of the README, What's new, the changelog and the page on purpose (the user asked: keep it buried). Never put spicy
+  of the README, What's new, the changelog and the page on purpose. Never put spicy
   items in the pictures' made-up data: they are on the public page.

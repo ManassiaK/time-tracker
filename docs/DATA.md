@@ -46,7 +46,7 @@ For Claude. Read this before touching any Store file, `StatKeys`, a file format,
   app and again after a month; read only when the exe gives none (uninstalled, moved). A cache: not in the backups or the
   extra copy (they take the top folder's files only), safe to delete, nothing else reads it.
 - `summary.tsv`: only while `share_summary` is on (Settings > Data > Summary for other apps). `CoreShare.cs` writes it three
-  times a day from `Program.Chores`, on a worker thread, for other programs of the user (the Side Quests artifact reads it);
+  times a day from `Program.Chores`, on a worker thread, for other programs on the PC;
   TimeTracker never reads it back, and switching the setting off deletes it. The format is at the top of `CoreShare.cs`:
   a change another program would misread raises the `v1` in its first line.
 - Changing a past day must `_merged.Remove(day)` **and** bump `_epoch` (or write through `Touch(day)`), or the game and

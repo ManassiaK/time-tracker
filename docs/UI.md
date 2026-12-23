@@ -14,8 +14,8 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   every page and fails on a control past the edge (in the smallest window, 640 px high); `$env:TIMETRACKER_SHOTS='narrow'` before `tools.bat shots` renders it. A value
   that may not fit gets smaller letters first (`UI.FitFont`), then an ellipsis.
 - Check every UI change in dark and light at 90% (the `screenshots` skill; the user dropped the checks at 200%, a size
-  the app still offers). **Dark is the look the user prefers**: design it first, and show it first. The user has a 4K
-  monitor at ~160% and a 1440×2560 portrait monitor.
+  the app still offers). **Dark is the look the user prefers**: design it first, and show it first. It has to
+  work on a 4K monitor at ~160% and on a 1440×2560 portrait one.
 - `ContextMenuStrip`s and submenu `DropDown`s need `Font = Theme.Base`. Combo boxes are `ThemedCombo` (or
   `Ui3.Combo`): a plain `ComboBox` draws a white border and button in dark mode, and a UI test fails for one. Windows
   hides `ShortcutKeyDisplayString` on items with submenus: put that text in `Text`. In button or menu text, `&&` shows

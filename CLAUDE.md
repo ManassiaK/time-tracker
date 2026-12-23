@@ -35,8 +35,10 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 - Branch `main`, remote `origin` = https://github.com/ManassiaK/time-tracker, **public**. **Commit on your own when a
   change is finished and `test.bat` passes, then `git push origin main`** (the user asked for both). One commit per change,
   saying what and why. Docs-only changes need no test run. Never commit half-done work or failing tests, never force-push.
-- Everything pushed is public: no real names beyond the git identity, no email addresses (commits use
-  `ManassiaK@users.noreply.github.com`, set in this repo's config), no personal data or paths from `%APPDATA%`.
+- Everything pushed is public, and the user wants to stay anonymous in it: no real names beyond the git identity, no email
+  addresses (commits use `ManassiaK@users.noreply.github.com`, set in this repo's config), no personal data or paths from
+  `%APPDATA%`, no path with the Windows user name, nothing about the user's devices, habits or tastes. Commit messages
+  too. Commit with `TZ=UTC` set, so the time zone isn't in it.
 - After a push, check GitHub's run (`test.bat ci`: everything compiles, core tests pass, `build.bat` works; window tests are
   only reported, its screen is 1024x720): `curl -s "https://api.github.com/repos/ManassiaK/time-tracker/actions/runs?head_sha=<sha>"`,
   and for the reasons `.../actions/runs/<id>/jobs`, then `.../check-runs/<job id>/annotations`.
@@ -57,7 +59,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   side. Exit 0 only if all pass (`All tests passed.`); `SKIP:` means the screen is too small for a check. Delete `build\`
   afterwards. **Keep it fast** (the user asked; how: `docs/TESTS.md`).
 - **Never start `uitests.exe`, `look.exe` or a tool's exe directly**, only through the batch files or `build\run.exe`: they
-  run on a desktop that is never shown. The user games on this PC, and any shown window takes the focus.
+  run on a desktop that is never shown. Any shown window takes the focus from what is in front.
 - **Pictures**: every view, light and dark at 90%, compared pixel for pixel with `tools\out\look\base` (local, tied to this
   screen's DPI; a first run makes the reference). A UI change fails on purpose: look at the before | after | difference PNGs in
   `tools\out\look\diff`, and only if every change is intended run `.\tools\tools.bat look accept` (or `look accept main,dlg-app`).
@@ -97,7 +99,7 @@ Shell traps on this PC:
 - Texts are in British spelling (colour, Customise). A menu item or button ends in "…" only when it asks something first.
 - Anything that deletes data in bulk makes a `before-delete` backup first (`docs/DATA.md`).
 - When proposing visual options, show mockups or real screenshots, not ASCII.
-- Decided by the user: Google's Material 3 look; no sound effects; Quit lives in Tools and the tray, not on the rail; the
-  spicy content stays off by default and out of everything public (`docs/MAP.md`).
+- Decided by the user: Google's Material 3 look; no sound effects; Quit lives in Tools and the tray, not on the rail.
+- Spicy content stays off by default and out of the public texts and pictures (`docs/MAP.md`).
 - A new `src` file gets a line in `docs/MAP.md`, `docs/UI.md` or `docs/GAME.md` (`TestDocs` fails otherwise). Keep this file
   short: what only matters in one area goes in that area's doc.

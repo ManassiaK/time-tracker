@@ -297,7 +297,7 @@ namespace TimeTracker
                 add("General", "Uninstall Time Tracker", "It asks first, and keeps your tracked time if you want it.", UninstallButton);
             }
 
-            // spicy content (CoreSpicy.cs): off unless turned on, and kept out of the way on purpose (the user asked), the last row
+            // spicy content (CoreSpicy.cs): off unless turned on, and kept out of the way on purpose, the last row
             var spicy = new Toggle { Checked = App.Svc.SpicyOn };
             spicy.CheckedChanged += delegate { Save2(delegate { App.Svc.SetSpicyOn(spicy.Checked); }); };
             add("General", "Spicy content", "A pepper next to adult games, sites and videos, and a few badges.", spicy);

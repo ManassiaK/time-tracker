@@ -6,8 +6,8 @@ using System.Text;
 namespace TimeTracker
 {
     // The summary for other apps (Settings > Data): summary.tsv in the data folder, the time per day of every game, app,
-    // project and website, rewritten about three times a day while the setting is on. A program of your own reads it
-    // (the Side Quests hobby log adds your games and projects from it); nothing is sent anywhere. Off by default.
+    // project and website, rewritten about three times a day while the setting is on. A program of your own can
+    // read it (a hobby log, a spreadsheet); nothing is sent anywhere. Off by default.
     //
     // The file, UTF-8 and tab-separated, one row per day and thing, days oldest first:
     //   # TimeTracker summary	v1	written=2026-12-19T16:00:00	today=2026-12-19	day_start=4

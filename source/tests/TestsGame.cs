@@ -150,7 +150,7 @@ static partial class T
         Check(m.Success, "docs: README says how many badges there are");
         if (m.Success)
         {
-            // the spicy badges are left out of the README on purpose (off unless turned on, kept quiet: the user asked)
+            // the spicy badges are left out of the README on purpose (off unless turned on)
             Eq((Game.BadgeCount - Game.SpicyBadgeCount).ToString(), m.Groups[1].Value.Replace(",", ""), "docs: README's badge count matches the code (without the spicy ones)");
             Eq((Game.FamilyCount - Game.SpicyFamilyCount).ToString(), m.Groups[2].Value, "docs: README's family count matches the code (without the spicy ones)");
         }

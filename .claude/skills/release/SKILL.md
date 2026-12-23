@@ -5,7 +5,7 @@ description: Ship a new TimeTracker build - bump the date version, write the cha
 
 # Release a build
 
-Run from `C:\Users\manas\OneDrive\Desktop\TimeTracker\source` in PowerShell (`Set-Location` first: the scripts use relative paths).
+Run from this checkout's `source` folder in PowerShell (`Set-Location` first: the scripts use relative paths).
 
 1. **Version.** Today's date as `yyyy.M.d` (no leading zeros: `2026.12.3`). If `CHANGELOG.md` already has today's
    version, add `.2` (then `.3`...). Set all three lines in `src\AssemblyInfo.cs`:
@@ -48,10 +48,11 @@ Run from `C:\Users\manas\OneDrive\Desktop\TimeTracker\source` in PowerShell (`Se
    keep the sentence under "Watch it for 20 seconds" true to what the video shows. Commit, push, then
    `git subtree push --prefix site origin gh-pages`. Until a version is published, the readme, the page and its video
    describe the published one, not the newest code.
-9. **Tell the user** to quit Time Tracker from the tray icon (right-click > Quit), then run this, then start it again:
+9. **Tell the user** to quit Time Tracker from the tray icon (right-click > Quit), then run this, then start it again
+   (put this checkout's full path in for `<repo>` in the chat only: it holds the Windows user name, and this file is public):
 
    ```powershell
-   Copy-Item "C:\Users\manas\OneDrive\Desktop\TimeTracker\source\dist\TimeTracker.exe" "C:\Users\manas\OneDrive\Desktop\TimeTracker\TimeTracker.exe" -Force
+   Copy-Item "<repo>\source\dist\TimeTracker.exe" "<repo>\TimeTracker.exe" -Force
    ```
 
    Say that the new version shows at the bottom of Settings, where the demo video is (`source\tools\out\video\TimeTracker-demo.mp4`,

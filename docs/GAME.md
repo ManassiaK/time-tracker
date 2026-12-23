@@ -115,7 +115,7 @@ gives the steps for a new badge, and `release` for shipping a build.
 - Spicy badges (Scoville Scale, Spice Rack, Some Like It Hot, Fan Service, Three-Alarm Chili; `Game.Spice`, glyph `pepper`,
   drawn in `DrawMedal` from the pepper picture's mask, `PepperIcon.DrawMask`) are `Hidden` until there is spicy content (`CoreSpicy.cs`), so they never count toward
   sections and nobody without any sees them; `Game.SpicyBadgeCount`. They exist only while Settings > General > Spicy content
-  is on (`spicy`, off by default and in the replay key); the README's badge count leaves them out on purpose. The user asked for them (2026-12-20). Paced by estimate:
+  is on (`spicy`, off by default and in the replay key); the README's badge count leaves them out on purpose. Paced by estimate:
   the sim has no spicy apps. Your marks are in the replay's key (`spicy_marks`): a mark replays everything. Title flags
   (`tf|exe|spicy`) exist only from that build; older days count spicy apps, websites and documents.
 - `Secret` cards show "???" until earned. `Input` families are hidden when key counting is off and no keys were ever counted.

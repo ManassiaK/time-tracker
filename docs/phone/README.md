@@ -43,7 +43,7 @@ nothing.
 | Considered | Verdict |
 |---|---|
 | **The exe uploads an encrypted copy to a tiny relay; a web app reads it** | **Chosen.** Works anywhere, works while the PC is off, friends get it too, costs nothing, and the service holds only ciphertext. |
-| A Claude artifact that reads `summary.tsv` through the Claude desktop app (as Side Quests does) | The quick alternative: no relay, and the exe stays offline. But it updates only while the Claude app runs on the PC, the file is written three times a day, friends can't use it, and it lives inside Claude's app. Worth it only as a stop-gap. |
+| A Claude artifact that reads `summary.tsv` through the Claude desktop app | The quick alternative: no relay, and the exe stays offline. But it updates only while the Claude app runs on the PC, the file is written three times a day, friends can't use it, and it lives inside Claude's app. Worth it only as a stop-gap. |
 | The PC as a small server on the home network | Works only at home and only while the PC is on; needs a firewall prompt and admin rights for the port; no HTTPS, so no installable app. |
 | The user's own cloud drive (OneDrive, Google Drive) | A sign-in flow and an API key inside a public exe, per provider. Much more code than the relay, for the same result. |
 | A private GitHub gist per user | Every friend would need a GitHub token; rate limits; plaintext unless encrypted anyway. |
