@@ -47,4 +47,4 @@ A test fails for a picture whose name is none of these.
   became an owl, a bed with a clock at ten, and a city at night), and no two pictures share a subject: look at the whole
   `sheet-light.png` before committing (three balance badges were all scales once; two became a yin-yang and key = mouse).
 - Text only when it is the idea (keycaps), in Segoe UI bold.
-- Spicy families stay buried: their pictures are fine, but never in the made-up data of the pictures (`look`).
+- Spicy families are off by default: their pictures are fine, but never in the made-up data of the pictures (`look`).
