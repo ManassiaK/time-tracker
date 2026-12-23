@@ -77,7 +77,7 @@ Measured on 2026-12-20: the release exe before and after, on an invisible deskto
 
 Right after the window is freed it reads 2 to 6 MB. Within about ten minutes it settles near the size of the data held in
 memory (`tracker.log` says it at start: "about 21 MB in memory" for that year) and stays there: the garbage collector
-walks what is still held. The user's own copy read 35 MB (62 private) before this change. **The background budget**: after
+walks what is still held. A copy in daily use read 35 MB (62 private) before this change. **The background budget**: after
 a close or a start with Windows, the "Memory" column stays near the data's own size plus a few MB. A heavier window may
 cost what it likes while it is open, as long as freeing it brings the number back here, and a chore that runs without the
 window keeps nothing of its own.
@@ -109,7 +109,7 @@ keep working and `data_version` stays 1.
 ### What was measured
 
 `tests\stress\stress.bat volume 10`: ten years of heavy use (3,651 days, 1.3 million usage rows with titles, 102 MB of
-files) on this PC (16 cores).
+files), all measured on one PC.
 
 | At start | Before | Now, with all four steps |
 |---|---|---|

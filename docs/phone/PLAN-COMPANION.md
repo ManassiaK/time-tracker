@@ -648,7 +648,7 @@ meaning rests on colour alone.
 into the address (`history.replaceState`), and give iOS a manifest without `start_url`: a second file,
 `manifest-ios.webmanifest`, whose `href` the script swaps into the `<link rel="manifest">` on iOS (Android keeps the
 full one: Chrome's install prompt needs `start_url`). The installed app may then start at the address with the code
-and pair by itself. Keep it only if it works on the user's iPhone; else delete the second manifest and the fragment
+and pair by itself. Keep it only if it works on a real iPhone; else delete the second manifest and the fragment
 step. Both files are static, so `manifest-src 'self'` is enough. If it is kept, the icon's address holds a dead code
 for good, which is harmless: the rule of step 3 (ignore the last code met at a start, taken or refused) keeps later
 starts quiet also when the app never took that code itself, because the first start came after its ten minutes, the
