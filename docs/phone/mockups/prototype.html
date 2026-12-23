@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en-GB" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131314">
+<title>Time Tracker on your phone: prototype</title>
+<meta name="claude:search" content="A tap-through prototype of a phone companion for a PC time tracker. It shows a first-start pairing screen, then Today, History, Apps and Progress with made-up numbers, in a dark Material look with a light switch. A mock-up of screen time totals, not a working app.">
+<!-- A look-and-feel prototype for docs/phone/PLAN-COMPANION.md. Made-up data, no network, no storage.
+     ?s=today|history|apps|progress|pair  &t=dark|light  &sheet=1  pick a screen for a picture. -->
+<style>
+@font-face { font-family: "Google Sans Flex"; src: url("../../../site/fonts/GoogleSansFlex-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Google Sans Flex"; src: url("../../../site/fonts/GoogleSansFlex-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+:root {
+  --window: #131314; --card: #1e1f20; --s1: #282a2c; --s2: #333537; --s3: #444746; --fg: #e3e3e3; --muted: #c4c7c5; --outline: #8e918f;
+  --accent: #a8c7fa; --on-accent: #062e6f; --soft: #004a77; --on-soft: #c2e7ff; --good: #6dd58c; --good-soft: #0f5223; --on-good-soft: #c4eed0;
+  --warn: #e0a030; --bad: #f2b8b5;
+  --work: #8ab4f8; --games: #fcad70; --browsing: #81c995; --fun: #fdd663; --social: #ff8bcb; --system: #b3c3d1; --other: #80868b;
+  --move: 350ms cubic-bezier(.27, 1.06, .18, 1); --fade: 150ms linear;
+}
+[data-theme="light"] {
+  --window: #f8fafd; --card: #fff; --s1: #f0f4f9; --s2: #e9eef6; --s3: #dde3ea; --fg: #1f1f1f; --muted: #5f6368; --outline: #747775;
+  --accent: #0b57d0; --on-accent: #fff; --soft: #d3e3fd; --on-soft: #041e49; --good: #146c2e; --good-soft: #c4eed0; --on-good-soft: #0f5223;
+  --warn: #b36b00; --bad: #b3261e;
+  --work: #1a73e8; --games: #e8710a; --browsing: #1e8e3e; --fun: #f9ab00; --social: #e52592; --system: #4f6577; --other: #9aa0a6;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--window); color: var(--fg); font: 400 16px/1.45 "Google Sans Flex", "Segoe UI", system-ui, sans-serif; overscroll-behavior-y: contain; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; } ul { list-style: none; } b, h1, h2, h3 { font-weight: 500; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
+.app { max-width: 480px; margin: 0 auto; min-height: 100%; padding: 0 12px calc(96px + env(safe-area-inset-bottom)); }
+
+/* the top: where you are, and how fresh the numbers are */
+.bar { position: sticky; top: 0; z-index: 3; background: var(--window); padding: calc(10px + env(safe-area-inset-top)) 4px 8px; }
+.bar .row { display: flex; align-items: center; gap: 4px; }
+.bar h1 { font-size: 22px; font-weight: 400; flex: 1; padding-left: 8px; }
+.round { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--muted); }
+.round:active { background: var(--s1); }
+.fresh { display: flex; align-items: center; gap: 8px; padding: 2px 8px 0; color: var(--muted); font-size: 14px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: none; }
+.dot.away { background: var(--warn); } .dot.off { background: var(--outline); }
+
+.card { background: var(--card); border-radius: 28px; padding: 20px; margin-top: 12px; }
+.cap { color: var(--muted); font-size: 14px; }
+.total { font-size: 46px; line-height: 1.1; letter-spacing: -.01em; margin-top: 2px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 6px 12px; border-radius: 10px; background: var(--good-soft); color: var(--on-good-soft); font-weight: 500; font-size: 14px; }
+.chip svg { width: 18px; height: 18px; }
+.chip.flat { background: var(--s2); color: var(--fg); }
+.split { display: flex; gap: 3px; height: 10px; margin-top: 16px; }
+.split i { border-radius: 5px; min-width: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 14px; color: var(--muted); }
+.legend b { color: var(--fg); font-weight: 400; }
+.legend i, .key i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.day { display: flex; align-items: center; justify-content: space-between; margin: -6px -8px 6px; }
+.day b { font-weight: 400; font-size: 15px; }
+
+h2 { font-size: 15px; color: var(--muted); font-weight: 400; margin-bottom: 12px; }
+.hours { display: flex; align-items: flex-end; gap: 3px; height: 96px; }
+.hours span { flex: 1; display: flex; flex-direction: column-reverse; border-radius: 4px; overflow: hidden; background: var(--s1); min-height: 3px; }
+.hours span.none { background: var(--s1); height: 3px; }
+.axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 6px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.tile { background: var(--card); border-radius: 20px; padding: 14px 16px; }
+.tile b { display: block; font-size: 17px; font-weight: 400; margin-top: 2px; }
+
+.streak { display: flex; align-items: center; gap: 8px; }
+.streak b { flex: 1; }
+.lv { background: var(--soft); color: var(--on-soft); border-radius: 14px; padding: 3px 12px; font-weight: 500; font-size: 14px; }
+.xp { width: 84px; height: 6px; border-radius: 3px; background: var(--s2); overflow: hidden; }
+.xp i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.quests li { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--muted); }
+.quests li span { flex: 1; } .quests li em { font-style: normal; font-size: 14px; }
+.quests li.done em { color: var(--good); }
+.tick { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--outline); display: grid; place-items: center; flex: none; }
+.done .tick { background: var(--good); border-color: var(--good); color: var(--window); }
+.tick svg { width: 14px; height: 14px; }
+
+.rows li { display: grid; grid-template-columns: 32px 1fr auto; gap: 2px 12px; align-items: center; padding: 8px 0; }
+.letter { width: 32px; height: 32px; border-radius: 50%; background: var(--s2); display: grid; place-items: center; font-size: 14px; font-weight: 500; grid-row: span 2; }
+.rows .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rows .time { font-weight: 500; text-align: right; }
+.rows .track { grid-column: 2 / 4; height: 5px; border-radius: 3px; background: var(--s2); overflow: hidden; }
+.rows .track i { display: block; height: 100%; border-radius: 3px; }
+.rows .sub { grid-column: 2 / 4; display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; }
+.more { display: block; margin: 6px 0 -4px 44px; color: var(--accent); font-size: 14px; font-weight: 500; }
+.limit { display: flex; justify-content: space-between; align-items: baseline; }
+.limit + .track { height: 6px; border-radius: 3px; background: var(--s2); overflow: hidden; margin-top: 8px; }
+.limit + .track i { display: block; height: 100%; background: var(--games); border-radius: 3px; }
+
+.chips { display: flex; gap: 8px; overflow-x: auto; margin: 4px -12px 0; padding: 0 12px 4px; scrollbar-width: none; }
+.chips button { height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--s3); color: var(--muted); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.chips button.on { background: var(--soft); border-color: var(--soft); color: var(--on-soft); }
+.seg { display: flex; background: var(--s1); border-radius: 22px; padding: 4px; margin-top: 4px; }
+.seg button { flex: 1; height: 36px; border-radius: 18px; color: var(--muted); font-size: 14px; font-weight: 500; }
+.seg button.on { background: var(--soft); color: var(--on-soft); }
+.bars { display: flex; align-items: flex-end; gap: 8px; height: 132px; }
+.bars div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; font-size: 12px; color: var(--muted); }
+.bars span { width: 100%; max-width: 34px; display: flex; flex-direction: column-reverse; border-radius: 8px; overflow: hidden; }
+.bars .now span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.heat { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.heat i { aspect-ratio: 1; border-radius: 9px; background: var(--s1); display: grid; place-items: center; font-style: normal; font-size: 12px; color: var(--muted); }
+.heat i.wd { aspect-ratio: auto; background: none; height: 18px; }
+.heat i.out { visibility: hidden; }
+.two { display: flex; gap: 24px; margin-top: 2px; }
+.two div b { display: block; font-size: 24px; font-weight: 400; }
+
+.ring { display: grid; grid-template-columns: 104px 1fr; gap: 18px; align-items: center; }
+.ring .o { width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) 0 62%, var(--s2) 0); }
+.ring .o b { width: 84px; height: 84px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 22px; }
+.ring h3 { font-size: 20px; font-weight: 400; }
+.medals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.medals li { text-align: center; font-size: 12px; color: var(--muted); }
+.medal { position: relative; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; margin-bottom: 6px; background: linear-gradient(color-mix(in srgb, var(--t) 62%, #fff), var(--t)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--t) 80%, #000); }
+.medal::before { content: ""; position: absolute; inset: 12%; border-radius: 50%; background: linear-gradient(#fff, color-mix(in srgb, var(--t) 34%, #fff)); }
+.medal img { position: relative; width: 58%; height: 58%; }
+.medal b { position: relative; font-size: 24px; font-weight: 500; color: #3c4043; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.facts b { display: block; font-size: 20px; font-weight: 400; }
+
+/* the bar at the bottom: Material's, the app's rail lying down */
+.nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; background: var(--card); padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); }
+.nav div { max-width: 480px; margin: 0 auto; display: flex; }
+.nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.nav .pill { position: relative; width: 64px; height: 32px; border-radius: 16px; display: grid; place-items: center; }
+.nav .pill::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--soft); transform: scaleX(.3); opacity: 0; transition: transform var(--move), opacity var(--fade); }
+.nav .pill svg { position: relative; }
+.nav button.on { color: var(--fg); } .nav button.on .pill { color: var(--on-soft); }
+.nav button.on .pill::before { transform: none; opacity: 1; }
+
+.screen { display: none; } .screen.on { display: block; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 10px; height: 52px; border-radius: 26px; background: var(--accent); color: var(--on-accent); font-weight: 500; width: 100%; transition: border-radius var(--move); }
+.btn.tonal { background: var(--soft); color: var(--on-soft); } .btn.text { background: none; color: var(--accent); }
+.btn:active { border-radius: 14px; }
+.pair { display: none; min-height: 100vh; min-height: 100dvh; padding: calc(56px + env(safe-area-inset-top)) 12px calc(32px + env(safe-area-inset-bottom)); flex-direction: column; max-width: 480px; margin: 0 auto; }
+.pair.on { display: flex; }
+.pair .logo { width: 72px; height: 72px; border-radius: 22px; background: var(--soft); color: var(--on-soft); display: grid; place-items: center; }
+.pair .logo svg { width: 36px; height: 36px; }
+.pair h1 { font-size: 34px; font-weight: 400; line-height: 1.15; margin: 28px 0 10px; letter-spacing: -.01em; }
+.pair p { color: var(--muted); }
+.steps { margin: 24px 0; } .steps li { display: flex; gap: 14px; align-items: flex-start; margin-top: 16px; }
+.steps i { font-style: normal; width: 28px; height: 28px; border-radius: 50%; background: var(--s2); display: grid; place-items: center; font-size: 14px; font-weight: 500; flex: none; }
+.pair .gap { flex: 1; min-height: 16px; } .pair .btn + .btn { margin-top: 10px; }
+.small { font-size: 13px; color: var(--muted); display: flex; gap: 10px; align-items: flex-start; margin-top: 18px; }
+.small svg { width: 18px; height: 18px; margin-top: 1px; }
+
+.shade { position: fixed; inset: 0; z-index: 5; background: #0008; display: none; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--s1); border-radius: 28px 28px 0 0; padding: 12px 20px calc(24px + env(safe-area-inset-bottom)); display: none; max-width: 480px; margin: 0 auto; }
+.open .shade, .open .sheet { display: block; }
+.sheet .grab { width: 32px; height: 4px; border-radius: 2px; background: var(--outline); margin: 0 auto 16px; }
+.sheet h3 { font-size: 20px; font-weight: 400; margin-bottom: 8px; }
+.sheet li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--s3); }
+.sheet li:first-child { border: 0; } .sheet li span { color: var(--muted); text-align: right; }
+.sheet .btn { margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <div class="row"><h1 id="title">Today</h1>
+      <button class="round" aria-label="Refresh" id="again"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg></button>
+      <button class="round" aria-label="Phone and PC" id="gear"><svg viewBox="0 0 24 24"><path d="M19.43 12.98c.04-.32.07-.64.07-.98 0-.34-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.09-.16-.26-.25-.44-.25-.06 0-.12.01-.17.03l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C14.46 2.18 14.25 2 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1c-.06-.02-.12-.03-.18-.03-.17 0-.34.09-.43.25l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98 0 .33.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.09.16.26.25.44.25.06 0 .12-.01.17-.03l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.06.02.12.03.18.03.17 0 .34-.09.43-.25l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zm-1.98-1.71c.04.31.05.52.05.73 0 .21-.02.43-.05.73l-.14 1.13.89.7 1.08.84-.7 1.21-1.27-.51-1.04-.42-.9.68c-.43.32-.84.56-1.25.73l-1.06.43-.16 1.13-.2 1.35h-1.4l-.19-1.35-.16-1.13-1.06-.43c-.43-.18-.83-.41-1.23-.71l-.91-.7-1.06.43-1.27.51-.7-1.21 1.08-.84.89-.7-.14-1.13c-.03-.31-.05-.54-.05-.74s.02-.43.05-.73l.14-1.13-.89-.7-1.08-.84.7-1.21 1.27.51 1.04.42.9-.68c.43-.32.84-.56 1.25-.73l1.06-.43.16-1.13.2-1.35h1.39l.19 1.35.16 1.13 1.06.43c.43.18.83.41 1.23.71l.91.7 1.06-.43 1.27-.51.7 1.21-1.07.85-.89.7.14 1.13zM12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm0 6c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg></button></div>
+    <p class="fresh"><i class="dot"></i><span id="fresh">Tracking · Elden Ring · updated 2 min ago</span></p>
+  </header>
+
+  <section class="screen" id="today">
+    <div class="card">
+      <div class="day"><button class="round" aria-label="The day before"><svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button><b>Wednesday, 23 December</b><button class="round" aria-label="The day after" disabled style="opacity:.3"><svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button></div>
+      <p class="total">6h 57m</p>
+      <p class="chip"><svg viewBox="0 0 24 24"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>1h 12m more than yesterday at this time</p>
+      <div class="split" id="split"></div>
+      <p class="legend" id="legend"></p>
+    </div>
+    <div class="card"><h2>By hour</h2><div class="hours" id="hours"></div><p class="axis"><span>4 AM</span><span>8 AM</span><span>12 PM</span><span>4 PM</span><span>8 PM</span><span>12 AM</span></p></div>
+    <div class="tiles">
+      <p class="tile"><span class="cap">Busiest hour</span><b>10 AM · 1h</b></p>
+      <p class="tile"><span class="cap">Most used</span><b>Code</b></p>
+      <p class="tile"><span class="cap">First – last</span><b>9:00 AM – 4:05 PM</b></p>
+      <p class="tile"><span class="cap">PC on</span><b>7h 31m</b></p>
+    </div>
+    <div class="card">
+      <p class="streak"><svg viewBox="0 0 24 24" style="color:#4c8df6"><path d="M12 12.9l-2.13 2.09c-.56.56-.87 1.29-.87 2.07C9 18.68 10.35 20 12 20s3-1.32 3-2.94c0-.78-.31-1.52-.87-2.07L12 12.9zM16 6l-.44.55C14.38 8.02 12 7.19 12 5.3V2S4 6 4 13c0 2.92 1.56 5.47 3.89 6.86-.56-.79-.89-1.76-.89-2.8 0-1.32.52-2.56 1.47-3.5L12 10.1l3.53 3.47c.95.93 1.47 2.17 1.47 3.5 0 1.02-.31 1.96-.85 2.75 1.89-1.15 3.29-3.06 3.71-5.3.66-3.55-1.07-6.9-3.86-8.52z"/></svg><b>57-day streak</b><span class="lv">Lv 98</span><span class="xp"><i style="width:62%"></i></span></p>
+      <ul class="quests">
+        <li class="done"><i class="tick"><svg viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></i><span>Visit 5 different websites</span><em>Done</em></li>
+        <li class="done"><i class="tick"><svg viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></i><span>Take three 10-minute breaks</span><em>Done</em></li>
+        <li><i class="tick"></i><span>Stay under 2h of games</span><em>1h 40m of 2h</em></li>
+      </ul>
+    </div>
+    <div class="card"><h2>Top apps today</h2><ul class="rows" id="top"></ul><button class="more" data-go="apps">+7 more apps</button></div>
+    <div class="card"><h2>Limits</h2><p class="limit"><span>Games</span><b>1h 40m / 2h</b></p><p class="track"><i style="width:83%"></i></p></div>
+  </section>
+
+  <section class="screen" id="history">
+    <div class="chips"><button class="on">7 days</button><button>30 days</button><button>All time</button></div>
+    <div class="card">
+      <p class="cap">17 – 23 December</p>
+      <div class="two"><div><b>50h 59m</b><span class="cap">in total</span></div><div><b>7h 17m</b><span class="cap">a day</span></div></div>
+      <p class="chip flat"><svg viewBox="0 0 24 24"><path d="M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z"/></svg>2h 10m less than the 7 days before</p>
+      <div class="bars" id="bars" style="margin-top:20px"></div>
+    </div>
+    <div class="card"><h2>December</h2><div class="heat" id="heat"></div></div>
+    <div class="card"><h2>Days</h2><ul class="rows" id="days"></ul></div>
+  </section>
+
+  <section class="screen" id="apps">
+    <div class="seg"><button class="on">Apps</button><button>Categories</button><button>Sites</button><button>Games</button></div>
+    <div class="chips" style="margin-top:12px"><button>Today</button><button class="on">7 days</button><button>30 days</button><button>All time</button></div>
+    <div class="card"><ul class="rows" id="list"></ul></div>
+  </section>
+
+  <section class="screen" id="progress">
+    <div class="card">
+      <div class="ring"><p class="o"><b>Lv 98</b></p><div><h3>Legendary Night Owl</h3><p class="cap">12,340 of 13,000 XP · 660 to go</p><p class="cap" style="margin-top:6px">+180 XP today</p></div></div>
+    </div>
+    <div class="tiles">
+      <p class="tile"><span class="cap">Streak</span><b>57 days</b></p>
+      <p class="tile"><span class="cap">Best streak</span><b>80 days</b></p>
+    </div>
+    <div class="card"><h2>Today's quests · closes in 11h 55m</h2>
+      <ul class="quests" style="margin-top:-4px">
+        <li class="done"><i class="tick"><svg viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></i><span>Visit 5 different websites</span><em>Done</em></li>
+        <li class="done"><i class="tick"><svg viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></i><span>Take three 10-minute breaks</span><em>Done</em></li>
+        <li><i class="tick"></i><span>Stay under 2h of games</span><em>1h 40m of 2h</em></li>
+      </ul></div>
+    <div class="card"><h2>Latest badges · 214 earned</h2><ul class="medals" id="medals"></ul></div>
+    <div class="card"><div class="facts"><p><span class="cap">Hours tracked</span><b>2,031h</b></p><p><span class="cap">Most used</span><b>Code</b></p><p><span class="cap">Next reward</span><b>Lv 100</b></p><p><span class="cap">Tracking since</span><b>5 Jan 2025</b></p></div></div>
+  </section>
+</div>
+
+<section class="pair" id="pair">
+  <p class="logo"><svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg></p>
+  <h1>Your PC's time, on your phone</h1>
+  <p>Time Tracker on your PC sends an encrypted copy of your totals here. Only this phone can read it.</p>
+  <ul class="steps">
+    <li><i>1</i><span>On your PC, open Time Tracker and choose <b>Tools &gt; Phone</b>.</span></li>
+    <li><i>2</i><span>Choose <b>Set up</b>, then <b>Show code</b>.</span></li>
+    <li><i>3</i><span>Point this phone's camera at the code and open the link.</span></li>
+  </ul>
+  <div class="gap"></div>
+  <button class="btn" data-go="today">Paste a code instead</button>
+  <button class="btn text" data-go="today">Look around with sample data</button>
+  <p class="small"><svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg><span>No account. The copy online is locked with a key that exists only on your PC and this phone.</span></p>
+</section>
+
+<nav class="nav" id="nav"><div>
+  <button data-go="today"><span class="pill"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></span>Today</button>
+  <button data-go="history"><span class="pill"><svg viewBox="0 0 24 24"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></svg></span>History</button>
+  <button data-go="apps"><span class="pill"><svg viewBox="0 0 24 24"><path d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></svg></span>Apps</button>
+  <button data-go="progress"><span class="pill"><svg viewBox="0 0 24 24"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg></span>Progress</button>
+</div></nav>
+
+<div class="shade" id="shade"></div>
+<section class="sheet" id="sheet"><p class="grab"></p><h3>Phone and PC</h3>
+  <ul><li>A prototype<span>made-up numbers</span></li><li>Paired<span>23 December 2026</span></li><li>Last update<span>4:05 PM, 2 min ago</span></li><li>The PC's day starts at<span>4 AM</span></li><li>Look<span id="look">Dark</span></li></ul>
+  <button class="btn tonal" id="flip">Switch to light</button><button class="btn text" style="color:var(--bad)">Unpair this phone…</button>
+</section>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); }, root = document.documentElement, q = new URLSearchParams(location.search);
+  var C = { Work: 'work', Games: 'games', Browsing: 'browsing', Social: 'social', Entertainment: 'fun', System: 'system', Other: 'other' };
+  function col(c) { return 'var(--' + C[c] + ')'; }
+  function dur(s) { s = Math.round(s); if (s < 60) return s + 's'; var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h.toLocaleString('en-GB') + 'h ' + (m < 10 ? '0' : '') + m + 'm' : m + 'm'; }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+
+  // today, made up: the same day as the page's own pictures
+  var cats = [['Work', 10260], ['Games', 6000], ['Browsing', 3720], ['Social', 2040], ['Entertainment', 1800], ['System', 720], ['Other', 480]];
+  cats.forEach(function (c) {
+    var i = el('i'); i.style.cssText = 'flex:' + c[1] + ';background:' + col(c[0]); $('split').appendChild(i);
+    if (c[1] >= 1800) $('legend').appendChild(el('span', '', '<i style="background:' + col(c[0]) + '"></i>' + c[0] + ' <b>' + dur(c[1]) + '</b>'));
+  });
+  var hours = { 9: [['Work', 2400], ['Browsing', 600], ['System', 420]], 10: [['Work', 3300], ['System', 300]], 11: [['Work', 2100], ['Browsing', 900], ['Social', 600]],
+                12: [['Browsing', 1500], ['Social', 900], ['Entertainment', 1200]], 13: [['Work', 2460], ['Social', 540], ['Browsing', 420], ['Other', 180]],
+                14: [['Games', 3300], ['Browsing', 300]], 15: [['Games', 2400], ['Entertainment', 600], ['Other', 300]], 16: [['Games', 300]] };
+  for (var k = 0; k < 24; k++) {
+    var h = (k + 4) % 24, s = el('span'), sum = 0;
+    (hours[h] || []).forEach(function (p) { var i = el('i'); i.style.cssText = 'flex:' + p[1] + ';background:' + col(p[0]); s.appendChild(i); sum += p[1]; });
+    if (sum) s.style.height = Math.max(6, sum / 3600 * 100) + '%'; else s.className = 'none';
+    $('hours').appendChild(s);
+  }
+  function rows(into, list, total, sub) {
+    list.forEach(function (a) {
+      var li = el('li');
+      li.appendChild(el('span', 'letter', a[0].charAt(0)));
+      li.appendChild(el('span', 'name', a[0])); li.appendChild(el('span', 'time', dur(a[2])));
+      if (sub) li.appendChild(el('span', 'sub', '<span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:' + col(a[1]) + '"></i>' + a[1] + ' · ' + Math.round(a[2] / total * 100) + '%</span><span>' + a[3] + '</span>'));
+      else { var t = el('span', 'track'), i = el('i'); i.style.cssText = 'width:' + a[2] / total * 100 + '%;background:' + col(a[1]); t.appendChild(i); li.appendChild(t); }
+      into.appendChild(li);
+    });
+  }
+  rows($('top'), [['Code', 'Work', 7860], ['Elden Ring', 'Games', 6000], ['Chrome', 'Browsing', 2400], ['Excel', 'Work', 1500], ['Firefox', 'Browsing', 1320]], 25020);
+  rows($('list'), [['Code', 'Work', 61200, '▲ 3h 10m'], ['Elden Ring', 'Games', 38400, '▼ 5h 02m'], ['Chrome', 'Browsing', 24300, '▲ 40m'], ['Discord', 'Social', 12600, '▼ 25m'],
+                   ['Spotify', 'Entertainment', 9900, '▲ 1h 05m'], ['Excel', 'Work', 8100, '–'], ['Firefox', 'Browsing', 7200, '▲ 12m'], ['VLC', 'Entertainment', 5400, '▼ 48m'], ['Terminal', 'Work', 4500, '▲ 20m']], 183540, true);
+
+  // the last seven days
+  var week = [['Thu', 18600, [.5, .1, .2, .2]], ['Fri', 27720, [.55, .2, .15, .1]], ['Sat', 32700, [.1, .6, .2, .1]], ['Sun', 30600, [.05, .55, .25, .15]], ['Mon', 22800, [.6, .1, .2, .1]], ['Tue', 26100, [.5, .25, .15, .1]], ['Wed', 25020, [.41, .24, .15, .2]]];
+  var order = ['Work', 'Games', 'Browsing', 'Social'];
+  week.forEach(function (d, n) {
+    var b = el('div', n === 6 ? 'now' : ''), s = el('span'); s.style.height = d[1] / 32700 * 84 + '%';
+    d[2].forEach(function (f, i) { var x = el('i'); x.style.cssText = 'flex:' + f + ';background:' + col(order[i]); s.appendChild(x); });
+    b.appendChild(s); b.appendChild(document.createTextNode(d[0])); $('bars').appendChild(b);
+  });
+  'MTWTFSS'.split('').forEach(function (d) { $('heat').appendChild(el('i', 'wd', d)); });
+  $('heat').appendChild(el('i', 'out'));   // 1 December 2026 is a Tuesday
+  var heat = [5, 7, 6, 8, 9, 8, 6, 7, 5, 6, 3, 9, 8, 6, 7, 7, 5, 8, 9, 8, 6, 7, 7];
+  for (var d = 1; d <= 31; d++) { var c = el('i', '', d); if (heat[d - 1]) { c.style.background = 'color-mix(in srgb, var(--accent) ' + heat[d - 1] * 9 + '%, var(--s1))'; c.style.color = 'var(--fg)'; } $('heat').appendChild(c); }
+  rows($('days'), [['Wednesday, 23 December', 'Work', 25020, 'so far'], ['Tuesday, 22 December', 'Work', 26100, '▲ 55m'], ['Monday, 21 December', 'Work', 22800, '▼ 2h 10m'], ['Sunday, 20 December', 'Games', 30600, '▼ 35m']], 32700, false);
+  [].forEach.call($('days').querySelectorAll('.letter'), function (l, i) { l.textContent = [23, 22, 21, 20][i]; });
+
+  [['nightowl', 'Night owl', '#e2a612'], ['marathon', 'Marathon', '#7c6cf0'], ['', 'Regular', '#8f9eb0'], ['earlybird', 'Early bird', '#c47a3a'],
+   ['touchgrass', 'Touch Grass', '#16aa6e'], ['', 'Explorer', '#00c4de'], ['', 'Tab Hoarder', '#e2a612'], ['space', 'Space Cadet', '#e25496']].forEach(function (m) {
+    // the page has a picture for some badge families only; the others show their letter, as an app without an icon does
+    $('medals').appendChild(el('li', '', '<p class="medal" style="--t:' + m[2] + '">' + (m[0] ? '<img alt="" src="../../../site/img/badges/' + m[0] + '.svg">' : '<b>' + m[1][0] + '</b>') + '</p>' + m[1]));
+  });
+
+  var titles = { today: 'Today', history: 'History', apps: 'Apps', progress: 'Progress' };
+  function go(s) {
+    var pair = s === 'pair';
+    $('pair').classList.toggle('on', pair); $('app').style.display = pair ? 'none' : ''; $('nav').style.display = pair ? 'none' : '';
+    [].forEach.call(document.querySelectorAll('.screen'), function (x) { x.classList.toggle('on', x.id === s); });
+    [].forEach.call(document.querySelectorAll('.nav button'), function (b) { b.classList.toggle('on', b.getAttribute('data-go') === s); });
+    if (!pair) $('title').textContent = titles[s];
+    scrollTo(0, 0);
+  }
+  [].forEach.call(document.querySelectorAll('[data-go]'), function (b) { b.addEventListener('click', function () { go(b.getAttribute('data-go')); }); });
+  [].forEach.call(document.querySelectorAll('.chips, .seg'), function (g) {
+    g.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; [].forEach.call(g.children, function (x) { x.classList.toggle('on', x === b); }); });
+  });
+  function theme(t) { root.setAttribute('data-theme', t); $('look').textContent = t === 'dark' ? 'Dark' : 'Light'; $('flip').textContent = 'Switch to ' + (t === 'dark' ? 'light' : 'dark'); document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#131314' : '#f8fafd'; }
+  function sheet(on) { document.body.classList.toggle('open', on); }
+  $('gear').addEventListener('click', function () { sheet(true); }); $('shade').addEventListener('click', function () { sheet(false); });
+  $('flip').addEventListener('click', function () { theme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); });
+  $('again').addEventListener('click', function () { $('fresh').textContent = 'Tracking · Elden Ring · updated just now'; });
+  theme(q.get('t') === 'light' ? 'light' : 'dark'); go(q.get('s') || 'pair'); if (q.get('sheet')) sheet(true);
+})();
+</script>
+</body>
+</html>

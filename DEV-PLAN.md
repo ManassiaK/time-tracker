@@ -46,6 +46,7 @@ idea. Empty means nothing is waiting.
 |---|---|---|
 | Code-signing certificate | costs money | The only thing that removes the "Windows protected your PC" warning (roughly $100 to $400 a year). The user's call |
 | Ctrl+K "go to anything" | large | One box finds an app, site, page, setting or window title; replaces Search titles |
+| Time Tracker on your phone | large | The user's idea (2026-12-23). Planned, not built: `docs/phone/README.md` (two plans for Claude Code, the contract, mock-ups). An opt-in, one-way, encrypted copy for a web app on the phone. It reverses "cloud sync" under Decided on purpose; that line is reworded when the feature ships |
 
 ## A heavier window, a light background (2026-12-20)
 

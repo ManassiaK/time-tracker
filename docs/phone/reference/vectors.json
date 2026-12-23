@@ -1,0 +1,69 @@
+{
+  "about": "Test vectors for docs/phone/PROTOCOL.md, sections 1 and 2. Both the C# and the JavaScript side must pass all of them (node envelope.mjs runs the JavaScript side).",
+  "salt": "TimeTracker phone feed v1",
+  "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "enc": "cdcc99b2b01fcf9d127077d8ac0089c764d18b4f233b86375d68ba6e773cb4a5",
+  "mac": "4dd94565673c688f4362d49c3a74bceb0b83758462fa221ee851c96797a06775",
+  "id": "c1502b736b38c16524cd84bb193a50e8",
+  "token": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+  "app": "b0aff95908d355ef9b74440339aa230a81aca9f39dbf34a6aad7000894847d4d",
+  "appIds": {
+    "about": "What the feed calls an app: the first 12 hex digits of HMAC-SHA256 under the app key, over the stored key as UTF-8. The app key comes from the write token W (`token`), not from the link key: HKDF with the same salt and the info \"app\".",
+    "code.exe": "278b6469215e",
+    "café.exe": "f9581841dcc5",
+    "castlevania anniversary collection\\game.exe": "1cbba621c252"
+  },
+  "seal": {
+    "about": "Sealing these bytes (as they are, not gzipped) with this IV must give exactly this envelope.",
+    "name": "head",
+    "iv": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+    "body": "{\"v\":1,\"today\":\"2026-12-23\"}",
+    "envelope": "54544601a0a1a2a3a4a5a6a7a8a9aaabacadaeafb482d1b2287722eab15617a85dd7287023f423d219c3bea316f48c2609a52f15d2e1422dcf739014f5c28349252186fc2da49fc960149162dacf328a7f9cf04d"
+  },
+  "open": {
+    "about": "A blob as the PC makes it: gzip made by Mono's GZipStream (.NET Framework's gives other bytes that unpack to the same). Opening and unzipping must give exactly this JSON and this hash.",
+    "name": "m-2026-11",
+    "envelope": "54544601b0b1b2b3b4b5b6b7b8b9babbbcbdbebf86a7ba1bf82c8ef58fb11c756e3938e1801349916858f0ea49e6b8aef423c2c20174ee02f001b5a45ec3eee84ce9f21fc8df92a80b3efd788bc98558afe62a2063a75c6cbecfe567deef4e191c41208df40a1fe41874bbc2d98d8591b51e9751c4b1510d7012fe693be3dab535e7dd1a22fe90df2e957187c9066baf9e9b83ea94a8d91d6a6408cd4ba0fff0f47f1c0529785caaa1043999a2e6c38e4700f6272b4e7eab5c05c1cc239d7a506d8e9e1e91a0c1dd7f428be9c5198fb001a009b8",
+    "json": "{\"v\":1,\"month\":\"2026-11\",\"apps\":[\"278b6469215e\",\"f9581841dcc5\"],\"cats\":[],\"days\":[{\"d\":\"2026-11-01\",\"r\":[[9,0,-1,2400.5],[10,0,-1,2700],[10,1,-1,812.125]],\"on\":7200,\"fl\":[32700,39520]}]}",
+    "hash": "d7096924"
+  },
+  "openFromBrowser": {
+    "about": "The other direction: gzip made by a browser's CompressionStream (here Node's). The C# side must open and unzip it to exactly this JSON.",
+    "name": "names",
+    "envelope": "54544601c0c1c2c3c4c5c6c7c8c9cacbcccdcecf7af75d47de44ed5d37e57a6dde666cc8b3244711ba38074c4bf8667b9c1890ce926f36af619076ae4888d14b91519f2fdb8ad3dda546792013df8dc91ec211112910fff178c7164548fcef94fddc6321c2873924564849f3375f62858b586c91c4badacd4f1e521b88ac7055d5892282516686c3ebc0bea008f30b2c8aac55606a6af2ed53eaa5586a6bef63d99e4589ffa85deeb1ee8f247b82413f820ced82cbd0a88d277bad76c29ff21425edda0724a85242076434243d6cd02d5be8f4c1a0b2d3ad02c456824ccadac50847ff43",
+    "json": "{\"v\":1,\"cats\":[\"Games\",\"Work\",\"Browsing\",\"Social\",\"Entertainment\",\"System\",\"Other\",\"Deep work\"],\"apps\":{\"278b6469215e\":[\"Code\",\"Work\",0],\"f9581841dcc5\":[\"Café\",\"Other\",0]}}"
+  },
+  "refuse": {
+    "about": "Each of these must be refused before anything is decrypted.",
+    "wrongName": {
+      "name": "m-2026-12",
+      "envelope": "54544601a0a1a2a3a4a5a6a7a8a9aaabacadaeafb482d1b2287722eab15617a85dd7287023f423d219c3bea316f48c2609a52f15d2e1422dcf739014f5c28349252186fc2da49fc960149162dacf328a7f9cf04d"
+    },
+    "flippedBit": {
+      "name": "head",
+      "envelope": "54544601a0a1a2a3a4a5a6a7a8a9aaabacadaeafb482d1b2287722eab15607a85dd7287023f423d219c3bea316f48c2609a52f15d2e1422dcf739014f5c28349252186fc2da49fc960149162dacf328a7f9cf04d"
+    },
+    "cutShort": {
+      "name": "head",
+      "envelope": "54544601a0a1a2a3a4a5a6a7a8a9aaabacadaeafb482d1b2287722eab15617a85dd7287023f423d219c3bea316f48c2609a52f15d2e1422dcf739014f5c28349252186fc2da49fc960149162dacf328a7f9cf0"
+    }
+  },
+  "pair": {
+    "about": "A pairing code P (16 bytes) and its one-time blob: the same envelope under the keys derived from P, named \"pair\", holding the link key. Its id is where the relay keeps it.",
+    "code": "QEFCQ0RFRkdISUpLTE1OTw",
+    "link": "https://manassiak.github.io/time-tracker/app/#p=QEFCQ0RFRkdISUpLTE1OTw",
+    "id": "205de80da4ab6028d32323a13243334c",
+    "enc": "873eef824078dfbe05f6132170a4d26c4511daec04a451455866651476120fa9",
+    "mac": "cbde4e24ca9fdd61c7a7d761349c6ec4350ced40c7f1ce17bca41f8318abfac8",
+    "iv": "d0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+    "envelope": "54544601d0d1d2d3d4d5d6d7d8d9dadbdcdddedfd01bcc8ab9e6459e5a623f92355914f2338842558dd67d077029f91d16d3728eff9c4800983a10db7802e133ace20006e7ca7114d58d271ced9eb6a24f095758e8cf8d27ddf030000e4cffd81c1c4a7a344b764e864c2613a3caff3d961cf8b0d8925ec0b479e27301518ffcb2853830",
+    "json": "{\"v\":1,\"k\":\"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\"}"
+  },
+  "hkdf": {
+    "about": "RFC 5869, test case 1, for a hand-written HKDF.",
+    "ikm": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+    "salt": "000102030405060708090a0b0c",
+    "info": "f0f1f2f3f4f5f6f7f8f9",
+    "okm": "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"
+  }
+}
