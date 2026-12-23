@@ -1,0 +1,51 @@
+{
+  "about": "Test vectors for docs/phone/PROTOCOL.md, section 2. Both the C# and the JavaScript side must pass all of them.",
+  "salt": "TimeTracker phone feed v1",
+  "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "enc": "cdcc99b2b01fcf9d127077d8ac0089c764d18b4f233b86375d68ba6e773cb4a5",
+  "mac": "4dd94565673c688f4362d49c3a74bceb0b83758462fa221ee851c96797a06775",
+  "id": "c1502b736b38c16524cd84bb193a50e8",
+  "link": "https://manassiak.github.io/time-tracker/app/#k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "seal": {
+    "about": "Sealing this body (as it is, not gzipped) with this IV must give exactly this envelope.",
+    "name": "head",
+    "iv": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+    "body": "{\"v\":1,\"today\":\"2026-12-23\",\"total\":25020}",
+    "envelope": "54544601a0a1a2a3a4a5a6a7a8a9aaabacadaeafb482d1b2287722eab15617a85dd7287070fa991aad20e954a3eb8524f4188d2fb75976924777c892e0ea68405ee03042e514836ce7058d352b73965ff387eff2e0bd02223037af8855bcd8f369f8cbb9"
+  },
+  "open": {
+    "about": "A real blob: gzip made by .NET's GZipStream. Opening and unzipping must give exactly this JSON and this hash.",
+    "name": "m-2026-11",
+    "envelope": "54544601b0b1b2b3b4b5b6b7b8b9babbbcbdbebf0602d6cc8238677e3b536af77e64e998ffe547bebbc14d4150a797b5c64fdb93e55770ea73637a9b4ed7c5619a1e737ad5bb28065b433f3e21885e2f3102b2488731f5a8fd1139a61d2c1c18e199827bb4981d9fd8998ef2e4865d3991589fb365a0d007f74659a86b284b5a8165c3ee7eff3360421b98077f0c0b59b76d6179c37d2c10991517ceb8fd94c93891652de1c8168bd41228c528d6066194cdeebc9069e00a30b866263184554fae7c006a",
+    "json": "{\"v\":1,\"month\":\"2026-11\",\"apps\":[\"code.exe\",\"café.exe\"],\"cats\":[],\"days\":[{\"d\":\"2026-11-01\",\"t\":30610,\"r\":[[9,0,-1,2400.5],[10,1,-1,28209.5]],\"on\":33000}]}",
+    "hash": "8909a49d"
+  },
+  "openFromBrowser": {
+    "about": "The other direction: gzip made by a browser's CompressionStream. The C# side must open and unzip it to exactly this JSON.",
+    "name": "names",
+    "envelope": "54544601c0c1c2c3c4c5c6c7c8c9cacbcccdcecf285eab2a4f7effbcc80cf1435d2b5d268b800f3a58ddff8d00a3cf566efb2070414b786152c701cca54024eecdb1b88e5d82b4adf2212412db33e0e6f0650748bd3e8f3bb3a1d6398f6c885ba1cbf6b3975f84792325673dedf91e306eac45010b5b1408805192cd9f2b2a9f08635cb6bc2421c69d2697265b5b00606838886b",
+    "json": "{\"v\":1,\"cats\":[\"Spiele\",\"Arbeit\"],\"apps\":{\"café.exe\":[\"Café\",\"Work\",0]}}"
+  },
+  "refuse": {
+    "about": "Each of these must be refused before anything is decrypted.",
+    "wrongName": {
+      "name": "m-2026-12",
+      "envelope": "54544601a0a1a2a3a4a5a6a7a8a9aaabacadaeafb482d1b2287722eab15617a85dd7287070fa991aad20e954a3eb8524f4188d2fb75976924777c892e0ea68405ee03042e514836ce7058d352b73965ff387eff2e0bd02223037af8855bcd8f369f8cbb9"
+    },
+    "flippedBit": {
+      "name": "head",
+      "envelope": "54544601a0a1a2a3a4a5a6a7a8a9aaabacadaeafb482d1b2287722eab15607a85dd7287070fa991aad20e954a3eb8524f4188d2fb75976924777c892e0ea68405ee03042e514836ce7058d352b73965ff387eff2e0bd02223037af8855bcd8f369f8cbb9"
+    },
+    "cutShort": {
+      "name": "head",
+      "envelope": "54544601a0a1a2a3a4a5a6a7a8a9aaabacadaeafb482d1b2287722eab15617a85dd7287070fa991aad20e954a3eb8524f4188d2fb75976924777c892e0ea68405ee03042e514836ce7058d352b73965ff387eff2e0bd02223037af8855bcd8f369f8cb"
+    }
+  },
+  "hkdf": {
+    "about": "RFC 5869, test case 1, for a hand-written HKDF.",
+    "ikm": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+    "salt": "000102030405060708090a0b0c",
+    "info": "f0f1f2f3f4f5f6f7f8f9",
+    "okm": "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"
+  }
+}
