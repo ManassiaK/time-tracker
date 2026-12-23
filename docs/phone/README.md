@@ -27,9 +27,10 @@ handed to Claude Code. **Nothing here is built yet**, and nothing in the app has
   Chrome 80 or Firefox 113, or newer.
 - The key is made on the PC and **never travels in a link or a QR code**. To pair a phone, the PC shows a **one-time
   code** as a QR code: it works once, for ten minutes. For that long the key waits on the relay, sealed with the
-  code; the phone that scans the code fetches the sealed key and opens it, and the relay forgets it. A code left in a
-  screenshot or a browser's history is dead, and if someone else uses it first, the real phone's pairing fails where
-  the user sees it.
+  code; the phone that scans the code fetches the sealed key and opens it. The relay hands it out once, and a used
+  code cannot be put back. A code left in a screenshot or a browser's history is of no use to anyone but whoever
+  runs the relay (below), so a picture of it is still not for sharing. If someone else uses a code first, the real
+  phone says so and tells the user to choose "Disconnect phones…" on the PC, which makes a new key.
 
 ![The PC's page](mockups/pc-phone-page-on.png)
 
@@ -53,13 +54,14 @@ nothing.
 Decided along the way:
 - **One way.** The phone shows; it does not pause, edit or set limits. A phone that could write would need the PC to
   trust it, and the feed to merge.
-- **Totals, not traces.** Time per app, recognised website, category and hour; limits; level, streak, quests, newest
-  badges. With them: what the PC is doing right now (the app in front, away or paused, when a timed pause ends), the
-  first and last tracked moment of each day, and how long the PC was on. Never window titles, document and project
-  names, file paths, an exe's file name, the Windows user name, the PC's name, counts of keys, clicks or mouse travel,
-  the minute-by-minute timeline or rule texts. A website is named only when the PC recognised the site or read its
-  address; any other name (one guessed from a tab's title, or a file's name) is counted under "Other sites". Both
-  lists are in full in `PROTOCOL.md`, section 3.
+- **Totals, not traces.** Time per app, website (by name or domain), category and hour; limits; level, streak,
+  quests, newest badges. With them: what the PC is doing right now (the app in front, away or paused, when a timed
+  pause ends), the first and last tracked moment of each day, and how long the PC was on. Never window titles,
+  document and project names, file paths, an app's stored key (the exe's file name with its ending, for some with a
+  folder in front), the Windows user name, the PC's name, counts of keys, clicks or mouse travel, the
+  minute-by-minute timeline or rule texts. A website is named only when it is a well-known site or its name looks
+  exactly like a domain (an allow-list of endings); every other name (one guessed from a tab's title, or a file's
+  name) is counted under "Other sites". Both lists are in full in `PROTOCOL.md`, section 3.
 - **The PC's rows, the PC's rules.** The copy carries the rows the usage files hold, at their precision (thousandths
   of a second). The phone adds them up and rounds once at the end, as the PC does. Its rules are the PC's own, ported
   and tested against the PC's own answers (`phone/fixtures/expected.json`).
@@ -83,8 +85,14 @@ Said honestly, for the privacy text:
 - The relay keeps no accounts. To count new PCs and codes per address it keeps a scrambled form of the address for a
   day; whoever runs the relay could undo that. Cloudflare keeps deleted rows restorable for some days (7 on the free
   plan when this was written): a deleted online copy is gone for good only after those.
-- An app goes by the name the PC shows. For a program that nothing names better, that is its folder's name, or the
-  title its window had when it was first seen.
+- For ten minutes, and in Cloudflare's restore history for some days more, the relay holds the key sealed with a
+  pairing code. A code that leaks later (a history, a screenshot) is useless to everyone except whoever runs the
+  relay, who could have kept the sealed key.
+- An app goes by the name the PC shows. For a program that nothing names better, that is its exe's name without the
+  ending, its folder's name, or the title its window had when it was first seen.
+- Websites go by name or by domain: every domain the PC read from an address bar, well known or not, with its time,
+  never the page. Where the PC cannot read the address, the name is guessed from the tab's title; a title written
+  exactly like a domain is sent as one, and a page can choose its title.
 - Whoever scans a code while it is good has a paired phone, and reads the copy until "Disconnect phones…" on the PC
   makes a new key; every phone then needs a new code. The code is shown only on request and hides itself after two
   minutes.
@@ -92,6 +100,8 @@ Said honestly, for the privacy text:
   true of every web app that decrypts in the browser; the source is public. A changed page reaches installed apps by
   itself, usually within a day.
 - Whoever runs the relay for friends holds their encrypted copies and sees their upload times and network addresses.
+- The relay's limits bound what it stores, not whether it works: from one home internet line its daily allowances
+  can be used up, and then nobody can pair, or no new PC can start, until the next day or until whoever runs it acts.
 
 ## What was checked, and what wasn't
 
@@ -120,9 +130,11 @@ Checked, in this repository's own terms:
 The plan was then read by six independent reviewers, each against the code and with experiments of their own. They
 returned 87 findings; what follows from them is in these files. The ones that changed the design: a one-time pairing
 code instead of the key in the link; apps under scrambled ids instead of their exe names; website names only where
-the site is recognised; the typing quest without its numbers; a tombstone on the relay for a deleted feed, so that
-nobody else can take its place; the key file tied to the Windows account; the app's folder outside `site/` until
-go-live.
+the name is a well-known site or exactly a domain; the typing quest without its numbers; a tombstone on the relay
+for a deleted feed, so that nobody else can take its place; the key file tied to the Windows account; the app's
+folder outside `site/` until go-live. A second reading found 65 more. From those: app ids keyed from the PC's write
+token, which no phone has; a used code that cannot be put back; a tombstone kept for good; phone keys that cannot
+seal; an allow-list for website names.
 
 Not checked, and marked so in the plans:
 - **On an iPhone, a Home Screen app has its own storage** (documented), so pairing in Safari does not pair the
@@ -143,18 +155,20 @@ Not checked, and marked so in the plans:
 
 First this folder goes to `main` (decision 8). Then:
 
-1. `PLAN-DESKTOP.md` up to and including step 2 (crypto, the feed, and the tool that writes the shared fixtures).
-   Cloud session.
-2. `PLAN-COMPANION.md` steps 0-6 (relay, reader, screens, installable, end to end) and `PLAN-DESKTOP.md` steps 3 and 5
-   (sync logic, QR encoder), in either order or side by side. Cloud session.
+1. `PLAN-DESKTOP.md` steps 0, 1, 5 and 2, in that order (room, crypto, the QR encoder, then the feed and the tool
+   that writes the shared fixtures, QR fixtures among them). One cloud session.
+2. `PLAN-COMPANION.md` steps 0-6 (relay, reader, screens, installable, end to end) and `PLAN-DESKTOP.md` step 3
+   (sync logic), in either order or side by side. Cloud session.
 3. The relay is deployed, once: by the user, or by a cloud session if the user gives it a Cloudflare API token
    through the credential form and allows `api.cloudflare.com`. Its public name is chosen before that (decision 2);
-   its address then goes into the page and the exe.
-4. `PLAN-DESKTOP.md` steps 4, 6, 7, 8 on the PC (going online, the page, the texts, uninstall). Sessions test on
-   `--data` copies, with a fake relay and a local listener, never on the real data.
-5. Go-live, each part with the user's yes: the phone's app moves to `site/app/` and goes on `gh-pages`
-   (`PLAN-COMPANION.md`, step 7); the user pairs their own copy of the app with their own phone and compares the
-   two; then the release with the feature (`PLAN-DESKTOP.md`, step 9), then the public wording.
+   its address then goes into the page. The exe gets it in item 5.
+4. `PLAN-DESKTOP.md` steps 4, 6 and 8 on the PC (going online, the page, uninstall), and step 7's texts prepared.
+   Sessions test on `--data` copies, with a fake relay and a local listener, never on the real data.
+5. Go-live, each part with the user's yes: the phone's app moves to `site/app/` and goes on `gh-pages`, and the
+   user tries it on their phone with a made-up feed (`PLAN-COMPANION.md`, step 7). Then `PLAN-DESKTOP.md`, step 9:
+   its item 1 puts the relay's address into the exe, in one commit with step 7's texts and the update tool's host;
+   `build.bat`, nothing published; the user copies that exe over their own, pairs their phone and does the "By
+   hand" lists; only then the `release` skill, then the public wording.
 
 ## How the work moves
 
@@ -179,15 +193,21 @@ First this folder goes to `main` (decision 8). Then:
 3. **Friends too?** Recommended yes: it is the same exe, off by default. The relay's caps bound what it stores, not
    whether it can be reached: anyone can use up the free plan's 100,000 requests a day from outside (every request
    counts, also a refused one), and then every PC shows "problem" and every phone its last numbers until midnight
-   UTC. The cure is the operator's: a custom domain with a rate-limit rule in front, or the paid plan.
+   UTC. The relay's own caps are cheaper still to use up, from one home internet line: the day's codes (nobody can
+   pair), the day's new PCs, the 500 places, the day's writes. The cure is the operator's: raise a number, close
+   the relay to new PCs and delete a burst's feeds, a custom domain with a rate-limit rule in front, or the paid
+   plan. And whoever runs it for friends holds, for the ten minutes of a pairing, their key sealed with the code
+   on their screen: a friend's screenshot of a code should not reach the operator.
 4. **iPhone or Android?** Both are planned. The iPhone needs one extra pairing step and keeps its pairing only as a
    Home Screen app.
 5. **Where it lives on the PC**: Tools > Phone (recommended), or a button on Settings > Data.
-6. **Website names**: recognised sites and addresses only (planned), or no websites at all?
-7. **Nothing else that runs script is published under `manassiak.github.io`.** The phone keeps its keys in that
-   host's browser storage, which every page published there shares. Accept that as a standing rule (it goes into
-   `CLAUDE.md` at go-live), or give the app a host of its own (after the first release such a move needs the old
-   address to forward: `PROTOCOL.md`, Versions).
+6. **Website names**: known sites and domains only (planned), or no websites at all? "Known sites and domains"
+   means every domain the PC read from an address bar, well known or not (a bank, a clinic), with its time per day.
+7. **Besides this repository's `site/`, nothing that runs script is published under `manassiak.github.io`.** The
+   phone keeps its keys in that host's browser storage, which every page published there shares. The landing page
+   is there already, so at go-live `site/index.html` gets a policy of its own and its inline script moves to
+   `page.js`. Accept that as a standing rule (it goes into `CLAUDE.md` at go-live), or give the app a host of its
+   own (after the first release such a move needs the old address to forward: `PROTOCOL.md`, Versions).
 8. **Merge this plan into `main`**, and let `claude/**` branches run CI, so cloud sessions can start from `main` and
    get the Windows run without a pull request.
 
@@ -196,9 +216,9 @@ First this folder goes to `main` (decision 8). Then:
 - Cloudflare: developers.cloudflare.com/workers/platform/limits, /d1/platform/limits, /d1/platform/pricing, and the
   changelog entry of 2026-09-01 (D1 free limits enforced); /workers/configuration/routing/workers-dev (the relay's
   public name); /d1/reference/time-travel (deleted rows stay restorable).
-- iOS storage: bugs.webkit.org/show_bug.cgi?id=181849; WebKit's Safari 17.2 notes (cookies copied at install);
-  webkit.org/blog/10218 and webkit.org/tracking-prevention (storage written by script goes after seven days unused,
-  except in a Home Screen app).
+- iOS storage: bugs.webkit.org/show_bug.cgi?id=181849; webkit.org's WWDC23 post (cookies copied into a web app at
+  install; on iOS reported from 17.2, not documented); webkit.org/blog/10218 and webkit.org/tracking-prevention
+  (storage written by script goes after seven days unused, except in a Home Screen app).
 - `BarcodeDetector` is not in Safari: caniuse.com/mdn-api_barcodedetector. The oldest browsers the page runs on:
   caniuse.com/mdn-api_decompressionstream.
 - HKDF: RFC 5869. AES-GCM missing from .NET Framework: learn.microsoft.com/dotnet/api/system.security.cryptography.aesgcm.

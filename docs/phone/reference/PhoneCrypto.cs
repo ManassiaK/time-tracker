@@ -40,7 +40,7 @@ public static class PhoneCrypto
     public static readonly byte[] Magic = { (byte)'T', (byte)'T', (byte)'F', 1 };
     static readonly byte[] Salt = Encoding.ASCII.GetBytes("TimeTracker phone feed v1");
 
-    public sealed class Keys { public byte[] Enc, Mac, Id, App; }
+    public sealed class Keys { public byte[] Enc, Mac, Id; }
 
     public static Keys Derive(byte[] root)
     {
@@ -50,12 +50,13 @@ public static class PhoneCrypto
             Enc = HkdfExpand(prk, Encoding.ASCII.GetBytes("enc"), 32),
             Mac = HkdfExpand(prk, Encoding.ASCII.GetBytes("mac"), 32),
             Id = HkdfExpand(prk, Encoding.ASCII.GetBytes("id"), 16),
-            App = HkdfExpand(prk, Encoding.ASCII.GetBytes("app"), 32),
         };
     }
 
     // What the feed calls an app: never its stored key (an exe's file name, sometimes with a folder), which stays on the PC.
-    public static string AppId(Keys k, string storedKey) { return Hex(Hmac(k.App, Encoding.UTF8.GetBytes(storedKey))).Substring(0, 12); }
+    // Its key comes from the write token W, which no phone ever gets: whoever can read the feed cannot test a guess at a name.
+    public static byte[] AppKey(byte[] writeToken) { return HkdfExpand(HkdfExtract(Salt, writeToken), Encoding.ASCII.GetBytes("app"), 32); }
+    public static string AppId(byte[] appKey, string storedKey) { return Hex(Hmac(appKey, Encoding.UTF8.GetBytes(storedKey))).Substring(0, 12); }
 
     public static byte[] Gzip(byte[] plain)
     {

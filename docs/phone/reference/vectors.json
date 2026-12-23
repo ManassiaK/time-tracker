@@ -5,12 +5,13 @@
   "enc": "cdcc99b2b01fcf9d127077d8ac0089c764d18b4f233b86375d68ba6e773cb4a5",
   "mac": "4dd94565673c688f4362d49c3a74bceb0b83758462fa221ee851c96797a06775",
   "id": "c1502b736b38c16524cd84bb193a50e8",
-  "app": "4996e11d073de966f8c9b67a6fe4c13d090b1995a14eb885a30a804adf73317f",
+  "token": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+  "app": "b0aff95908d355ef9b74440339aa230a81aca9f39dbf34a6aad7000894847d4d",
   "appIds": {
-    "about": "What the feed calls an app: the first 12 hex digits of HMAC-SHA256 under the app key, over the stored key as UTF-8.",
-    "code.exe": "e5144438b471",
-    "café.exe": "a90d841751a0",
-    "castlevania anniversary collection\\game.exe": "3209696f4ba9"
+    "about": "What the feed calls an app: the first 12 hex digits of HMAC-SHA256 under the app key, over the stored key as UTF-8. The app key comes from the write token W (`token`), not from the link key: HKDF with the same salt and the info \"app\".",
+    "code.exe": "278b6469215e",
+    "café.exe": "f9581841dcc5",
+    "castlevania anniversary collection\\game.exe": "1cbba621c252"
   },
   "seal": {
     "about": "Sealing these bytes (as they are, not gzipped) with this IV must give exactly this envelope.",
@@ -22,15 +23,15 @@
   "open": {
     "about": "A blob as the PC makes it: gzip made by Mono's GZipStream (.NET Framework's gives other bytes that unpack to the same). Opening and unzipping must give exactly this JSON and this hash.",
     "name": "m-2026-11",
-    "envelope": "54544601b0b1b2b3b4b5b6b7b8b9babbbcbdbebf8fc81690b9269c019c81c409a394789917a405326ef906d325e3f9b96fd3ecfdaf387d2d18d31fd7c58025d81a02a9e754cf7064c252e6fa607e1f5a91175d3ec6c3d1fe9f704180807dff55976d262e29341754e5a219f4a3a98c1db7aa32c3107480f6969198beda5c7a107494bc8356d288aa2faca15e1e73420dd12f9f66c383c6eefd13b862bf9e0fcfa43c0d1496958a42442bc02d6afd14be5d04edd0b71987077195f92f0972e66cfc14ab925f984a09ad581cbe7858eb30d1c33d9d",
-    "json": "{\"v\":1,\"month\":\"2026-11\",\"apps\":[\"a90d841751a0\",\"e5144438b471\"],\"cats\":[],\"days\":[{\"d\":\"2026-11-01\",\"r\":[[9,1,-1,2400.5],[10,0,-1,812.125],[10,1,-1,2700]],\"on\":7200,\"fl\":[32700,39520]}]}",
-    "hash": "19835d04"
+    "envelope": "54544601b0b1b2b3b4b5b6b7b8b9babbbcbdbebf86a7ba1bf82c8ef58fb11c756e3938e1801349916858f0ea49e6b8aef423c2c20174ee02f001b5a45ec3eee84ce9f21fc8df92a80b3efd788bc98558afe62a2063a75c6cbecfe567deef4e191c41208df40a1fe41874bbc2d98d8591b51e9751c4b1510d7012fe693be3dab535e7dd1a22fe90df2e957187c9066baf9e9b83ea94a8d91d6a6408cd4ba0fff0f47f1c0529785caaa1043999a2e6c38e4700f6272b4e7eab5c05c1cc239d7a506d8e9e1e91a0c1dd7f428be9c5198fb001a009b8",
+    "json": "{\"v\":1,\"month\":\"2026-11\",\"apps\":[\"278b6469215e\",\"f9581841dcc5\"],\"cats\":[],\"days\":[{\"d\":\"2026-11-01\",\"r\":[[9,0,-1,2400.5],[10,0,-1,2700],[10,1,-1,812.125]],\"on\":7200,\"fl\":[32700,39520]}]}",
+    "hash": "d7096924"
   },
   "openFromBrowser": {
     "about": "The other direction: gzip made by a browser's CompressionStream (here Node's). The C# side must open and unzip it to exactly this JSON.",
     "name": "names",
-    "envelope": "54544601c0c1c2c3c4c5c6c7c8c9cacbcccdcecf8fdea331192c6cf390fa9a7c67b0e1408372cc2fcaa9596624d2a2fdf4501fabf0f86de1fab82327d0c74e167455eb42a32e61a7fd89afa95b5b45cb5c958d1151e87e6039297a7c63621161b11fc2fc1d74aa6111d26da2097fcf0e3da3d2395b42cf8b7ec932e1da0df915ff8507bc612abcdc8d4b773d458a169224acad1af176d5250a04d67738f3521af04951b68cdabfd2e61bc847f5a77df64cb93db7b9923cf6d49842e65e09c05526226b88fc3704927da462d1a07f2a4acb104682ed2b4a94ea6ee4cbeee4b6765aa7a429",
-    "json": "{\"v\":1,\"cats\":[\"Games\",\"Work\",\"Browsing\",\"Social\",\"Entertainment\",\"System\",\"Other\",\"Deep work\"],\"apps\":{\"a90d841751a0\":[\"Café\",\"Other\",0],\"e5144438b471\":[\"Code\",\"Work\",0]}}"
+    "envelope": "54544601c0c1c2c3c4c5c6c7c8c9cacbcccdcecf7af75d47de44ed5d37e57a6dde666cc8b3244711ba38074c4bf8667b9c1890ce926f36af619076ae4888d14b91519f2fdb8ad3dda546792013df8dc91ec211112910fff178c7164548fcef94fddc6321c2873924564849f3375f62858b586c91c4badacd4f1e521b88ac7055d5892282516686c3ebc0bea008f30b2c8aac55606a6af2ed53eaa5586a6bef63d99e4589ffa85deeb1ee8f247b82413f820ced82cbd0a88d277bad76c29ff21425edda0724a85242076434243d6cd02d5be8f4c1a0b2d3ad02c456824ccadac50847ff43",
+    "json": "{\"v\":1,\"cats\":[\"Games\",\"Work\",\"Browsing\",\"Social\",\"Entertainment\",\"System\",\"Other\",\"Deep work\"],\"apps\":{\"278b6469215e\":[\"Code\",\"Work\",0],\"f9581841dcc5\":[\"Café\",\"Other\",0]}}"
   },
   "refuse": {
     "about": "Each of these must be refused before anything is decrypted.",

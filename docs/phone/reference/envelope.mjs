@@ -11,16 +11,16 @@ const MAGIC = new Uint8Array([0x54, 0x54, 0x46, 1]), SALT = te.encode('TimeTrack
 export const MAX_PLAIN = 4 * 1024 * 1024;   // no blob of the feed comes near it; more is not ours
 
 /** The keys under a root: the link key K of a feed, or a pairing code P. They cannot be taken out of the browser again. */
-export async function derive(root, forCheck) {
+export async function derive(root, canSeal, forCheck) {
   const ikm = await subtle.importKey('raw', root, 'HKDF', false, ['deriveBits']);
   const bits = (info, n) => subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: SALT, info: te.encode(info) }, ikm, n * 8);
   const [enc, mac, id] = await Promise.all([bits('enc', 32), bits('mac', 32), bits('id', 16)]);
   const k = {
     id: hex(id),
-    enc: await subtle.importKey('raw', enc, { name: 'AES-CBC' }, false, ['encrypt', 'decrypt']),
-    mac: await subtle.importKey('raw', mac, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']),
+    enc: await subtle.importKey('raw', enc, { name: 'AES-CBC' }, false, canSeal ? ['encrypt', 'decrypt'] : ['decrypt']),
+    mac: await subtle.importKey('raw', mac, { name: 'HMAC', hash: 'SHA-256' }, false, canSeal ? ['sign', 'verify'] : ['verify']),
   };
-  // for the check below only: an app keeps just the two keys and the id ("app" names apps on the PC, the phone never needs it)
+  // for the check below only: an app keeps just the two keys and the id. "app" is taken from the PC's write token, which no phone has.
   if (forCheck) Object.assign(k, { encHex: hex(enc), macHex: hex(mac), appHex: hex(await bits('app', 32)) });
   return k;
 }
@@ -61,13 +61,17 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
   const v = JSON.parse(readFileSync(new URL('./vectors.json', import.meta.url), 'utf8'));
   let bad = 0;
   const ok = (what, yes) => { console.log((yes ? 'ok    ' : 'FAIL  ') + what); if (!yes) bad++; };
-  const k = await derive(unb64url(v.key), true);
+  const k = await derive(unb64url(v.key), true, true);
   if (process.argv[2] === 'seal') {   // what the other side has to open: gzip from this side
     console.log(hex(await seal(k, v.openFromBrowser.name, await gzip(te.encode(v.openFromBrowser.json)), unhex('c0c1c2c3c4c5c6c7c8c9cacbcccdcecf'))));
     process.exit(0);
   }
-  ok('the keys and the id come out of the link key', k.encHex === v.enc && k.macHex === v.mac && k.id === v.id && k.appHex === v.app);
-  for (const [key, id] of Object.entries(v.appIds)) if (key !== 'about') ok('the id of the app ' + key, await appId(k.appHex, key) === id);
+  ok('the keys and the id come out of the link key', k.encHex === v.enc && k.macHex === v.mac && k.id === v.id);
+  const reader = await derive(unb64url(v.key));
+  ok('a reader\'s keys open but cannot seal', await open(reader, v.seal.name, unhex(v.seal.envelope)) !== null && await seal(reader, 'head', te.encode('x'), unhex(v.seal.iv)).then(() => false, () => true));
+  const w = await derive(unb64url(v.token), false, true);
+  ok('the app key comes out of the write token, not the link key', w.appHex === v.app && k.appHex !== v.app);
+  for (const [key, id] of Object.entries(v.appIds)) if (key !== 'about') ok('the id of the app ' + key, await appId(w.appHex, key) === id);
   ok('sealing gives the same bytes as C#', hex(await seal(k, v.seal.name, te.encode(v.seal.body), unhex(v.seal.iv))) === v.seal.envelope);
   const body = await open(k, v.open.name, unhex(v.open.envelope)), json = body && await gunzip(body);
   ok('a blob gzipped and sealed by C# opens', !!json && td.decode(json) === v.open.json);
@@ -75,7 +79,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
   const back = await open(k, v.openFromBrowser.name, unhex(v.openFromBrowser.envelope)), backJson = back && await gunzip(back);
   ok('a blob gzipped and sealed here opens', !!backJson && td.decode(backJson) === v.openFromBrowser.json);
   for (const [what, r] of Object.entries(v.refuse)) if (what !== 'about') ok('refused: ' + what, await open(k, r.name, unhex(r.envelope)) === null);
-  const p = await derive(unb64url(v.pair.code), true);
+  const p = await derive(unb64url(v.pair.code), true, true);
   ok('a pairing code gives its own keys and id', p.id === v.pair.id && p.encHex === v.pair.enc && p.macHex === v.pair.mac && v.pair.link.endsWith('#p=' + v.pair.code));
   const pb = await open(p, 'pair', unhex(v.pair.envelope)), pj = pb && await gunzip(pb);
   ok('the code opens its blob, and the blob holds the link key', !!pj && td.decode(pj) === v.pair.json && JSON.parse(td.decode(pj)).k === v.key);
