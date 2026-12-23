@@ -4,9 +4,10 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 
-// The feed's envelope (docs/phone/PROTOCOL.md, section 2), as it was run against the browser side (envelope.mjs).
-// C# 5 only; references mscorlib, System and System.Core, so it fits a Core file. Not part of any build: a reference
-// for PLAN-DESKTOP.md, which moves it into src\CorePhoneCrypto.cs.
+// The keys and the envelope of docs/phone/PROTOCOL.md (sections 1 and 2), as they were run against the browser side
+// (envelope.mjs). C# 5 only; references mscorlib, System and System.Core, so it fits a Core file. Not part of any build:
+// a reference for PLAN-DESKTOP.md, which moves it into src\CorePhoneCrypto.cs.
+// A feed is sealed under Derive(K). A pairing code's blob is the same envelope under Derive(P), with the name "pair".
 public static class PhoneCrypto
 {
     public static byte[] Hmac(byte[] key, params byte[][] parts)
@@ -39,7 +40,7 @@ public static class PhoneCrypto
     public static readonly byte[] Magic = { (byte)'T', (byte)'T', (byte)'F', 1 };
     static readonly byte[] Salt = Encoding.ASCII.GetBytes("TimeTracker phone feed v1");
 
-    public sealed class Keys { public byte[] Enc, Mac, Id; }
+    public sealed class Keys { public byte[] Enc, Mac, Id, App; }
 
     public static Keys Derive(byte[] root)
     {
@@ -49,8 +50,12 @@ public static class PhoneCrypto
             Enc = HkdfExpand(prk, Encoding.ASCII.GetBytes("enc"), 32),
             Mac = HkdfExpand(prk, Encoding.ASCII.GetBytes("mac"), 32),
             Id = HkdfExpand(prk, Encoding.ASCII.GetBytes("id"), 16),
+            App = HkdfExpand(prk, Encoding.ASCII.GetBytes("app"), 32),
         };
     }
+
+    // What the feed calls an app: never its stored key (an exe's file name, sometimes with a folder), which stays on the PC.
+    public static string AppId(Keys k, string storedKey) { return Hex(Hmac(k.App, Encoding.UTF8.GetBytes(storedKey))).Substring(0, 12); }
 
     public static byte[] Gzip(byte[] plain)
     {
@@ -61,13 +66,20 @@ public static class PhoneCrypto
         }
     }
 
+    public const int MaxPlain = 4 * 1024 * 1024;   // no blob of the feed comes near it; more is not ours
+
+    // Null when it unpacks to more than MaxPlain: a reader never lets a blob fill the memory.
     public static byte[] Gunzip(byte[] packed)
     {
         using (var src = new GZipStream(new MemoryStream(packed), CompressionMode.Decompress))
         using (var dst = new MemoryStream())
         {
             var buf = new byte[8192]; int n;
-            while ((n = src.Read(buf, 0, buf.Length)) > 0) dst.Write(buf, 0, n);
+            while ((n = src.Read(buf, 0, buf.Length)) > 0)
+            {
+                if (dst.Length + n > MaxPlain) return null;
+                dst.Write(buf, 0, n);
+            }
             return dst.ToArray();
         }
     }

@@ -115,6 +115,7 @@ h2 { font-size: 15px; color: var(--muted); font-weight: 400; margin-bottom: 12px
 .medal { position: relative; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; margin-bottom: 6px; background: linear-gradient(color-mix(in srgb, var(--t) 62%, #fff), var(--t)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--t) 80%, #000); }
 .medal::before { content: ""; position: absolute; inset: 12%; border-radius: 50%; background: linear-gradient(#fff, color-mix(in srgb, var(--t) 34%, #fff)); }
 .medal img { position: relative; width: 58%; height: 58%; }
+.medal b { position: relative; font-size: 24px; font-weight: 500; color: #3c4043; }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .facts b { display: block; font-size: 20px; font-weight: 400; }
 
@@ -173,9 +174,9 @@ h2 { font-size: 15px; color: var(--muted); font-weight: 400; margin-bottom: 12px
     </div>
     <div class="card"><h2>By hour</h2><div class="hours" id="hours"></div><p class="axis"><span>4 AM</span><span>8 AM</span><span>12 PM</span><span>4 PM</span><span>8 PM</span><span>12 AM</span></p></div>
     <div class="tiles">
-      <p class="tile"><span class="cap">Busiest hour</span><b>2 PM · 48m</b></p>
+      <p class="tile"><span class="cap">Busiest hour</span><b>10 AM · 1h</b></p>
       <p class="tile"><span class="cap">Most used</span><b>Code</b></p>
-      <p class="tile"><span class="cap">First – last</span><b>9:10 AM – 4:05 PM</b></p>
+      <p class="tile"><span class="cap">First – last</span><b>9:00 AM – 4:05 PM</b></p>
       <p class="tile"><span class="cap">PC on</span><b>7h 31m</b></p>
     </div>
     <div class="card">
@@ -191,7 +192,7 @@ h2 { font-size: 15px; color: var(--muted); font-weight: 400; margin-bottom: 12px
   </section>
 
   <section class="screen" id="history">
-    <div class="chips"><button class="on">7 days</button><button>30 days</button><button>This year</button><button>All time</button></div>
+    <div class="chips"><button class="on">7 days</button><button>30 days</button><button>All time</button></div>
     <div class="card">
       <p class="cap">17 – 23 December</p>
       <div class="two"><div><b>50h 59m</b><span class="cap">in total</span></div><div><b>7h 17m</b><span class="cap">a day</span></div></div>
@@ -233,11 +234,11 @@ h2 { font-size: 15px; color: var(--muted); font-weight: 400; margin-bottom: 12px
   <p>Time Tracker on your PC sends an encrypted copy of your totals here. Only this phone can read it.</p>
   <ul class="steps">
     <li><i>1</i><span>On your PC, open Time Tracker and choose <b>Tools &gt; Phone</b>.</span></li>
-    <li><i>2</i><span>Switch it on and press <b>Show code</b>.</span></li>
+    <li><i>2</i><span>Choose <b>Set up</b>, then <b>Show code</b>.</span></li>
     <li><i>3</i><span>Point this phone's camera at the code and open the link.</span></li>
   </ul>
   <div class="gap"></div>
-  <button class="btn" data-go="today">Paste the link instead</button>
+  <button class="btn" data-go="today">Paste a code instead</button>
   <button class="btn text" data-go="today">Look around with sample data</button>
   <p class="small"><svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg><span>No account. The copy online is locked with a key that exists only on your PC and this phone.</span></p>
 </section>
@@ -270,8 +271,9 @@ h2 { font-size: 15px; color: var(--muted); font-weight: 400; margin-bottom: 12px
     var i = el('i'); i.style.cssText = 'flex:' + c[1] + ';background:' + col(c[0]); $('split').appendChild(i);
     if (c[1] >= 1800) $('legend').appendChild(el('span', '', '<i style="background:' + col(c[0]) + '"></i>' + c[0] + ' <b>' + dur(c[1]) + '</b>'));
   });
-  var hours = { 9: [['Work', 2400]], 10: [['Work', 3300]], 11: [['Work', 2100], ['Browsing', 900]], 12: [['Browsing', 1500], ['Social', 900], ['Entertainment', 600]],
-                13: [['Work', 2460], ['Social', 540], ['Browsing', 420]], 14: [['Games', 2880]], 15: [['Games', 2400], ['Entertainment', 600]], 16: [['Games', 300]] };
+  var hours = { 9: [['Work', 2400], ['Browsing', 600], ['System', 420]], 10: [['Work', 3300], ['System', 300]], 11: [['Work', 2100], ['Browsing', 900], ['Social', 600]],
+                12: [['Browsing', 1500], ['Social', 900], ['Entertainment', 1200]], 13: [['Work', 2460], ['Social', 540], ['Browsing', 420], ['Other', 180]],
+                14: [['Games', 3300], ['Browsing', 300]], 15: [['Games', 2400], ['Entertainment', 600], ['Other', 300]], 16: [['Games', 300]] };
   for (var k = 0; k < 24; k++) {
     var h = (k + 4) % 24, s = el('span'), sum = 0;
     (hours[h] || []).forEach(function (p) { var i = el('i'); i.style.cssText = 'flex:' + p[1] + ';background:' + col(p[0]); s.appendChild(i); sum += p[1]; });
@@ -307,9 +309,10 @@ h2 { font-size: 15px; color: var(--muted); font-weight: 400; margin-bottom: 12px
   rows($('days'), [['Wednesday, 23 December', 'Work', 25020, 'so far'], ['Tuesday, 22 December', 'Work', 26100, '▲ 55m'], ['Monday, 21 December', 'Work', 22800, '▼ 2h 10m'], ['Sunday, 20 December', 'Games', 30600, '▼ 35m']], 32700, false);
   [].forEach.call($('days').querySelectorAll('.letter'), function (l, i) { l.textContent = [23, 22, 21, 20][i]; });
 
-  [['nightowl', 'Night Owl', '#e2a612'], ['marathon', 'Marathon', '#7c6cf0'], ['bookworm', 'Bookworm', '#8f9eb0'], ['earlybird', 'Early Bird', '#c47a3a'],
-   ['touchgrass', 'Touch Grass', '#16aa6e'], ['deepdiver', 'Deep Diver', '#00c4de'], ['workhorse', 'Workhorse', '#e2a612'], ['space', 'Space', '#e25496']].forEach(function (m) {
-    $('medals').appendChild(el('li', '', '<p class="medal" style="--t:' + m[2] + '"><img alt="" src="../../../site/img/badges/' + m[0] + '.svg"></p>' + m[1]));
+  [['nightowl', 'Night owl', '#e2a612'], ['marathon', 'Marathon', '#7c6cf0'], ['', 'Regular', '#8f9eb0'], ['earlybird', 'Early bird', '#c47a3a'],
+   ['touchgrass', 'Touch Grass', '#16aa6e'], ['', 'Explorer', '#00c4de'], ['', 'Tab Hoarder', '#e2a612'], ['space', 'Space Cadet', '#e25496']].forEach(function (m) {
+    // the page has a picture for some badge families only; the others show their letter, as an app without an icon does
+    $('medals').appendChild(el('li', '', '<p class="medal" style="--t:' + m[2] + '">' + (m[0] ? '<img alt="" src="../../../site/img/badges/' + m[0] + '.svg">' : '<b>' + m[1][0] + '</b>') + '</p>' + m[1]));
   });
 
   var titles = { today: 'Today', history: 'History', apps: 'Apps', progress: 'Progress' };

@@ -5,11 +5,11 @@ handed to Claude Code. **Nothing here is built yet**, and nothing in the app has
 
 | File | For |
 |---|---|
-| `README.md` | This page: what, why this way, what was checked, what is the user's to decide. |
-| `PROTOCOL.md` | The contract between the PC and the phone: keys, the envelope, the feed, the relay. Both plans cite it. |
+| `README.md` | This page: what, why this way, what was checked, how the work moves, what is the user's to decide. |
+| `PROTOCOL.md` | The contract between the PC and the phone: keys, the pairing code, the envelope, the feed, the relay. Both plans cite it, and it wins where anything else differs. |
 | `PLAN-COMPANION.md` | **Plan 1**: the phone's web app and the relay. |
 | `PLAN-DESKTOP.md` | **Plan 2**: what Time Tracker itself has to learn. |
-| `mockups/` | The phone's screens and the PC's page as pictures, and `prototype.html` to tap through. |
+| `mockups/` | The phone's screens and the PC's page as pictures, and `prototype.html` to tap through. Their numbers are illustrations until the fixtures exist. |
 | `reference/` | The encryption on both sides, as it was run against each other, with shared test vectors. |
 
 ![The phone's screens](mockups/board-dark.png)
@@ -18,13 +18,18 @@ handed to Claude Code. **Nothing here is built yet**, and nothing in the app has
 
 ![PC, relay, phone](mockups/how-it-works.png)
 
-- A switch in Time Tracker, **off unless the user turns it on**. While on, the exe sends an encrypted copy of its
+- A feature of Time Tracker, **off unless the user sets it up**. While on, the exe sends an encrypted copy of its
   totals every few minutes: today and the state in one small piece, each past month as its own piece, sent again only
   when it changed.
-- The copy sits on a **relay**: a few dozen lines on Cloudflare's free plan that store what they cannot read.
+- The copy sits on a **relay**: a small service on Cloudflare's free plan that stores what it cannot read.
 - The phone opens a **web page** (added to the Home Screen it looks and starts like an app), fetches the copy and
-  unlocks it there. It only reads. No account anywhere.
-- The key is made on the PC and reaches the phone once, in a QR code scanned off the PC's screen.
+  unlocks it there. It only reads the copy and cannot change it. No account anywhere. It needs iOS or iPadOS 16.4,
+  Chrome 80 or Firefox 113, or newer.
+- The key is made on the PC and **never travels in a link or a QR code**. To pair a phone, the PC shows a **one-time
+  code** as a QR code: it works once, for ten minutes. For that long the key waits on the relay, sealed with the
+  code; the phone that scans the code fetches the sealed key and opens it, and the relay forgets it. A code left in a
+  screenshot or a browser's history is dead, and if someone else uses it first, the real phone's pairing fails where
+  the user sees it.
 
 ![The PC's page](mockups/pc-phone-page-on.png)
 
@@ -48,12 +53,19 @@ nothing.
 Decided along the way:
 - **One way.** The phone shows; it does not pause, edit or set limits. A phone that could write would need the PC to
   trust it, and the feed to merge.
-- **Totals, not traces.** Time per app, website, category and hour, limits, level, streak, quests, newest badges.
-  Never window titles, documents, file paths, key and mouse numbers or the minute-by-minute timeline.
-- **The same numbers as the PC.** The phone ports the PC's own rules and is tested against the PC's own answers
-  (`fixtures/expected.json`), so "6h 57m" is "6h 57m" on both.
+- **Totals, not traces.** Time per app, recognised website, category and hour; limits; level, streak, quests, newest
+  badges. With them: what the PC is doing right now (the app in front, away or paused, when a timed pause ends), the
+  first and last tracked moment of each day, and how long the PC was on. Never window titles, document and project
+  names, file paths, an exe's file name, the Windows user name, the PC's name, counts of keys, clicks or mouse travel,
+  the minute-by-minute timeline or rule texts. A website is named only when the PC recognised the site or read its
+  address; any other name (one guessed from a tab's title, or a file's name) is counted under "Other sites". Both
+  lists are in full in `PROTOCOL.md`, section 3.
+- **The PC's rows, the PC's rules.** The copy carries the rows the usage files hold, at their precision (thousandths
+  of a second). The phone adds them up and rounds once at the end, as the PC does. Its rules are the PC's own, ported
+  and tested against the PC's own answers (`phone/fixtures/expected.json`).
 - **The key is not in a backup.** It lives in a file the backups skip: restoring an old backup or moving to a new PC
-  never switches uploading on, and never brings back a link that was revoked.
+  never switches uploading on, and never brings back a link that was revoked. The file is also tied to this PC and
+  Windows account, so a copied data folder carries no working link.
 
 ## What it changes about the app's promise
 
@@ -64,68 +76,132 @@ also deletes the online copy.** Every sentence that says otherwise is listed in 
 in the commit that ships the feature. For someone who never switches it on, nothing changes: no request, no file.
 
 Said honestly, for the privacy text:
-- The relay sees *that* a PC sends and when, and how big the pieces are. Never what is in them.
-- Anyone who gets the pairing link can read the copy until "New link" is pressed on the PC. The code is shown only on
-  request and hides itself.
+- The relay sees *that* a PC sends and when (so when the PC is in use, and when its state changed), which months
+  exist, how big the pieces are, and the network addresses of the PC at every upload and of the phone at every read
+  (so roughly where each is, and when the phone's owner looks). Never what is in the pieces. It cannot change or forge
+  one; it can hold updates back or hand out an old one again, which looks like a PC that is switched off.
+- The relay keeps no accounts. To count new PCs and codes per address it keeps a scrambled form of the address for a
+  day; whoever runs the relay could undo that. Cloudflare keeps deleted rows restorable for some days (7 on the free
+  plan when this was written): a deleted online copy is gone for good only after those.
+- An app goes by the name the PC shows. For a program that nothing names better, that is its folder's name, or the
+  title its window had when it was first seen.
+- Whoever scans a code while it is good has a paired phone, and reads the copy until "Disconnect phones…" on the PC
+  makes a new key; every phone then needs a new code. The code is shown only on request and hides itself after two
+  minutes.
 - The page's code comes from GitHub Pages. Whoever can publish there could publish a page that leaks keys. That is
-  true of every web app that decrypts in the browser; the source is public, and the installed app keeps the version it
-  has until it is updated.
-- Whoever runs the relay for friends holds their encrypted copies and sees their upload times.
+  true of every web app that decrypts in the browser; the source is public. A changed page reaches installed apps by
+  itself, usually within a day.
+- Whoever runs the relay for friends holds their encrypted copies and sees their upload times and network addresses.
 
 ## What was checked, and what wasn't
 
 Checked, in this repository's own terms:
-- **The encryption works across the two worlds.** The envelope in `reference/` was run both ways: C# 5 with only the
-  assemblies the app already uses (on Mono) against WebCrypto in Node 22. Same derived keys, same bytes, gzip from
-  each side opened by the other, tampering and a wrong name refused. `node reference/envelope.mjs` repeats it.
+- **The encryption works across the two worlds.** The envelope and the pairing code in `reference/` were run both
+  ways: C# 5 with only the assemblies the app already uses (on Mono) against WebCrypto in Node 22. Same derived keys,
+  same bytes, gzip from each side opened by the other, tampering and a wrong name refused, a pairing code that opens
+  its own blob and nothing else. `node reference/envelope.mjs` repeats it.
 - **The size is no problem.** Measured with the stress test's "heavy use" generator: a month of hours and websites is
-  about 14 KB sealed, a year about 170 KB, a routine update one piece of 1-2 KB.
-- **The pairing link fits a small QR code**: 91 characters, version 6 at level M, 41 x 41 modules.
-- **The core of the app builds and its tests run on Linux** (Mono: 2,532 pass, two Steam path tests fail there for
-  reasons of their own). So the PC side's core work can be done in a cloud session; the window parts need the PC.
+  about 14 KB sealed, a year about 170 KB, a routine update one piece of 1-2 KB. That was with one decimal of a
+  second; three add a little. The relay takes 64 KB a piece and 2 MB a PC.
+- **The pairing link fits a small QR code**: 70 characters, version 5 at level M, 37 x 37 modules.
+- **A key in a link would outlive its use.** Tried in Chromium: a page that removed `#k=…` from its address with
+  `history.replaceState` still left the whole link in the browser's History file. Hence the one-time code.
+- **The core of the app builds and its tests run on Linux**, on Mono with `mcs` called directly: `2 FAILED, 2532
+  passed`, the two being Steam path tests that fail there for reasons of their own. `source/build.sh` does not run in
+  a cloud container, and a fresh one has no Mono (`apt-get update && apt-get install -y --no-install-recommends
+  mono-mcs` first); the compile lines are in `PLAN-DESKTOP.md`. So the PC side's core work can be done in a cloud
+  session; the window parts need the PC.
 - The code facts the plans lean on were read in the source: how background chores run and stay offline on a data copy
   (`Program.Chores`, `_checkUpdates`), what backups copy (`UsageStore.IsDataFile`), how past-day changes can be
   noticed (`Epoch`, `EarliestChangeSince`), the comparison rule (`GetComparison`, `UpTo`), the page-file test
-  (`TestDocs`).
+  (`TestDocs`), where an app's and a website's name come from (`AppNames.KeyFor`, `Extract.SiteOf`,
+  `Sites.KnownName`).
+
+The plan was then read by six independent reviewers, each against the code and with experiments of their own. They
+returned 87 findings; what follows from them is in these files. The ones that changed the design: a one-time pairing
+code instead of the key in the link; apps under scrambled ids instead of their exe names; website names only where
+the site is recognised; the typing quest without its numbers; a tombstone on the relay for a deleted feed, so that
+nobody else can take its place; the key file tied to the Windows account; the app's folder outside `site/` until
+go-live.
 
 Not checked, and marked so in the plans:
 - **On an iPhone, a Home Screen app has its own storage** (documented), so pairing in Safari does not pair the
-  installed app. The plan always builds a sure way (copy the link once, paste it in the installed app) and names two
-  tricks to try on a real iPhone that might spare the paste. Nobody's documentation settles those.
+  installed app. The plan always builds the sure way (the Safari tab makes a one-time code of its own: "Copy code"
+  there, "Paste" in the installed app) and names one trick to try on a real iPhone that might spare the paste.
+  Nobody's documentation settles that one. A pairing left in a Safari tab can vanish after about a week without a
+  visit (WebKit's rule for storage written by script); only the Home Screen app keeps it.
 - Cloudflare's free limits are from its documentation in December 2026 (Workers 100,000 requests a day; D1 5 million
-  rows read and 100,000 written a day, 500 MB a database). Whether sign-up needs a card was not checked.
+  rows read and 100,000 written a day, 500 MB a database). By them the relay carries roughly 200 PCs in normal use.
+  Some of its pages, and WebKit's, were read only as search extracts, and what the plans say about its dashboard has
+  to be checked against the dashboard on the day. Whether sign-up needs a card was not checked.
+- The C# side of the encryption has run on Mono only. Windows' own .NET Framework runs it for the first time in CI.
 - No phone has scanned anything yet, and nothing has been deployed.
 - Much of the research for this plan was cut short by a usage limit; the gaps were filled by hand and are the items
   above.
 
 ## Order of work
 
-1. `PLAN-DESKTOP.md` steps 1-2 (crypto, the feed, and the tool that writes the shared fixtures). Cloud session.
+First this folder goes to `main` (decision 8). Then:
+
+1. `PLAN-DESKTOP.md` up to and including step 2 (crypto, the feed, and the tool that writes the shared fixtures).
+   Cloud session.
 2. `PLAN-COMPANION.md` steps 0-6 (relay, reader, screens, installable, end to end) and `PLAN-DESKTOP.md` steps 3 and 5
    (sync logic, QR encoder), in either order or side by side. Cloud session.
-3. The user deploys the relay, once.
-4. `PLAN-DESKTOP.md` steps 4, 6, 7, 8 on the PC (going online, the page, the texts, uninstall), then both halves
-   against each other with real data.
-5. The page goes on `gh-pages`, then the release with the feature, then the public wording. Each with the user's yes.
+3. The relay is deployed, once: by the user, or by a cloud session if the user gives it a Cloudflare API token
+   through the credential form and allows `api.cloudflare.com`. Its public name is chosen before that (decision 2);
+   its address then goes into the page and the exe.
+4. `PLAN-DESKTOP.md` steps 4, 6, 7, 8 on the PC (going online, the page, the texts, uninstall). Sessions test on
+   `--data` copies, with a fake relay and a local listener, never on the real data.
+5. Go-live, each part with the user's yes: the phone's app moves to `site/app/` and goes on `gh-pages`
+   (`PLAN-COMPANION.md`, step 7); the user pairs their own copy of the app with their own phone and compares the
+   two; then the release with the feature (`PLAN-DESKTOP.md`, step 9), then the public wording.
 
-A session in the cloud pushes to its own branch; `main`, `gh-pages` and release tags stay the user's call.
+## How the work moves
+
+- Until it is merged, this folder is only on the branch `claude/stoic-carson-le2cd3`: the user merges it into `main`,
+  or asks a session to open a pull request. Sessions start from `main`.
+- A cloud session works on the branch its session gives it and pushes there. The first one adds `claude/**` beside
+  `main` to the push triggers in `.github/workflows/tests.yml` (decision 8), so that every push gets CI. A cloud
+  session says in its commits that `test.bat` did not run, and it never pushes `main`, `gh-pages` or a tag.
+- Merging a cloud branch into `main` is the user's call: a pull request they ask for, or a PC session that pulls the
+  branch, runs `.\test.bat` and pushes `main` as `CLAUDE.md` says. PC sessions work as `CLAUDE.md` says.
+- `main` stays releasable throughout: while `PhoneLink.Relay` is empty the feature is invisible (its row is left out
+  of the Tools menu), so an unrelated release can ship in between.
+- Nothing appears under `site/` before go-live, because every routine `git subtree push` publishes all of it. Until
+  then the phone's app lives in `phone/app/`.
 
 ## For the user to decide
 
 1. **Is the reversal fine?** An opt-in upload, encrypted, off by default, in an app that so far never uploaded.
-2. **A Cloudflare account** (free) to run the relay, about ten minutes once. Or the stop-gap in the table above, if
-   the exe should stay offline for now.
-3. **Friends too?** Recommended yes: it is the same exe, off by default, and the relay has caps.
-4. **iPhone or Android?** Both are planned; the iPhone needs the extra pairing step.
+2. **A Cloudflare account** (free) to run the relay, about ten minutes once, and **the relay's public name**: the
+   account's workers.dev subdomain and the Worker's name are in every published exe, so they are final. Or the
+   stop-gap in the table above, if the exe should stay offline for now.
+3. **Friends too?** Recommended yes: it is the same exe, off by default. The relay's caps bound what it stores, not
+   whether it can be reached: anyone can use up the free plan's 100,000 requests a day from outside (every request
+   counts, also a refused one), and then every PC shows "problem" and every phone its last numbers until midnight
+   UTC. The cure is the operator's: a custom domain with a rate-limit rule in front, or the paid plan.
+4. **iPhone or Android?** Both are planned. The iPhone needs one extra pairing step and keeps its pairing only as a
+   Home Screen app.
 5. **Where it lives on the PC**: Tools > Phone (recommended), or a button on Settings > Data.
-6. **Website names are part of the copy**, exactly as the PC lists them. Fine, or leave websites out?
+6. **Website names**: recognised sites and addresses only (planned), or no websites at all?
+7. **Nothing else that runs script is published under `manassiak.github.io`.** The phone keeps its keys in that
+   host's browser storage, which every page published there shares. Accept that as a standing rule (it goes into
+   `CLAUDE.md` at go-live), or give the app a host of its own (after the first release such a move needs the old
+   address to forward: `PROTOCOL.md`, Versions).
+8. **Merge this plan into `main`**, and let `claude/**` branches run CI, so cloud sessions can start from `main` and
+   get the Windows run without a pull request.
 
 ## Sources
 
 - Cloudflare: developers.cloudflare.com/workers/platform/limits, /d1/platform/limits, /d1/platform/pricing, and the
-  changelog entry of 2026-09-01 (D1 free limits enforced).
-- iOS storage: bugs.webkit.org/show_bug.cgi?id=181849; WebKit's Safari 17.2 notes (cookies copied at install).
-- `BarcodeDetector` is not in Safari: caniuse.com/mdn-api_barcodedetector.
+  changelog entry of 2026-09-01 (D1 free limits enforced); /workers/configuration/routing/workers-dev (the relay's
+  public name); /d1/reference/time-travel (deleted rows stay restorable).
+- iOS storage: bugs.webkit.org/show_bug.cgi?id=181849; WebKit's Safari 17.2 notes (cookies copied at install);
+  webkit.org/blog/10218 and webkit.org/tracking-prevention (storage written by script goes after seven days unused,
+  except in a Home Screen app).
+- `BarcodeDetector` is not in Safari: caniuse.com/mdn-api_barcodedetector. The oldest browsers the page runs on:
+  caniuse.com/mdn-api_decompressionstream.
 - HKDF: RFC 5869. AES-GCM missing from .NET Framework: learn.microsoft.com/dotnet/api/system.security.cryptography.aesgcm.
 - Prior art for "encrypted blob, key in the link's fragment, dumb storage": Excalidraw's shared rooms, Firefox Send
-  (and why it closed: open anonymous storage gets abused, hence the caps), PrivateBin, Bitwarden Send.
+  (and why it closed: open anonymous storage gets abused, hence the caps), PrivateBin, Bitwarden Send. This plan
+  differs in one point: its link carries a one-time code, not the key.
