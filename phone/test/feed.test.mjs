@@ -1,0 +1,409 @@
+// feed.js against PROTOCOL.md, section 6: a relay of its own with a clock of its own, and a phone whose clock the test sets.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createFeed, isCode } from '../app/feed.js';
+import { clock, topLine } from '../app/model.js';
+import { hashOf } from '../app/crypto.js';
+import { KEY, folder, pairing, plainBlobs, sealed, stamped } from '../tools/fakepc.mjs';
+
+const HAND = plainBlobs(folder('test/hand')), AT = JSON.parse(HAND.head).at, HOUR = 3600;
+const OTHER = 'QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8';
+
+/** The browser's storage, without a browser: it copies on the way in, as IndexedDB does. */
+function memory() {
+  let all = new Map();
+  const copy = v => v && v.body ? { ...v } : v && v.id ? { ...v, refused: v.refused && { ...v.refused } } : v;
+  return {
+    get all() { return all; }, fails: false,
+    async load() { return new Map([...all].map(([k, v]) => [k, copy(v)])); },
+    async write(puts, drops = []) { if (this.fails) throw new Error('full'); for (const k of drops) all.delete(k); for (const [k, v] of Object.entries(puts)) all.set(k, copy(v)); },
+    async replace(puts) { if (this.fails) throw new Error('full'); all = new Map(); await this.write(puts); },
+  };
+}
+
+/** A relay, a PC that sends to it, and a phone. Everything starts two minutes after the PC made its head. */
+async function world({ blobs = HAND, key = KEY, paired = true } = {}) {
+  const w = {
+    now: AT + 120, relayAhead: 0, online: true, answer: null, asked: [], blobs: new Map(), codes: new Map(), gone: false, store: memory(),
+    /** The PC sends these blobs: texts are sealed. */
+    async send(texts, as = key) { for (const [name, text] of Object.entries(texts)) w.blobs.set(name, { body: await sealed(as, name, text), stored: Math.floor(w.now + w.relayAhead), text }); },
+    /** The PC sends a head that differs from the sample's in `change`. */
+    head: change => w.send({ head: JSON.stringify({ ...JSON.parse(HAND.head), ...change }) }),
+    async code(as = key) { const p = await pairing(as); w.codes.set(p.id, p.envelope); return p.code; },
+    async fetch(url, init = {}) {
+      const { pathname, search } = new URL(url), method = init.method || 'GET';
+      assert.deepEqual(Object.keys(init).filter(k => !['method', 'signal'].includes(k)), [], 'no headers, no body: nothing a browser would ask leave for');
+      w.asked.push(method + ' ' + pathname.replace(/[0-9a-f]{32}/, 'ID') + (search ? '?if' : ''));
+      if (!w.online || w.answer === 'cut') throw new TypeError('Failed to fetch');
+      if (typeof w.answer === 'number') return new Response(null, { status: w.answer });
+      const reply = (status, body, headers = {}) => new Response(body, { status, headers });
+      const [, , kind, id, name] = pathname.split('/');
+      if (kind === 'p') { const got = w.codes.get(id); if (got) w.codes.set(id, 'used'); return got === 'used' ? reply(410) : got ? reply(200, got) : reply(404); }
+      if (w.gone) return reply(410);
+      const blob = w.blobs.get(name);
+      if (!blob) return reply(404);
+      const xhash = (blob.xhash ||= Buffer.from(blob.body.subarray(4, 12)).toString('hex'));
+      const times = { 'X-Stored': String(blob.stored), 'X-Now': String(Math.floor(w.now + w.relayAhead)) };
+      return search === '?if=' + xhash ? reply(204, null, times) : reply(200, blob.body, { 'X-Hash': xhash, ...times });
+    },
+    /** The page is opened (again): a new feed.js over the same storage. */
+    async open() { w.feed = createFeed({ relay: 'https://relay.test', store: w.store, fetch: w.fetch, now: () => w.now, online: () => w.online, persist: () => null }); return w.feed.start(); },
+    async line() {
+      const { feed } = w, { state, json } = await feed.names().catch(() => ({}));
+      return topLine({ head: feed.head, names: state === 'ok' || state === 'old' ? json : null }, { problem: feed.problem, age: feed.age }).text;
+    },
+    count: () => { const n = w.asked.length; w.asked.length = 0; return n; },
+  };
+  await w.send(blobs);
+  await w.open();
+  if (paired) { assert.deepEqual(await w.feed.pair(await w.code()), { ok: true }); await w.feed.refresh(); w.count(); }
+  return w;
+}
+
+test('the hand-written sample is whole: head names every blob by its hash', async () => {
+  const head = JSON.parse(HAND.head), hash = text => hashOf(new TextEncoder().encode(text));
+  assert.equal(head.names, await hash(HAND.names));
+  assert.deepEqual(Object.keys(head.months), ['2026-11', '2026-12']);
+  for (const [ym, h] of Object.entries(head.months)) assert.equal(h, await hash(HAND['m-' + ym]));
+  assert.equal(head.months['2026-11'], 'd7096924', 'the vectors\' own month');
+});
+
+// ---- pairing
+test('a code gives the link, and every blob opens and is the PC\'s own', async () => {
+  const w = await world();
+  assert.deepEqual(w.feed.head, JSON.parse(HAND.head));
+  assert.deepEqual(await w.feed.names(), { state: 'ok', json: JSON.parse(HAND.names) });
+  for (const ym of ['2026-11', '2026-12']) assert.deepEqual(await w.feed.month(ym), { state: 'ok', json: JSON.parse(HAND['m-' + ym]) });
+  assert.deepEqual(await w.feed.month('2026-10'), { state: 'none' });
+  assert.deepEqual([w.feed.problem, w.feed.paired], [null, AT + 120]);
+  assert.equal(await w.line(), 'Tracking · Code · updated just now');
+});
+
+test('a code that ran out and one that was used say what PROTOCOL says, word for word', async () => {
+  const w = await world({ paired: false }), code = await w.code(), never = (await pairing(KEY)).code;
+  assert.deepEqual(await w.feed.pair(never), { ok: false, why: 'ranOut', text: 'This code has run out. On the PC, choose Show code for a new one.' });
+  assert.deepEqual(await w.feed.pair(code), { ok: true });
+  await w.open();
+  assert.deepEqual(await w.feed.pair(code), { ok: false, why: 'used',
+    text: 'This code was already used. If that wasn\'t a phone of yours, choose Disconnect phones… on the PC, then Show code.' });
+  assert.equal(w.feed.paired, AT + 120, 'a refused code changes nothing');
+});
+
+test('a code\'s blob that the code does not open reads as run out; what is no code is never sent', async () => {
+  const w = await world({ paired: false }), a = await pairing(KEY), b = await pairing(KEY);
+  w.codes.set(a.id, b.envelope);
+  assert.equal((await w.feed.pair(a.code)).why, 'ranOut');
+  w.count();
+  for (const bad of ['', 'x', a.code + 'A', a.code.slice(1), a.code.slice(1) + '=', null, undefined, { }]) { assert.equal(isCode(bad), false); assert.equal((await w.feed.pair(bad)).why, 'bad'); }
+  assert.equal(w.count(), 0);
+  w.online = false; assert.equal((await w.feed.pair(b.code)).why, 'offline');
+  w.online = true; w.answer = 'cut'; assert.equal((await w.feed.pair(b.code)).why, 'relay');
+  for (w.answer of [403, 429, 503]) assert.equal((await w.feed.pair(b.code)).why, 'relay');
+  assert.equal(w.feed.paired, null);
+});
+
+test('what is stored: keys that only open and cannot be taken out, sealed blobs, and K nowhere', async () => {
+  const w = await world();
+  await w.feed.names(); await w.feed.month('2026-11');
+  const { id, enc, mac, ...rest } = w.store.all.get('link');
+  assert.match(id, /^[0-9a-f]{32}$/);
+  assert.deepEqual([enc.extractable, enc.usages, mac.extractable, mac.usages], [false, ['decrypt'], false, ['verify']]);
+  assert.deepEqual(rest, { paired: AT + 120, top: AT, refused: null, gone: false });
+  assert.deepEqual([...w.store.all.keys()].sort(), ['blob:head', 'blob:m-2026-11', 'blob:names', 'link']);
+  assert.deepEqual(w.store.all.get('blob:names').body, w.blobs.get('names').body, 'as it came');
+  const text = JSON.stringify([...w.store.all], (k, v) => v instanceof Uint8Array ? Buffer.from(v).toString('latin1') : v);
+  for (const secret of [KEY, Buffer.from(KEY, 'base64url').toString('latin1'), 'Firefox', 'YouTube']) assert.ok(!text.includes(secret), secret);
+});
+
+test('opened again: the last numbers are there at once, without the relay', async () => {
+  const w = await world();
+  await w.feed.names();
+  w.online = false; w.now += 600;
+  assert.equal(await w.open(), true);
+  assert.deepEqual(w.feed.head, JSON.parse(HAND.head));
+  await w.feed.refresh();
+  assert.equal(await w.line(), 'Offline · as of 4:05 PM');
+  w.online = true; w.answer = 'cut'; await w.feed.refresh();
+  assert.equal(await w.line(), 'Can\'t reach the relay · as of 4:05 PM');
+  for (w.answer of [500, 503, 403]) { await w.feed.refresh(); assert.equal(w.feed.problem, 'relay'); }
+  w.answer = null; await w.feed.refresh();
+  assert.equal(w.feed.problem, null);
+});
+
+test('storage that fails: the phone goes on, and only forgets sooner', async () => {
+  const w = await world({ paired: false });
+  w.store.fails = true;
+  assert.deepEqual(await w.feed.pair(await w.code()), { ok: true });
+  await w.feed.refresh();
+  assert.equal((await w.feed.names()).state, 'ok');
+  assert.equal(await w.open(), false);
+});
+
+test('unpairing forgets everything', async () => {
+  const w = await world();
+  await w.feed.names(); await w.feed.forget();
+  assert.deepEqual([w.feed.head, w.feed.paired, w.feed.age, w.store.all.size], [null, null, null, 0]);
+  await w.feed.refresh();
+  assert.equal(w.count(), 1, 'only the names of before');
+  assert.equal(await w.open(), false);
+});
+
+// ---- refresh
+test('a head that did not change is not sent again; only the age changes', async () => {
+  const w = await world();
+  w.now += 240; await w.feed.refresh(false);
+  assert.deepEqual(w.asked, ['GET /v1/f/ID/head?if']);
+  assert.equal(await w.line(), 'Tracking · Code · updated 4 min ago');
+});
+
+test('before the PC\'s first copy: waiting; a copy that is there stays when the relay has none', async () => {
+  const w = await world({ paired: false, blobs: {} });
+  await w.feed.pair(await w.code()); await w.feed.refresh();
+  assert.deepEqual([w.feed.problem, w.feed.head, await w.line()], ['waiting', null, 'Waiting for the PC\'s first copy']);
+  await w.send(HAND); await w.feed.refresh();
+  assert.deepEqual([w.feed.problem, await w.line()], [null, 'Tracking · Code · updated just now']);
+  w.blobs.clear(); w.now += 300; await w.feed.refresh();
+  assert.deepEqual([w.feed.problem, await w.line()], [null, 'Tracking · Code · updated 5 min ago']);
+});
+
+test('a head that does not open: the numbers stay, and a line says so', async () => {
+  const w = await world();
+  for (const spoil of [b => { b[60] ^= 1; }, b => { b[0] = 0; }]) {
+    await w.head({ at: AT + 60 }); spoil(w.blobs.get('head').body);
+    await w.feed.refresh();
+    assert.deepEqual([w.feed.problem, w.feed.head.at, await w.line()], ['unread', AT, 'The newest copy could not be read · as of 4:05 PM']);
+  }
+  await w.send({ head: HAND.head }, OTHER); await w.feed.refresh();
+  assert.equal(w.feed.problem, 'unread', 'another feed\'s head');
+  w.blobs.set('head', { body: await sealed(KEY, 'names', HAND.names), stored: w.now }); await w.feed.refresh();
+  assert.equal(w.feed.problem, 'unread', 'one blob for another');
+  await w.send({ head: 'not json' }); await w.feed.refresh();
+  assert.equal(w.feed.problem, 'unread');
+});
+
+test('a `v` from the future shows "Update this page", in head and in the others', async () => {
+  const w = await world();
+  await w.head({ v: 2, at: AT + 60 }); await w.feed.refresh();
+  assert.deepEqual([w.feed.problem, await w.line(), w.feed.head.v], ['version', 'Update this page', 1]);
+  const later = await world({ blobs: await stamped({ ...HAND, names: HAND.names.replace('"v":1', '"v":2') }) });
+  assert.deepEqual(await later.feed.names(), { state: 'version' });
+  later.count(); assert.deepEqual([await later.feed.names(), later.count()], [{ state: 'version' }, 0]);
+});
+
+test('an answer without the relay\'s headers is not the relay\'s', async () => {
+  const w = await world(), real = w.fetch;
+  w.fetch = async (...a) => { const r = await real(...a); return new Response(r.body, { status: r.status }); };
+  await w.open(); await w.feed.refresh();
+  assert.equal(w.feed.problem, 'relay');
+});
+
+// ---- months and names by their hashes
+test('a month that is not the one head names is never shown and never kept', async () => {
+  const w = await world(), other = HAND['m-2026-12'].replace('7200.5', '9999');
+  await w.send({ 'm-2026-12': other });
+  assert.deepEqual(await w.feed.month('2026-12'), { state: 'missing' });
+  assert.deepEqual(w.asked, ['GET /v1/f/ID/m-2026-12', 'GET /v1/f/ID/head?if'], 'head once more, then not');
+  assert.ok(!w.store.all.has('blob:m-2026-12'));
+  w.count(); assert.deepEqual([await w.feed.month('2026-12'), w.count()], [{ state: 'missing' }, 0], 'the next head tries again, not the next look');
+  await w.send(await stamped({ ...HAND, 'm-2026-12': other })); await w.feed.refresh();
+  assert.deepEqual(await w.feed.month('2026-12'), { state: 'ok', json: JSON.parse(other) });
+});
+
+test('a month the PC sent a moment before its head: asking for head once more is enough', async () => {
+  const w = await world(), other = HAND['m-2026-12'].replace('7200.5', '9999');
+  await w.send(await stamped({ ...HAND, 'm-2026-12': other }));
+  assert.deepEqual(await w.feed.month('2026-12'), { state: 'ok', json: JSON.parse(other) });
+});
+
+test('with a copy from before, that one stays, with its age', async () => {
+  const w = await world();
+  await w.feed.month('2026-12'); w.now += 500;
+  const wrong = JSON.parse(HAND.head); wrong.months['2026-12'] = '00000000'; wrong.at += 60;
+  await w.send({ head: JSON.stringify(wrong) }); await w.feed.refresh(); w.now += 10;
+  assert.deepEqual(await w.feed.month('2026-12'), { state: 'old', json: JSON.parse(HAND['m-2026-12']), age: 510 });
+});
+
+test('a listed month that answers 404 is not here yet; one that is not listed has no data', async () => {
+  const w = await world();
+  w.blobs.delete('m-2026-11');
+  assert.deepEqual(await w.feed.month('2026-11'), { state: 'missing' });
+  await w.feed.month('2026-12');
+  const less = JSON.parse(HAND.head); delete less.months['2026-12']; less.at += 60;
+  await w.send({ head: JSON.stringify({ ...less, more: true }) }); await w.feed.refresh();
+  assert.deepEqual(await w.feed.month('2026-12'), { state: 'none' });
+  assert.ok(w.store.all.has('blob:m-2026-12'), 'while older months still arrive nothing is thrown away');
+  await w.send({ head: JSON.stringify({ ...less, at: AT + 90 }) }); await w.feed.refresh();
+  assert.ok(!w.store.all.has('blob:m-2026-12'));
+});
+
+test('offline or a busy relay: a month is asked for again at the next look', async () => {
+  const w = await world();
+  for (const wrong of [{ online: false }, { online: true, answer: 503 }]) { Object.assign(w, wrong); assert.deepEqual(await w.feed.month('2026-11'), { state: 'missing' }); }
+  w.answer = null;
+  assert.equal((await w.feed.month('2026-11')).state, 'ok');
+});
+
+test('two looks at once ask once', async () => {
+  const w = await world();
+  await Promise.all([w.feed.month('2026-11'), w.feed.month('2026-11'), w.feed.refresh(), w.feed.refresh(false)]);
+  assert.deepEqual(w.asked.sort(), ['GET /v1/f/ID/head?if', 'GET /v1/f/ID/m-2026-11']);
+});
+
+// ---- never backwards
+test('a head older than one seen is refused, and the numbers stay', async () => {
+  const w = await world();
+  await w.head({ at: AT + 300 }); await w.feed.refresh();
+  await w.send({ head: HAND.head }); w.now += 60; await w.feed.refresh();
+  assert.deepEqual([w.feed.problem, w.feed.head.at, await w.line()], ['clock', AT + 300, 'The PC\'s clock went back · as of 4:10 PM']);
+  await w.open();
+  await w.feed.refresh();
+  assert.equal(w.feed.problem, 'clock', 'also after a restart');
+  await w.head({ at: AT + 300 }); await w.feed.refresh();
+  assert.equal(w.feed.problem, null, 'the same time is not older');
+});
+
+test('a PC\'s clock that was put right: refused heads that differ are believed after an hour', async () => {
+  const w = await world();
+  await w.head({ at: AT + 5 * HOUR }); await w.feed.refresh();
+  for (let minute = 0; minute < 60; minute++) {
+    w.now = AT + 200 + minute * 60; await w.head({ at: AT + 200 + minute * 60 }); await w.feed.refresh(false);
+    assert.equal(w.feed.problem, 'clock', 'minute ' + minute);
+    if (minute === 30) await w.open();
+  }
+  w.now += 60; await w.head({ at: AT + 200 + HOUR }); await w.feed.refresh(false);
+  assert.deepEqual([w.feed.problem, w.feed.head.at], [null, AT + 200 + HOUR]);
+  w.now += 60; await w.head({ at: AT + 260 + HOUR }); await w.feed.refresh(false);
+  assert.equal(w.feed.problem, null);
+  assert.equal(await w.line(), 'Tracking · Code · updated just now');
+});
+
+test('one old head handed out again and again is never believed, whatever the relay calls it', async () => {
+  const w = await world();
+  await w.head({ at: AT + 300 }); await w.feed.refresh();
+  await w.send({ head: HAND.head });
+  for (let i = 0; i < 24 * 4; i++) {
+    w.now += 900; Object.assign(w.blobs.get('head'), { stored: w.now - 5, xhash: String(i).padStart(16, '0') });   // fresh times, a new name each time
+    if (i % 7 === 0) await w.send({ head: HAND.head });                                                             // or sealed anew
+    await w.feed.refresh(false);
+    assert.deepEqual([w.feed.problem, w.feed.head.at], ['clock', AT + 300]);
+  }
+});
+
+test('an accepted head ends the row: an old one that comes later starts a new hour', async () => {
+  const w = await world();
+  await w.head({ at: AT + 300 }); await w.feed.refresh();
+  await w.send({ head: HAND.head }); await w.feed.refresh();
+  assert.equal(w.feed.problem, 'clock');
+  w.now += 60; await w.head({ at: AT + 360 }); await w.feed.refresh();
+  w.now += 2 * HOUR; await w.head({ at: AT + 10 }); await w.feed.refresh();
+  assert.deepEqual([w.feed.problem, w.feed.head.at], ['clock', AT + 360]);
+});
+
+test('pairing again starts from nothing', async () => {
+  const w = await world();
+  await w.head({ at: AT + 5 * HOUR }); await w.feed.refresh();
+  await w.send({ head: HAND.head }); await w.feed.refresh();
+  assert.equal(w.feed.problem, 'clock');
+  assert.deepEqual(await w.feed.pair(await w.code()), { ok: true });
+  await w.feed.refresh();
+  assert.deepEqual([w.feed.problem, w.feed.head.at], [null, AT]);
+});
+
+// ---- the age
+test('a head cannot pass for newer than it is', async () => {
+  const w = await world(), at = async behind => { w.now = AT + behind; w.blobs.get('head').stored = w.now - 120; await w.open(); await w.feed.refresh(); return w.feed.age; };
+  assert.deepEqual(await at(3 * HOUR), { seconds: 3 * HOUR, longAgo: false }, 'two minutes old by the relay, three hours by its own time');
+  assert.equal(await w.line(), 'No update since 4:05 PM');
+  assert.deepEqual(await at(300), { seconds: 120, longAgo: false }, 'a clock can be five minutes wrong');
+  assert.deepEqual(await at(-HOUR), { seconds: 120, longAgo: false }, 'or behind');
+  assert.deepEqual(await at(48 * HOUR), { seconds: 120, longAgo: true }, 'two days: the date says it');
+  assert.equal(await w.line(), 'Tracking · Code · as of 23 Dec, 4:05 PM');
+  assert.equal(clock(16 * HOUR + 5 * 60 + 11), '4:05 PM');
+});
+
+test('no new head: 15 minutes while tracking, 45 in any other state; the phone\'s own time counts on', async () => {
+  const w = await world(), after = async minutes => { w.now = AT + 5 + minutes * 60; return w.line(); };
+  w.now = AT + 5; await w.send({ head: HAND.head }); await w.feed.refresh();
+  assert.equal(await after(14), 'Tracking · Code · updated 14 min ago');
+  assert.equal(await after(15), 'No update since 4:05 PM');
+  w.now = AT + 5; await w.head({ state: 'idle', now: -1, at: AT + 1 }); await w.feed.refresh();
+  assert.equal(await after(44), 'Paused · you\'re away · updated 44 min ago');
+  assert.equal(await after(45), 'No update since 4:05 PM');
+  assert.equal(await after(3 * 24 * 60), 'No update since 23 Dec, 4:05 PM');
+});
+
+test('the relay\'s clock and the phone\'s may differ: the age does not', async () => {
+  const w = await world({ paired: false });
+  w.relayAhead = 5 * HOUR; await w.send(HAND); w.now += 180;
+  await w.feed.pair(await w.code()); await w.feed.refresh();
+  assert.deepEqual([w.feed.age, w.feed.sinceStored], [{ seconds: 180, longAgo: false }, 180]);
+});
+
+// ---- 410
+test('a PC that no longer shares: keys and numbers stay, the timer leaves it alone, an answer ends it', async () => {
+  const w = await world();
+  await w.feed.names(); w.count();
+  w.gone = true; w.now += 60; await w.feed.refresh(false);
+  const said = topLine({ head: w.feed.head, names: null }, { problem: w.feed.problem, age: w.feed.age });
+  assert.deepEqual(said, { text: 'This PC no longer shares with this phone.', under: 'as of 4:05 PM' });
+  w.count();
+  for (let i = 0; i < 5; i++) await w.feed.refresh(false);
+  assert.equal(w.count(), 0, 'nothing on the timer');
+  assert.equal((await w.feed.names()).state, 'ok');
+  await w.open();
+  assert.equal(w.feed.problem, 'gone');
+  await w.feed.refresh(); assert.equal(w.count(), 1, 'opened: once');
+  w.answer = 'cut'; await w.feed.refresh(); w.answer = null; w.count();
+  await w.feed.refresh(false); assert.equal(w.count(), 0, 'a failure in between changes nothing about that');
+  w.gone = false; await w.feed.refresh();
+  assert.equal(w.feed.problem, null);
+  await w.feed.refresh(false); assert.equal(w.count(), 2);
+});
+
+test('a code taken in that state replaces keys, copies and the newest time', async () => {
+  const w = await world();
+  await w.head({ at: AT + 5 * HOUR }); await w.feed.refresh(); await w.feed.names(); await w.feed.month('2026-11');
+  w.gone = true; await w.feed.refresh();
+  const old = w.store.all.get('link').id;
+  assert.deepEqual(await w.feed.pair(await w.code(OTHER)), { ok: true });
+  assert.deepEqual([...w.store.all.keys()], ['link']);
+  assert.notEqual(w.store.all.get('link').id, old);
+  assert.deepEqual([w.feed.head, w.feed.problem], [null, null]);
+  w.gone = false; w.blobs.clear(); await w.send(HAND, OTHER); await w.feed.refresh();
+  assert.deepEqual([w.feed.problem, w.feed.head.at], [null, AT], 'an earlier time than the old link had seen');
+});
+
+test('an answer for the old link that comes after a new code is dropped', async () => {
+  const w = await world(), real = w.fetch;
+  await w.head({ at: AT + 9 * HOUR });
+  let let_go; const held = new Promise(r => { let_go = r; });
+  w.fetch = async (url, init) => { const r = await real(url, init); if (url.includes('/head') || url.includes('/m-')) await held; return r; };
+  await w.open(); const late = [w.feed.refresh(), w.feed.month('2026-11')];
+  await new Promise(r => setTimeout(r, 20));
+  await w.feed.pair(await w.code(OTHER));
+  let_go(); assert.deepEqual((await Promise.all(late))[1], { state: 'none' });
+  assert.deepEqual([...w.store.all.keys()], ['link']);
+  assert.deepEqual([w.feed.head, w.feed.problem, w.store.all.get('link').top], [null, null, 0]);
+});
+
+test('"no longer shares" that was meant for the old link does not touch the new one', async () => {
+  const w = await world(), real = w.fetch;
+  let let_go; const held = new Promise(r => { let_go = r; });
+  w.gone = true; w.fetch = async (url, init) => { const r = await real(url, init); if (url.includes('/head')) await held; return r; };
+  await w.open(); const late = w.feed.refresh();
+  await new Promise(r => setTimeout(r, 20));
+  await w.feed.pair(await w.code(OTHER));
+  let_go(); await late;
+  assert.deepEqual([w.feed.problem, w.store.all.get('link').gone], [null, false]);
+});
+
+test('a slow write from before a new code does not bring the old link back', async () => {
+  const w = await world(), write = w.store.write;
+  let started; const writing = new Promise(r => { started = r; });
+  w.store.write = async function (...a) { started(); await new Promise(r => setTimeout(r, 30)); return write.apply(this, a); };
+  await w.head({ at: AT + 60 }); const late = w.feed.refresh();
+  await writing; w.store.write = write;
+  await w.feed.pair(await w.code(OTHER)); await late; await new Promise(r => setTimeout(r, 40));
+  assert.deepEqual([...w.store.all.keys()], ['link']);
+  assert.equal(w.store.all.get('link').top, 0);
+});
