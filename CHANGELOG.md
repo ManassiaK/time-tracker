@@ -3,6 +3,10 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.23
+- App list: moving the mouse over an app no longer pops up a card. A daily limit is on the row as before, and the next
+  hours milestone is in the app's details (double-click the app). The chart, timeline and badges keep their cards.
+
 ## 2026.12.22.2
 - Chart: a day's chart and timeline now fit the hours you used. Hours without any fold up into a thin strip, and the
   hour in progress grows as it passes. Settings > Display > "Fit the chart to your hours" turns it off.
