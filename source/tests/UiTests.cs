@@ -948,6 +948,7 @@ static partial class UiTests
 
                     // the keyboard: from the middle, once
                     int was = clicks;
+                    Leave(btn);   // the mouse is gone: a test window of another part lying over this one can keep Windows from ending its click
                     btn.PerformClick(); Steps(0.06);
                     using (Bitmap b = Shot(btn)) Check(clicks == was + 1 && at(b, btn.Width / 2) != at(rest, btn.Width / 2) && at(b, near) == at(rest, near), "a click of the keyboard waves from the middle");
                     btn.Enabled = false; Steps(1); btn.Enabled = true;
