@@ -181,7 +181,8 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
     (`QrView`: black on white in both themes, whole pixels per module). It does no network and keeps nothing: twice a second
     it shows what `Service` says (`PhoneStatus`, `PhoneCodeNow`), and `PhoneLink.Now` has a run at once. The code goes, and is
     taken back from the relay, after two minutes, with the page, and with the window. What it says is sent and what isn't is
-    `Service.PhoneGets` and `PhoneKeeps`: true to `docs/phone/PROTOCOL.md`, section 3, word for word in `README.txt`.
+    `Service.PhoneGets` and `PhoneKeeps`: true to `docs/phone/PROTOCOL.md`, section 3, and word for word in
+    `README.txt` (until go-live in `docs/phone/go-live.patch`; `TestDocs` compares).
   - `DialogsWelcome.cs`: the first-run welcome (`Service.WelcomeDueAtStart`, shown once from `Program.ShowWelcome`).
   - `StepPage.cs`: how the welcome and every page of the setup (`SetupWizard.cs`) look: tile, large heading and a line on the
     left, `BlockRow`s on the right, the filled button last in the lower right corner. The size is the same for every page

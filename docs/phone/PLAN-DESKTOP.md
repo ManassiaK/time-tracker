@@ -840,6 +840,8 @@ one view to `tools\shots.cs` for the code shown, with the vectors' key, token an
 
 ## Step 7. Say it truthfully
 
+**Prepared** (24 December 2026): `go-live.patch`; `GO-LIVE.md` says how it goes in. `docs/PHONE.md` is written.
+
 "Everything stays on this PC" is said in many places. Each must be true of every exe that is published: it stays the
 default, with the one exception named. The exe cannot upload while `PhoneLink.Relay` is empty, so these texts change
 in the commit that fills the address in (step 9), not before.
@@ -888,6 +890,8 @@ thread it hangs on is a background one; a sender that throws changes nothing els
 with no `phone.key` there is no request and no row.
 
 ## Step 9. Release order
+
+**Prepared**: `GO-LIVE.md` has it as a list, the user's checks included.
 
 This is the one place where the relay's address enters the exe. Until item 1 no build can pair or upload: steps 4,
 6 and 8 are on `main` with an empty `PhoneLink.Relay`, and step 7's texts are prepared, not committed.

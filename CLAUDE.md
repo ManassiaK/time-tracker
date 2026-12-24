@@ -12,6 +12,7 @@ This file is what every session needs. **Read the matching doc before you start:
 | Core code: tracker, `Service`, names, sites, updates, setup, Windows and browser calls | `docs/MAP.md` (what each file does, and its traps) |
 | XP, quests, streaks, badges, rewards, Progress, confetti | `docs/GAME.md` (badge pictures: `docs/BADGE-ART.md`) |
 | `Store*` files, `StatKeys`, a setting, a file format, editing a past day, deleting data | `docs/DATA.md` |
+| The phone view (`*Phone*.cs`, `CoreQr.cs`, `phone/`) | `docs/PHONE.md`; its contract: `docs/phone/PROTOCOL.md` |
 | Tests | `docs/TESTS.md` |
 | New ideas | `DEV-PLAN.md` (open, and decided against) |
 

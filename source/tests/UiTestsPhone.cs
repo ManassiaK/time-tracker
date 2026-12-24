@@ -71,7 +71,7 @@ static partial class UiTests
 
     static void TestPhoneHttp()
     {
-        Eq("", PhoneLink.Relay, "phone http: this exe has no relay");
+        Check(exeRelay == "" || System.Text.RegularExpressions.Regex.IsMatch(exeRelay, @"^https://[a-z0-9-]+(\.[a-z0-9-]+)+$"), "phone http: the relay's address is none, or https and a host, no slash after it: " + exeRelay);
         const string own = "Access-Control-Allow-Origin: https://manassiak.github.io";
         var body = new byte[200000];
         new Random(1).NextBytes(body);

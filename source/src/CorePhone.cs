@@ -50,7 +50,7 @@ namespace TimeTracker
         };
         public static readonly string[] PhoneKeeps =
         {
-            "Window titles, document and project names, file paths",
+            "Window titles (but for one that is an app's only name), document and project names, file paths",
             "Programs' file names as they are stored",
             "Your Windows user name and this PC's name",
             "Counts of keys, clicks and mouse travel",

@@ -146,6 +146,8 @@ static partial class UiTests
             { failed++; Console.WriteLine("FAIL: " + m.Name + " is never run (call it with Run from Main)"); }
     }
 
+    static string exeRelay;   // the relay's address in this source: "" until go-live
+
     [STAThread]
     static void Main(string[] args)
     {
@@ -153,6 +155,7 @@ static partial class UiTests
         if (Array.IndexOf(new[] { "", "pages", "actions", "setup", "rest", "start" }, part) < 0) { Console.WriteLine("uitests.exe [pages | actions | setup | rest | start]"); Environment.Exit(1); }
         UsageStore.FlushToDisk = false;   // throwaway files
         Msg.Answer = AnswerBox;
+        exeRelay = PhoneLink.Relay; PhoneLink.Relay = "";   // no test ever knows the real one
         if (part == "start") { StartApp(); Finish(); }   // before any window: the app's Main sets this process up itself
         Application.EnableVisualStyles();
         Theme.Init(false, 120);   // the size the app starts with

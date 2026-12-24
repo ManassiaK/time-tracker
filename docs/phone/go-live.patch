@@ -1,0 +1,300 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 4b57bd0..1d97808 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -1,8 +1,9 @@
+ # TimeTracker: notes for Claude
+ 
+ A native Windows time tracker: .NET Framework 4.x WinForms, one exe, no dependencies. It counts only the **foreground**
+-window, sampled once a second. The same exe is its own setup wizard and uninstaller. It goes online for one thing only:
+-the daily update check, which sends nothing about the user and has a Settings switch.
++window, sampled once a second. The same exe is its own setup wizard and uninstaller. It goes online for two things only:
++the daily update check, which sends nothing about the user and has a Settings switch, and the phone view, off until the
++user sets it up, which sends an encrypted copy of the totals (`docs/PHONE.md`).
+ 
+ This file is what every session needs. **Read the matching doc before you start:**
+ 
+diff --git a/DEV-PLAN.md b/DEV-PLAN.md
+index af1f425..b1cee48 100644
+--- a/DEV-PLAN.md
++++ b/DEV-PLAN.md
+@@ -198,7 +198,7 @@ The rules are in `docs/DATA.md` ("Old titles stay on disk") and at the top of `S
+ 
+ - **C# 5 stays.** It builds on any Windows with nothing installed; the .NET SDK compiler is the backup only (`build-roslyn.bat`).
+ - **No sound effects.** Built in 2026.12.3.11 and removed the same day: the user didn't like them.
+-- **Two PCs, one history**: dropped (one PC only).
++- **Two PCs, one history**: dropped (one PC only; a phone shows one PC, too).
+ - **Goals** (the opposite of limits): dropped, daily quests cover it.
+ - **Break reminder** is off by default.
+ - **Quit** is in Tools and the tray menu, not a footer button.
+@@ -213,5 +213,5 @@ The rules are in `docs/DATA.md` ("Old titles stay on disk") and at the top of `S
+ - **The demo video goes on the web page** (2026-12-13), under "Watch it for 20 seconds": `site\demo.mp4`, one file
+   replaced each time a release is published (about 1.2 MB of git history per release). Not a release asset.
+ - **The update check** is on by default, once a day, sends nothing, and never installs without a click.
+-- **Left out on purpose**: cloud sync (the app goes online only for the update check), blocking or minimising apps, typing
++- **Left out on purpose**: cloud sync (the one exception is the phone view: opt-in, one-way, encrypted, one PC), blocking or minimising apps, typing
+   in offline activities.
+diff --git a/README.txt b/README.txt
+index 4c95b89..93cb414 100644
+--- a/README.txt
++++ b/README.txt
+@@ -1,7 +1,7 @@
+ TIME TRACKER
+ ============
+ Shows how long you use each program on your PC. It counts only the window you are actually using,
+-and everything it records stays on this PC.
++and everything it records stays on this PC, unless you set up the phone view.
+ 
+ Website and downloads: https://manassiak.github.io/time-tracker/
+ 
+@@ -66,7 +66,7 @@ MORE, ON THE LEFT
+                 or year at a glance, with the arrows to step back, printable, and a year in review.
+   Tools         Focus sessions, daily limits (an app, a website or a category; every day, weekdays or
+                 weekends), title rules (for example "YouTube in Chrome counts as Entertainment"),
+-                what's new, and Quit.
++                your phone, what's new, and Quit.
+   Progress      Your level, streak, today's quests, rewards and badges.
+   Settings      What is tracked, window size, how the chart fits your hours, notifications,
+                 start with Windows, the shortcut key, updates, and on the Data tab: backups, export to CSV, the data
+@@ -93,6 +93,18 @@ LEVELS, QUESTS AND BADGES (OPTIONAL)
+   interrupts you, and nothing changes if you ignore it. Confetti can be turned off in Settings.
+ 
+ 
++ON YOUR PHONE (OPTIONAL)
++  Tools > Phone puts today's time, your history and your progress on your phone, in its browser. It is off until
++  you choose "Set up" there. Then choose "Show code" and point the phone's camera at the code.
++  Each phone needs a code of its own. A code works once, for ten minutes, and hides itself after two.
++  The phone only shows: it can't pause, change or delete anything here. It gets new numbers every few minutes while
++  this PC is on, and says how old they are.
++  On an iPhone, put the page on the Home Screen: it says how. It needs iOS 16.4 or newer.
++  Backups don't carry it along: on a new PC, set it up again there.
++  Lost a phone? "Disconnect phones" locks out all of them; those you still have scan a new code. "Turn off" stops the
++  sending and deletes the online copy. A phone goes on showing what it loaded last until you unpair it there.
++
++
+ WHAT IT RECORDS, AND YOUR PRIVACY
+   - Which program is in front, once a second. Background programs are not counted.
+   - Window titles, used for time per document. Turn this off in Settings.
+@@ -103,8 +115,33 @@ WHAT IT RECORDS, AND YOUR PRIVACY
+     and title rules don't look at it.
+   - Counts of keys, clicks and mouse distance. Never what you type, and nothing while
+     you have paused. Turn this off in Settings.
+-  - Nothing is uploaded. Once a day it reads one small file from its downloads page to see whether a
+-    newer version exists, and sends nothing about you. Turn this off in Settings > General.
++  - Nothing is uploaded unless you set up Tools > Phone. Once a day it reads one small file from its downloads page
++    to see whether a newer version exists, and sends nothing about you. Turn this off in Settings > General.
++
++  While the phone view is on, an encrypted copy of your totals goes online every few minutes. Only a phone you pair
++  can read it.
++  What your phone gets:
++  - Your time by hour, app and category
++  - The names of your apps as this PC shows them. One that nothing names better goes by its file's name without the
++    ending, its folder's name or its window's first title
++  - The websites you spent time on, by name or by domain, well known or not. Never the page or the rest of the address
++  - What this PC is doing right now: the app in front, away or paused, and when a pause ends
++  - The first and last tracked time of each day, and how long the PC was on
++  - Your limits, level, streak, quests and newest badges
++  What never leaves this PC:
++  - Window titles (but for one that is an app's only name), document and project names, file paths
++  - Programs' file names as they are stored
++  - Your Windows user name and this PC's name
++  - Counts of keys, clicks and mouse travel
++  - The minute-by-minute timeline
++  - Your title rules
++  Also good to know:
++  - The copy waits on a relay on the internet. The relay sees when this PC sends and when your phone looks, how much,
++    and from which network addresses. It can't read what is in it.
++  - For ten minutes after you show a code the relay also holds the key to your copy, sealed with that code. So don't
++    share a picture of a code.
++  - A browser tab whose title is written exactly like a web address (example.com) is taken for that website.
++  - "Turn off" in Tools > Phone deletes the online copy. A copy that gets nothing new for 90 days is deleted, too.
+ 
+ 
+ UPDATES
+@@ -135,7 +172,7 @@ YOUR DATA AND BACKUPS
+ REMOVING IT
+   Settings > General > Uninstall Time Tracker, or Windows Settings > Apps > Installed apps.
+   It asks first, and your tracked time is kept unless you switch on "Also delete my tracked time". Even then it
+-  goes to the Recycle Bin, so you can put it back.
++  goes to the Recycle Bin, so you can put it back. The phone view's online copy is deleted with it.
+   The setup file can do it too: open it again to repair, go back to its version, or remove.
+   If you run TimeTracker.exe from a folder without installing: turn off "Start with Windows", quit
+   from the tray and delete the file. Your data is in %APPDATA%\TimeTracker.
+diff --git a/docs/MAP.md b/docs/MAP.md
+index d1f6c9b..b0869d2 100644
+--- a/docs/MAP.md
++++ b/docs/MAP.md
+@@ -113,7 +113,7 @@ One class across these files; a feature's numbers, sentences and settings setter
+   `share_summary` is on).
+ - **`CoreStatKeys.cs`**: every kind of per-day stats key.
+ 
+-## The phone view (being built: `docs/phone/`)
++## The phone view (how it fits together: `docs/PHONE.md`)
+ An opt-in, encrypted copy of the totals for the user's phone. `docs/phone/PROTOCOL.md` is the contract: change it first.
+ - **`CorePhoneCrypto.cs`**: `PhoneCrypto`: the keys (HKDF), the apps' ids, the envelope (AES-CBC, then HMAC; the tag is
+   checked before anything is decrypted), gzip that stops at 4 MB. The page has the same in JavaScript; both are held to
+@@ -129,7 +129,7 @@ An opt-in, encrypted copy of the totals for the user's phone. `docs/phone/PROTOC
+   transport it is given. The key can change while the relay is asked: a run notes what was confirmed only while its key
+   is still the one (`PhoneNote`), and the lock is never held during a request. Nothing secret goes to the log.
+ - **`Phone.cs`**: the only part that goes online: `PhoneLink.Http`, one request and its answer (0 when there is none, never
+-  an exception for the network). `PhoneLink.Relay` is the relay's address, empty until the feature is released: then
++  an exception for the network). `PhoneLink.Relay` is the relay's address, final; where it is empty (tests, the update tool)
+   nothing is sent and Tools has no Phone (`DialogsPhone.cs`, `docs/UI.md`). `Program.Chores` asks `PhoneDue`, `Program.PhoneRun` runs `PhoneSync` on a worker; a `--data` run
+   (`_online` false) never does. The keys are protected by `WinPlatform.Protect` (DPAPI).
+ 
+diff --git a/docs/PHONE.md b/docs/PHONE.md
+index 6f1cf0a..d8a5523 100644
+--- a/docs/PHONE.md
++++ b/docs/PHONE.md
+@@ -4,8 +4,8 @@ Tools > Phone shows a code; a phone that scans it can read this PC's totals in i
+ one-way, encrypted: the relay in between stores what it can't read. **`docs/phone/PROTOCOL.md` is the contract** with the
+ phone's page and the relay (`phone/`): change it first, then both sides. Each file's line is in `docs/MAP.md` and `docs/UI.md`.
+ 
+-**Not switched on yet**: `PhoneLink.Relay` (`Phone.cs`) is empty in every exe. Then Tools has no Phone, `PhoneMaySend` is
+-false and nothing is sent. What puts the address in, and what comes with it: `docs/phone/GO-LIVE.md`.
++**The relay's address** is `PhoneLink.Relay` (`Phone.cs`), the same in every published exe. Where it is empty (tests, the
++update tool) Tools has no Phone, `PhoneMaySend` is false and nothing is sent.
+ 
+ ## How it goes
+ 1. `Program.Chores` asks `Service.PhoneDue` every 30 seconds. It is cheap: no file, no history.
+diff --git a/docs/UI.md b/docs/UI.md
+index 4fb758e..ce3c321 100644
+--- a/docs/UI.md
++++ b/docs/UI.md
+@@ -182,7 +182,7 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
+     it shows what `Service` says (`PhoneStatus`, `PhoneCodeNow`), and `PhoneLink.Now` has a run at once. The code goes, and is
+     taken back from the relay, after two minutes, with the page, and with the window. What it says is sent and what isn't is
+     `Service.PhoneGets` and `PhoneKeeps`: true to `docs/phone/PROTOCOL.md`, section 3, and word for word in
+-    `README.txt` (until go-live in `docs/phone/go-live.patch`; `TestDocs` compares).
++    `README.txt` (`TestDocs` compares).
+   - `DialogsWelcome.cs`: the first-run welcome (`Service.WelcomeDueAtStart`, shown once from `Program.ShowWelcome`).
+   - `StepPage.cs`: how the welcome and every page of the setup (`SetupWizard.cs`) look: tile, large heading and a line on the
+     left, `BlockRow`s on the right, the filled button last in the lower right corner. The size is the same for every page
+diff --git a/source/README.txt b/source/README.txt
+index 4c95b89..93cb414 100644
+--- a/source/README.txt
++++ b/source/README.txt
+@@ -1,7 +1,7 @@
+ TIME TRACKER
+ ============
+ Shows how long you use each program on your PC. It counts only the window you are actually using,
+-and everything it records stays on this PC.
++and everything it records stays on this PC, unless you set up the phone view.
+ 
+ Website and downloads: https://manassiak.github.io/time-tracker/
+ 
+@@ -66,7 +66,7 @@ MORE, ON THE LEFT
+                 or year at a glance, with the arrows to step back, printable, and a year in review.
+   Tools         Focus sessions, daily limits (an app, a website or a category; every day, weekdays or
+                 weekends), title rules (for example "YouTube in Chrome counts as Entertainment"),
+-                what's new, and Quit.
++                your phone, what's new, and Quit.
+   Progress      Your level, streak, today's quests, rewards and badges.
+   Settings      What is tracked, window size, how the chart fits your hours, notifications,
+                 start with Windows, the shortcut key, updates, and on the Data tab: backups, export to CSV, the data
+@@ -93,6 +93,18 @@ LEVELS, QUESTS AND BADGES (OPTIONAL)
+   interrupts you, and nothing changes if you ignore it. Confetti can be turned off in Settings.
+ 
+ 
++ON YOUR PHONE (OPTIONAL)
++  Tools > Phone puts today's time, your history and your progress on your phone, in its browser. It is off until
++  you choose "Set up" there. Then choose "Show code" and point the phone's camera at the code.
++  Each phone needs a code of its own. A code works once, for ten minutes, and hides itself after two.
++  The phone only shows: it can't pause, change or delete anything here. It gets new numbers every few minutes while
++  this PC is on, and says how old they are.
++  On an iPhone, put the page on the Home Screen: it says how. It needs iOS 16.4 or newer.
++  Backups don't carry it along: on a new PC, set it up again there.
++  Lost a phone? "Disconnect phones" locks out all of them; those you still have scan a new code. "Turn off" stops the
++  sending and deletes the online copy. A phone goes on showing what it loaded last until you unpair it there.
++
++
+ WHAT IT RECORDS, AND YOUR PRIVACY
+   - Which program is in front, once a second. Background programs are not counted.
+   - Window titles, used for time per document. Turn this off in Settings.
+@@ -103,8 +115,33 @@ WHAT IT RECORDS, AND YOUR PRIVACY
+     and title rules don't look at it.
+   - Counts of keys, clicks and mouse distance. Never what you type, and nothing while
+     you have paused. Turn this off in Settings.
+-  - Nothing is uploaded. Once a day it reads one small file from its downloads page to see whether a
+-    newer version exists, and sends nothing about you. Turn this off in Settings > General.
++  - Nothing is uploaded unless you set up Tools > Phone. Once a day it reads one small file from its downloads page
++    to see whether a newer version exists, and sends nothing about you. Turn this off in Settings > General.
++
++  While the phone view is on, an encrypted copy of your totals goes online every few minutes. Only a phone you pair
++  can read it.
++  What your phone gets:
++  - Your time by hour, app and category
++  - The names of your apps as this PC shows them. One that nothing names better goes by its file's name without the
++    ending, its folder's name or its window's first title
++  - The websites you spent time on, by name or by domain, well known or not. Never the page or the rest of the address
++  - What this PC is doing right now: the app in front, away or paused, and when a pause ends
++  - The first and last tracked time of each day, and how long the PC was on
++  - Your limits, level, streak, quests and newest badges
++  What never leaves this PC:
++  - Window titles (but for one that is an app's only name), document and project names, file paths
++  - Programs' file names as they are stored
++  - Your Windows user name and this PC's name
++  - Counts of keys, clicks and mouse travel
++  - The minute-by-minute timeline
++  - Your title rules
++  Also good to know:
++  - The copy waits on a relay on the internet. The relay sees when this PC sends and when your phone looks, how much,
++    and from which network addresses. It can't read what is in it.
++  - For ten minutes after you show a code the relay also holds the key to your copy, sealed with that code. So don't
++    share a picture of a code.
++  - A browser tab whose title is written exactly like a web address (example.com) is taken for that website.
++  - "Turn off" in Tools > Phone deletes the online copy. A copy that gets nothing new for 90 days is deleted, too.
+ 
+ 
+ UPDATES
+@@ -135,7 +172,7 @@ YOUR DATA AND BACKUPS
+ REMOVING IT
+   Settings > General > Uninstall Time Tracker, or Windows Settings > Apps > Installed apps.
+   It asks first, and your tracked time is kept unless you switch on "Also delete my tracked time". Even then it
+-  goes to the Recycle Bin, so you can put it back.
++  goes to the Recycle Bin, so you can put it back. The phone view's online copy is deleted with it.
+   The setup file can do it too: open it again to repair, go back to its version, or remove.
+   If you run TimeTracker.exe from a folder without installing: turn off "Start with Windows", quit
+   from the tray and delete the file. Your data is in %APPDATA%\TimeTracker.
+diff --git a/source/src/DialogsWelcome.cs b/source/src/DialogsWelcome.cs
+index 4cbd9e6..1ab9b30 100644
+--- a/source/src/DialogsWelcome.cs
++++ b/source/src/DialogsWelcome.cs
+@@ -25,7 +25,7 @@ namespace TimeTracker
+             var page = new StepPage(card, "schedule", "Welcome", "Time Tracker is already counting. This is all you need to know.");
+             page.Row("It counts the window in front", "Second by second, and it pauses when you step away.", null, "timer");
+             page.Row("It lives next to the clock", "Click its icon for today, double-click it for this window. Closing the window keeps it counting.", null, "schedule");
+-            page.Row("Everything stays on this PC", "No account, nothing uploaded. It only looks for a new version once a day.", null, "home");
++            page.Row("Everything stays on this PC", "No account, and nothing is uploaded unless you set up Tools > Phone. It looks for a new version once a day.", null, "home");
+             page.Row("Start with Windows", "Quietly, so no time is missed.", Autostart, "power_settings_new");
+             page.Primary = UI.MakeButton("Got it", delegate { Close(); }, true);
+             page.Done();
+diff --git a/source/src/Phone.cs b/source/src/Phone.cs
+index 635934a..9eb5859 100644
+--- a/source/src/Phone.cs
++++ b/source/src/Phone.cs
+@@ -8,8 +8,9 @@ namespace TimeTracker
+     /// answer, as docs/phone/PROTOCOL.md, section 4 has it. Call from a worker thread, never the UI thread.</summary>
+     public static class PhoneLink
+     {
+-        /// <summary>The relay's address, "https://..." without a slash at the end. Empty: there is none yet, and nothing is ever sent.</summary>
+-        public static string Relay = "";
++        /// <summary>The relay's address, "https://..." without a slash at the end. Final: every published exe carries it. Empty (in the
++        /// tests and tools\update.cs): nothing is ever sent.</summary>
++        public static string Relay = "https://RELAY-ADDRESS";
+ 
+         /// <summary>What everything goes through; the tests put their own here. The first argument is the relay's address.</summary>
+         public static Func<string, PhoneRequest, PhoneReply> Send = Http;
+diff --git a/source/src/SetupWizard.cs b/source/src/SetupWizard.cs
+index f2d35cf..5155073 100644
+--- a/source/src/SetupWizard.cs
++++ b/source/src/SetupWizard.cs
+@@ -157,7 +157,7 @@ namespace TimeTracker
+             bool update = _old != null;
+             Turn(way, "install", "schedule", update ? "Update Time Tracker" : "Install Time Tracker",
+                  update ? (_old == "" ? "To version " : "From " + _old + " to ") + _p.Version + ". " + KeptText
+-                        : "See how long you use each program. Everything it records stays on this PC.", delegate
++                        : "See how long you use each program. Everything it records stays on this PC, unless you set up the phone view.", delegate
+             {
+                 Desktop = Switch(!update || File.Exists(_p.DesktopLink));
+                 Autostart = Switch(!update || StartsWithWindows());

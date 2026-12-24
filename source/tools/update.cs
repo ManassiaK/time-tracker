@@ -155,7 +155,7 @@ static class UpdateTest
         Swap(text, @"Interval = 15000", "Interval = 300", 1);   // the first look for an update comes 15 s after the start
         foreach (var kv in text)
         {
-            if (Regex.IsMatch(kv.Value, @"TimeTrackerNative|SpecialFolder\.|CurrentVersion\\(Run|Uninstall\\TimeTracker|Explorer\\StartupApproved)""|releases/latest"))
+            if (Regex.IsMatch(kv.Value, @"TimeTrackerNative|SpecialFolder\.|CurrentVersion\\(Run|Uninstall\\TimeTracker|Explorer\\StartupApproved)""|releases/latest|string Relay = ""[^""]|workers\.dev"))
                 throw new InvalidOperationException(Path.GetFileName(kv.Key) + " still has a real name in it: nothing was started");
             File.WriteAllText(kv.Key, kv.Value, new UTF8Encoding(true));
         }

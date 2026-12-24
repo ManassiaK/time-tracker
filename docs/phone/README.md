@@ -1,7 +1,8 @@
 # Time Tracker on your phone: the plan
 
 The idea: check from the phone how much time went where on the PC. This folder is the plan for it, written to be
-handed to Claude Code. **Nothing here is built yet**, and nothing in the app has changed.
+handed to Claude Code. **Being built**: the PC's half is done and invisible (no exe has a relay's address yet), the phone's
+half and the relay are in `phone/`. How the PC's half fits together: `docs/PHONE.md`. What is left for the PC: `GO-LIVE.md`.
 
 | File | For |
 |---|---|
@@ -9,6 +10,7 @@ handed to Claude Code. **Nothing here is built yet**, and nothing in the app has
 | `PROTOCOL.md` | The contract between the PC and the phone: keys, the pairing code, the envelope, the feed, the relay. Both plans cite it, and it wins where anything else differs. |
 | `PLAN-COMPANION.md` | **Plan 1**: the phone's web app and the relay. |
 | `PLAN-DESKTOP.md` | **Plan 2**: what Time Tracker itself has to learn. |
+| `GO-LIVE.md`, `go-live.patch`, `try-relay.ps1` | The PC's last step: trying the relay, its address and the texts that change with it, the user's own checks. |
 | `mockups/` | The phone's screens and the PC's page as pictures, and `prototype.html` to tap through. Their numbers are illustrations until the fixtures exist. |
 | `reference/` | The encryption on both sides, as it was run against each other, with shared test vectors. |
 
