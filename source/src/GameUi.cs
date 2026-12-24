@@ -306,11 +306,7 @@ namespace TimeTracker
         }
 
         /// <summary>"New quests in 7h 12m", or null when the clock isn't on today.</summary>
-        public static string QuestsLeft(GameState s)
-        {
-            if (s.QuestSecondsLeft < 0) return null;
-            return "New quests in " + Fmt.DurShort(Math.Max(60, Math.Ceiling(s.QuestSecondsLeft / 60) * 60));
-        }
+        public static string QuestsLeft(GameState s) { return Glance.QuestsLeft(s); }
 
         /// <summary>A quest's picture on Progress: its icon on a tonal disc in a ring that fills as it gets done. Done: the
         /// ring is full and green and a tick sits on its corner; missed: all grey.</summary>

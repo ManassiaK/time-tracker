@@ -77,8 +77,7 @@ namespace TimeTracker
             foreach (LimitStatus st in _shown)
             {
                 string when = st.Scope == LimitScope.All ? "" : " · " + LimitScope.Labels[LimitScope.IndexOf(st.Scope)].ToLowerInvariant();
-                rows.Add(new[] { st.Name + when, st.Today ? Fmt.Dur(st.UsedSeconds) + " of " + Fmt.Dur(st.LimitSeconds) + (st.Over ? " · reached" : "")
-                                                           : Fmt.Dur(st.LimitSeconds) + " · not today" });
+                rows.Add(new[] { st.Name + when, Glance.LimitText(st) });
                 keys.Add(st.Key);
             }
             _list.SetRows(rows, keys);

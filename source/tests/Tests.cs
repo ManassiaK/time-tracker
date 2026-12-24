@@ -173,6 +173,7 @@ static partial class T
         Run(TestDocs);
         Run(TestRewards);
         Run(TestBadgeNews);
+        Run(TestGlanceRules);
         Run(TestPhoneCrypto);
         Run(TestQr);
         CheckAllRan(typeof(T));

@@ -119,6 +119,75 @@ static partial class T
         return File.Exists(file) ? Obj(Json.Parse(File.ReadAllText(file, Encoding.UTF8))) : null;
     }
 
+    /// <summary>What the windows say about the numbers (CoreGlance.cs), and the page's port says after them.</summary>
+    static void TestGlanceRules()
+    {
+        // the state line
+        Eq("Tracking \u00b7 Code", Glance.StateLine(new Status { State = "active", Name = "Code" }, "Paused"), "glance: the app in front");
+        Eq("Tracking \u00b7 " + new string('a', 27) + "\u2026", Glance.StateLine(new Status { State = "active", Name = new string('a', 29) }, null), "glance: a long name is cut at 28");
+        Eq("Tracking \u00b7 ", Glance.StateLine(new Status { State = "active" }, null), "glance: an app without a name");
+        Eq("Paused \u00b7 you're away", Glance.StateLine(new Status { State = "idle" }, "Paused"), "glance: away");
+        Eq("Paused until 3:40 PM", Glance.StateLine(new Status { State = "paused", Name = "Code" }, "Paused until 3:40 PM"), "glance: paused says until when");
+        Eq("Not tracking \u00b7 ignored app", Glance.StateLine(new Status { State = "ignored" }, null), "glance: an app that isn't tracked");
+        Eq("Waiting for a window", Glance.StateLine(new Status { State = "none" }, null), "glance: no window");
+
+        // the top apps: five, from 30 seconds, without the ones that aren't tracked
+        var apps = new List<AppTotal>();
+        foreach (double s in new[] { 900.0, 800, 700, 600, 500, 400, 30, 29.9 }) apps.Add(new AppTotal { Exe = s + ".exe", Name = "App " + s, Seconds = s });
+        apps.Insert(1, new AppTotal { Exe = "x.exe", Name = "Not tracked", Seconds = 850, Ignored = true });
+        int more;
+        List<AppTotal> top = Glance.TopApps(apps, out more);
+        Eq("900 800 700 600 500 + 2", string.Join(" ", top.ConvertAll(a => a.Seconds.ToString(Fmt.Inv)).ToArray()) + " + " + more, "glance: the top apps and how many more");
+        Eq(0, Glance.TopApps(new List<AppTotal>(), out more).Count + more, "glance: no apps");
+        Eq(null, Glance.MoreText(0), "glance: nothing left over"); Eq("+1 more app", Glance.MoreText(1), "glance: one more"); Eq("+12 more apps", Glance.MoreText(12), "glance: more");
+
+        // the game's two lines
+        var g = new GameState { QuestSecondsLeft = 42889 };
+        Eq("No streak yet", Glance.StreakLine(g), "glance: no streak"); Eq("New quests in 11h 55m", Glance.QuestsLeft(g), "glance: the countdown rounds up");
+        g.Quests.Add(new Quest { Progress = 1, Target = 1 });
+        Eq("0-day streak", Glance.StreakLine(g), "glance: a first day that counts");
+        g.Streak = 57; g.QuestSecondsLeft = 0;
+        Eq("57-day streak", Glance.StreakLine(g), "glance: a streak"); Eq("New quests in 1m", Glance.QuestsLeft(g), "glance: at least a minute");
+        g.QuestSecondsLeft = -1;
+        Eq(null, Glance.QuestsLeft(g), "glance: no countdown while the clock isn't on today");
+
+        // an app's row
+        Check(Glance.IsNew(60, 0.9) && !Glance.IsNew(59.9, 0) && !Glance.IsNew(3600, 1), "glance: a new app");
+        Eq("", Glance.ChangeText(3600, true), "glance: a new app has no change"); Eq("\u2013", Glance.ChangeText(-59.9, false), "glance: under a minute apart");
+        Eq("\u25B2 40m", Glance.ChangeText(2400, false), "glance: more"); Eq("\u25BC 25m", Glance.ChangeText(-1500, false), "glance: less");
+        Eq("12%", Glance.ShareText(0.125), "glance: half a per cent goes to the even number"); Eq("14%", Glance.ShareText(0.135), "glance: up as well as down");
+        Eq("100%", Glance.ShareText(1), "glance: the whole");
+
+        // a limit
+        var l = new LimitStatus { LimitSeconds = 7200, UsedSeconds = 6000 };
+        Eq("1h 40m of 2h 00m", Glance.LimitText(l), "glance: a limit");
+        l.UsedSeconds = 7200;
+        Eq("2h 00m of 2h 00m \u00b7 reached", Glance.LimitText(l), "glance: a limit that is reached");
+        l.Today = false;
+        Eq("2h 00m \u00b7 not today", Glance.LimitText(l), "glance: a limit for other days");
+
+        // the tiles
+        var d = new Summary { Kind = "hour" };
+        var dl = new DayLength();
+        Eq("Most used=\u2014, Apps=0", Tiles(Glance.DayTiles(d, dl, false, Fmt.Inv)), "glance: an empty day's tiles");
+        Check(Glance.Busiest(d) == null, "glance: no busiest hour on an empty day");
+        d.Total = 5400;
+        d.Buckets.Add(new Bucket { Key = "9", Total = 1800 }); d.Buckets.Add(new Bucket { Key = "13", Total = 1800 });
+        d.Apps.Add(new AppTotal { Exe = "a.exe", Name = "A rather long name for an app", Seconds = 5400 });
+        dl.First = new DateTime(2026, 12, 23, 9, 10, 0); dl.Last = new DateTime(2026, 12, 23, 16, 5, 0); dl.OnSeconds = 59.9;
+        Eq("Busiest hour=9 AM \u00b7 30m, Most used=A rather long name for \u2026, First \u2013 last=9:10 AM \u2013 4:05 PM, Categories=1", Tiles(Glance.DayTiles(d, dl, true, Fmt.Inv)), "glance: a day's tiles; the first of two equal hours");
+        dl.OnSeconds = 60;
+        Check(Tiles(Glance.DayTiles(d, dl, true, Fmt.Inv)).EndsWith(", PC on=1m", StringComparison.Ordinal), "glance: how long the PC was on, from a minute");
+        var p = new Summary { Kind = "week", Total = 5400, DailyAvg = 2700 };
+        p.Buckets.Add(new Bucket { Key = "2025-12-29", Total = 5400 });
+        System.Globalization.CultureInfo was = System.Threading.Thread.CurrentThread.CurrentCulture;
+        System.Threading.Thread.CurrentThread.CurrentCulture = Fmt.Inv;
+        try { Eq("Daily average=45m, Busiest week=Dec 29, 2025 \u00b7 1h 30m, Most used=\u2014, Apps=0", Tiles(Glance.PeriodTiles(p, new DateTime(2026, 1, 3), false)), "glance: a period's tiles, a date in another year"); }
+        finally { System.Threading.Thread.CurrentThread.CurrentCulture = was; }
+    }
+
+    static string Tiles(List<KeyValuePair<string, string>> tiles) { return string.Join(", ", tiles.ConvertAll(t => t.Key + "=" + t.Value).ToArray()); }
+
     /// <summary>The keys and the envelope against the vectors both sides share (the browser's side: envelope.mjs).</summary>
     static void TestPhoneCrypto()
     {

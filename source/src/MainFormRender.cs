@@ -306,15 +306,9 @@ namespace TimeTracker
             _hero.Chip = ChipFor(_cmp, cats, out tone);
             _hero.ChipTone = tone;
 
-            // facts on the right; the busiest hour / day / week and the most used app take you there with a click
-            var facts = new List<KeyValuePair<string, string>>();
+            // facts on the right (Glance makes the texts); the busiest hour / day / week and the most used app take you there with a click
             var clicks = new List<Action>();
             var tips = new List<string>();
-            Action<string, string, Action, string> fact = (k, v, click, tip) =>
-            {
-                facts.Add(new KeyValuePair<string, string>(k, v)); clicks.Add(click); tips.Add(tip);
-            };
-            string top = d.Apps.Count > 0 ? Fmt.Clip(d.Apps[0].Name, 24) : "\u2014";
             Action topClick = null;
             string topTip = null;
             if (d.Apps.Count > 0)
@@ -323,35 +317,24 @@ namespace TimeTracker
                 if (Categories.IsKey(topExe)) { topClick = () => ShowCategory(topExe); topTip = "Click to see the apps in " + topName; }
                 else { topClick = () => OpenApp(topExe); topTip = "Click for " + topName + "'s details"; }
             }
-            Bucket busiest = null;
-            if (d.Total > 0) foreach (Bucket b in d.Buckets) if (busiest == null || b.Total > busiest.Total) busiest = b;
-            if (DayMode)
+            Bucket busiest = Glance.Busiest(d);
+            string key = busiest == null ? null : busiest.Key;
+            List<KeyValuePair<string, string>> facts = DayMode ? Glance.DayTiles(d, _svc.GetDayLength(Fmt.Iso(_day)), _byCategory, System.Globalization.CultureInfo.CurrentCulture)
+                                                               : Glance.PeriodTiles(d, today, _byCategory);
+            foreach (KeyValuePair<string, string> f in facts)
             {
-                if (busiest != null)
+                Action click = null;
+                string tip = null;
+                if (f.Key == Glance.MostUsed) { click = topClick; tip = topTip; }
+                else if (f.Key == Glance.BusiestHour) { click = () => ToggleBucket(key); tip = "Click to see only " + Fmt.HourLabel(int.Parse(key, Fmt.Inv), false); }
+                else if (f.Key == Glance.BusiestDay || f.Key == Glance.BusiestWeek)
                 {
-                    string key = busiest.Key, label = Fmt.HourLabel(int.Parse(key, Fmt.Inv), false);
-                    fact("Busiest hour", label + " \u00b7 " + Fmt.Dur(busiest.Total), () => ToggleBucket(key), "Click to see only " + label);
+                    bool day = d.Kind == "day";
+                    click = day ? (Action)(() => ShowDay(Fmt.ParseDay(key))) : () => ToggleBucket(key);
+                    tip = day ? "Click to open that day" : "Click to see only that week";
                 }
-                fact("Most used", top, topClick, topTip);
-                DayLength dl = _svc.GetDayLength(Fmt.Iso(_day));
-                var cul = System.Globalization.CultureInfo.CurrentCulture;
-                if (dl.First.HasValue) fact("First \u2013 last", dl.First.Value.ToString("h:mm tt", cul) + " \u2013 " + dl.Last.Value.ToString("h:mm tt", cul), null, null);
-                if (dl.OnSeconds >= 60) fact("PC on", Fmt.Dur(dl.OnSeconds), null, null);
-                else fact(_byCategory ? "Categories" : "Apps", d.Apps.Count.ToString(Fmt.Inv), null, null);
-            }
-            else
-            {
-                fact("Daily average", Fmt.Dur(d.DailyAvg), null, null);
-                if (busiest != null)
-                {
-                    string key = busiest.Key, kind = d.Kind;
-                    bool day = kind == "day";
-                    fact(kind == "week" ? "Busiest week" : "Busiest day", Fmt.ShortDay(Fmt.ParseDay(key), today) + " \u00b7 " + Fmt.Dur(busiest.Total),
-                         day ? (Action)(() => ShowDay(Fmt.ParseDay(key))) : () => ToggleBucket(key),
-                         day ? "Click to open that day" : "Click to see only that week");
-                }
-                fact("Most used", top, topClick, topTip);
-                fact(_byCategory ? "Categories" : "Apps", d.Apps.Count.ToString(Fmt.Inv), null, null);
+                clicks.Add(click);
+                tips.Add(tip);
             }
             _hero.Facts = facts;
             _hero.FactClicks = clicks;
@@ -359,24 +342,8 @@ namespace TimeTracker
             _hero.Changed();
         }
 
-        /// <summary>The "vs before" chip ("▲ 1h 05m more than yesterday at this time") and whether that is good news
-        /// (+1), bad (-1) or neither (0), weighed by category (Categories.Tone). Null when there is too little to compare.
-        /// cats is the period's summary by category.</summary>
-        public static string ChipFor(Comparison c, Summary cats, out int tone)
-        {
-            tone = 0;
-            if (c == null || (c.Previous < 60 && c.Current < 60)) return null;
-            string rest = c.Label.StartsWith("vs ") ? c.Label.Substring(3) : c.Label;
-            double delta = c.Delta;
-            string chip = Math.Abs(delta) < 60 ? "About the same as " + rest
-                        : (delta > 0 ? "▲ " : "▼ ") + Fmt.Dur(Math.Abs(delta)) + (delta > 0 ? " more than " : " less than ") + rest;
-            double toned = 0;
-            var seen = new HashSet<string>();
-            foreach (AppTotal a in cats.Apps) { toned += Categories.Tone(a.Exe) * (a.Seconds - c.PreviousOf(a.Exe)); seen.Add(a.Exe); }
-            foreach (var kv in c.PrevCats) if (!seen.Contains(kv.Key)) toned -= Categories.Tone(kv.Key) * kv.Value;
-            tone = Math.Abs(toned) < 5 * 60 ? 0 : Math.Sign(toned);
-            return chip;
-        }
+        /// <summary>The "vs before" chip: Glance.Chip.</summary>
+        public static string ChipFor(Comparison c, Summary cats, out int tone) { return Glance.Chip(c, cats, out tone); }
 
         /// <summary>A category's fixed colour (Work blue, Games orange, ...), for the tray's quick glance.</summary>
         public Color ColorOfCategory(string name) { return CategoryColor(name); }
@@ -476,7 +443,7 @@ namespace TimeTracker
                     double prev = _cmp.PreviousOf(a.Exe);
                     row.HasChange = true;
                     row.Change = a.Seconds - prev;
-                    row.IsNew = prev < 1 && a.Seconds >= 60;
+                    row.IsNew = Glance.IsNew(a.Seconds, prev);
                     row.Tone = Categories.Tone(_byCategory ? a.Exe : Service.CategoryOf(_meta, a.Exe));
                 }
                 rows.Add(row);

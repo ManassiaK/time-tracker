@@ -79,7 +79,7 @@ namespace TimeTracker
             GamePaint.FlameColors(tier, s.TodayCounts, out outer, out inner);
             float fw = Theme.Px(14), fh = Theme.Px(17);
             GamePaint.DrawFlame(g, new RectangleF(0, y + (lh - fh) / 2f, fw, fh), outer, inner);
-            string streak = s.Streak == 0 && !s.TodayCounts ? "No streak yet" : s.Streak + "-day streak";
+            string streak = Glance.StreakLine(s);
             int bh = H(Theme.BaseBold);
             TextRenderer.DrawText(g, streak, Theme.BaseBold, new Point(Theme.Px(20), y + (lh - bh) / 2), s.TodayCounts ? Theme.Fg : Theme.Muted, Flags);
             int barW = Theme.Px(56), bht = Theme.Px(5);
@@ -192,7 +192,7 @@ namespace TimeTracker
                 y += rh;
             }
             if (More > 0)
-                TextRenderer.DrawText(g, "+" + More + (More == 1 ? " more app" : " more apps"), Theme.Small, new Point(tx, y + Theme.Px(2)), Theme.Muted, Flags);
+                TextRenderer.DrawText(g, Glance.MoreText(More), Theme.Small, new Point(tx, y + Theme.Px(2)), Theme.Muted, Flags);
         }
     }
 
@@ -202,7 +202,6 @@ namespace TimeTracker
     /// </summary>
     public sealed class GlanceForm : Form
     {
-        public const int TopApps = 5;
         readonly Service _svc;
         readonly Tracker _tracker;
         readonly MainForm _main;       // null while the window is closed and freed: then the pop-up has its own colours and icons
@@ -315,16 +314,9 @@ namespace TimeTracker
 
                 _panel.Total = Fmt.Dur(apps.Total);
                 int tone;
-                _panel.Chip = MainForm.ChipFor(cmp, cats, out tone);
+                _panel.Chip = Glance.Chip(cmp, cats, out tone);
                 _panel.ChipTone = tone;
-                switch (st.State)
-                {
-                    case "active": _panel.Status = "Tracking · " + Fmt.Clip(st.Name ?? "", 28); break;
-                    case "idle": _panel.Status = "Paused · you're away"; break;
-                    case "paused": _panel.Status = _tracker.PausedText(DateTime.Now); break;
-                    case "ignored": _panel.Status = "Not tracking · ignored app"; break;
-                    default: _panel.Status = "Waiting for a window"; break;
-                }
+                _panel.Status = Glance.StateLine(st, _tracker.PausedText(DateTime.Now));
                 _panel.StatusColor = st.State == "active" ? Theme.Good : (st.State == "idle" || st.State == "paused") ? Theme.Warn : Theme.Muted;
                 FocusSession focus = _svc.Focus;
                 if (focus != null) _panel.Status = focus.LeftText(DateTime.Now);   // focusing is the state, as in the header
@@ -337,20 +329,15 @@ namespace TimeTracker
                 _panel.Parts = parts;
 
                 var rows = new List<GlanceRow>();
-                int shown = 0, more = 0;
+                int more;
                 double total = apps.Total > 0 ? apps.Total : 1;
-                foreach (AppTotal a in apps.Apps)
-                {
-                    if (a.Ignored || a.Seconds < 30) continue;
-                    if (shown >= TopApps) { more++; continue; }
-                    shown++;
+                foreach (AppTotal a in Glance.TopApps(apps.Apps, out more))
                     rows.Add(new GlanceRow
                     {
                         Name = a.Name, Seconds = a.Seconds, Share = a.Seconds / total,
                         Color = ColorOf(Service.CategoryOf(meta, a.Exe)),
                         Icon = IconOf(a.Exe, a.Name)
                     });
-                }
                 _panel.Rows = rows;
                 _panel.More = more;
                 _panel.Game = _svc.GetGame();

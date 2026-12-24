@@ -202,13 +202,11 @@ namespace TimeTracker
 
         static string Text0(AppRow r) { return r.Name + (r.Ignored ? "  (not tracked)" : ""); }
         static string Text1(AppRow r) { return r.MoreRow ? "" : Fmt.Dur(r.Seconds); }   // a limit has its own marker on the name line
-        static string Text2(AppRow r) { return r.MoreRow ? "" : Math.Round(r.Share * 100).ToString(Fmt.Inv) + "%"; }
+        static string Text2(AppRow r) { return r.MoreRow ? "" : Glance.ShareText(r.Share); }
         public static string Text3(AppRow r)
         {
             if (!r.HasChange || r.IsDetail) return "";
-            if (r.IsNew) return "";   // nothing before to compare with: an empty cell, not a column full of "new"
-            if (Math.Abs(r.Change) < 60) return "\u2013";
-            return (r.Change > 0 ? "\u25B2 " : "\u25BC ") + Fmt.Dur(Math.Abs(r.Change));
+            return Glance.ChangeText(r.Change, r.IsNew);
         }
         /// <summary>Colour of the change text: green when it's good news (more productive / less distracting time), red when not.</summary>
         public static Color ChangeColor(AppRow r)

@@ -88,6 +88,9 @@ One class across these files; a feature's numbers, sentences and settings setter
 - **`Service.cs`**: the summary for a period (`GetSummary`, the past part cached), comparison, one app's detail, edits
   of a day's time, categories, limits, the timeline, `GetRecap(kind, day)` (a day, week, month or year, for the
   Reports page), records, backups.
+- **`CoreGlance.cs`**: `Glance`: what the main window and the quick glance say about the numbers (the chip, the tiles, the
+  state line, an app's share and change, a limit's sentence), as pure functions. The phone's page has a port of these
+  rules, tested against their answers.
 - **`CoreFeatures.cs`**: the day's `HourAxis` (fitted to the hours used, or the night hours), title rules, focus start and stop, the day summary, sites,
   documents, search, input, play sessions and games, milestones, the calendar, forgetting old titles, window settings.
 - **`CoreNotices.cs`**: notifications (`NextNotice`: one rule per kind, first wins; the `add-notice` skill).
