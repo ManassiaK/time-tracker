@@ -28,3 +28,22 @@ jobs:
         run: |
           call .\build.bat || exit /b 1
           type dist\version.txt
+  # The phone view (phone\): its reader, its numbers and its relay. The browser tests (npm run test:e2e) are not run
+  # here: whoever changes phone\app or phone\relay runs them before the push.
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    defaults:
+      run:
+        working-directory: phone
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: phone/package-lock.json
+      - run: npm ci
+      - run: npm run test:unit

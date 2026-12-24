@@ -1,0 +1,17 @@
+{
+  "name": "time-tracker-phone",
+  "description": "The phone view of Time Tracker: a web page and its relay. Nothing here is served or shipped but app/ and relay/worker.js; these packages are for developing and testing only.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "test:unit": "node --test \"test/*.test.mjs\"",
+    "test:e2e": "node --test \"test/e2e/*.test.mjs\"",
+    "test": "npm run test:unit && npm run test:e2e"
+  },
+  "devDependencies": {
+    "jsqr": "1.4.0",
+    "playwright": "1.63.0",
+    "wrangler": "4.177.0"
+  }
+}
