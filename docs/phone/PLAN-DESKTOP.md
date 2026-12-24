@@ -861,6 +861,9 @@ Nothing about the spicy setting in any of these texts.
 
 ## Step 8. Removing the program
 
+Built (picture: `setup-removed-phone`; `Installer.DeleteOnline`, `SetupRun.OnlineGone`). As built: a `404` counts as deleted, as in PROTOCOL.md, section 4; a
+key file that can't be read just now counts as "couldn't be reached". Nothing of it is logged.
+
 `Installer.Uninstall` (`Setup.cs`), when the user ticks "delete my data": before the folder goes to the Recycle Bin,
 delete the feed.
 

@@ -75,7 +75,7 @@ static class Shots
             Theme.Init(theme == "dark", scale);
             // the phone view as in an exe that knows a relay (before the window: Tools has no Phone without one); nothing goes online
             PhoneLink.Relay = "https://relay.invalid";
-            PhoneLink.Send = (relay, q) => new PhoneReply { Status = q.Method == "PUT" ? 200 : 201, FromRelay = true };
+            PhoneLink.Send = (relay, q) => new PhoneReply { Status = q.Method == "PUT" ? 200 : q.Method == "DELETE" ? 204 : 201, FromRelay = true };
             svc.PhoneProtect = svc.PhoneUnprotect = b => b;
             svc.PhoneMaySend = true;
             string d = Fmt.Iso(today);
@@ -342,6 +342,16 @@ static class Shots
             {
                 saved += Save("setup-remove", w);
                 press(w, w.Primary, "removed"); saved += Save("setup-removed", w);
+            }
+            // with the phone view on, its online copy goes along
+            Installer.Install(p, false, false);
+            var paired = new Service(st, new Tracker(st, () => new Sample("code.exe", null, "x", 0), null, 1.0), () => today.AddHours(12));
+            paired.PhoneProtect = WinPlatform.Protect; paired.PhoneUnprotect = WinPlatform.Unprotect; paired.PhoneMaySend = true;
+            paired.PhonePair();
+            using (SetupWizard w = open("uninstall", "2026.12.20.7", "2026.12.20.7"))
+            {
+                w.DeleteData.Flip();
+                press(w, w.Primary, "removed"); saved += Save("setup-removed-phone", w);
             }
         }
         finally { Installer.Recycle = bin; try { Directory.Delete(dir, true); } catch { } }

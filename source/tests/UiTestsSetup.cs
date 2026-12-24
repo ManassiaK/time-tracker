@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using TimeTracker;
@@ -70,6 +71,7 @@ static partial class UiTests
 
         CheckInstaller();
         CheckAppsList();
+        CheckOnlineCopy();
         CheckSetupWindow();
         CheckSetupMotion();
 
@@ -167,6 +169,116 @@ static partial class UiTests
         run = new SetupRun();
         Installer.Uninstall(self, false, run);
         Check(run.ExeAfter && File.Exists(self.Exe), "its own exe is left for after the window closes");
+    }
+
+    /// <summary>Sets the phone view up in a data folder, as Tools > Phone does. Returns what a relay is asked to delete it.</summary>
+    static string PairIn(string dir)
+    {
+        var st = new UsageStore(dir);
+        var svc = new Service(st, new Tracker(st, () => new Sample("a.exe", null, "x", 0), null, 1.0), () => new DateTime(2026, 12, 3, 12, 0, 0));
+        svc.PhoneProtect = WinPlatform.Protect; svc.PhoneUnprotect = WinPlatform.Unprotect; svc.PhoneMaySend = true;
+        svc.PhonePair();
+        byte[] k, w;
+        Check(Service.ReadPhoneKey(dir, WinPlatform.Unprotect, out k, out w), "a data folder with the phone view on");
+        return "DELETE /v1/f/" + PhoneCrypto.Hex(PhoneCrypto.Derive(k).Id) + " " + PhoneCrypto.B64Url(w);
+    }
+
+    /// <summary>Removing the tracked time takes the phone view's online copy along, and nothing about that can stop or hold up the removal.</summary>
+    static void CheckOnlineCopy()
+    {
+        var asked = new List<string>();
+        Func<string, bool> real = Installer.Recycle;
+        SetupPaths p = null;
+        int wait = Installer.OnlineWait;
+        Eq(3000, wait, "a removal waits three seconds for the relay");
+        Action there = () =>   // any file will do for the program: a real install takes a third of a second
+        {
+            p = TempSetup();
+            p.Installed = p.Version;
+            Directory.CreateDirectory(p.AppDir);
+            File.WriteAllText(p.Exe, "the program");
+            Track(p.DataDir);
+        };
+        Func<bool, bool, SetupRun> remove = (paired, data) =>
+        {
+            there();
+            string want = paired ? PairIn(p.DataDir) : null;
+            asked.Clear();
+            var run = new SetupRun();
+            Installer.Uninstall(p, data, run);
+            Check(!File.Exists(p.Exe) && Directory.Exists(p.DataDir) != data && run.DataGone == data && run.Warning == null, "the removal itself is as ever");
+            foreach (string a in asked) Check(a == "https://relay.invalid " + want + " with its folder", "the right copy, with its own token, before the folder went");   // never the token in a message
+            return run;
+        };
+        Func<int, bool, Func<string, PhoneRequest, PhoneReply>> answers = (status, own) => (relay, q) =>
+        {
+            asked.Add(relay + " " + q.Method + " " + q.Path + " " + q.Token + (File.Exists(Path.Combine(p.DataDir, Service.PhoneKeyFile)) ? " with its folder" : ""));
+            return new PhoneReply { Status = status, FromRelay = own };
+        };
+        try
+        {
+            Installer.Recycle = d => { Directory.Move(d, d + "-bin"); return true; };
+            PhoneLink.Send = answers(204, true);
+            Check(remove(true, true).OnlineGone == null && asked.Count == 0, "an exe that knows no relay asks nobody");
+            PhoneLink.Relay = "https://relay.invalid";
+            Check(remove(true, true).OnlineGone == true && asked.Count == 1, "the online copy goes with the tracked time");
+            Check(remove(true, false).OnlineGone == null && asked.Count == 0 && File.Exists(Path.Combine(p.DataDir, Service.PhoneKeyFile)), "and stays with it: installing again goes on");
+            Check(remove(false, true).OnlineGone == null && asked.Count == 0, "without the phone view there is nothing to delete");
+            PhoneLink.Send = answers(404, true);
+            Check(remove(true, true).OnlineGone == true && asked.Count == 1, "one that is gone already is gone");
+            PhoneLink.Send = answers(204, false);
+            Check(remove(true, true).OnlineGone == false && asked.Count == 1, "a login page's answer isn't the relay's");
+            PhoneLink.Send = (relay, q) => { throw new InvalidOperationException("broken"); };
+            Check(remove(true, true).OnlineGone == false, "a request that breaks changes nothing else");
+
+            Thread held = null;
+            using (var never = new ManualResetEvent(false))
+            {
+                Installer.OnlineWait = 300;
+                PhoneLink.Send = (relay, q) => { held = Thread.CurrentThread; never.WaitOne(); return new PhoneReply { Status = 204, FromRelay = true }; };
+                var time = System.Diagnostics.Stopwatch.StartNew();
+                Check(remove(true, true).OnlineGone == false && time.ElapsedMilliseconds >= 300, "one that hangs is waited for that long and no longer");
+                Check(held != null && held.IsBackground, "on a thread that doesn't keep the program alive");
+                Installer.OnlineWait = wait;
+                never.Set();
+                held.Join(2000);
+            }
+
+            // a key of another Windows account, or half a file: nobody can delete that copy any more, and nothing is shown
+            PhoneLink.Send = answers(204, true);
+            there();
+            File.WriteAllText(Path.Combine(p.DataDir, Service.PhoneKeyFile), "v=1\nmade=1\nkey=AAAA\ntoken=AAAA\n");
+            asked.Clear();
+            var other = new SetupRun();
+            Installer.Uninstall(p, true, other);
+            Check(other.OnlineGone == null && asked.Count == 0 && other.DataGone, "a key that doesn't open is no key");
+
+            // the last page says which it was
+            foreach (bool gone in new[] { true, false })
+            {
+                PhoneLink.Send = answers(gone ? 204 : 0, true);
+                there();
+                PairIn(p.DataDir);
+                string copies = NewDir();
+                Directory.CreateDirectory(Path.Combine(copies, UsageStore.CopyFolderName));
+                File.AppendAllText(Path.Combine(p.DataDir, "settings.ini"), "backup_copy=" + copies + "\n");
+                using (SetupWizard w = OpenSetup(p, "uninstall", new List<string>()))
+                {
+                    w.DeleteData.Flip();
+                    Press(w, w.Primary, "removed", "with an online copy");
+                    BlockRow row = RowOf(w, "online copy");
+                    Check(row != null && row.Title.EndsWith(gone ? "is deleted" : "is still there") && w.Rows.Count == 4, "the last page has a row for it: " + (row == null ? null : row.Title + " / " + row.Says));
+                    CheckSetupPage(w);
+                }
+            }
+        }
+        finally { Installer.Recycle = real; Installer.OnlineWait = wait; PhoneLink.Relay = ""; PhoneLink.Send = PhoneLink.Http; }
+        // the real sender is never used from a test's folder
+        p = TempSetup();
+        PairIn(p.DataDir);
+        PhoneLink.Relay = "https://relay.invalid";
+        try { var run = new SetupRun(); Installer.Recycle = d => true; Installer.Uninstall(p, true, run); Check(run.OnlineGone == null, "a removal in a temp folder goes nowhere by itself"); }
+        finally { Installer.Recycle = real; PhoneLink.Relay = ""; }
     }
 
     [DllImport("advapi32.dll")] static extern int RegOverridePredefKey(IntPtr key, IntPtr other);

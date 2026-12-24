@@ -384,6 +384,8 @@ namespace TimeTracker
                 else if (run.DataGone) Row(_data != null ? "Your tracked time is in the Recycle Bin" : "Its settings are in the Recycle Bin", "Restore the TimeTracker folder there if you want it back.", null, "delete");
                 else if (_data != null) Row("Your tracked time is still here", "Installing it again picks it up.", FolderButton(_p.DataDir), "history");
                 if (_extraCopies != null && Directory.Exists(_extraCopies)) Row("So are your extra backups", "In the folder you picked for them.", FolderButton(_extraCopies), "folder_open");
+                if (run.OnlineGone == true) Row("Your phone's online copy is deleted", "A paired phone still shows what it loaded last, until you unpair it there.", null, "check");
+                else if (run.OnlineGone == false) Row("Your phone's online copy is still there", "It couldn't be reached now. It deletes itself after 90 days without this PC.", null, "warning");
                 WebRow();
                 Buttons("Close", Close, null, null);
             });

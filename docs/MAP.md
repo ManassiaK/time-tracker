@@ -15,7 +15,8 @@ For Claude. What each file in `source/src` does and what to watch out for, excep
   Settings, which goes straight on and opens the program again; `--copy <exe>` with it names a copy that is run from a folder
   and is updated where it is, `SetupPaths.Loose`: only its exe changes). Its order matters: the exe is copied beside the old one and
   then swapped; whatever only makes it nicer (a shortcut) is a warning, not a failure; the Apps-list entry goes last, so a
-  removal that failed can be tried again; the copy it closed is started again, new or old, so counting never stays off.
+  removal that failed can be tried again; with the tracked time the phone view's online copy is deleted first (`DeleteOnline`: three
+  seconds at most, `SetupRun.OnlineGone` has its own row on the last page); the copy it closed is started again, new or old, so counting never stays off.
 - **`SetupWizard.cs`**: its window and pages (listed at the top), laid out by `StepPage` (`docs/UI.md`). The work runs on a
   thread of its own (`Work`), and the window can't be closed until it is done.
 - **`WinShell.cs`**: shortcuts (`IShellLink`: WScript.Shell loses other scripts and can be switched off), the Recycle Bin, and

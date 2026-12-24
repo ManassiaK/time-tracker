@@ -68,6 +68,8 @@ namespace TimeTracker
         public bool ExeAfter;
         /// <summary>After a removal: the tracked time is in the Recycle Bin.</summary>
         public bool DataGone;
+        /// <summary>After a removal with the tracked time: whether the phone view's online copy is deleted. Null: there was none.</summary>
+        public bool? OnlineGone;
 
         public void Say(string step, double done) { if (At != null) At(step, done); }
     }
@@ -209,6 +211,7 @@ namespace TimeTracker
                 if (p.Real) WinPlatform.RemoveAutostart(p.Exe);
                 if (deleteData && Directory.Exists(p.DataDir))
                 {
+                    DeleteOnline(p, run);   // first: the key to it goes with the folder
                     run.Say("Moving your tracked time to the Recycle Bin", 0.6);
                     run.DataGone = Recycle(p.DataDir);
                     if (!run.DataGone) run.Warning = "Your tracked time couldn't be moved to the Recycle Bin, so it is still on this PC.";
@@ -224,6 +227,30 @@ namespace TimeTracker
                 if (p.Real) Unregister();
             }
             catch (Exception ex) { Log.Error("the removal failed", ex); throw new UserException(ex.Message); }
+        }
+
+        /// <summary>How long a removal waits for the relay, in milliseconds.</summary>
+        public static int OnlineWait = 3000;
+
+        /// <summary>The phone view's copy on the relay (docs/phone/PROTOCOL.md) goes with the tracked time. Nothing of it stops or holds up a
+        /// removal: a copy that can't be reached now runs out by itself. Nothing is logged: what fails here can have the link in it.</summary>
+        static void DeleteOnline(SetupPaths p, SetupRun run)
+        {
+            if (PhoneLink.Relay.Length == 0 || (!p.Real && PhoneLink.Send == PhoneLink.Http)) return;
+            try
+            {
+                byte[] k, w;
+                if (!Service.ReadPhoneKey(p.DataDir, WinPlatform.Unprotect, out k, out w)) return;
+                run.OnlineGone = false;
+                run.Say("Deleting the online copy for your phone", 0.45);
+                var ask = new PhoneRequest { Method = "DELETE", Path = "/v1/f/" + PhoneCrypto.Hex(PhoneCrypto.Derive(k).Id), Token = PhoneCrypto.B64Url(w) };
+                PhoneReply reply = null;
+                // a background thread: one that still waits for its answer must not keep the uninstaller, and so its exe, alive
+                var t = new Thread(() => { try { reply = PhoneLink.Send(PhoneLink.Relay, ask); } catch (Exception) { } }) { IsBackground = true, Name = "phone" };
+                t.Start();
+                if (t.Join(OnlineWait) && reply != null && reply.FromRelay) run.OnlineGone = reply.Status == 204 || reply.Status == 404;
+            }
+            catch (Exception) { }
         }
 
         /// <summary>Deletes the exe once nothing holds it any more (it retries for about a minute), then its folder if
