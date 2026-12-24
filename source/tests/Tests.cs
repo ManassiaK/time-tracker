@@ -174,6 +174,7 @@ static partial class T
         Run(TestRewards);
         Run(TestBadgeNews);
         Run(TestPhoneCrypto);
+        Run(TestQr);
         CheckAllRan(typeof(T));
         Console.WriteLine(failed == 0 ? "ALL " + passed + " CHECKS PASSED" : failed + " FAILED, " + passed + " passed");
         try { Directory.Delete(TempRoot, true); } catch { }

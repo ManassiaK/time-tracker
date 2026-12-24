@@ -114,6 +114,8 @@ An opt-in, encrypted copy of the totals for the user's phone. `docs/phone/PROTOC
 - **`CorePhoneCrypto.cs`**: `PhoneCrypto`: the keys (HKDF), the apps' ids, the envelope (AES-CBC, then HMAC; the tag is
   checked before anything is decrypted), gzip that stops at 4 MB. The page has the same in JavaScript; both are held to
   `docs/phone/reference/vectors.json`.
+- **`CoreQr.cs`**: `Qr.Encode(text)`: a QR code as a matrix (byte mode, correction M, versions 1 to 10), for the pairing
+  link. No quiet zone: whoever paints it leaves four light modules.
 
 ## Spicy content
 - **`CoreSpicy.cs`**: an optional marker for adult sites, videos and games:

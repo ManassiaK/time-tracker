@@ -198,4 +198,169 @@ static partial class T
         byte[] body = PhoneCrypto.Open(k, name, envelope);
         return body == null ? null : PhoneCrypto.Gunzip(body);
     }
+
+    /// <summary>The QR codes of the phone fixtures: a file of phone/fixtures and the text in it (PLAN-DESKTOP.md, step 5).</summary>
+    const string PairLink = "https://manassiak.github.io/time-tracker/app/#p=QEFCQ0RFRkdISUpLTE1OTw";
+
+    /// <summary>The encoder against a reader of its own below, which follows the standard from the other end: format, mask,
+    /// codewords, their correction, the text. (The phone's half reads the fixtures with somebody else's decoder.)</summary>
+    static void TestQr()
+    {
+        // the smallest version that holds it: the most bytes of each version at correction M, and one more
+        int[] most = { 14, 26, 42, 62, 84, 106, 122, 152, 180, 213 };
+        for (int v = 1; v <= 10; v++)
+        {
+            string text = new string('a', most[v - 1] - 3) + "x/Z";
+            Eq(17 + 4 * v, Qr.Encode(text).GetLength(0), "qr: " + most[v - 1] + " bytes fit version " + v);
+            CheckQr(Qr.Encode(text), text, "a full version " + v);
+            if (v < 10) Eq(21 + 4 * v, Qr.Encode(text + "+").GetLength(0), "qr: one byte more takes version " + (v + 1));
+        }
+        bool threw = false;
+        try { Qr.Encode(new string('a', 214)); } catch (ArgumentException) { threw = true; }
+        Check(threw, "qr: 214 bytes are too long for version 10");
+
+        // every mask, not only the one that is chosen, and the chosen one is the best of them
+        foreach (string text in new[] { "TimeTracker", PairLink, PairLink + PairLink + PairLink, "", "caf\u00e9" })
+        {
+            string what = text.Length > 20 ? text.Length + " characters" : "\"" + text + "\"";
+            int least = int.MaxValue;
+            for (int mask = 0; mask < 8; mask++)
+            {
+                bool[,] m = Qr.Encode(text, mask);
+                Eq(mask, CheckQr(m, text, what + ", mask " + mask), "qr: the format says mask " + mask);
+                least = Math.Min(least, Qr.Penalty(m));
+            }
+            bool[,] chosen = Qr.Encode(text);
+            Eq(least, Qr.Penalty(chosen), "qr: the mask with the lowest penalty is taken: " + what);
+            CheckQr(chosen, text, what);
+        }
+        Eq(37, Qr.Encode(PairLink).GetLength(0), "qr: the pairing link is a version 5, 37 modules wide");
+        Eq(21, Qr.Encode("TimeTracker").GetLength(0), "qr: 11 characters are a version 1");
+        Eq(57, Qr.Encode(PairLink + PairLink + PairLink).GetLength(0), "qr: 210 characters are a version 10");
+
+        // the penalty rules, each on a square where only the count matters
+        Eq(2 * 21 * (3 + 16) + 3 * 20 * 20 + 100, Qr.Penalty(new bool[21, 21]), "qr: the penalty of an empty square");
+    }
+
+    /// <summary>Checks everything a scanner relies on and that the text comes out again; gives the mask the format names.</summary>
+    static int CheckQr(bool[,] m, string text, string what)
+    {
+        int size = m.GetLength(0), version = (size - 17) / 4;
+        what = "qr: " + what + ": ";
+
+        // the finders in three corners with their light border, the timing lines, the dark module
+        string[] finder = { "#######.", "#.....#.", "#.###.#.", "#.###.#.", "#.###.#.", "#.....#.", "#######.", "........" };
+        bool finders = true, timing = true;
+        for (int r = 0; r < 8; r++)
+            for (int c = 0; c < 8; c++)
+            {
+                bool on = finder[r][c] == '#';
+                if (m[r, c] != on || m[r, size - 1 - c] != on || m[size - 1 - r, c] != on) finders = false;
+            }
+        for (int i = 8; i < size - 8; i++) if (m[6, i] != (i % 2 == 0) || m[i, 6] != (i % 2 == 0)) timing = false;
+        Check(finders, what + "the finder patterns");
+        Check(timing, what + "the timing lines");
+        Check(m[size - 8, 8], what + "the dark module");
+
+        // the format, both copies: correction M (00), the mask, and their check bits. As the standard lists them, highest bit first
+        string one = "", two = "";
+        for (int c = 0; c <= 5; c++) one += Bit(m[8, c]);
+        one += Bit(m[8, 7]) + Bit(m[8, 8]) + Bit(m[7, 8]);
+        for (int r = 5; r >= 0; r--) one += Bit(m[r, 8]);
+        for (int r = size - 1; r >= size - 7; r--) two += Bit(m[r, 8]);
+        for (int c = size - 8; c < size; c++) two += Bit(m[8, c]);
+        // correction M, masks 0 to 7: the table in the standard (Annex C)
+        int mask = Array.IndexOf(new[] { "101010000010010", "101000100100101", "101111001111100", "101101101001011", "100010111111001", "100000011001110", "100111110010111", "100101010100000" }, one);
+        Check(mask >= 0 && one == two, what + "the format says M and a mask, twice");
+        if (mask < 0) return -1;
+
+        // the version, from 7 on: the table in the standard (Annex D)
+        if (version >= 7)
+        {
+            string a = "", b = "";
+            for (int i = 17; i >= 0; i--) { a += Bit(m[i / 3, size - 11 + i % 3]); b += Bit(m[size - 11 + i % 3, i / 3]); }
+            string want = new[] { "000111110010010100", "001000010110111100", "001001101010011001", "001010010011010011" }[version - 7];
+            Check(a == want && b == want, what + "the version information");
+        }
+
+        // which modules are not data
+        int[][] aligned = { new int[0], new[] { 6, 18 }, new[] { 6, 22 }, new[] { 6, 26 }, new[] { 6, 30 }, new[] { 6, 34 },
+                            new[] { 6, 22, 38 }, new[] { 6, 24, 42 }, new[] { 6, 26, 46 }, new[] { 6, 28, 50 } };
+        var fixedOnes = new bool[size, size];
+        bool alignment = true;
+        for (int r = 0; r < size; r++)
+            for (int c = 0; c < size; c++)
+                fixedOnes[r, c] = r == 6 || c == 6 || r < 9 && c < 9 || r < 9 && c >= size - 8 || r >= size - 8 && c < 9
+                    || version >= 7 && (r < 6 && c >= size - 11 || c < 6 && r >= size - 11);
+        foreach (int r in aligned[version - 1])
+            foreach (int c in aligned[version - 1])
+            {
+                if (r == 6 && c == 6 || r == 6 && c == size - 7 || r == size - 7 && c == 6) continue;
+                for (int i = 0; i < 25; i++)
+                {
+                    int rr = r - 2 + i / 5, cc = c - 2 + i % 5;
+                    fixedOnes[rr, cc] = true;
+                    if (m[rr, cc] != ("#####" + "#...#" + "#.#.#" + "#...#" + "#####")[i].Equals('#')) alignment = false;
+                }
+            }
+        Check(alignment, what + "the alignment patterns");
+
+        // the codewords, unmasked
+        var bits = new List<bool>();
+        for (int pair = 0, right = size - 1; right > 0; pair++, right -= right == 8 ? 3 : 2)
+            for (int i = 0; i < 2 * size; i++)
+            {
+                int r = pair % 2 == 0 ? size - 1 - i / 2 : i / 2, c = right - i % 2;
+                if (fixedOnes[r, c]) continue;
+                int p = r * c;
+                bool flip = new[] { (r + c) % 2, r % 2, c % 3, (r + c) % 3, (r / 2 + c / 3) % 2, p % 2 + p % 3, (p % 2 + p % 3) % 2, ((r + c) % 2 + p % 3) % 2 }[mask] == 0;
+                bits.Add(m[r, c] != flip);
+            }
+        int total = new[] { 26, 44, 70, 100, 134, 172, 196, 242, 292, 346 }[version - 1];
+        Eq(total, bits.Count / 8, what + "the number of codewords");
+        var words = new int[total];
+        for (int i = 0; i < 8 * total; i++) words[i / 8] = words[i / 8] * 2 + (bits[i] ? 1 : 0);
+
+        // back into blocks (the data in the standard's table 9, correction M), each one right by its correction: every power of 2 is a root
+        int[] sizes = new[] { new[] { 16 }, new[] { 28 }, new[] { 44 }, new[] { 32, 32 }, new[] { 43, 43 }, new[] { 27, 27, 27, 27 }, new[] { 31, 31, 31, 31 },
+                              new[] { 38, 38, 39, 39 }, new[] { 36, 36, 36, 37, 37 }, new[] { 43, 43, 43, 43, 44 } }[version - 1];
+        var blocks = new List<List<int>>();
+        int data = 0, at = 0;
+        foreach (int s in sizes) { blocks.Add(new List<int>()); data += s; }
+        for (int i = 0; at < data; i++) for (int b = 0; b < sizes.Length; b++) if (i < sizes[b]) blocks[b].Add(words[at++]);
+        int ecc = (total - data) / sizes.Length;
+        for (int i = 0; i < ecc; i++) foreach (List<int> b in blocks) b.Add(words[at++]);
+        bool sound = true;
+        var all = new List<int>();
+        for (int b = 0; b < blocks.Count; b++)
+        {
+            for (int k = 0, root = 1; k < ecc; k++, root = Double(root))
+            {
+                int sum = 0;
+                foreach (int w in blocks[b]) sum = Mul(sum, root) ^ w;
+                if (sum != 0) sound = false;
+            }
+            all.AddRange(blocks[b].GetRange(0, sizes[b]));
+        }
+        Check(sound, what + "the correction agrees with the data");
+
+        // mode, length, text, and the padding
+        string stream = "";
+        foreach (int w in all) stream += Convert.ToString(w, 2).PadLeft(8, '0');
+        int lengthBits = version < 10 ? 8 : 16, length = Convert.ToInt32(stream.Substring(4, lengthBits), 2), start = 4 + lengthBits;
+        Eq("0100", stream.Substring(0, 4), what + "byte mode");
+        var got = new byte[Math.Min(length, (stream.Length - start) / 8)];
+        for (int i = 0; i < got.Length; i++) got[i] = Convert.ToByte(stream.Substring(start + 8 * i, 8), 2);
+        Eq(text, Encoding.UTF8.GetString(got), what + "the text comes out again");
+        string rest = stream.Substring(start + 8 * got.Length), pad = "";
+        int zeros = Math.Min(4, rest.Length);
+        while ((start + zeros) % 8 != 0 && zeros < rest.Length) zeros++;
+        for (int i = 0; pad.Length < rest.Length - zeros; i++) pad += i % 2 == 0 ? "11101100" : "00010001";
+        Eq(new string('0', zeros) + pad, rest, what + "the padding");
+        return mask;
+    }
+
+    static string Bit(bool on) { return on ? "1" : "0"; }
+    static int Double(int a) { a *= 2; return a > 255 ? a ^ 0x11D : a; }
+    static int Mul(int a, int b) { int r = 0; for (; b > 0; b /= 2, a = Double(a)) if (b % 2 == 1) r ^= a; return r; }
 }
