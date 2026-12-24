@@ -645,6 +645,40 @@ namespace TimeTracker
             try { DeleteFileW(path + ":Zone.Identifier"); } catch { }
         }
 
+        // ------------------------------------------------------------ secrets on the disk (the phone view's keys)
+        [StructLayout(LayoutKind.Sequential)]
+        struct DATA_BLOB { public int cbData; public IntPtr pbData; }
+        const int CRYPTPROTECT_UI_FORBIDDEN = 1;
+        [DllImport("crypt32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool CryptProtectData(ref DATA_BLOB data, string name, IntPtr entropy, IntPtr reserved, IntPtr prompt, int flags, out DATA_BLOB made);
+        [DllImport("crypt32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool CryptUnprotectData(ref DATA_BLOB data, IntPtr name, IntPtr entropy, IntPtr reserved, IntPtr prompt, int flags, out DATA_BLOB made);
+        [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
+
+        /// <summary>These bytes so that only this Windows account can read them back (DPAPI). Null when Windows refuses.</summary>
+        public static byte[] Protect(byte[] secret) { return Dpapi(secret, true); }
+        /// <summary>What Protect was given. Null when it isn't Protect's, or another account's or PC's.</summary>
+        public static byte[] Unprotect(byte[] kept) { return Dpapi(kept, false); }
+
+        static byte[] Dpapi(byte[] bytes, bool protect)
+        {
+            if (bytes == null || bytes.Length == 0) return null;
+            GCHandle pin = GCHandle.Alloc(bytes, GCHandleType.Pinned);
+            var made = new DATA_BLOB();
+            try
+            {
+                var given = new DATA_BLOB { cbData = bytes.Length, pbData = pin.AddrOfPinnedObject() };
+                bool done = protect ? CryptProtectData(ref given, null, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, CRYPTPROTECT_UI_FORBIDDEN, out made)
+                    : CryptUnprotectData(ref given, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, CRYPTPROTECT_UI_FORBIDDEN, out made);
+                if (!done || made.pbData == IntPtr.Zero) return null;
+                var b = new byte[made.cbData];
+                Marshal.Copy(made.pbData, b, 0, b.Length);
+                Marshal.Copy(new byte[b.Length], 0, made.pbData, b.Length);   // the secret doesn't stay behind in freed memory
+                return b;
+            }
+            finally { if (made.pbData != IntPtr.Zero) LocalFree(made.pbData); pin.Free(); }
+        }
+
         /// <summary>True while a Time Tracker (not this process, which must not hold the mutex) is running.</summary>
         public static bool AnotherInstanceRuns()
         {

@@ -27,7 +27,10 @@ namespace TimeTracker
         static int _backupRunning;   // 1 while the daily backup runs on a worker thread
         static int _shareRunning;    // 1 while the summary file for other apps is written on a worker thread
         static DateTime _lastNudge;
-        static bool _checkUpdates;   // off when run on a copy of the data (--data)
+        static int _phoneRunning;    // 1 while a run of the phone view's uploads is on a worker thread
+        static bool _online;         // off when run on a copy of the data (--data): such a run sends and fetches nothing
+        /// <summary>A run of the phone view's uploads at once: its page calls this after a change. Does nothing in a --data run.</summary>
+        public static Action PhoneNow = delegate { };
 
         [STAThread]
         static int Main(string[] args)
@@ -109,6 +112,12 @@ namespace TimeTracker
             if (preview == null) WinPlatform.RefreshAutostart();   // a run on a copy of the data never touches the real startup entry
             WinPlatform.MediaKeepsActive = () => store.GetSettings().MediaActive;
             WinPlatform.ReadAddresses = () => store.GetSettings().TrackSites;
+            // the phone view (CorePhone.cs): no relay's address in this exe, or a copy of the data: nothing is ever sent
+            _online = preview == null;
+            svc.PhoneProtect = WinPlatform.Protect;
+            svc.PhoneUnprotect = WinPlatform.Unprotect;
+            svc.PhoneMaySend = _online && PhoneLink.Relay.Length > 0;
+            if (_online) PhoneNow = () => PhoneRun(DateTime.Now);
 
             _welcomeDue = svc.WelcomeDueAtStart();   // before the tracker starts: it asks whether anything was tracked before
             _svc = svc;
@@ -122,7 +131,6 @@ namespace TimeTracker
             _agg.CurrentExe = () => { string[] c = _tracker.Current; return c != null ? c[0] : null; };
             _agg.Off = () => _tracker.Paused;
             _mmPerPx = InputHooks.MmPerPixel();
-            _checkUpdates = preview == null;
             if (preview == null) { ApplyInputSetting(); svc.SettingsChanged += ApplyInputSetting; }
             ApplyHotkeySetting(); svc.SettingsChanged += ApplyHotkeySetting;   // the Ctrl+Alt+T shortcut, when Settings turned it on
 
@@ -140,7 +148,7 @@ namespace TimeTracker
             {
                 _firstChores.Stop();
                 Chores();
-                if (_checkUpdates) System.Threading.ThreadPool.QueueUserWorkItem(delegate { Updater.CleanUp(Path.GetTempPath()); });   // the setup this version came with
+                if (_online) System.Threading.ThreadPool.QueueUserWorkItem(delegate { Updater.CleanUp(Path.GetTempPath()); });   // the setup this version came with
             };
             _firstChores.Start();
 
@@ -603,16 +611,31 @@ namespace TimeTracker
             catch (Exception ex) { Log.Error("tidy failed", ex); }
 
             // once a day, when the setting is on: is there a newer version? (reads one small text file, off the UI thread)
-            if (_checkUpdates && _svc.UpdateCheckDue(now))
+            if (_online && _svc.UpdateCheckDue(now))
                 System.Threading.ThreadPool.QueueUserWorkItem(delegate
                 {
                     try { Updater.Check(_svc); UpdateInfo u = _svc.AvailableUpdate; if (u != null) Log.Info("update available: " + u.Version); }
                     catch (Exception ex) { _svc.UpdateCheckFailed(now); Log.Info("update check skipped: " + ex.Message); }   // offline is normal
                 });
 
+            // when it is set up: what changed goes to the phone view's relay, encrypted
+            if (_online && _svc.PhoneDue(now)) PhoneRun(now);
+
             // limits, recap, day summary, year in review, level-ups and badges, milestones: one at a time (CoreNotices.cs)
             Notice n = _svc.NextNotice(now);
             if (n != null) Show(n);
+        }
+
+        /// <summary>One run of the phone view's uploads (Service.PhoneSync), off the UI thread, one at a time.</summary>
+        static void PhoneRun(DateTime now)
+        {
+            if (System.Threading.Interlocked.CompareExchange(ref _phoneRunning, 1, 0) != 0) return;
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try { _svc.PhoneSync(now, q => PhoneLink.Send(PhoneLink.Relay, q)); }
+                catch (Exception ex) { Log.Info("phone: " + ex.Message); }   // never a key, a code or a link: none of the messages has one
+                finally { System.Threading.Interlocked.Exchange(ref _phoneRunning, 0); }
+            });
         }
 
         static void Show(Notice n)

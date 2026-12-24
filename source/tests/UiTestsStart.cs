@@ -26,6 +26,10 @@ static partial class UiTests
         }
     }
 
+    /// <summary>What the app under test asked the phone view's relay.</summary>
+    static readonly List<string> phoneAsked = new List<string>();
+    static int PhoneAsked { get { lock (phoneAsked) return phoneAsked.Count; } }
+
     static readonly Type Prog = typeof(MainForm).Assembly.GetType("TimeTracker.Program");
     const BindingFlags Hidden = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
 
@@ -46,6 +50,11 @@ static partial class UiTests
         cut.SetLimit("a.exe", 3600);
         cut.CreateBackup(UsageStore.RestoreUnfinished);
         File.Delete(Path.Combine(dir, "limits.tsv"));
+        // the phone view is set up in this folder and the exe knows a relay: a --data run still sends nothing
+        var paired = new Service(cut, new Tracker(cut, () => null, p => null, 1.0), () => DateTime.Today) { PhoneProtect = WinPlatform.Protect, PhoneUnprotect = WinPlatform.Unprotect };
+        paired.PhonePair();
+        PhoneLink.Relay = "https://relay.invalid";
+        PhoneLink.Send = (relay, q) => { lock (phoneAsked) phoneAsked.Add(relay + " " + q.Method); return new PhoneReply(); };
         boxAnswer = DialogResult.Yes;
         bool done = false;
         var steps = new Thread(() =>
@@ -194,6 +203,29 @@ static partial class UiTests
             Prog.GetField("_balloonKind", Hidden).SetValue(null, "game");
             click.Invoke(Now<NotifyIcon>("_tray"), null);
             Check(third.ProgressShowing, "and on a badge's, Progress");
+        };
+        yield return () =>
+        {
+            // the phone view: the key opens with Windows' own protection, and nothing was sent
+            var svc = Now<Service>("_svc");
+            DateTime now = DateTime.Now;
+            Check(svc.PhoneStatus(now).Mode == PhoneMode.On && !svc.PhoneMaySend && !svc.PhoneDue(now), "a --data run with the phone view set up may not send");
+            ((Action)Prog.GetField("PhoneNow", Hidden).GetValue(null))();
+            Call("PhoneRun", now);
+        };
+        yield return () =>
+        {
+            for (int i = 0; i < 100 && Now<int>("_phoneRunning") != 0; i++) Thread.Sleep(20);
+            Eq(0, PhoneAsked, "and asks nothing, not even when told to");
+            // were it allowed, this is the way a run takes: the worker, PhoneLink.Send, the relay's address
+            var svc = Now<Service>("_svc");
+            svc.PhoneMaySend = true;
+            Check(svc.PhoneDue(DateTime.Now), "allowed, a run would be due");
+            Call("PhoneRun", DateTime.Now);
+            for (int i = 0; i < 250 && Now<int>("_phoneRunning") != 0; i++) Thread.Sleep(20);
+            svc.PhoneMaySend = false;
+            Check(PhoneAsked == 1 && phoneAsked[0] == "https://relay.invalid PUT", "a run goes through PhoneLink.Send, and ends when nobody answers: " + string.Join(", ", phoneAsked.ToArray()));
+            Eq(PhoneMode.Problem, svc.PhoneStatus(DateTime.Now).Mode, "which the status says");
         };
     }
 }

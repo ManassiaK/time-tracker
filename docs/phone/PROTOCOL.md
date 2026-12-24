@@ -7,7 +7,8 @@ file first, then the code; a change that an already published exe or page can't 
 Status: being built. Sections 1 and 2 (keys, pairing code, envelope) were run and pass in both directions, C# 5 on Mono
 against WebCrypto in Node 22 (`reference/`; `node reference/envelope.mjs` repeats the browser side). The PC writes the
 feed (section 3): `source/src/CorePhoneFeed.cs`, with a made-up one in `phone/fixtures/`. What it sends and when (section
-5) is `source/src/CorePhone.cs`. No exe has a relay's address yet, so nothing is sent.
+5) is `source/src/CorePhone.cs`, the requests themselves `source/src/Phone.cs`. No exe has a relay's address yet, so
+nothing is sent.
 
 ## 1. Words and keys
 

@@ -127,6 +127,10 @@ An opt-in, encrypted copy of the totals for the user's phone. `docs/phone/PROTOC
   `PhoneStatus` (the sentence the page shows), `PhoneDue` (cheap, asked every 30 seconds) and `PhoneSync`, one run through a
   transport it is given. The key can change while the relay is asked: a run notes what was confirmed only while its key
   is still the one (`PhoneNote`), and the lock is never held during a request. Nothing secret goes to the log.
+- **`Phone.cs`**: the only part that goes online: `PhoneLink.Http`, one request and its answer (0 when there is none, never
+  an exception for the network). `PhoneLink.Relay` is the relay's address, empty until the feature is released: then
+  nothing is sent. `Program.Chores` asks `PhoneDue`, `Program.PhoneRun` runs `PhoneSync` on a worker; a `--data` run
+  (`_online` false) never does. The keys are protected by `WinPlatform.Protect` (DPAPI).
 
 ## Spicy content
 - **`CoreSpicy.cs`**: an optional marker for adult sites, videos and games:

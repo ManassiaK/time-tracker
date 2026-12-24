@@ -151,6 +151,7 @@ static class UpdateTest
         Swap(text, @"(static string PublicKey =)[^;]+;", "$1 \"" + publicKey + "\";", 1);
         Swap(text, @"(Assembly(?:Informational|File)?Version\("")[^""]+", "${1}" + version, 3);
         Swap(text, @"(AssemblyProduct\(""|ProductName == "")Time Tracker""", "$1Time Tracker Try\"", 1);
+        Swap(text, @"(string Relay = "")[^""]*", "$1", 0);   // the phone view's relay: never from here (0: an older tag has none)
         Swap(text, @"Interval = 15000", "Interval = 300", 1);   // the first look for an update comes 15 s after the start
         foreach (var kv in text)
         {

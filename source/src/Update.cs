@@ -13,7 +13,7 @@ namespace TimeTracker
     {
         const int MaxSetupBytes = 50 * 1024 * 1024;
 
-        static HttpWebRequest Request(string url)
+        internal static HttpWebRequest Request(string url)   // the phone view's requests (Phone.cs) start from it too
         {
             // .NET 4.x may default to TLS 1.0, which GitHub refuses: allow 1.2 (3072) as well
             try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }

@@ -122,7 +122,7 @@ Checked, in this repository's own terms:
   mono-mcs` first); the compile lines are in `PLAN-DESKTOP.md`. So the PC side's core work can be done in a cloud
   session; the window parts need the PC.
 - The code facts the plans lean on were read in the source: how background chores run and stay offline on a data copy
-  (`Program.Chores`, `_checkUpdates`), what backups copy (`UsageStore.IsDataFile`), how past-day changes can be
+  (`Program.Chores`, `_online`), what backups copy (`UsageStore.IsDataFile`), how past-day changes can be
   noticed (`Epoch`, `EarliestChangeSince`), the comparison rule (`GetComparison`, `UpTo`), the page-file test
   (`TestDocs`), where an app's and a website's name come from (`AppNames.KeyFor`, `Extract.SiteOf`,
   `Sites.KnownName`).

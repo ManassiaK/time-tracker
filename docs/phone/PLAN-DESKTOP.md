@@ -77,6 +77,7 @@ rm -rf build
 | `tests\TestsPhone.cs` | core tests | A `T` partial with the tests of steps 1, 2, 3 and 5; `Run(...)` each in `Main`. |
 | `tests\TestsPhoneData.cs` | core tests and the tool | A static class of its own (`PhoneData`, not a `T` partial, and using none of `T`'s helpers): the made-up history and the fixture writer. It is in `tests.exe` through the `Tests*.cs` pattern and in the `phone` tool through its compile line. |
 | `tests\TestsPhoneSync.cs` | core tests | Step 3's tests: the fake relay and a data folder with a clock. |
+| `tests\UiTestsPhone.cs` | window tests | Step 4's test of `PhoneLink.Http` against a listener on this PC (step 6's page tests go here too). |
 | `tools\phone.cs` | dev tool, core only | Writes `phone/fixtures/` (steps 2 and 5). |
 
 - **No new `Win` file.** Windows' per-user protection (`CryptProtectData` and `CryptUnprotectData` in `crypt32.dll`)
@@ -699,8 +700,8 @@ With a fake relay (a dictionary behind `send`), a fake clock, plain protect func
   `CRYPTPROTECT_UI_FORBIDDEN`, for the current user (not the machine), the output freed with `LocalFree`.
   `Unprotect` gives null when Windows refuses. Test both in `TestWin32`: there and back, and null for other bytes.
 - **`Program`**: hand the two functions to `Service`, and set `svc.PhoneMaySend` to "this is not a `--data` run and
-  `PhoneLink.Relay.Length > 0`". The switch that keeps a `--data` run offline is `_checkUpdates = preview == null`:
-  rename it to what it now means (`_online`), or add a twin. In `Chores()`, beside the update check:
+  `PhoneLink.Relay.Length > 0`". The switch that keeps a `--data` run offline is `_online = preview == null`
+  (it was `_checkUpdates`). In `Chores()`, beside the update check:
 
   ```csharp
   if (_online && _svc.PhoneDue(now)) PhoneRun(now);
@@ -733,7 +734,7 @@ With a fake relay (a dictionary behind `send`), a fake clock, plain protect func
 Tests:
 - `UiTestsStart` passes with one more check: a `--data` run with a `phone.key` in its folder and a made-up relay
   address makes no request (`PhoneLink.Send` replaced by one that fails the test).
-- A window test (`Run(...)` in `UiTests.cs`, in the "rest" part) runs the real `PhoneLink.Http` against a
+- A window test (`TestPhoneHttp`, in the "setup" part, which ends early: Windows takes 4 s to refuse a closed port) runs the real `PhoneLink.Http` against a
   `TcpListener` on `127.0.0.1` that answers canned HTTP (no URL reservation needed): a PUT whose body and
   `Authorization` the listener saw; `200` with `{"every":300}`; `201`; `204`; `401` returned as a status, not thrown;
   `Retry-After` read; `FromRelay` true with the relay's header and false without; a closed port returned as `Status`
