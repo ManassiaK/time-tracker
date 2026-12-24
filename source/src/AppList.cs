@@ -23,23 +23,6 @@ namespace TimeTracker
         public bool LimitNear { get { return Limit > 0 && !Over && LimitFraction >= 0.8; } }
         /// <summary>"20m / 1h".</summary>
         public string LimitText { get { return Fmt.DurShort(Seconds) + " / " + Fmt.DurShort(Limit); } }
-        public string LimitTip
-        {
-            get
-            {
-                if (!HasLimit) return "";
-                return Over ? "Daily limit reached (" + Fmt.Dur(Limit) + ")" : "Daily limit " + Fmt.Dur(Limit) + ": " + Fmt.Dur(Limit - Seconds) + " left";
-            }
-        }
-        /// <summary>The row's hover text: the limit, then the milestone.</summary>
-        public string Tip
-        {
-            get
-            {
-                string a = LimitTip, b = MsTip, s = a.Length > 0 && b.Length > 0 ? a + "\n" + b : a + b;
-                return Spicy ? (s.Length > 0 ? s + "\n" : "") + "Spicy (right-click to change)" : s;
-            }
-        }
 
         // expandable apps (browsers -> websites, editors -> documents)
         public bool Expandable, Expanded;
@@ -57,26 +40,16 @@ namespace TimeTracker
 
         // all-time hour milestones (10, 20, 50... hours), shown at the right of the name line
         public double Lifetime;        // all-time seconds; 0 = not shown
-        public int MsPrev, MsNext;     // milestones either side (MsNext 0 = all passed)
+        public int MsNext;             // the next milestone (0 = all passed)
         /// <summary>Shown from 1 hour in all, so apps used for a few minutes don't get clutter.</summary>
         public bool HasMilestone { get { return !IsDetail && !MoreRow && Lifetime >= 3600; } }
-        /// <summary>The row itself shows the milestone only when the next one is close (90%); the hover text always has it.</summary>
+        /// <summary>The row itself shows the milestone only when the next one is close (90%); the app's details always have it.</summary>
         public bool MilestoneClose { get { return HasMilestone && MsNext > 0 && MsFraction >= 0.9; } }
         public double MsFraction { get { return MsNext > 0 ? Math.Min(1, Lifetime / (MsNext * 3600.0)) : 1; } }
         /// <summary>"46h of 50h" (a limit is "20m / 1h": the two never look alike), or "5,000h" when every milestone is passed.</summary>
         public string MsText
         {
             get { string h = Game.Num(Lifetime / 3600) + "h"; return MsNext > 0 ? h + " of " + Game.Num(MsNext) + "h" : h; }
-        }
-        public string MsTip
-        {
-            get
-            {
-                if (!HasMilestone) return "";
-                string s = MsNext > 0 ? "Next milestone: " + Game.Num(MsNext) + " hours (" + Fmt.Dur(MsNext * 3600.0 - Lifetime) + " to go)"
-                                      : "Every milestone passed";
-                return s + (MsPrev > 0 ? "\nReached " + Game.Num(MsPrev) + " hours in all" : "\n" + Fmt.Dur(Lifetime) + " in all so far");
-            }
         }
     }
 
@@ -123,7 +96,6 @@ namespace TimeTracker
             AppRow r = it != null ? (AppRow)it.Tag : null;
             int hot = r != null && (r.Expandable || r.MoreRow) ? it.Index : -1;
             Cursor = hot >= 0 ? Cursors.Hand : Cursors.Default;
-            HoverTip.Set(this, r != null ? TipOf(r) : null);
             if (hot == _hot) return;
             int old = _hot;
             _hot = hot;
@@ -189,23 +161,8 @@ namespace TimeTracker
             Theme.DarkControl(this);
             SlimScroll.Attach(this);
             _filler = HeaderFiller.Attach(this);
-            HoverTip.NoWindowsTips(this);
+            HoverTip.NoWindowsTips(this);   // and no card of the app's own either: hovering a row only lights it (the user asked)
             FitColumns();
-        }
-
-        readonly HashSet<string> _cut = new HashSet<string>(StringComparer.Ordinal);   // the rows whose name was last painted cut off
-
-        /// <summary>A row's hover card: its name, then its limit and milestone. Null when that is all on the row already.</summary>
-        public string TipOf(AppRow row)
-        {
-            string more = row.Tip;
-            return more.Length > 0 ? row.Name + "\n" + more : _cut.Contains(row.Exe) ? row.Name : null;
-        }
-
-        void NoteCut(AppRow row, string text, int room)
-        {
-            const TextFormatFlags f = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
-            if (TextRenderer.MeasureText(text, Theme.Base, Size.Empty, f).Width > room) _cut.Add(row.Exe); else _cut.Remove(row.Exe);
         }
 
         void CenterEmpty()
@@ -386,7 +343,6 @@ namespace TimeTracker
                 if (!row.MoreRow && row.DetailKind == StatKeys.Site && SiteIconFor != null)
                     DrawSiteIcon(g, row, new Rectangle(x - Theme.Px(22), b.Top + (b.Height - BarSpace - Theme.Px(16)) / 2, Theme.Px(16), Theme.Px(16)), back);
                 var tr = new Rectangle(x, b.Top, Math.Max(0, right - x - Theme.Px(6) - PepperRoom(row)), b.Height - (row.MoreRow ? 0 : BarSpace));
-                NoteCut(row, e.SubItem.Text, tr.Width);
                 TextRenderer.DrawText(g, e.SubItem.Text, Theme.Base, tr, row.MoreRow ? Theme.Accent : fore, flags | TextFormatFlags.Left);
                 DrawPepperAfter(g, row, e.SubItem.Text, tr);
                 if (!row.MoreRow)
@@ -428,7 +384,6 @@ namespace TimeTracker
                     }
                 }
                 var tr = new Rectangle(x, b.Top, Math.Max(0, nameRight - x - Theme.Px(6) - PepperRoom(row)), b.Height - BarSpace);
-                NoteCut(row, e.SubItem.Text, tr.Width);
                 TextRenderer.DrawText(g, e.SubItem.Text, Theme.Base, tr, fore, flags | TextFormatFlags.Left);
                 DrawPepperAfter(g, row, e.SubItem.Text, tr);
                 DrawShareBar(g, x, right - Theme.Px(16), b.Bottom - BarSpace, Theme.Px(4), Grown(row.Share), row.Ignored ? Theme.Muted : c);

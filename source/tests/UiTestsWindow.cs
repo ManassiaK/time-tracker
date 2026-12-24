@@ -421,7 +421,6 @@ static partial class UiTests
                 ci = idx("chrome.exe");
                 Check(((AppRow)l.Items[idx("code.exe")].Tag).Spicy && ((AppRow)l.Items[ci + 1].Tag).Spicy && !((AppRow)l.Items[ci + 2].Tag).Spicy
                       && !((AppRow)l.Items[ci].Tag).Spicy, "the pepper on the marked app and website only");
-                Check(l.TipOf((AppRow)l.Items[idx("code.exe")].Tag).Contains("Spicy"), "its hover text says so");
                 using (Bitmap b = new Bitmap(form.Width, form.Height))
                 {
                     form.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));

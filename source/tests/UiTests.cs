@@ -398,14 +398,12 @@ static partial class UiTests
             var over = new AppRow { Exe = "c.exe", Name = "C", Seconds = 3700, Limit = 3600 };
             Check(room.HasLimit && !room.LimitNear && !room.Over && near.LimitNear && !near.Over && over.Over && !over.LimitNear, "a limit is near from 80% and reached at 100%");
             Eq("20m / 1h", room.LimitText, "limit text");
-            Check(room.LimitTip.Contains("40m left") && over.LimitTip.StartsWith("Daily limit reached"), "limit hover text: " + room.LimitTip + " | " + over.LimitTip);
             Check(!new AppRow { Parent = "x", Seconds = 100, Limit = 60 }.HasLimit, "detail rows show no limit");
             var lim = new AppList { ColorFor = exe => Theme.Series[0], IconFor = (exe, name) => null };
             lim.SetRows(new List<AppRow> { room, near, over });
             lim.Columns[0].Width = Theme.Px(300);
             using (Bitmap b = Render(lim, Theme.Px(900), Theme.Px(200)))   // wide enough for the marker: the three fixed columns take about 300 px
                 Check(HasColour(b, Theme.Warn) && HasColour(b, Theme.Bad), "near draws amber, reached draws red");
-            Check(lim.TipOf(near).StartsWith(near.Name + "\nDaily limit"), "the hover card carries the limit under the app's name");
         }
 
         // an expandable app (chevron + "N sites") and its website rows, tinted under it
@@ -431,18 +429,15 @@ static partial class UiTests
         var msList = new AppList { ColorFor = exe => Theme.Series[0], IconFor = (exe, name) => null };
         NoThrow(() =>
         {
-            var ms = new AppRow { Exe = "code.exe", Name = "Code", Seconds = 3600, Share = 1, Lifetime = 46 * 3600, MsPrev = 20, MsNext = 50 };
+            var ms = new AppRow { Exe = "code.exe", Name = "Code", Seconds = 3600, Share = 1, Lifetime = 46 * 3600, MsNext = 50 };
             var small = new AppRow { Exe = "a.exe", Name = "A", Seconds = 60, Share = 0.1, Lifetime = 0.9 * 3600, MsNext = 10 };
-            var done = new AppRow { Exe = "b.exe", Name = "B", Seconds = 60, Share = 0.1, Lifetime = 5200 * 3600, MsPrev = 5000 };
+            var done = new AppRow { Exe = "b.exe", Name = "B", Seconds = 60, Share = 0.1, Lifetime = 5200 * 3600 };
             Check(ms.HasMilestone && !small.HasMilestone && done.HasMilestone, "milestones show from 1 hour");
             Eq("46h of 50h", ms.MsText, "milestone text");
-            Check(ms.MilestoneClose && !new AppRow { Lifetime = 42 * 3600, MsPrev = 20, MsNext = 50 }.MilestoneClose && !done.MilestoneClose, "the row shows a milestone only when the next one is close");
+            Check(ms.MilestoneClose && !new AppRow { Lifetime = 42 * 3600, MsNext = 50 }.MilestoneClose && !done.MilestoneClose, "the row shows a milestone only when the next one is close");
             Eq("5,200h", done.MsText, "every milestone passed: just the total");
-            Check(ms.MsTip.StartsWith("Next milestone: 50 hours (4h") && ms.MsTip.Contains("Reached 20 hours"), "milestone hover text");
             Check(!new AppRow { Parent = "x", Lifetime = 99 * 3600 }.HasMilestone, "detail rows have no milestone");
             msList.SetRows(new List<AppRow> { ms, small, done });
-            Eq("Code\n" + ms.MsTip, msList.TipOf(ms), "the row's hover card is the milestone text");
-            Eq(null, msList.TipOf(small), "none for a row that says it all");
             msList.Columns[0].Width = Theme.Px(320);
             using (Bitmap b = Render(msList, Theme.Px(560), Theme.Px(160)))
             {

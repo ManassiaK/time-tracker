@@ -104,6 +104,11 @@ static partial class UiTests
         {
             MainForm form = window.Form; Service svc = window.Svc; AppList l = form.ListControl;
 
+            Rectangle row = l.Items[0].Bounds;
+            Mouse(l, "Move", row.Left + Theme.Px(60), row.Top + row.Height / 2);
+            Check(l.RowAt(row.Left + Theme.Px(60), row.Top + row.Height / 2) != null && HoverTip.CardOn(l) == null, "hovering a row shows no card (the user asked)");
+            Leave(l);
+
             // one app: its right-click menu
             Pick(l, "code.exe");
             Press(form.RowMenu.Items, "Stop tracking");

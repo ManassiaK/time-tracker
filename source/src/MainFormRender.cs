@@ -530,10 +530,10 @@ namespace TimeTracker
             if (_byCategory || _gameState == null) return;
             foreach (AppRow r in rows)
             {
-                double t;
+                double t; int prev;
                 if (r.IsDetail || r.Ignored || !_gameState.AppTotals.TryGetValue(r.Exe, out t)) continue;
                 r.Lifetime = t;
-                Service.MilestoneAround(t, out r.MsPrev, out r.MsNext);
+                Service.MilestoneAround(t, out prev, out r.MsNext);
             }
         }
 

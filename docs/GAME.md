@@ -151,7 +151,7 @@ gives the steps for a new badge, and `release` for shipping a build.
 - Header: 3 columns (title + `_status`, `GameStrip`, pause). `FitHeader` (on resize and in `RenderGame`) switches the strip to
   compact (no XP bar) when narrow; `_status` ellipsizes. Game visuals reuse `GamePaint` (`TierColor`, `DrawFlame`, `DrawMedal`, `Pill`, `Bar`).
 - App rows show their all-time milestone (ring + "46h of 50h") at the right of the name line only from 90% of the next
-  one (`AppRow.MilestoneClose`); the row's hover text and app details always have it. Data: `GameState.AppTotals`
+  one (`AppRow.MilestoneClose`); app details always have it. Data: `GameState.AppTotals`
   (`MainForm.AddMilestones`; so `RenderGame` runs before `RenderList`). Ring colour by hours (`Service.MedalHours`: 10 bronze,
   20 silver, 50 gold, 100 platinum, 200 diamond = `TierColor(5)`). Dropped when the name would get under 90 px.
 - `ConfettiForm`: magenta `TransparencyKey` (so no anti-aliasing), click-through and no-activate, shown with `Show(this)` over the

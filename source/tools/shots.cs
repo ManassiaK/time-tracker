@@ -528,9 +528,6 @@ static class Shots
         strip.SetData(svc.GetCalendar(svc.Today.Year), 0);
         Rectangle day = strip.CellRect(svc.Today.AddDays(-1));
         all.Add(strip.TipAt(new Point(day.Left + day.Width / 2, day.Top + day.Height / 2)));
-        AppRow row = null;
-        foreach (ListViewItem it in f.ListControl.Items) if (row == null && ((AppRow)it.Tag).Tip.Length > 0) row = (AppRow)it.Tag;
-        if (row != null) all.Add(HoverText.Of(f.ListControl.TipOf(row)));
         var badges = new List<Badge>(s.Badges);
         string family = Game.RecentBadges(badges, 8).Find(b => b.Tier != Game.SpecialTier).Family;
         all.Add(HoverText.Of(BadgeGrid.FamilyTip(BadgeGrid.Group(badges.FindAll(b => b.Family == family))[0], svc.Today)));

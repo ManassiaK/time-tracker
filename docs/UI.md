@@ -46,8 +46,9 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   `Surface3` hairline, a heading in the medium weight, small lines under it, values at the right edge, a dot in the colour a
   line has in the chart. A control calls `HoverTip.Set(this, text)` on every mouse move (null: nothing there), or
   `HoverTip.Attach` for one text; `HoverText.Of` reads "heading\nline\tvalue". Never a `ToolTip`, `ShowItemToolTips` or
-  `AutoEllipsis` (a `ClipLabel` says what is cut off; `SimpleList` and `AppList` do it themselves), and no line of text that
-  changes with the mouse: tests fail for the first three. Only the tray icon's text is Windows' own: the taskbar draws it.
+  `AutoEllipsis` (a `ClipLabel` says what is cut off, `SimpleList` does it itself), and no line of text that changes with
+  the mouse: tests fail for the first three. Only the tray icon's text is Windows' own: the taskbar draws it. **The app list on
+  Home shows no card at all** (the user asked: distracting); what a row leaves out is in the app's details.
 
 - **What moves is on one of Google's springs** (`Motion.cs`; the calm "standard" set, nothing bounces). A control has a `Motion` per
   thing that moves, calls `To(target)` and paints from `Value`/`Part`: never a timer of its own. Where something is and how big it is:
