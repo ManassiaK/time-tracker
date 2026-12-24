@@ -123,6 +123,10 @@ An opt-in, encrypted copy of the totals for the user's phone. `docs/phone/PROTOC
   `PhoneNamesBlob` and `PhoneMonth`; `PhoneNames` (which website names may leave the PC, never the Windows user's name);
   `PhoneJson`, the writer. The same data must give the same bytes: rows come from `UsageStore.StoredRows` (as the files
   hold them, nothing cached), everything is sorted ordinally, the game's texts are made in the invariant culture.
+- **`CorePhone.cs`**: the link and the sending: `phone.key` and `phone.state` (in no backup, on purpose), pairing codes,
+  `PhoneStatus` (the sentence the page shows), `PhoneDue` (cheap, asked every 30 seconds) and `PhoneSync`, one run through a
+  transport it is given. The key can change while the relay is asked: a run notes what was confirmed only while its key
+  is still the one (`PhoneNote`), and the lock is never held during a request. Nothing secret goes to the log.
 
 ## Spicy content
 - **`CoreSpicy.cs`**: an optional marker for adult sites, videos and games:

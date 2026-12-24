@@ -6,7 +6,8 @@ file first, then the code; a change that an already published exe or page can't 
 
 Status: being built. Sections 1 and 2 (keys, pairing code, envelope) were run and pass in both directions, C# 5 on Mono
 against WebCrypto in Node 22 (`reference/`; `node reference/envelope.mjs` repeats the browser side). The PC writes the
-feed (section 3): `source/src/CorePhoneFeed.cs`, with a made-up one in `phone/fixtures/`. Nothing sends it yet.
+feed (section 3): `source/src/CorePhoneFeed.cs`, with a made-up one in `phone/fixtures/`. What it sends and when (section
+5) is `source/src/CorePhone.cs`. No exe has a relay's address yet, so nothing is sent.
 
 ## 1. Words and keys
 
@@ -307,7 +308,7 @@ Blob names match `^(head|names|m-\d{4}-\d{2})$`; ids are 32 lower-case hex digit
 | `404` | no such feed, blob or code (a code: never there, or run out) | a DELETE counts as done |
 | `409` | a code with that id is there or was used | makes a new code |
 | `410` | GET on a feed that was deleted; a take of a code that was already taken | (phone: section 6) |
-| `413` | a blob over 64 KB, the feed over 200 blobs or 2 MB, or a code over 1 KB | leaves that blob until it changes, goes on with the rest, state "problem" (a code: a bug, the code fails) |
+| `413` | a blob over 64 KB, the feed over 200 blobs or 2 MB, or a code over 1 KB | leaves that blob until it changes, goes on with the rest, state "problem"; a month's older copy is deleted and `head` stops naming it (a code: a bug, the code fails) |
 | `429` | too many: writes to this feed, writes in all, new feeds or codes from this address or in all. With `Retry-After` to the next UTC day | waits `Retry-After`, at least 10 minutes |
 | `503` | switched off, or the database refused (its daily limit). With `Retry-After` | waits `Retry-After`, at least 10 minutes |
 

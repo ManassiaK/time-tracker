@@ -76,6 +76,7 @@ rm -rf build
 | `src\DialogsPhone.cs` | app | `PhoneDialog` and its `QrView` control. |
 | `tests\TestsPhone.cs` | core tests | A `T` partial with the tests of steps 1, 2, 3 and 5; `Run(...)` each in `Main`. |
 | `tests\TestsPhoneData.cs` | core tests and the tool | A static class of its own (`PhoneData`, not a `T` partial, and using none of `T`'s helpers): the made-up history and the fixture writer. It is in `tests.exe` through the `Tests*.cs` pattern and in the `phone` tool through its compile line. |
+| `tests\TestsPhoneSync.cs` | core tests | Step 3's tests: the fake relay and a data folder with a clock. |
 | `tools\phone.cs` | dev tool, core only | Writes `phone/fixtures/` (steps 2 and 5). |
 
 - **No new `Win` file.** Windows' per-user protection (`CryptProtectData` and `CryptUnprotectData` in `crypt32.dll`)
@@ -548,14 +549,15 @@ and the due and status fields. **It is never held across `send`.**
    state. `DELETE /v1/f/{id}/m-YYYY-MM` for each that is in the state and now has no day before today.
 7. **`names`**: build it every run; PUT when its hash differs.
 8. **`head`**, with `names` and `months` as the state now holds them, so it never names a hash that isn't on the
-   relay; `more` is true while there is no `all=` line. PUT it unless it is the same as the last one and that one is
-   under 30 minutes old.
+   relay; `more` is true while there is no `all=` line. PUT it unless it is the same as the last one, that one is
+   under 30 minutes old and there is no `problem=` line (only an answer says that the relay is back).
 
 **What ends a run.** In items 1 to 3 only **no answer** does (the relay cannot be reached: the table's row for it).
 Whatever the relay answers there (`400`, `401`, `403`, `404`, `409`, `410`, `413`, `429`, `503`) never ends the run,
 never writes `problem=`, changes no wait and never touches the current key's status: those requests are about a code
 or an old feed, with limits and tokens of their own, and the live feed's uploads go on. (A `429` or `503` to a
-`drop=` DELETE leaves the line for the next run.) From item 6 on, a failed request ends the run as the table says;
+`drop=` DELETE leaves the line for the next run; what is left over brings a run of its own after 2 minutes, then every
+10.) No answer there counts as a failed run only when an upload was due as well: else the uploads keep their own time. From item 6 on, a failed request ends the run as the table says;
 what was confirmed stays confirmed. PUT and DELETE carry W as the token; every body is `Seal` of `Gzip` of the JSON
 under the blob's name, with a new IV.
 
@@ -565,7 +567,8 @@ form's hash is the one in `head=`, nothing happened, and the `head` goes up only
 `sent=`.
 
 **Which months to check.** The store has no version per day, so: hash what you build and compare.
-- (a) Every run: every month from the month of `today=` through the month of yesterday. Normally that is yesterday's
+- (a) Every run: every month from the month of `today=` through the month of yesterday, and always yesterday's (on the
+  1st `today=` is already in the month after it). Normally that is yesterday's
   month alone, which makes the roll-over and late writes right by construction; after a sleep across a month's end it
   is two. These go first and are not counted against the 12. **With no `today=` line** (before the first confirmed
   `head` of this key: after pairing, after a `201` that reset the state, when the state file was lost) **(a) checks
@@ -595,7 +598,7 @@ form's hash is the one in `head=`, nothing happened, and the `head` goes up only
 - 30 seconds after the last run while `more` is true or the pending list of months is not empty;
 - after a failed run: 2 minutes, then every 10; or what the table says when that is later;
 - when the relay's last answer said `"every"` over 300 (read it from the body with `IndexOf`): each of these waits
-  times `every / 300`;
+  times `every / 300`, but not the time an answer itself asked for (`RetryAfter`, the 6 hours);
 - never while `PhoneMaySend` is false or the data is read-only, whatever waits;
 - after a `401` stopped this key: only for a waiting `drop=` line, a code or a withdrawal.
 
@@ -612,7 +615,7 @@ form's hash is the one in `head=`, nothing happened, and the `head` goes up only
 | `401` to a request for the current feed | ends, and this key uploads nothing more; `problem=401` keeps that over a restart | none until the key changes | problem: "The relay no longer accepts this PC's link. Choose Disconnect phones… to start again." |
 | `403` | ends | in 6 hours | problem: "The relay isn't taking new PCs right now." |
 | `409` to a code's POST | a new P, posted once more | | (the page still says "Getting a code ready…") |
-| `413` to a PUT | a `big=` line for that blob with its hash: it is not sent again until the hash differs; the run goes on with the rest (`head` then names no hash for it) | as planned | problem while any `big=` line is there, whatever else succeeded: "One part of your history is too big for the relay and was left out." |
+| `413` to a PUT | a `big=` line for that blob with its hash: it is not sent again until the hash differs; the run goes on with the rest (`head` then names no hash for it: an older copy of a month on the relay is deleted) | as planned | problem while any `big=` line is there, whatever else succeeded: "One part of your history is too big for the relay and was left out." |
 | `429`, `503` | ends | after `RetryAfter`, at least 10 minutes | problem: "The relay is taking a break. Next try at 2:10 AM." |
 | any answer of the relay to a withdrawal, a code's POST or a `drop=` DELETE | goes on (What ends a run, above) | unchanged | unchanged |
 

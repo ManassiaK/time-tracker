@@ -184,6 +184,7 @@ static partial class T
         Run(TestPhoneBounds);
         Run(TestPhoneOddStores);
         Run(TestPhoneIdsAndTitle);
+        Run(TestPhoneRuns);
         CheckAllRan(typeof(T));
         Console.WriteLine(failed == 0 ? "ALL " + passed + " CHECKS PASSED" : failed + " FAILED, " + passed + " passed");
         try { Directory.Delete(TempRoot, true); } catch { }

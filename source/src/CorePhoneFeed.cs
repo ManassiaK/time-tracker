@@ -11,9 +11,17 @@ namespace TimeTracker
     public sealed class PhoneJson
     {
         readonly StringBuilder _s = new StringBuilder();
-        bool _comma;
+        readonly List<int> _moving = new List<int>();   // where a number of Moving() starts and ends, in pairs
+        bool _comma, _moves;
 
-        PhoneJson Put(string text) { if (_comma) _s.Append(','); _s.Append(text); _comma = true; return this; }
+        PhoneJson Put(string text)
+        {
+            if (_comma) _s.Append(',');
+            if (_moves) { _moving.Add(_s.Length); _moving.Add(_s.Length + text.Length); _moves = false; }
+            _s.Append(text);
+            _comma = true;
+            return this;
+        }
         PhoneJson Open(char c) { if (_comma) _s.Append(','); _s.Append(c); _comma = false; return this; }
         PhoneJson Close(char c) { _s.Append(c); _comma = true; return this; }
 
@@ -28,8 +36,25 @@ namespace TimeTracker
         /// <summary>A number with three decimals at most, as the data files hold seconds.</summary>
         public PhoneJson Num(double value) { return Put(value.ToString("0.###", Fmt.Inv)); }
         public PhoneJson Flag(bool value) { return Put(value ? "true" : "false"); }
-        /// <summary>A value that is JSON already.</summary>
-        public PhoneJson Raw(string json) { return Put(json); }
+        /// <summary>The next number changes with the clock alone: <see cref="Still"/> has a 0 there.</summary>
+        public PhoneJson Moving() { _moves = true; return this; }
+        /// <summary>A value written on its own.</summary>
+        public PhoneJson Part(PhoneJson part)
+        {
+            string text = part.ToString();
+            Put(text);
+            foreach (int at in part._moving) _moving.Add(_s.Length - text.Length + at);
+            return this;
+        }
+        /// <summary>The text with 0 for the numbers of <see cref="Moving"/>: the same while nothing happened.</summary>
+        public string Still()
+        {
+            string all = _s.ToString();
+            var still = new StringBuilder(all.Length);
+            int from = 0;
+            for (int i = 0; i < _moving.Count; i += 2) { still.Append(all, from, _moving[i] - from).Append('0'); from = _moving[i + 1]; }
+            return still.Append(all, from, all.Length - from).ToString();
+        }
 
         static string Quoted(string value)
         {
@@ -147,6 +172,10 @@ namespace TimeTracker
             return c != 0 ? c : string.CompareOrdinal(Name, o.Name);
         }
     }
+
+    /// <summary>The blob "head". Still: the same with 0 for what the clock alone changes (at, day.on, game.left): two heads with one
+    /// Still say the same.</summary>
+    public sealed class PhoneHeadText { public string Json, Still, Today, State; }
 
     /// <summary>A daily limit as the phone gets it. Kind: "app", "cat" or "site".</summary>
     public sealed class PhoneLimit { public string Kind, Name; public LimitStatus Status; }
@@ -288,18 +317,18 @@ namespace TimeTracker
                 foreach (var s in d.Sites) j.Arr().Whole(apps[s.Key.App]).Text(s.Key.Name).Num(s.Value / 1000.0).EndArr();
                 j.EndArr();
             }
-            if (d.OnMs > 0) j.Key("on").Num(d.OnMs / 1000.0);
+            if (d.OnMs > 0) j.Key("on").Moving().Num(d.OnMs / 1000.0);
             if (d.First >= 0) j.Key("fl").Arr().Num(d.First).Num(d.Last).EndArr();
             j.EndObj();
         }
 
         // ---------------------------------------------------------------- the blobs
-        /// <summary>The calendar months from the first recorded day through yesterday's (yyyy-MM), oldest first.</summary>
+        /// <summary>The calendar months from the first recorded day through yesterday's (yyyy-MM), oldest first. None on the first day.</summary>
         public List<string> PhoneMonths()
         {
             var months = new List<string>();
             string first = _store.FirstDay(), last = Fmt.Iso(Today.AddDays(-1)).Substring(0, 7);
-            if (first == null) return months;
+            if (first == null || string.CompareOrdinal(first, Fmt.Iso(Today)) >= 0) return months;
             for (DateTime m = Fmt.ParseDay(first.Substring(0, 7) + "-01"); string.CompareOrdinal(Fmt.Iso(m).Substring(0, 7), last) <= 0; m = m.AddMonths(1))
                 months.Add(Fmt.Iso(m).Substring(0, 7));
             return months;
@@ -361,6 +390,11 @@ namespace TimeTracker
         /// blobs that are on the relay (yyyy-MM -> hash); <paramref name="more"/>: older ones are still to come.</summary>
         public string PhoneHead(byte[] appKey, string names, IEnumerable<KeyValuePair<string, string>> months, bool more)
         {
+            return PhoneHeadNow(appKey, names, months, more).Json;
+        }
+
+        public PhoneHeadText PhoneHeadNow(byte[] appKey, string names, IEnumerable<KeyValuePair<string, string>> months, bool more)
+        {
             _tracker.Commit();
             var ids = new PhoneIds(appKey);
             DateTime now = Clock();
@@ -374,7 +408,7 @@ namespace TimeTracker
             PhoneTables(days, front, out apps, out cats);
 
             PhoneJson j = new PhoneJson().Obj().Key("v").Whole(1).Key("app").Text(Release.Version)
-                .Key("at").Whole(PhoneUnix(now)).Key("off").Whole(PhoneOffsetMinutes(now)).Key("dayStart").Whole(DayStartHour)
+                .Key("at").Moving().Whole(PhoneUnix(now)).Key("off").Whole(PhoneOffsetMinutes(now)).Key("dayStart").Whole(DayStartHour)
                 .Key("today").Text(today).Key("first").Text(_store.FirstDay()).Key("more").Flag(more)
                 .Key("state").Text(state).Key("now").Whole(front != null ? apps[front] : -1).Key("until").Whole(until.HasValue ? PhoneUnix(until.Value) : 0);
             PhoneList(j, "apps", apps.Keys);
@@ -385,12 +419,15 @@ namespace TimeTracker
                 j.Obj().Key("kind").Text(l.Kind).Key("name").Text(l.Name).Key("limit").Num(l.Status.LimitSeconds)
                  .Key("used").Num(l.Status.UsedSeconds).Key("over").Flag(l.Status.Over).EndObj();
             j.EndArr();
-            j.Key("game").Raw(PhoneGame());
+            j.Key("game");
+            PhoneJson game = PhoneGame();
+            if (game != null) j.Part(game); else j.Text(null);
             j.Key("names").Text(names).Key("months").Obj();
             var sorted = new SortedDictionary<string, string>(StringComparer.Ordinal);
             foreach (var kv in months) sorted[kv.Key] = kv.Value;
             foreach (var kv in sorted) j.Key(kv.Key).Text(kv.Value);
-            return j.EndObj().EndObj().ToString();
+            j.EndObj().EndObj();
+            return new PhoneHeadText { Json = j.ToString(), Still = j.Still(), Today = today, State = state };
         }
 
         /// <summary>Today's limits as the head lists them: by kind, then name.</summary>
@@ -421,9 +458,9 @@ namespace TimeTracker
             return list;
         }
 
-        /// <summary>The game's part of the head, "null" when it can't be had. Its sentences are made in the invariant culture, so
+        /// <summary>The game's part of the head, null when it can't be had. Its sentences are made in the invariant culture, so
         /// the same data gives the same text on every PC.</summary>
-        string PhoneGame()
+        PhoneJson PhoneGame()
         {
             CultureInfo was = Thread.CurrentThread.CurrentCulture;
             try
@@ -431,18 +468,18 @@ namespace TimeTracker
                 Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
                 return PhoneGameObject(GetGame());
             }
-            catch (Exception ex) { Log.Error("phone: the game's part is left out", ex); return "null"; }
+            catch (Exception ex) { Log.Error("phone: the game's part is left out", ex); return null; }
             finally { Thread.CurrentThread.CurrentCulture = was; }
         }
 
-        string PhoneGameObject(GameState g)
+        PhoneJson PhoneGameObject(GameState g)
         {
             var meta = _store.GetApps();
             string habit;
             PhoneJson j = new PhoneJson().Obj().Key("level").Whole(g.Level).Key("xp").Whole(g.Xp).Key("levelStart").Whole(g.LevelStart)
                 .Key("nextLevel").Whole(g.NextLevel).Key("todayXp").Whole(g.TodayXp).Key("streak").Whole(g.Streak).Key("best").Whole(g.BestStreak)
                 .Key("freezes").Whole(g.Freezes).Key("freezeMax").Whole(g.FreezeMax).Key("todayCounts").Flag(g.TodayCounts)
-                .Key("title").Text(PlayerTitle(g, meta, false, out habit)).Key("left").Num(g.QuestSecondsLeft < 0 ? -1 : g.QuestSecondsLeft);
+                .Key("title").Text(PlayerTitle(g, meta, false, out habit)).Key("left").Moving().Num(g.QuestSecondsLeft < 0 ? -1 : g.QuestSecondsLeft);
             j.Key("quests").Arr();
             foreach (Quest q in g.Quests)
             {
@@ -471,7 +508,7 @@ namespace TimeTracker
                 total += s;
                 if (s > best) { best = s; top = exe; }
             }
-            return j.Key("seconds").Num(total).Key("top").Text(top.Length > 0 ? PhoneAppName(meta, top) : "").EndObj().ToString();
+            return j.Key("seconds").Num(total).Key("top").Text(top.Length > 0 ? PhoneAppName(meta, top) : "").EndObj();
         }
     }
 }

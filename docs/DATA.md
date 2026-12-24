@@ -49,6 +49,10 @@ For Claude. Read this before touching any Store file, `StatKeys`, a file format,
   times a day from `Program.Chores`, on a worker thread, for other programs on the PC;
   TimeTracker never reads it back, and switching the setting off deletes it. The format is at the top of `CoreShare.cs`:
   a change another program would misread raises the `v1` in its first line.
+- `phone.key` and `phone.state`: only once the phone view is set up. The link's secrets, protected for this Windows account,
+  and what is on the relay; the format is at the top of `CorePhone.cs`. Their endings keep them out of `IsDataFile`, so no
+  backup, extra copy or restore carries them: a restore must not bring a link back that was cut. Don't add `.key` or
+  `.state` there. `phone.state` can be lost (everything is looked at again); without `phone.key` the feature is off.
 - Changing a past day must `_merged.Remove(day)` **and** bump `_epoch` (or write through `Touch(day)`), or the game and
   the cached past part of long summaries (`Service.SummaryPast`, checked by `TestSummaryCache`) go stale.
 - A new setting is a `Settings` field plus one row in `SettingDefs` (`StoreSettings.cs`): the `add-setting` skill.
