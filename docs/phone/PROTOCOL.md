@@ -4,9 +4,9 @@ What the PC writes, what the relay stores and what the phone reads. `PLAN-DESKTO
 the relay and the reader. **Both sides are tested against this file and against `reference/vectors.json`.** Change this
 file first, then the code; a change that an already published exe or page can't read needs a new version (see Versions).
 
-Status: design. Sections 1 and 2 (keys, pairing code, envelope) were run and pass in both directions, C# 5 on Mono
-against WebCrypto in Node 22 (`reference/`; `node reference/envelope.mjs` repeats the browser side). The feed (section
-3) and the relay (section 4) are specified here and not built yet.
+Status: being built. Sections 1 and 2 (keys, pairing code, envelope) were run and pass in both directions, C# 5 on Mono
+against WebCrypto in Node 22 (`reference/`; `node reference/envelope.mjs` repeats the browser side). The PC writes the
+feed (section 3): `source/src/CorePhoneFeed.cs`, with a made-up one in `phone/fixtures/`. Nothing sends it yet.
 
 ## 1. Words and keys
 
@@ -111,16 +111,21 @@ Three kinds of blob: `head`, `names` and one `m-YYYY-MM` per month.
   hours** 0-23 on the PC: hour 1 of day D is 1 AM on the calendar day after D. A day's hours are shown in the order
   `(hour - dayStart + 24) % 24`.
 - **Apps go by id and display name** (`names`). The display name is what the PC's window shows (`AppInfo.DisplayName`),
-  with one exception: when that name is the folder part of the app's stored key and that folder is a Windows user's
-  (ignoring case, it is the folder directly under `\Users\` in the app's path, or `Environment.UserName`), the exe's
-  name without its ending is sent instead. An app's or a website's name longer than 64 characters is cut to 63 and `…`.
+  with one exception: when that name is a Windows user's (but for case, spaces, dots, dashes and underscores it is the
+  folder directly under `\Users\` in the app's path, or `Environment.UserName`: a `game.exe` that lies loose in a user's
+  folder goes by that folder), the exe's name without its ending is sent instead. An app's or a website's name longer
+  than 64 characters is cut to 63 and `…`.
 - **A website's name is sent only when it is a well-known site or looks exactly like a domain**: a name on the
-  well-known list (`Sites.KnownName` gives one), or a name of two to four labels joined by dots, each label 1 to 63 of
-  `a-z`, `0-9` and `-` (lower case only), whose last label is `com org net edu gov io dev app info me tv gg xyz ai co
-  uk de fr nl eu` or any other two letters except `md py sh rs ps pl cs ts js go rb db cc hh`. Every other name was
-  guessed from a tab's title, or is a file's name: its time is added to that browser's `Other sites`
-  (`Extract.OtherSites`). This is an allow-list on purpose; the PC does not record whether a name came from the address
-  bar or from a title, so a tab title that is written exactly like a domain is still taken for one.
+  well-known list (below), or a name of two to four labels joined by dots, each label 1 to 63 of `a-z`, `0-9` and `-`
+  (lower case only), whose last label is `com org net edu gov io dev app info me tv gg xyz ai co uk de fr nl eu` or any
+  other two letters except `md py sh rs ps pl cs ts js go rb db cc hh`. Every other name was guessed from a tab's title,
+  or is a file's name: its time is added to that browser's `Other sites` (`Extract.OtherSites`). A name is on the
+  well-known list when `Sites.KnownName` gives that very name (`YouTube`, `Booking.com`), or gives another one and the
+  name has no dot, slash, backslash or colon (`Soundcloud`) or is a domain by the rule above once it is in lower case
+  (`Reddit.com`). `Sites.KnownName` alone is not enough: it also finds the brand in a file's name (`google.docx`) and in
+  a page's address (`github.com/someone/something`), and neither may be sent. This is an allow-list on purpose; the PC
+  does not record whether a name came from the address bar or from a title, so a tab title that is written exactly like
+  a domain is still taken for one.
 - **A day's `s` holds at most 200 rows**, the biggest by seconds (equal ones by app id, then name, ordinal; `Other
   sites` rows are always kept and count among the 200); a row under 1 s, and what is over 200, is added to its
   browser's `Other sites`.
@@ -219,7 +224,8 @@ other ids and hashes are made up, and `game` is the object shown further down.
   counting (`Badge.Input`) and without any of a spicy family. Nothing unearned is sent, so nothing secret needs
   masking. `art` is the family's id; the page shows a picture when it carries one of that name, else a letter.
 - `earned`, `seconds`, `top`: the count of earned badges, all-time tracked seconds and the most used app's display
-  name (`GameState.AppTotals`).
+  name (`GameState.AppTotals`; `""` while nothing is recorded).
+- `next`: what a coming level unlocks. Absent past the last reward.
 
 ### `names`: what the apps and categories are called (sent when it changes)
 
@@ -251,9 +257,10 @@ other ids and hashes are made up, and `game` is the object shown further down.
 
 (This is `open` in `reference/vectors.json`, sealed, with its hash `d7096924`.)
 
-Every recorded day of that month **before today**, ascending. Today is only ever in `head`. Measured on the stress
-test's "heavy use" month with one decimal: about 14 KB sealed, a year about 170 KB, a routine `head` 1-2 KB. Three
-decimals add a little; measure again when the writer exists (`PLAN-DESKTOP.md`, step 2).
+Every recorded day of that month (one with at least one row) **before today**, ascending. Today is only ever in `head`.
+Measured with the writer on the stress test's "heavy use" history, seconds with three decimals and every website sent:
+the biggest month 24 KB sealed, a year about 280 KB, `head` 2.5 KB, `names` 1.5 KB. The fixtures' months are under 5 KB.
+At that size the relay's 2 MB a feed hold about seven years.
 
 ## 4. The relay
 

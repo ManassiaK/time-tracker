@@ -268,9 +268,6 @@ static partial class T
         return body == null ? null : PhoneCrypto.Gunzip(body);
     }
 
-    /// <summary>The QR codes of the phone fixtures: a file of phone/fixtures and the text in it (PLAN-DESKTOP.md, step 5).</summary>
-    const string PairLink = "https://manassiak.github.io/time-tracker/app/#p=QEFCQ0RFRkdISUpLTE1OTw";
-
     /// <summary>The encoder against a reader of its own below, which follows the standard from the other end: format, mask,
     /// codewords, their correction, the text. (The phone's half reads the fixtures with somebody else's decoder.)</summary>
     static void TestQr()
@@ -289,7 +286,7 @@ static partial class T
         Check(threw, "qr: 214 bytes are too long for version 10");
 
         // every mask, not only the one that is chosen, and the chosen one is the best of them
-        foreach (string text in new[] { "TimeTracker", PairLink, PairLink + PairLink + PairLink, "", "caf\u00e9" })
+        foreach (string text in new[] { "TimeTracker", PhoneData.Link, PhoneData.Link + PhoneData.Link + PhoneData.Link, "", "caf\u00e9" })
         {
             string what = text.Length > 20 ? text.Length + " characters" : "\"" + text + "\"";
             int least = int.MaxValue;
@@ -303,9 +300,9 @@ static partial class T
             Eq(least, Qr.Penalty(chosen), "qr: the mask with the lowest penalty is taken: " + what);
             CheckQr(chosen, text, what);
         }
-        Eq(37, Qr.Encode(PairLink).GetLength(0), "qr: the pairing link is a version 5, 37 modules wide");
+        Eq(37, Qr.Encode(PhoneData.Link).GetLength(0), "qr: the pairing link is a version 5, 37 modules wide");
         Eq(21, Qr.Encode("TimeTracker").GetLength(0), "qr: 11 characters are a version 1");
-        Eq(57, Qr.Encode(PairLink + PairLink + PairLink).GetLength(0), "qr: 210 characters are a version 10");
+        Eq(57, Qr.Encode(PhoneData.Link + PhoneData.Link + PhoneData.Link).GetLength(0), "qr: 210 characters are a version 10");
 
         // the penalty rules, each on a square where only the count matters
         Eq(2 * 21 * (3 + 16) + 3 * 20 * 20 + 100, Qr.Penalty(new bool[21, 21]), "qr: the penalty of an empty square");

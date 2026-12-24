@@ -10,6 +10,8 @@ rem   tools.bat sim [years] [seeds] [families]   badge pacing: 5 simulated years
 rem                                              e.g. tools.bat sim 5 2 ctrl,alt   (prints those families' tiers and days)
 rem   tools.bat glyphs [used ^| E700-E7FF ^| E715,E736]  a sheet of badge icons (default: every icon the badges use)
 rem   tools.bat counts                           badge, family, secret, one-off, input and setup counts, per section
+rem   tools.bat phone [folder]                   the phone view's shared fixtures, from made-up data: the feed's plain JSON, this
+rem                                              program's own answers and QR codes; ..\phone\fixtures: the committed ones
 rem   tools.bat video [ffmpeg.exe] [dark^|light]  a ~20 s demo video on made-up data: tools\out\video\TimeTracker-demo.mp4
 rem                                              ffmpeg: the path given, else TIMETRACKER_FFMPEG, else the one on PATH; none: PNG frames
 rem   tools.bat sign [key ^| backup file ^| restore file]  sign dist\version.txt as dist\version.sig with the release key (after
@@ -52,6 +54,7 @@ if /i "%TOOL%"=="update" goto :update
 if /i "%TOOL%"=="site"   goto :site
 if /i "%TOOL%"=="sim"    goto :core
 if /i "%TOOL%"=="counts" goto :core
+if /i "%TOOL%"=="phone"  goto :core
 if /i "%TOOL%"=="sign"   goto :core
 if /i "%TOOL%"=="icons"  goto :core
 goto :usage
@@ -76,8 +79,11 @@ goto :go
 set HIDE=1
 
 :core
+rem phone.cs shares its made-up data with the tests
+set MORE=
+if /i "%TOOL%"=="phone" set MORE=tests\TestsPhoneData.cs
 "%CSC%" /nologo /target:library /out:%BIN%\core.dll src\Model.cs src\Store*.cs src\Tracker.cs src\Service.cs src\Extract.cs src\Core*.cs || goto :fail
-"%CSC%" /nologo /out:%BIN%\%TOOL%.exe /r:%BIN%\core.dll /r:System.Core.dll /r:System.Drawing.dll tools\%TOOL%.cs || goto :fail
+"%CSC%" /nologo /out:%BIN%\%TOOL%.exe /r:%BIN%\core.dll /r:System.Core.dll /r:System.Drawing.dll tools\%TOOL%.cs %MORE% || goto :fail
 
 :go
 if not exist tools\out\%TOOL% mkdir tools\out\%TOOL%
@@ -116,7 +122,7 @@ echo The web page has this version's pictures.
 exit /b 0
 
 :usage
-echo Usage: tools.bat shots^|look^|site^|sim^|glyphs^|counts^|video^|sign^|update^|icons^|pepper^|art [args]   (see the top of tools\tools.bat)
+echo Usage: tools.bat shots^|look^|site^|sim^|glyphs^|counts^|phone^|video^|sign^|update^|icons^|pepper^|art [args]   (see the top of tools\tools.bat)
 exit /b 1
 
 :fail

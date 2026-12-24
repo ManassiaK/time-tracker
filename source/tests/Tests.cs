@@ -176,6 +176,13 @@ static partial class T
         Run(TestGlanceRules);
         Run(TestPhoneCrypto);
         Run(TestQr);
+        Run(TestPhoneFixtures);
+        Run(TestPhoneNames);
+        Run(TestPhoneNothingPrivate);
+        Run(TestPhoneSpicy);
+        Run(TestPhoneBounds);
+        Run(TestPhoneOddStores);
+        Run(TestPhoneIdsAndTitle);
         CheckAllRan(typeof(T));
         Console.WriteLine(failed == 0 ? "ALL " + passed + " CHECKS PASSED" : failed + " FAILED, " + passed + " passed");
         try { Directory.Delete(TempRoot, true); } catch { }

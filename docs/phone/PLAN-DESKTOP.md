@@ -221,24 +221,24 @@ All of these exist unless the lines above add them. Background work must not kee
   `head` the app in front.
 - **One helper names an app** wherever a name goes out (`names`, an `app` limit, `game.top`): `AppInfo.DisplayName`,
   with PROTOCOL's one exception. For a generic exe `DisplayName` is the folder part of the stored key
-  (`AppNames.FolderOfKey(key)`: lower-cased by `KeyFor`, then cleaned), not a folder read from `Path`, and `Path` can
-  be empty for an app an older build stored. So: when `DisplayName` equals `AppNames.FolderOfKey(key)` and that
-  folder is a Windows user's, the name sent is the exe's stem in title case,
-  `Fmt.TitleCase(Fmt.Stem(AppNames.FileOf(key)))`. The folder is a Windows user's when the key's raw folder part
-  equals, ignoring case, the folder directly under `\Users\` in `AppInfo.Path`, or the Windows user name.
-  (`AppNames.KeyFor` puts that folder in front of a generic `game.exe` that lies loose in a user's folder.)
+  (`AppNames.FolderOfKey(key)`: lower-cased by `KeyFor`, then cleaned) or, for a bare key an older build stored, one
+  read from `Path`, and `Path` can be empty. So whichever it came from: when `DisplayName` is `AppNames.Alike` the
+  folder directly under `\Users\` in `AppInfo.Path`, or the Windows user name, the name sent is the exe's stem in title
+  case, `Fmt.TitleCase(Fmt.Stem(AppNames.FileOf(key)))`. (`AppNames.KeyFor` puts that folder in front of a generic
+  `game.exe` that lies loose in a user's folder.)
   - The user name is **given to the feed builder as a string** (suggested: `Service.PhoneUserName`, by default
     `Environment.UserName`, which is plain .NET and allowed in a core file): tests set it, and the fixtures' is fixed.
   - Whatever name comes out is cut to 64 characters, `Fmt.Clip(name, 64)`: 63 and `…`.
-- **One public static decides a website's name**, by PROTOCOL's rule, which is an allow-list on purpose. A name is
-  sent as stored when `Sites.KnownName(name) != null`, or when it is written exactly like a domain: two to four
-  labels joined by dots, each label 1 to 63 of `a-z`, `0-9` and `-` (**lower case only**: an upper-case letter fails),
-  and the last label either one of `com org net edu gov io dev app info me tv gg xyz ai co uk de fr nl eu` or any
-  other two letters except `md py sh rs ps pl cs ts js go rb db cc hh`. Keep the two lists as two constants beside
-  the static, copied from PROTOCOL. Every other name was guessed from a tab's title or is a file's name: its seconds
-  are added to that browser's `Extract.OtherSites` row. A `site` limit whose name does not pass is left out of
-  `limits`. (The PC does not record where a name came from, so a tab title written exactly like a domain is still
-  taken for one: PROTOCOL says so, and so must the privacy text.)
+- **One public static decides a website's name**, by PROTOCOL's rule, which is an allow-list on purpose. A name is sent
+  as stored when it is on the well-known list (more than `Sites.KnownName(name) != null`, which also takes `google.docx`
+  and `github.com/someone/something`: see PROTOCOL), or when it is written exactly like a domain: two to four labels
+  joined by dots, each label 1 to 63 of `a-z`, `0-9` and `-` (**lower case only**: an upper-case letter fails), and the
+  last label either one of `com org net edu gov io dev app info me tv gg xyz ai co uk de fr nl eu` or any other two
+  letters except `md py sh rs ps pl cs ts js go rb db cc hh`. Keep the two lists as two constants beside the static,
+  copied from PROTOCOL. Every other name was guessed from a tab's title or is a file's name: its seconds are added to
+  that browser's `Extract.OtherSites` row. A `site` limit whose name does not pass is left out of `limits`. (The PC does
+  not record where a name came from, so a tab title written exactly like a domain is still taken for one: PROTOCOL says
+  so, and so must the privacy text.)
 - **A day's `s` is bounded**, in the same helper, in this order: a row under 1 s is added to its browser's `Other
   sites`; a name over 64 characters is cut like an app's; then, if more than 200 rows are left, the biggest by
   seconds stay and the rest goes to its browser's `Other sites`. PROTOCOL leaves two things open that "same data,

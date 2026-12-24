@@ -309,9 +309,7 @@ namespace TimeTracker
             foreach (var kv in allApps)
                 if (kv.Value > card.TopAppSeconds) { card.TopAppSeconds = kv.Value; card.TopExe = kv.Key; }
             if (card.TopExe != null) card.TopApp = AppName(meta, card.TopExe);
-            card.HabitTitle = HabitTitle(meta, Fmt.Iso(today.AddDays(-29)), Fmt.Iso(today));
-            string word = Game.TitleWord(GetLook(g).Title);   // a title reward you chose, else the one your habits give
-            card.Title = Game.Rank(g.Level) + " " + (word ?? card.HabitTitle);
+            card.Title = PlayerTitle(g, meta, true, out card.HabitTitle);
 
             var earned = g.Badges.FindAll(b => b.Earned);
             earned.Sort((a, b) => a.Tier != b.Tier ? Game.TierWeight(b.Tier).CompareTo(Game.TierWeight(a.Tier)) : string.CompareOrdinal(b.EarnedDay, a.EarnedDay));
@@ -327,13 +325,22 @@ namespace TimeTracker
             return card;
         }
 
+        /// <summary>"Veteran Code Wizard": the rank of the level, then a title reward you chose, else the one your habits of the
+        /// last 30 days give (<paramref name="habit"/>). keep: as in UsageStore.Rows; false for the phone's copy.</summary>
+        string PlayerTitle(GameState g, Dictionary<string, AppInfo> meta, bool keep, out string habit)
+        {
+            DateTime today = Today;
+            habit = HabitTitle(meta, Fmt.Iso(today.AddDays(-29)), Fmt.Iso(today), keep);
+            return Game.Rank(g.Level) + " " + (Game.TitleWord(GetLook(g).Title) ?? habit);
+        }
+
         /// <summary>"Code Wizard", "Gamer", "All-Rounder"... from where the time went in a day range.</summary>
-        string HabitTitle(Dictionary<string, AppInfo> meta, string start, string end)
+        string HabitTitle(Dictionary<string, AppInfo> meta, string start, string end, bool keep)
         {
             var cats = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             var work = new Dictionary<string, double>(StringComparer.Ordinal);
             double total = 0;
-            foreach (UsageRow r in _store.Rows(start, end))
+            foreach (UsageRow r in _store.Rows(start, end, keep))
             {
                 AppInfo a;
                 if (meta.TryGetValue(r.Exe, out a) && a.Ignored) continue;

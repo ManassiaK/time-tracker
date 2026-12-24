@@ -335,6 +335,10 @@ namespace TimeTracker
         /// <summary>The clock the quests' deadlines and "new quests in" read. Tests and pictures set a fixed one.</summary>
         public Func<DateTime> Clock = () => DateTime.Now;
 
+        /// <summary>The PC's offset from UTC at a moment of its clock, in minutes: what the phone's copy tells its times by
+        /// (CorePhoneFeed.cs). Tests and tools set a fixed one, as with <see cref="Clock"/>.</summary>
+        public Func<DateTime, int> PhoneOffsetMinutes = t => (int)TimeZoneInfo.Local.GetUtcOffset(t).TotalMinutes;
+
         /// <summary>The first day with the 2026-12 quests. Set once: today when there is no history yet, else tomorrow, so
         /// the days you already played (and today's quests) stay as they were.</summary>
         string QuestsFrom(Settings s, DateTime today)

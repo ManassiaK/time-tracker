@@ -66,7 +66,7 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
 - CS0108 means a member named like a `Control` member (`Paint`, `Layout`): rename it.
 - `.\build.bat` writes `source\dist\TimeTracker.exe` and the identical `TimeTrackerSetup.exe` (no tests).
   `build-roslyn.bat` is the backup build (the .NET SDK's compiler, still C# 5), checked by `test.bat` when an SDK is there.
-- Dev tools instead of scratch programs: `.\tools\tools.bat shots | look | site | update | sim | glyphs | counts | video | icons | pepper | art | sign`
+- Dev tools instead of scratch programs: `.\tools\tools.bat shots | look | site | update | sim | glyphs | counts | phone | video | icons | pepper | art | sign`
   (usage at the top of `tools.bat`, output in `tools\out\`). `shots` is how to look at the UI.
 
 Shell traps on this PC:

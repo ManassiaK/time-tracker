@@ -549,6 +549,47 @@ namespace TimeTracker
             return result;
         }
 
+        /// <summary>A number of seconds as the usage and stats files hold it: three decimals.</summary>
+        public static double AsStored(double seconds) { return double.Parse(seconds.ToString("0.###", Fmt.Inv), Fmt.Inv); }
+
+        /// <summary>The same in whole milliseconds, whose sums don't depend on the order they are added in.</summary>
+        public static long StoredMs(double seconds) { return (long)Math.Round(AsStored(seconds) * 1000); }
+
+        /// <summary>As <see cref="Rows"/>, but each stored value is taken as its file holds it before the titles are added up, so
+        /// a day gives the same numbers before and after a restart. For the phone's copy (CorePhoneFeed.cs), which reads the
+        /// whole history in the background: it asks for a month at most, only copies inside the lock (the tracker and the
+        /// window wait for it) and leaves nothing in the cache.</summary>
+        public List<UsageRow> StoredRows(string start, string end)
+        {
+            var copy = new List<KeyValuePair<string, KeyValuePair<RowKey, double>[]>>();
+            lock (_lock)
+            {
+                foreach (var day in _days)
+                {
+                    if (!InRange(day.Key, start, end)) continue;
+                    var rows = new KeyValuePair<RowKey, double>[day.Value.Count];
+                    ((ICollection<KeyValuePair<RowKey, double>>)day.Value).CopyTo(rows, 0);
+                    copy.Add(new KeyValuePair<string, KeyValuePair<RowKey, double>[]>(day.Key, rows));
+                }
+            }
+            var result = new List<UsageRow>();
+            foreach (var day in copy)
+            {
+                var sums = new Dictionary<RowKey, long>();
+                foreach (var kv in day.Value)
+                {
+                    long ms = StoredMs(kv.Value), cur;
+                    if (ms <= 0) continue;   // the file would say 0, and loading drops that line
+                    var k = new RowKey(kv.Key.Hour, kv.Key.Exe, "", kv.Key.Cat);
+                    sums.TryGetValue(k, out cur);
+                    sums[k] = cur + ms;
+                }
+                foreach (var kv in sums)
+                    result.Add(new UsageRow { Day = day.Key, Hour = kv.Key.Hour, Exe = kv.Key.Exe, Cat = kv.Key.Cat.Length > 0 ? kv.Key.Cat : null, Seconds = kv.Value / 1000.0 });
+            }
+            return result;
+        }
+
         public List<TitleTotal> Titles(string exe, string start, string end, int limit)
         {
             var sums = new Dictionary<string, double>();

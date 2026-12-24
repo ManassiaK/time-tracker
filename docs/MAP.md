@@ -119,6 +119,10 @@ An opt-in, encrypted copy of the totals for the user's phone. `docs/phone/PROTOC
   `docs/phone/reference/vectors.json`.
 - **`CoreQr.cs`**: `Qr.Encode(text)`: a QR code as a matrix (byte mode, correction M, versions 1 to 10), for the pairing
   link. No quiet zone: whoever paints it leaves four light modules.
+- **`CorePhoneFeed.cs`**: what the phone gets, as plain JSON: `Service.PhoneHead` (today, the state, the limits, the game),
+  `PhoneNamesBlob` and `PhoneMonth`; `PhoneNames` (which website names may leave the PC, never the Windows user's name);
+  `PhoneJson`, the writer. The same data must give the same bytes: rows come from `UsageStore.StoredRows` (as the files
+  hold them, nothing cached), everything is sorted ordinally, the game's texts are made in the invariant culture.
 
 ## Spicy content
 - **`CoreSpicy.cs`**: an optional marker for adult sites, videos and games:

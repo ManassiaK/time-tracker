@@ -110,9 +110,9 @@ Checked, in this repository's own terms:
   ways: C# 5 with only the assemblies the app already uses (on Mono) against WebCrypto in Node 22. Same derived keys,
   same bytes, gzip from each side opened by the other, tampering and a wrong name refused, a pairing code that opens
   its own blob and nothing else. `node reference/envelope.mjs` repeats it.
-- **The size is no problem.** Measured with the stress test's "heavy use" generator: a month of hours and websites is
-  about 14 KB sealed, a year about 170 KB, a routine update one piece of 1-2 KB. That was with one decimal of a
-  second; three add a little. The relay takes 64 KB a piece and 2 MB a PC.
+- **The size is no problem at first.** Measured with the stress test's "heavy use" generator and the writer of step 2: the
+  biggest month of hours and websites is 24 KB sealed, a year about 280 KB, a routine update one piece of 2.5 KB. The
+  relay takes 64 KB a piece and 2 MB a PC: about seven years of such heavy use, more of an everyday one.
 - **The pairing link fits a small QR code**: 70 characters, version 5 at level M, 37 x 37 modules.
 - **A key in a link would outlive its use.** Tried in Chromium: a page that removed `#k=…` from its address with
   `history.replaceState` still left the whole link in the browser's History file. Hence the one-time code.
