@@ -29,6 +29,24 @@ export async function stamped(blobs) {
   return { ...blobs, head: JSON.stringify(head) };
 }
 
+const MARKUP = ['<img src=x onerror=alert(1)>', '<meta http-equiv="refresh" content="0;url=https://example.org/">', '<form action="https://example.org/"><button>Go</button></form>', '</script><script>alert(2)</script>{{7*7}}\u202e', '<a href="javascript:alert(3)">x</a>'];
+/** The same feed with markup for every word in it that isn't a key, a date or a kind: the names of apps, sites, categories,
+ *  limits, quests and badges, and the game's texts. Each name is another one, so the numbers stay what they were. */
+export function hostile(blobs) {
+  const names = new Map(), bad = was => { if (!names.has(was)) names.set(was, MARKUP[names.size % MARKUP.length] + ' ' + names.size); return names.get(was); };
+  const all = Object.fromEntries(Object.entries(blobs).map(([name, text]) => [name, JSON.parse(text)])), { head } = all;
+  all.names.cats = all.names.cats.map(bad);
+  for (const a of Object.values(all.names.apps)) { a[0] = bad(a[0]); a[1] = bad(a[1]); }
+  for (const blob of Object.values(all)) if (blob.cats) { if (blob !== all.names) blob.cats = blob.cats.map(bad); }
+  for (const day of [head.day, ...Object.values(all).flatMap(b => b.days || [])]) for (const s of day.s || []) s[1] = bad(s[1]);
+  head.app = bad('the version'); for (const l of head.limits) l.name = bad(l.name);
+  const { game } = head; for (const key of ['title', 'top']) game[key] = bad(game[key]);
+  game.next.name = bad(game.next.name);
+  for (const q of game.quests) { q.text = bad(q.text); q.progress = bad(q.text + q.progress); }
+  for (const b of game.recent) for (const key of ['name', 'text', 'tierName', 'art']) b[key] = bad(b[key]);
+  return stamped(Object.fromEntries(Object.entries(all).map(([name, blob]) => [name, JSON.stringify(blob)])));
+}
+
 /** A new pairing code for a link key: { code, id, link, envelope }. */
 export async function pairing(key) {
   const p = fresh(16), code = b64url(p), keys = await derive(p, true);
