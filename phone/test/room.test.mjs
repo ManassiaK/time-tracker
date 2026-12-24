@@ -31,7 +31,7 @@ test('the packages are for developing only, at exact versions the lock file agre
 
 test('text files have LF line ends and no BOM', () => {
   for (const { path, name } of files()) {
-    if (/\.(woff2|png|ico)$/.test(name)) continue;
+    if (/\.(woff2|png|ico)$/.test(name) || name === 'app/fonts/OFL.txt') continue;       // the licence stays as its publisher wrote it
     const b = readFileSync(path);
     assert.ok(!b.includes(13), name + ' has a CR');
     assert.ok(!(b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf), name + ' has a BOM');

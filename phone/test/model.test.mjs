@@ -157,3 +157,14 @@ test('the line at the top', () => {
   same([undefined, 'offline', 'relay', 'unread', 'waiting', 'gone', 'version'].map(problem => m.topLine({ head: null }, { problem }).text),
     ['Waiting for the PC\'s first copy', 'Offline', 'Can\'t reach the relay', 'The PC\'s copy could not be read', 'Waiting for the PC\'s first copy', 'This PC no longer shares with this phone.', 'Update this page']);
 });
+
+test('a day\'s page: its title, what stands there when it is empty, its hours as sentences, the limits\' bars', () => {
+  const d = data([['2026-12-20', [[9, 'code', 60]]], ['2026-12-23', [[9, 'code', 1200], [9, 'web', 300], [15, 'miner', 30]]]]), { head } = d;
+  same(['2026-12-23', '2026-12-22', '2026-12-20', '2025-12-20'].map(x => m.dayTitle(head, x)), ['Today', 'Yesterday', '20 Dec', '20 Dec 2025']);
+  same(m.around('2026-12-01'), ['2026-11-30', '2026-12-01']);
+  same([m.nothingText(head, head.today), m.nothingText(head, '2026-12-22'), m.nothingText({ ...head, first: null }, head.today)],
+    ['Nothing recorded yet today.', 'Nothing recorded on this day.', 'Nothing yet. Use your PC and apps will show up here.']);
+  same(m.hourTexts(m.summary(d, head.today, head.today)), ['9 AM: 25m. Work 20m, Browsing 5m', '3 PM: 30s. Games 30s']);
+  same([{ kind: 'cat', name: 'Games', limit: 200, used: 50 }, { kind: 'app', name: 'Code', limit: 10, used: 50 }, { kind: 'site', name: 'x', limit: 0, used: 0 }].map(l => m.limitBar(d, l)),
+    [{ part: .25, colour: 'games' }, { part: 1, colour: null }, { part: 1, colour: null }]);
+});

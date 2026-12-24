@@ -293,3 +293,17 @@ export const xpLine = g => `${num(g.xp)} of ${num(g.nextLevel)} XP · ${num(Math
 export const xpToday = g => `+${num(g.todayXp)} XP today`;
 /** "New quests in 7h 12m". `passed`: seconds since the head came to the relay. Null when the quest clock isn't on. */
 export const questsLeft = (left, passed = 0) => left < 0 ? null : 'New quests in ' + durShort(Math.max(60, Math.ceil((left - passed) / 60) * 60));
+
+// ---- a day's page
+/** "Today", "Yesterday", else "20 Dec". */
+export const dayTitle = (head, day) => day === head.today ? 'Today' : day === addDays(head.today, -1) ? 'Yesterday' : shortDay(day, head.today);
+/** A day and the one before it, which it is compared with: first and last. */
+export const around = day => [addDays(day, -1), day];
+/** What stands there when a day has nothing. */
+export const nothingText = (head, day) => !head.first ? 'Nothing yet. Use your PC and apps will show up here.'
+  : day === head.today ? 'Nothing recorded yet today.' : 'Nothing recorded on this day.';
+/** The hours of a day as sentences, for whoever cannot see the bars: "9 AM: 25m. Work 17m, Social 6m". */
+export const hourTexts = sum => sum.bars.filter(b => b.s > 0).map(b => hourLabel(+b.key) + ': ' + dur(b.s) + '. '
+  + sum.cats.filter(c => b.cats.get(c.name)).map(c => c.name + ' ' + dur(b.cats.get(c.name))).join(', '));
+/** A limit's bar: how much is used (0 to 1), and its category's colour if it is a category's. */
+export const limitBar = (data, l) => ({ part: l.limit > 0 ? Math.min(1, l.used / l.limit) : 1, colour: l.kind === 'cat' ? colour(data, l.name) : null });

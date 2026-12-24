@@ -279,3 +279,24 @@ export function browserStore(name = 'time-tracker-phone') {
     replace: puts => run('readwrite', s => { s.clear(); for (const key of Object.keys(puts)) s.put(puts[key], key); }),
   };
 }
+
+/** The id of a pairing code: what the page remembers of a code it has met, never the code itself. */
+export const codeId = async code => (await derive(unb64url(code))).id;
+
+/** The code in what a user pasted: the PC's link or the 22 characters alone. Null when there is none. */
+export function codeIn(text) { const m = /(?:^|#p=)([A-Za-z0-9_-]{22})$/.exec(text.trim()); return m && m[1]; }
+
+/** Made-up data with the same face as a feed, from the page's own folder (demo/). It has no age and nothing goes wrong. */
+export function createSample(fetch = (...a) => globalThis.fetch(...a)) {
+  const get = async name => (await fetch('demo/' + name + '.json')).json(), kept = new Map();
+  const blob = async name => { if (!kept.has(name)) kept.set(name, await get(name)); return { state: 'ok', json: kept.get(name) }; };
+  let head = null;
+  return {
+    async start() { head = await get('head'); return true; },
+    refresh: async () => {},
+    names: () => blob('names'),
+    month: async ym => head.months[ym] ? blob('m-' + ym) : { state: 'none' },
+    get head() { return head; },
+    problem: null, paired: null, sinceStored: null, age: null, sample: true,
+  };
+}

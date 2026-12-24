@@ -1,7 +1,7 @@
 // feed.js against PROTOCOL.md, section 6: a relay of its own with a clock of its own, and a phone whose clock the test sets.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFeed, isCode } from '../app/feed.js';
+import { codeId, codeIn, createFeed, createSample, isCode } from '../app/feed.js';
 import { clock, topLine } from '../app/model.js';
 import { KEY, folder, pairing, plainBlobs, sealed, stamped } from '../tools/fakepc.mjs';
 
@@ -400,4 +400,22 @@ test('a slow write from before a new code does not bring the old link back', asy
   await w.feed.pair(await w.code(OTHER)); await late; await new Promise(r => setTimeout(r, 40));
   assert.deepEqual([...w.store.all.keys()], ['link']);
   assert.equal(w.store.all.get('link').top, 0);
+});
+
+test('the code in what was pasted: the link or its end, and nothing that only looks like one', async () => {
+  const code = 'QEFCQ0RFRkdISUpLTE1OTw', link = 'https://manassiak.github.io/time-tracker/app/#p=' + code;
+  for (const text of [code, link, '  ' + link + '\n', '#p=' + code]) assert.equal(codeIn(text), code, text);
+  for (const text of ['', 'no code', code + 'x', code.slice(1), link + '&x=1', 'p=' + code, link.replace('#', '?')]) assert.equal(codeIn(text), null, text);
+  const p = await pairing(KEY);
+  assert.equal(await codeId(p.code), p.id);
+});
+
+test('the sample has a feed\'s face, and asks for nothing twice', async () => {
+  const asked = [], feed = createSample(async path => { asked.push(path); return { json: async () => JSON.parse(FEED[path.replace(/^demo\/|\.json$/g, '')]) }; });
+  await feed.start(); await feed.refresh(true);
+  assert.equal(feed.head.at, AT); assert.equal((await feed.names()).state, 'ok'); await feed.names();
+  assert.equal((await feed.month('2026-11')).json.month, '2026-11'); assert.deepEqual(await feed.month('2026-10'), { state: 'none' });
+  assert.deepEqual(asked, ['demo/head.json', 'demo/names.json', 'demo/m-2026-11.json']);
+  const real = Object.keys(createFeed({ relay: '', store: memory() })).filter(k => !['pair', 'forget'].includes(k));
+  assert.deepEqual(real.filter(k => !(k in feed)), []);
 });
