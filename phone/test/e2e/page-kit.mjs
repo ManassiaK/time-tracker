@@ -7,12 +7,23 @@ import { getPlatformProxy } from 'wrangler';
 import worker, { schema } from '../../relay/worker.js';
 import { KEY, TOKEN, folder, pairing, plainBlobs, sealed } from '../../tools/fakepc.mjs';
 import { derive, unb64url } from '../../app/crypto.js';
+import { versionOf } from '../../tools/version.mjs';
 import { APP } from './browser.mjs';
 
 export const FEED = plainBlobs(folder('fixtures')), HEAD = JSON.parse(FEED.head), PC = JSON.parse(readFileSync(folder('fixtures') + 'expected.json', 'utf8'));
 /** The clock of every run: two minutes after the PC made the fixtures. */
 export const NOW = HEAD.at + 120;
 const RELAY = 'https://relay.test', TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' };
+
+/** A file as it is served: with a relay for the tests in the place of the one that isn't there yet, and sw.js with the version of
+ *  what is served then. `change`: { file: text => text }, for a newer version of the page. */
+function served(file, relay, change = {}) {
+  let body = readFileSync(folder('app') + file);
+  if (relay && (file === 'index.html' || file === 'config.js')) body = Buffer.from(body.toString('utf8').replaceAll('https://relay.invalid', RELAY));
+  if (change[file]) body = Buffer.from(change[file](body.toString('utf8')));
+  if (file === 'sw.js') body = Buffer.from(body.toString('utf8').replace(/const VERSION = '[0-9a-f]{8}'/, `const VERSION = '${versionOf(f => served(f, relay, change))}'`));
+  return body;
+}
 
 /** The relay and a PC: { call, send, head, code, drop, stop }. One database for all, emptied by each `relayOf`. */
 let proxy;
@@ -42,30 +53,48 @@ export const stop = async () => { if (proxy) await proxy.dispose(); proxy = null
 
 /**
  * A phone: a browser context with storage of its own. `relay`: relayOf's, or null for a page that has none yet.
+ * `server`: server.mjs's, with the service worker, which the other tests do without; `change` (see served) is what a newer page
+ * differs in.
+ * `standalone`: an iPhone, false in a Safari tab and true in the Home Screen app, with `p.board` for its clipboard: never the
+ * PC's own (null: it may not be used). `spoil`: a file that comes with one byte too many.
  * `close` at the end checks that nothing was in the console but Chromium's own lines about the relay's refusals (`expect`: the
  * statuses of more of them), and that nothing was asked for but the app's folder and the relay.
  */
-export async function phone(browser, { relay = null, look = 'dark', size = { width: 390, height: 844 }, now = NOW, touch = true, expect = [], ...more } = {}) {
-  const context = await browser.newContext({ viewport: size, colorScheme: look, deviceScaleFactor: 2, hasTouch: touch, isMobile: true, locale: 'en-GB', timezoneId: 'America/New_York', serviceWorkers: 'block', ...more });
-  const p = { context, cut: null, asked: [], strange: [], console: [], refused: [] };
-  await context.route('**/*', async route => {
-    const request = route.request(), url = new URL(request.url());
+export async function phone(browser, { relay = null, look = 'dark', size = { width: 390, height: 844 }, now = NOW, touch = true, expect = [], server = null, standalone, ...more } = {}) {
+  const context = await browser.newContext({ viewport: size, colorScheme: look, deviceScaleFactor: 2, hasTouch: touch, isMobile: true, locale: 'en-GB', timezoneId: 'America/New_York', serviceWorkers: server ? 'allow' : 'block', ...more });
+  const p = { context, cut: null, asked: [], files: [], change: {}, spoil: null, board: '', strange: [], console: [], refused: [] };
+  /** What the page's address and the relay's answer: { status, headers, body }, or { abort } for no answer. */
+  const answer = async ({ method, url, headers, body }) => {
     if (url.origin === RELAY && relay) {
-      p.asked.push(request.method() + ' ' + url.pathname.replace(/[0-9a-f]{32}/, 'ID') + (url.search && '?if'));
-      if (request.method() === 'OPTIONS' || Object.keys(request.headers()).some(h => /^(authorization|x-)/.test(h))) p.strange.push('asks for leave: ' + request.method() + ' ' + request.url());
-      if (p.cut) return route.abort(p.cut);
-      const got = await relay.call(request.method(), url.pathname + url.search, { headers: { Origin: new URL(APP).origin } });
+      p.asked.push(method + ' ' + url.pathname.replace(/[0-9a-f]{32}/, 'ID') + (url.search && '?if'));
+      if (method === 'OPTIONS' || Object.keys(headers).some(h => /^(authorization|x-)/.test(h))) p.strange.push('asks for leave: ' + method + ' ' + url);
+      if (p.cut) return { abort: p.cut };
+      const got = await relay.call(method, url.pathname + url.search, { body, headers: { Origin: new URL(APP).origin } });
       if (got.status >= 400) p.refused.push(got.status);
-      return route.fulfill({ status: got.status, headers: Object.fromEntries(got.headers), body: Buffer.from(await got.arrayBuffer()) });
+      return { status: got.status, headers: Object.fromEntries(got.headers), body: Buffer.from(await got.arrayBuffer()) };
     }
-    if (!url.href.startsWith(APP)) { p.strange.push(url.href); return route.abort(); }
-    const file = url.pathname.slice(new URL(APP).pathname.length) || 'index.html', path = folder('app') + file;
-    if (!existsSync(path)) { p.strange.push('not there: ' + file); return route.fulfill({ status: 404, body: '' }); }
-    let body = readFileSync(path);
-    if (relay && (file === 'index.html' || file === 'config.js')) body = body.toString('utf8').replaceAll('https://relay.invalid', RELAY);
-    return route.fulfill({ contentType: TYPES[file.split('.').pop()], body });
+    if (!url.href.startsWith(APP)) { p.strange.push(url.href); return { abort: 'failed' }; }
+    const file = url.pathname.slice(new URL(APP).pathname.length) || 'index.html';
+    if (!existsSync(folder('app') + file)) { p.strange.push('not there: ' + file); return { status: 404, body: '' }; }
+    p.files.push([file, headers['cache-control']]);
+    if (p.cut === 'internetdisconnected') return { abort: p.cut };
+    return { status: 200, headers: { 'Content-Type': TYPES[file.split('.').pop()], 'Cache-Control': 'max-age=600' }, body: Buffer.concat([served(file, relay, p.change), Buffer.from(p.spoil === file ? ' ' : '')]) };
+  };
+  if (server) { server.answer = answer; context.on('request', r => { if (![APP, RELAY + '/'].some(ours => r.url().startsWith(ours))) p.strange.push(r.url()); }); }
+  else await context.route('**/*', async route => {
+    const r = route.request(), got = await answer({ method: r.method(), url: new URL(r.url()), headers: r.headers(), body: r.postDataBuffer() || undefined });
+    return got.abort ? route.abort(got.abort) : route.fulfill(got);
   });
   context.setDefaultTimeout(8000);
+  if (standalone !== undefined) {
+    await context.exposeFunction('boardWrite', (text, inTap) => { if (p.board === null || !inTap) return false; p.board = text; return true; });
+    await context.exposeFunction('boardRead', inTap => inTap ? p.board : null);
+    await context.addInitScript(standalone => {
+      Object.defineProperty(navigator, 'standalone', { value: standalone });
+      const refused = () => { throw new DOMException('not allowed', 'NotAllowedError'); }, tapped = () => navigator.userActivation.isActive;
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => { if (!await window.boardWrite(text, tapped())) refused(); }, readText: async () => { const text = await window.boardRead(tapped()); return text === null ? refused() : text; } } });
+    }, standalone);
+  }
   p.page = await context.newPage();
   p.page.on('console', m => p.console.push(m.type() + ': ' + m.text())); p.page.on('pageerror', e => p.console.push('error: ' + e));
   await p.page.clock.install({ time: now * 1000 });
@@ -80,7 +109,7 @@ export async function phone(browser, { relay = null, look = 'dark', size = { wid
     async close() {
       await context.close();
       const allowed = p.refused.concat(expect);
-      const left = p.console.filter(text => !allowed.some(status => text.includes('status of ' + status)) && !(p.wasCut && /ERR_/.test(text)));
+      const left = p.console.filter(text => (server || text !== 'warning: Service Worker registration blocked by Playwright') && !allowed.some(status => text.includes('status of ' + status)) && !(p.wasCut && /ERR_/.test(text)));
       assert.deepEqual([left, p.strange], [[], []], 'the console, and what was asked for');
     },
   });

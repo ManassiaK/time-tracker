@@ -1,4 +1,4 @@
-# The phone view, on the PC's side
+# The phone view
 
 Tools > Phone shows a code; a phone that scans it can read this PC's totals in its browser. Off until the user sets it up,
 one-way, encrypted: the relay in between stores what it can't read. **`docs/phone/PROTOCOL.md` is the contract** with the
@@ -36,3 +36,19 @@ false and nothing is sent. What puts the address in, and what comes with it: `do
 - A change to a game rule, a quest's or badge's text or `Fmt` changes the shared fixtures: `docs/TESTS.md`.
 - A published exe can't be called back. The page must go on reading every version a published exe writes, and the relay's
   address in it is final.
+
+## The phone's page and the relay (`phone/`)
+Plain HTML, CSS and JS modules, served as they lie in `phone/app/`: no library, no build step. `app.js` (what is on show, pairing,
+installing), `feed.js` (asking, checking, keeping), `crypto.js`, `model.js` (numbers and sentences, no DOM: held to the PC's own
+answers in `fixtures/expected.json`), `screens.js` and `views.js` (what they look like), `early.js` (the look, before anything is
+drawn), `sw.js` (keeps the page on the phone). The relay is `relay/worker.js`; how it is deployed: `relay/README.md`.
+
+- **After any change in `phone/app/`: `node tools/version.mjs`** (in `phone/`). It writes the files' version into `sw.js`; without
+  it no phone would get the change, and a test says so. A new file goes into `files.js`.
+- A new version waits until the user taps Update in the sheet, or until the page was closed. A phone that has the page open runs
+  the old one: the relay's answers and the feed must stay readable for it.
+- Old phones: iOS 16.4, Chrome 80, Firefox 113. `page.test.mjs` fails on what they lack (`replaceAll`, `:has()`, `inset`, …).
+- Names from the feed go onto the page as text only. The policy in `index.html` allows no other script, address or markup.
+- The key is kept as a `CryptoKey` that can't be taken out. The one exception is a Safari tab on an iPhone, whose Home Screen app
+  has a storage of its own: it keeps the key for ten minutes after "Copy code", a day at most (`hand` in `feed.js`).
+- Tests and pictures: `docs/TESTS.md`.

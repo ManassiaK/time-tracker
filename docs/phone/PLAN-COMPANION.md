@@ -82,7 +82,7 @@ phone/                    all of this half
   relay/                  worker.js  schema.sql  wrangler.jsonc  README.md (how to deploy it)
   test/                   *.test.mjs for  node --test ;  e2e/*.test.mjs are the browser tests
   fixtures/               written by the PC side's tools\phone.cs (PLAN-DESKTOP step 2), as plain JSON: the shared truth
-  tools/                  icons.html, fakepc.mjs, shots.mjs
+  tools/                  icons.html, icons.mjs, version.mjs, fakepc.mjs, shots.mjs
 ```
 
 - **The app folder is self-contained.** It has its own copies of the two fonts and of the badge pictures, so it loads
@@ -484,7 +484,7 @@ PROTOCOL's `head` are placeholders, except `d7096924`, which is the month exampl
 ```
 default-src 'none'; script-src https://manassiak.github.io/time-tracker/app/; style-src 'self'; img-src 'self';
 font-src 'self'; manifest-src 'self'; connect-src 'self' <the relay's origin>; base-uri 'none'; form-action 'none';
-require-trusted-types-for 'script'
+require-trusted-types-for 'script'; trusted-types worker
 ```
 
 - `connect-src` needs `'self'` beside the relay: without it the page cannot fetch its own `demo/`.
@@ -607,7 +607,8 @@ meaning rests on colour alone.
     browser fetches `sw.js` by itself, and a changed page reaches installed apps without a tap, usually within a day.
   - The version, a constant in `sw.js`, is the first 8 hex digits of SHA-256 over the precached files; a Node test
     fails when a file changed and the version did not, and prints the value to paste (so there is still no build
-    step). The same test checks that every file of the folder except `sw.js` and `fonts/OFL.txt` is in the list
+    step; `node tools/version.mjs` writes it). The worker checks it too before it keeps the files: some may still be
+    the old ones on their way. The same test checks that every file of the folder except `sw.js` and `fonts/OFL.txt` is in the list
     and every name in the list exists, and that every `src=`, `href=` and `url(` in `index.html` and `app.css`
     exists.
 - Android: the installed app shares its storage with the browser that installed it. Offer "Install" on

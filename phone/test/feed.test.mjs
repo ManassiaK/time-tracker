@@ -11,7 +11,7 @@ const OTHER = 'QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8';
 /** The browser's storage, without a browser: it copies on the way in, as IndexedDB does. */
 function memory() {
   let all = new Map();
-  const copy = v => v && v.body ? { ...v } : v && v.id ? { ...v, refused: v.refused && { ...v.refused } } : v;
+  const copy = v => v && v.body ? { ...v } : v && v.id ? { ...v, refused: v.refused && { ...v.refused }, hand: v.hand && { ...v.hand } } : v;
   return {
     get all() { return all; }, fails: false,
     async load() { return new Map([...all].map(([k, v]) => [k, copy(v)])); },
@@ -21,7 +21,7 @@ function memory() {
 }
 
 /** A relay, a PC that sends to it, and a phone. Everything starts two minutes after the PC made its head. */
-async function world({ blobs = FEED, key = KEY, paired = true } = {}) {
+async function world({ blobs = FEED, key = KEY, paired = true, tab = false } = {}) {
   const w = {
     now: AT + 120, relayAhead: 0, online: true, answer: null, asked: [], blobs: new Map(), codes: new Map(), gone: false, store: memory(),
     /** The PC sends these blobs: texts are sealed. */
@@ -31,12 +31,13 @@ async function world({ blobs = FEED, key = KEY, paired = true } = {}) {
     async code(as = key) { const p = await pairing(as); w.codes.set(p.id, p.envelope); return p.code; },
     async fetch(url, init = {}) {
       const { pathname, search } = new URL(url), method = init.method || 'GET';
-      assert.deepEqual(Object.keys(init).filter(k => !['method', 'signal'].includes(k)), [], 'no headers, no body: nothing a browser would ask leave for');
+      assert.deepEqual(Object.keys(init).filter(k => !['method', 'signal', ...method === 'POST' && init.body ? ['body'] : []].includes(k)), [], 'no headers, a body only when handing over: nothing a browser would ask leave for');
       w.asked.push(method + ' ' + pathname.replace(/[0-9a-f]{32}/, 'ID') + (search ? '?if' : ''));
       if (!w.online || w.answer === 'cut') throw new TypeError('Failed to fetch');
       if (typeof w.answer === 'number') return new Response(null, { status: w.answer });
       const reply = (status, body, headers = {}) => new Response(body, { status, headers });
       const [, , kind, id, name] = pathname.split('/');
+      if (kind === 'p' && init.body) { if (w.codes.has(id)) return reply(409); w.codes.set(id, init.body); return reply(201); }
       if (kind === 'p') { const got = w.codes.get(id); if (got) w.codes.set(id, 'used'); return got === 'used' ? reply(410) : got ? reply(200, got) : reply(404); }
       if (w.gone) return reply(410);
       const blob = w.blobs.get(name);
@@ -46,7 +47,7 @@ async function world({ blobs = FEED, key = KEY, paired = true } = {}) {
       return search === '?if=' + xhash ? reply(204, null, times) : reply(200, blob.body, { 'X-Hash': xhash, ...times });
     },
     /** The page is opened (again): a new feed.js over the same storage. */
-    async open() { w.feed = createFeed({ relay: 'https://relay.test', store: w.store, fetch: w.fetch, now: () => w.now, online: () => w.online, persist: () => null }); return w.feed.start(); },
+    async open() { w.feed = createFeed({ relay: 'https://relay.test', store: w.store, fetch: w.fetch, now: () => w.now, online: () => w.online, persist: () => null, tab }); return w.feed.start(); },
     async line() {
       const { feed } = w, { state, json } = await feed.names().catch(() => ({}));
       return topLine({ head: feed.head, names: state === 'ok' || state === 'old' ? json : null }, { problem: feed.problem, age: feed.age }).text;
@@ -99,7 +100,7 @@ test('what is stored: keys that only open and cannot be taken out, sealed blobs,
   const { id, enc, mac, ...rest } = w.store.all.get('link');
   assert.match(id, /^[0-9a-f]{32}$/);
   assert.deepEqual([enc.extractable, enc.usages, mac.extractable, mac.usages], [false, ['decrypt'], false, ['verify']]);
-  assert.deepEqual(rest, { paired: AT + 120, top: AT, refused: null, gone: false });
+  assert.deepEqual(rest, { paired: AT + 120, top: AT, refused: null, gone: false, hand: null });
   assert.deepEqual([...w.store.all.keys()].sort(), ['blob:head', 'blob:m-2026-11', 'blob:names', 'link']);
   assert.deepEqual(w.store.all.get('blob:names').body, w.blobs.get('names').body, 'as it came');
   const text = JSON.stringify([...w.store.all], (k, v) => v instanceof Uint8Array ? Buffer.from(v).toString('latin1') : v);
@@ -410,12 +411,69 @@ test('the code in what was pasted: the link or its end, and nothing that only lo
   assert.equal(await codeId(p.code), p.id);
 });
 
+// ---- from a Safari tab to the Home Screen app
+const kept = w => JSON.stringify([...w.store.all], (k, v) => v instanceof Uint8Array ? Buffer.from(v).toString('latin1') : v).includes(KEY);
+
+test('a Safari tab hands its key over by a code of its own, which pairs another phone once', async () => {
+  const w = await world({ tab: true });
+  assert.deepEqual([w.feed.hand, kept(w)], ['ready', true]);
+  const { code, done } = w.feed.offer();
+  assert.ok(isCode(code)); assert.notEqual(code, KEY);
+  assert.deepEqual(await done, { ok: true });
+  assert.equal(w.feed.hand, 'copied');
+  assert.deepEqual(w.asked, ['POST /v1/p/ID']);
+  const app = createFeed({ relay: 'https://relay.test', store: memory(), fetch: w.fetch, now: () => w.now, online: () => true, persist: () => null });
+  await app.start();
+  assert.deepEqual(await app.pair(code), { ok: true });
+  await app.refresh();
+  assert.deepEqual([app.head, app.hand], [JSON.parse(FEED.head), null]);
+  assert.equal((await app.pair(code)).why, 'used');
+});
+
+test('two codes are never the same, and the key goes ten minutes after the last one', async () => {
+  const w = await world({ tab: true }), first = w.feed.offer();
+  await first.done; w.now += 9 * 60;
+  const second = w.feed.offer(); await second.done;
+  assert.notEqual(first.code, second.code);
+  w.now += 9 * 60; await w.feed.refresh();
+  assert.deepEqual([w.feed.hand, kept(w)], ['copied', true], 'counted from the last');
+  w.now += 60; await w.feed.refresh();
+  assert.deepEqual([w.feed.hand, kept(w), w.feed.offer()], ['over', false, null]);
+  assert.deepEqual([w.feed.problem, w.feed.head.at], [null, AT], 'the pairing itself stays');
+  await w.open(); assert.equal(w.feed.hand, 'over');
+});
+
+test('the key goes a day after pairing whatever happens, at a start without a connection too, and with a clock put back', async () => {
+  const w = await world({ tab: true });
+  w.now += 24 * HOUR - 1; await w.open(); assert.deepEqual([w.feed.hand, kept(w)], ['ready', true]);
+  await w.feed.offer().done; w.now += 1; w.online = false;
+  await w.open(); assert.deepEqual([w.feed.hand, kept(w)], ['over', false], 'a code just before does not add to the day');
+  const back = await world({ tab: true });
+  back.now -= HOUR; await back.open(); assert.deepEqual([back.feed.hand, kept(back)], ['over', false]);
+});
+
+test('no code without the relay: it says so, and a taken place is no code either', async () => {
+  const w = await world({ tab: true }), bad = 'That code will not work: it could not be stored online. Tap Copy code again for a new one.';
+  w.online = false; assert.deepEqual(await w.feed.offer().done, { ok: false, text: 'This phone is offline. ' + bad });
+  w.online = true; w.answer = 'cut'; assert.deepEqual(await w.feed.offer().done, { ok: false, text: 'Can\'t reach the relay. ' + bad });
+  for (const status of [409, 429, 503]) { w.answer = status; assert.deepEqual(await w.feed.offer().done, { ok: false, text: bad }, String(status)); }
+  w.answer = null; assert.deepEqual(await w.feed.offer().done, { ok: true });
+});
+
+test('Stay in Safari and Forget take the key; a phone that is no Safari tab never has it', async () => {
+  const w = await world({ tab: true });
+  w.feed.stay(); await w.feed.refresh();
+  assert.deepEqual([w.feed.hand, kept(w), w.feed.head.at, w.feed.offer()], [null, false, AT, null]);
+  const gone = await world({ tab: true }); await gone.feed.forget(); assert.equal(gone.store.all.size, 0);
+  const other = await world(); assert.deepEqual([other.feed.hand, kept(other), other.feed.offer()], [null, false, null]);
+});
+
 test('the sample has a feed\'s face, and asks for nothing twice', async () => {
   const asked = [], feed = createSample(async path => { asked.push(path); return { json: async () => JSON.parse(FEED[path.replace(/^demo\/|\.json$/g, '')]) }; });
   await feed.start(); await feed.refresh(true);
   assert.equal(feed.head.at, AT); assert.equal((await feed.names()).state, 'ok'); await feed.names();
   assert.equal((await feed.month('2026-11')).json.month, '2026-11'); assert.deepEqual(await feed.month('2026-10'), { state: 'none' });
   assert.deepEqual(asked, ['demo/head.json', 'demo/names.json', 'demo/m-2026-11.json']);
-  const real = Object.keys(createFeed({ relay: '', store: memory() })).filter(k => !['pair', 'forget'].includes(k));
+  const real = Object.keys(createFeed({ relay: '', store: memory() })).filter(k => !['pair', 'forget', 'offer', 'stay'].includes(k));
   assert.deepEqual(real.filter(k => !(k in feed)), []);
 });

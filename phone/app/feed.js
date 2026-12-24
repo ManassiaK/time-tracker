@@ -1,10 +1,11 @@
 // The phone's end of the feed: pairing, what is kept on the phone, and asking the relay. The rules are PROTOCOL.md,
 // section 6. No screens and no sentences here but the two a code can be refused with; the numbers are model.js.
-import { derive, gunzip, hashOf, open, unb64url } from './crypto.js';
+import { b64url, derive, gunzip, gzip, hashOf, open, seal, unb64url } from './crypto.js';
 
 const READS = 1;                     // the newest `v` this page understands
 const HOUR = 3600, PATIENCE = 20;    // seconds an answer may take
 const CLOCK_WRONG = 10 * 60, LONG_AGO = 36 * HOUR;
+const HAND_LAST = 24 * HOUR, HAND_COPIED = 10 * 60;      // how long a Safari tab may keep the key itself, see `hand`
 
 const REFUSED = {
   bad: 'That is not a code. It is the link from the PC, or the 22 characters at its end.',
@@ -14,10 +15,11 @@ const REFUSED = {
   offline: 'This phone is offline.',
   relay: 'Can\'t reach the relay.',
 };
+const NOT_STORED = 'That code will not work: it could not be stored online. Tap Copy code again for a new one.';
 
 /**
  * One phone's feed. `store` keeps things (browserStore below); fetch, now (seconds), online and persist are the browser's
- * own unless a test gives others.
+ * own unless a test gives others. `tab`: a Safari tab on an iPhone or iPad, which has to hand its key to the Home Screen app.
  *
  * `problem` is what went wrong last, or null:
  *   offline, relay   nothing came back
@@ -28,8 +30,8 @@ const REFUSED = {
  *   version          the newest head is from a PC that is too new for this page
  */
 export function createFeed({ relay, store, fetch = (...a) => globalThis.fetch(...a), now = () => Date.now() / 1000,
-  online = () => navigator.onLine, persist = () => navigator.storage && navigator.storage.persist && navigator.storage.persist() }) {
-  let link = null;               // { id, enc, mac, paired, top, refused, gone }
+  online = () => navigator.onLine, persist = () => navigator.storage && navigator.storage.persist && navigator.storage.persist(), tab = false }) {
+  let link = null;               // { id, enc, mac, paired, top, refused, gone, hand }
   let copies = new Map();        // blob name -> { body (sealed), xhash, stored, answered, fetched, hash }
   let plain = new Map();         // blob name -> { hash, json }: what has been opened
   let tried = new Map();         // blob name -> { under, state }: the head it did not fit; the next head tries again
@@ -136,6 +138,7 @@ export function createFeed({ relay, store, fetch = (...a) => globalThis.fetch(..
 
   /** Asks for the newest head. `asked` is false for the timer's round, which leaves a PC alone that no longer shares. */
   function refresh(asked = true) {
+    tidy();
     if (!link || (link.gone && !asked)) return Promise.resolve();
     if (!asking) { const mine = asking = askHead().finally(() => { if (asking === mine) asking = null; }); }
     return asking;
@@ -200,10 +203,38 @@ export function createFeed({ relay, store, fetch = (...a) => globalThis.fetch(..
     if (!got || typeof got.json.k !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(got.json.k)) return no('ranOut');
     const root = unb64url(got.json.k), { id, enc, mac } = await derive(root);
     root.fill(0);
-    reset({ id, enc, mac, paired: now(), top: 0, refused: null, gone: false });
+    reset({ id, enc, mac, paired: now(), top: 0, refused: null, gone: false, hand: tab ? { k: got.json.k, since: now(), until: now() + HAND_LAST, copied: false } : null });
     await write(() => store.replace({ link }));
     Promise.resolve().then(persist).catch(() => null);         // only a wish
     return { ok: true };
+  }
+
+  // ---- handing over
+  // An iPhone's Home Screen app has a storage of its own. For it a Safari tab keeps the link key itself for a while: `hand` is
+  // { k, since, until, copied }, { over: true } when its time has run out, or null. It is the one key that a script on this host
+  // could carry away, so it goes by itself: ten minutes after the last code, a day after pairing at the latest.
+  function tidy() {
+    const hand = link && link.hand;
+    if (!hand || hand.over || (now() >= hand.since && now() < hand.until)) return;
+    link.hand = { over: true };
+    save({ link });
+  }
+
+  /** A one-time code of this phone's own: { code, done }, or null when the key is gone. The code is there at once, so that the
+   *  tap can copy it; `done` is { ok } or { ok: false, text } when the relay has it or not. */
+  function offer() {
+    tidy();
+    const hand = link && link.hand;
+    if (!hand || hand.over) return null;
+    const p = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(16)), code = b64url(p);
+    Object.assign(hand, { copied: true, until: Math.min(hand.since + HAND_LAST, now() + HAND_COPIED) });
+    save({ link });
+    const store = async () => {
+      const keys = await derive(p, true), text = new TextEncoder().encode(JSON.stringify({ v: 1, k: hand.k }));
+      const a = await ask('/v1/p/' + keys.id, { method: 'POST', body: await seal(keys, 'pair', await gzip(text), iv) });
+      return a && a.status === 201 ? { ok: true } : { ok: false, text: (a ? '' : REFUSED[noAnswer()] + ' ') + NOT_STORED };
+    };
+    return { code, done: store().catch(() => ({ ok: false, text: NOT_STORED })) };
   }
 
   function reset(to) {
@@ -220,9 +251,14 @@ export function createFeed({ relay, store, fetch = (...a) => globalThis.fetch(..
       for (const [key, value] of all) if (key.startsWith('blob:')) copies.set(key.slice(5), value);
       await opened('head');
       problem = link.gone ? 'gone' : null;
+      tidy();
       return true;
     },
-    pair, refresh,
+    pair, refresh, offer,
+    /** The key itself goes now; the pairing stays. */
+    stay() { if (link && link.hand) { link.hand = null; save({ link }); } },
+    /** Whether a Safari tab can still hand its key over: 'ready', 'copied' (a code was made), 'over' (its time ran out), or null. */
+    get hand() { const h = link && link.hand; return !h ? null : h.over ? 'over' : h.copied ? 'copied' : 'ready'; },
     /** Forgets the keys and every copy, on this phone only. */
     forget() { reset(null); return write(() => store.replace({})); },
     names: () => blob('names'),
@@ -297,6 +333,6 @@ export function createSample(fetch = (...a) => globalThis.fetch(...a)) {
     names: () => blob('names'),
     month: async ym => head.months[ym] ? blob('m-' + ym) : { state: 'none' },
     get head() { return head; },
-    problem: null, paired: null, sinceStored: null, age: null, sample: true,
+    problem: null, paired: null, hand: null, sinceStored: null, age: null, sample: true,
   };
 }

@@ -6,8 +6,11 @@ import { chromium } from 'playwright';
 /** Where the page will live. The relay answers this origin alone, so the tests serve the page under it (step 6). */
 export const APP = 'https://manassiak.github.io/time-tracker/app/';
 
-export async function launch() {
-  if (existsSync(chromium.executablePath())) return chromium.launch();
-  try { return await chromium.launch({ channel: 'chrome' }); }
-  catch { return chromium.launch({ channel: 'msedge' }); }
+/** No address exists for it, so nothing can leave this PC; with `server` (server.mjs) the page's and the relay's lead there. */
+export async function launch(server) {
+  const there = server ? [new URL(APP).host, 'relay.test'].map(host => `MAP ${host} 127.0.0.1:${server.port}, `).join('') : '';
+  const how = { args: [`--host-resolver-rules=${there}MAP * ~NOTFOUND`, ...server ? ['--ignore-certificate-errors'] : []] };
+  if (existsSync(chromium.executablePath())) return chromium.launch(how);
+  try { return await chromium.launch({ ...how, channel: 'chrome' }); }
+  catch { return chromium.launch({ ...how, channel: 'msedge' }); }
 }

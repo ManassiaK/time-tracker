@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { Script } from 'node:vm';
 import { HAS_RELAY, RELAY } from '../app/config.js';
 import { folder } from '../tools/fakepc.mjs';
+import { lists, versionOf } from '../tools/version.mjs';
 
 const APP = folder('app'), read = f => readFileSync(APP + f, 'utf8'), html = read('index.html'), css = read('app.css');
 const scripts = readdirSync(APP).filter(f => f.endsWith('.js'));
@@ -13,7 +13,7 @@ const code = f => read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*
 
 test('the policy is the plan\'s, and lets the page talk to the relay of config.js and to nobody else', () => {
   const [, policy] = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html);
-  assert.equal(policy, `default-src 'none'; script-src https://manassiak.github.io/time-tracker/app/; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'self' ${RELAY}; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'`);
+  assert.equal(policy, `default-src 'none'; script-src https://manassiak.github.io/time-tracker/app/; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'self' ${RELAY}; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types worker`);
   assert.match(RELAY, /^https:\/\/[a-z0-9.-]+$/);
   assert.equal(HAS_RELAY, !RELAY.endsWith('.invalid'));
   assert.ok(html.indexOf('Content-Security-Policy') < html.search(/<(script|link|style)\b/), 'the policy comes before what it is for');
@@ -30,9 +30,13 @@ test('the page holds no script, style or handler of its own, and every file it n
 });
 
 test('no script can turn text into markup or into code', () => {
-  const forbidden = /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b|new Function|\bFunction\(|DOMParser|createContextualFragment|setHTML|srcdoc|trustedTypes|createPolicy|import\(|set(?:Timeout|Interval)\(\s*['"`]/;
+  const forbidden = /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b|new Function|\bFunction\(|DOMParser|createContextualFragment|setHTML|srcdoc|import\(|set(?:Timeout|Interval)\(\s*['"`]/;
   for (const f of scripts) assert.doesNotMatch(code(f), forbidden, f);
   assert.match('x.innerHTML = y', forbidden);
+  // one policy in all, for the service worker's address, and it can say nothing else
+  const policies = scripts.flatMap(f => [...code(f).matchAll(/createPolicy\(.*?\}\)/g)].map(m => f + ' ' + m[0]));
+  assert.deepEqual(policies, ["app.js createPolicy('worker', { createScriptURL: () => name })"]);
+  assert.match(code('app.js'), /const name = '\.\/sw\.js', only = window\.trustedTypes/);
 });
 
 test('nothing newer than the browsers in PROTOCOL.md', () => {
@@ -43,10 +47,9 @@ test('nothing newer than the browsers in PROTOCOL.md', () => {
 });
 
 test('badges/ holds the download page\'s pictures, and files.js names each of them', () => {
-  const there = readdirSync(APP + 'badges'), self = {};
-  new Script(read('files.js')).runInNewContext({ self });
+  const there = readdirSync(APP + 'badges');
   assert.deepEqual(there.sort(), readdirSync(folder('../site/img/badges')).sort());
-  assert.deepEqual([...self.BADGES].map(n => n + '.svg'), there.sort());
+  assert.deepEqual(lists().BADGES.map(n => n + '.svg'), there.sort());
   for (const f of there) assert.ok(readFileSync(APP + 'badges/' + f).equals(readFileSync(folder('../site/img/badges') + f)), f);
 });
 
@@ -56,6 +59,22 @@ test('demo/ is the made-up feed of fixtures/, and fonts/ the download page\'s fo
   same(APP + 'demo/', folder('fixtures'), ['head.json', 'names.json', ...Object.keys(head.months).map(m => `m-${m}.json`)]);
   same(APP + 'fonts/', folder('../site/fonts'), readdirSync(folder('../site/fonts')));
   assert.ok(existsSync(APP + 'fonts/OFL.txt'));
+});
+
+test('the service worker keeps every file of the page, and its version is that of the files', () => {
+  const all = readdirSync(APP, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => (e.parentPath + '/' + e.name).replaceAll('\\', '/').slice(APP.length).replace(/^\//, ''));
+  assert.deepEqual(lists().FILES.sort(), all.filter(n => n !== 'sw.js' && n !== 'fonts/OFL.txt').sort());
+  assert.equal(/const VERSION = '([0-9a-f]{8})'/.exec(read('sw.js'))[1], versionOf(), 'a file of the page changed: run node tools/version.mjs, or paste this into sw.js');
+});
+
+test('the manifests: the same but for the start address, which iOS must not get; every icon as big as it says', () => {
+  const full = JSON.parse(read('manifest.webmanifest')), { start_url, id, ...rest } = full;
+  assert.deepEqual([start_url, id, full.scope, full.display, full.name], ['./', './', './', 'standalone', 'Time Tracker']);
+  assert.deepEqual(JSON.parse(read('manifest-ios.webmanifest')), rest);
+  assert.equal(full.background_color, /--window: (#[0-9a-f]{6})/.exec(css)[1]);
+  const size = f => { const b = readFileSync(APP + f); assert.equal(b.toString('latin1', 1, 4), 'PNG'); return b.readUInt32BE(16) + 'x' + b.readUInt32BE(20); };
+  for (const icon of full.icons) assert.equal(size(icon.src), icon.sizes, icon.src);
+  assert.equal(size('icons/apple-touch-icon.png'), '180x180'); assert.match(html, /<link rel="apple-touch-icon" href="icons\/apple-touch-icon\.png">/);
 });
 
 test('the page stays small', () => {

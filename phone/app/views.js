@@ -57,17 +57,19 @@ export function frame({ refresh, settings, go, back }) {
   const again = el('button', { class: 'round', type: 'button', 'aria-label': 'Refresh', tap: refresh }, icon('refresh'));
   const arrow = el('button', { class: 'round', type: 'button', 'aria-label': 'Back', hidden: true, tap: back }, icon('back'));
   const main = el('main'), tabs = SCREENS.map(([key, name]) => el('button', { type: 'button', tap: () => go(key) }, el('span', { class: 'pill' }, icon(key)), name));
+  const cog = el('button', { class: 'round', type: 'button', tap: settings }, icon('cog'));
   const root = el('div', { class: 'app' },
     el('header', { class: 'bar' },
-      el('div', { class: 'top' }, arrow, title, again, el('button', { class: 'round', type: 'button', 'aria-label': 'Phone and PC', tap: settings }, icon('cog'))),
+      el('div', { class: 'top' }, arrow, title, again, cog),
       el('p', { class: 'fresh' }, dot, el('span', null, line, ' ', under))),
     main, el('nav', { class: 'nav', 'aria-label': 'Screens' }, el('div', null, tabs)));
   return {
     root, main, title,
     /** `top`: model.js's topLine. `mood`: on, away or empty, the dot's colour; the line says the same in words.
-     *  `inner`: a page inside a screen, with a way back. */
-    set({ screen, name, top, mood, busy, inner }) {
+     *  `inner`: a page inside a screen, with a way back. `news`: a newer version of the page waits. */
+    set({ screen, name, top, mood, busy, inner, news }) {
       arrow.hidden = !inner;
+      cog.classList.toggle('news', news); cog.setAttribute('aria-label', 'Phone and PC' + (news ? ', update ready' : ''));
       title.textContent = name; line.textContent = top.text; under.textContent = top.under || '';
       dot.className = 'dot' + (mood ? ' ' + mood : '');
       again.classList.toggle('busy', busy); again.setAttribute('aria-busy', String(busy));
@@ -81,20 +83,34 @@ export const note = (text, button, tap, plain) => el('div', { class: 'note' + (p
 /** A card instead of numbers. */
 export const empty = (title, text, button, tap) => el('section', { class: 'card empty' }, el('h2', null, title), el('p', null, text), button && el('button', { class: 'btn tonal', type: 'button', tap }, button));
 
+/** In a Safari tab that is paired: how the Home Screen app gets the key. `how`: feed.js's `hand`; `hint`: what came of a tap. */
+export const handOver = ({ how, hint, copy, forget, stay }) => el('section', { class: 'card hand' }, el('h2', null, 'Put it on your Home Screen'),
+  el('p', null, how === 'over' ? 'The time for that is over. Choose Show code on the PC and open the new code here to start again.' : 'In Safari a pairing can be gone after a week without a visit. The app on your Home Screen keeps it.'),
+  how !== 'over' && steps([['Tap ', el('b', null, 'Copy code'), ' below.'], ['Tap Safari\'s Share button, then ', el('b', null, 'Add to Home Screen'), '.'], ['Open Time Tracker there. If it asks for a code, tap ', el('b', null, 'Paste'), '. The code works once, for ten minutes.']]),
+  how !== 'over' && hint && el('p', { class: 'hint', role: 'status' }, hint),
+  how !== 'over' && el('button', { class: 'btn', type: 'button', id: 'copy', tap: copy }, 'Copy code'),
+  how !== 'ready' && el('button', { class: 'btn tonal', type: 'button', id: 'forget', tap: forget }, 'Forget the key here'),
+  el('button', { class: 'btn text', type: 'button', id: 'stay', tap: stay }, 'Stay in Safari'));
+
 // ---- before there are numbers
-/** The first start. `trouble`: why a code did not work, `retry`: tries it again; `canPair` is false until there is a relay. */
-export const pair = ({ canPair, busy, trouble, retry, paste, sample }) => el('main', { class: 'pair' },
+const steps = list => el('ol', { class: 'steps' }, list.map((step, i) => el('li', null, el('i', { 'aria-hidden': 'true' }, String(i + 1)), el('span', null, step))));
+const HERE = () => [['On your PC, open Time Tracker and choose ', el('b', null, 'Tools > Phone'), '.'], ['Choose ', el('b', null, 'Set up'), ', then ', el('b', null, 'Show code'), '.'], ['Point this phone\'s camera at the code and open the link.']];
+const THERE = () => [['On your PC, open Time Tracker, choose ', el('b', null, 'Tools > Phone'), ', then ', el('b', null, 'Show code'), '.'], ['Open the code with the camera. It opens in Safari: tap ', el('b', null, 'Copy code'), ' there.'], ['Come back here and tap ', el('b', null, 'Paste'), '.']];
+/** The first start. `trouble`: why a code did not work, `retry`: tries it again, `calm`: something to say that is no trouble;
+ *  `home`: the Home Screen app of an iPhone, which cannot be opened by a code and has to paste it; `canPair` is false until
+ *  there is a relay. */
+export const pair = ({ canPair, home, busy, trouble, calm, retry, paste, byHand, sample }) => el('main', { class: 'pair' },
   el('p', { class: 'logo' }, icon('clock')),
   el('h1', { tabindex: '-1' }, 'Your PC\'s time, on your phone'),
   el('p', null, 'Time Tracker on your PC sends an encrypted copy of your totals here. Only this phone can read it.'),
   trouble && el('p', { class: 'trouble', role: 'alert' }, trouble),
-  canPair ? el('ol', { class: 'steps' }, [
-    ['On your PC, open Time Tracker and choose ', el('b', null, 'Tools > Phone'), '.'], ['Choose ', el('b', null, 'Set up'), ', then ', el('b', null, 'Show code'), '.'],
-    ['Point this phone\'s camera at the code and open the link.']].map((step, i) => el('li', null, el('i', { 'aria-hidden': 'true' }, String(i + 1)), el('span', null, step))))
+  calm && el('p', { class: 'trouble calm', role: 'status' }, calm),
+  canPair ? steps(home ? THERE() : HERE())
     : el('p', { class: 'trouble calm' }, 'Pairing isn\'t open yet. Until it is, this page shows sample data only.'),
   el('div', { class: 'gap' }),
   canPair && retry && el('button', { class: 'btn', type: 'button', disabled: busy, tap: retry }, 'Try again'),
-  canPair && el('button', { class: 'btn' + (retry ? ' tonal' : ''), type: 'button', disabled: busy, tap: paste }, busy ? 'Pairing…' : 'Paste a code instead'),
+  canPair && el('button', { class: 'btn' + (retry ? ' tonal' : ''), type: 'button', disabled: busy, tap: paste }, busy ? 'Pairing…' : home ? 'Paste' : 'Paste a code instead'),
+  canPair && home && el('button', { class: 'btn text', type: 'button', disabled: busy, tap: byHand }, 'Type or paste it yourself'),
   el('button', { class: 'btn' + (canPair ? ' text' : ''), type: 'button', disabled: busy, tap: sample }, 'Look around with sample data'),
   el('p', { class: 'small' }, icon('lock'), el('span', null, 'No account. The copy online is locked with a key that exists only on your PC and this phone.')));
 
@@ -127,8 +143,9 @@ export const askCode = codeIn => over('', close => {
     el('button', { class: 'btn', type: 'button', tap: take }, 'Pair'), el('button', { class: 'btn text', type: 'button', tap: () => close(null) }, 'Cancel')];
 });
 
-/** The sheet behind the cog. `rows`: [label, value]. Gives 'unpair' when that was tapped. */
-export const sheet = ({ look, rows, unpair }) => over('sheet', close => {
+/** The sheet behind the cog. `rows`: [label, value], `more`: { key, text, button }, `unpair`: what that button says, or false.
+ *  Gives the key of what was tapped, 'unpair' for the last one. */
+export const sheet = ({ look, rows, more, unpair }) => over('sheet', close => {
   const looks = seg('Look', [{ key: 'system', label: 'System' }, { key: 'dark', label: 'Dark' }, { key: 'light', label: 'Light' }], look.get(), key => {
     look.set(key);
     for (const b of looks.children) b.setAttribute('aria-pressed', String(b.id === 'look-' + key));
@@ -136,7 +153,8 @@ export const sheet = ({ look, rows, unpair }) => over('sheet', close => {
   return [el('p', { class: 'grab' }), el('h2', { id: 'over' }, 'Phone and PC'),
     el('dl', { class: 'about' }, rows.map(([label, value]) => el('div', null, el('dt', null, label), el('dd', null, whole(value))))),
     el('p', null, 'Look'), looks,
-    unpair && el('button', { class: 'btn text away', type: 'button', tap: () => close('unpair') }, 'Unpair this phone…')];
+    ...more.map(({ key, text, button }) => el('div', { class: 'offer' }, el('p', null, text), button && el('button', { class: 'btn tonal', type: 'button', tap: () => close(key) }, button))),
+    unpair && el('button', { class: 'btn text away', type: 'button', tap: () => close('unpair') }, unpair)];
 });
 /** What a badge is for. */
 export const badge = (picture, name, text, when) => over('badge', close => [picture, el('h2', { id: 'over' }, name), el('p', null, text), el('p', { class: 'cap' }, when),

@@ -189,6 +189,15 @@ button.row:active { background: var(--s1); }
 .empty h2 { margin: 0; color: var(--fg); font-size: 1.25rem; font-weight: 400; }
 .empty p { color: var(--muted); }
 
+.hand h2 { color: var(--fg); font-size: 1.25rem; }
+.hand > p { color: var(--muted); }
+.hand > p + .btn { margin-top: 1rem; }
+.hand .steps { margin: .25rem 0 1.25rem; }
+.hand > .hint { margin: 0; padding: .75rem 1rem; border-radius: 1rem; background: var(--s1); color: var(--fg); overflow-wrap: anywhere; }
+.hand > .btn.text { margin-bottom: -.5rem; }
+.news { position: relative; }
+.news::after { content: ""; position: absolute; top: .5rem; right: .5rem; width: .625rem; height: .625rem; border: 2px solid var(--window); border-radius: 50%; background: var(--accent); }
+
 /* the bar at the bottom */
 .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; padding: .625rem 0 calc(.75rem + env(safe-area-inset-bottom)); background: var(--card); }
 .nav > div { display: flex; max-width: 30rem; margin: 0 auto; }
@@ -243,6 +252,7 @@ dialog input { display: block; width: 100%; min-height: 3.25rem; margin-top: .37
 .about div:first-child { border: 0; }
 .about dd { color: var(--muted); }
 .about + p { padding-top: .75rem; border-top: 1px solid var(--s3); margin-top: 0; }
+.offer { margin-top: 1rem; padding-top: .25rem; border-top: 1px solid var(--s3); }
 .btn.away { color: var(--bad); }
 .badge { text-align: center; }
 .badge .medal { width: 6rem; height: 6rem; margin-bottom: 1rem; }

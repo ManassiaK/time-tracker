@@ -14,7 +14,7 @@ export function check(part, of) {
 
   const plain = text => text.replace(/\u00a0/g, ' ');
   for (const s of STATES.filter((_, i) => i % of === part)) test(s.name, async () => {
-    const relay = s.relay === false ? null : await relayOf(), p = await phone(browser, { relay, expect: s.expect, size: { width: 360, height: 740 } });
+    const relay = s.relay === false ? null : await relayOf(), p = await phone(browser, { relay, expect: s.expect, standalone: s.standalone, size: { width: 360, height: 740 } });
     await enter(s, relay, p);
     if (s.line) await assert.doesNotReject(p.page.waitForFunction(want => document.querySelector('.fresh > span').textContent.trim() === want, s.line), `the line reads "${await p.page.locator('.fresh > span').textContent()}"`);
     const main = plain(await p.page.locator('main').innerText()), all = plain(await p.page.locator('body').innerText());

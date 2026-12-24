@@ -22,8 +22,12 @@ const changed = change => async (p, r) => { await p.paired(); await r.head({ at:
 const on = (tab, ...taps) => async p => { await p.paired(); await tap(p, tab); await p.page.locator('h1', { hasText: tab }).waitFor(); for (const t of taps) { await p.page.locator('main').getByRole('button', { name: t, exact: true }).click(); await p.page.locator('[aria-pressed=true]', { hasText: t }).waitFor(); } await p.page.locator('main[aria-busy=false]').waitFor(); };
 const offline = async p => { p.cut = 'internetdisconnected'; p.wasCut = true; await p.context.setOffline(true); };
 
+const copied = async p => { await p.paired(); await tap(p, 'Copy code'); await p.page.getByText('Copied. It works once').waitFor(); };
+/** The browser's offer to install, as Chrome on Android makes it. */
+const offered = p => p.page.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => {}; e.userChoice = Promise.resolve({}); dispatchEvent(e); });
+
 /** name, go(phone, relay), then what is said: `line` at the top (exact), `main` (each somewhere), `not` (nowhere).
- *  `feed` false: the PC has sent nothing. `relay` false: a page that has none yet. `tall`: the picture shows it all. */
+ *  `feed` false: the PC has sent nothing. `relay` false: a page that has none yet. `standalone`: an iPhone, see page-kit.mjs. `tall`: the picture shows it all. */
 export const STATES = [
   { name: 'first-start', go: p => p.open(), main: ['Your PC\'s time, on your phone', 'Tools > Phone', 'Show code', 'Paste a code instead', 'Look around with sample data'] },
   { name: 'no-relay-yet', relay: false, go: p => p.open(), main: ['Pairing isn\'t open yet', 'Look around with sample data'], not: ['Paste a code', 'Show code'] },
@@ -78,6 +82,16 @@ export const STATES = [
   { name: 'progress', go: on('Progress'), tall: true, main: ['Elite Code Wizard', '71,726 of 74,200 XP · 2,474 to go', '+502 XP today', '58 days', 'New quests in 11h 55m', 'Latest badges · 143 earned', 'Shortest Day', '582h', 'Lv 60', '20 Aug'] },
   { name: 'progress-every-tier', first: r => r.head({ game: { ...HEAD.game, left: -1, next: undefined, recent: HEAD.game.recent.map((b, i) => ({ ...b, tier: i + 1, name: ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Master', 'Legend', 'Special'][i], art: ['nightowl', 'space', 'none', 'touchgrass', 'marathon', 'none', 'siesta', 'earlybird'][i] })) } }), go: on('Progress'), tall: true, main: ['Legend'], not: ['New quests', 'Next reward'] },
   { name: 'progress-a-badge', go: async p => { await on('Progress')(p); await p.page.locator('.medals button').nth(5).click(); }, dialog: ['Level Up', 'Reach level 50', 'Gold · 11 Dec'] },
+  { name: 'iphone-hand-over', standalone: false, go: p => p.paired(), tall: true, main: ['Put it on your Home Screen', 'Copy code', 'then Add to Home Screen', 'works once, for ten minutes', 'Stay in Safari', '2h 40m'], not: ['Forget the key here'] },
+  { name: 'iphone-code-copied', standalone: false, go: copied, main: ['Copied. It works once, for ten minutes.', 'Copy code', 'Forget the key here', 'Stay in Safari'] },
+  { name: 'iphone-code-not-stored', standalone: false, go: async p => { await p.paired(); await offline(p); await tap(p, 'Copy code'); await p.page.getByText('That code will not work').waitFor(); }, main: ['This phone is offline. That code will not work: it could not be stored online.'] },
+  { name: 'iphone-time-over', standalone: false, go: async p => { await copied(p); await p.pass(11 * 60); await p.page.getByText('Choose Show code on the PC').waitFor(); }, main: ['The time for that is over.', 'Forget the key here', 'Stay in Safari', '2h 40m'], not: ['Copy code', 'Copied'] },
+  { name: 'iphone-forget', standalone: false, go: async p => { await copied(p); await tap(p, 'Forget the key here'); }, dialog: ['Forget the key here?', 'the app keeps it'] },
+  { name: 'iphone-forgotten', standalone: false, go: async p => { await copied(p); await tap(p, 'Forget the key here'); await tap(p, 'Forget'); await p.page.locator('.calm').waitFor(); }, main: ['Safari has forgotten the key. Open Time Tracker from your Home Screen.'] },
+  { name: 'iphone-app-first-start', standalone: true, go: p => p.open(), main: ['It opens in Safari: tap Copy code there.', 'Paste', 'Type or paste it yourself'], not: ['Paste a code instead'] },
+  { name: 'iphone-app-pair-again', standalone: true, go: async (p, r) => { await p.paired(); await r.drop(); await refresh(p); }, expect: [410], main: ['tap Copy code there, then Paste here', '2h 40m'], not: ['Paste a code'] },
+  { name: 'iphone-sheet', standalone: false, go: async p => { await p.paired(); await tap(p, 'Stay in Safari'); await tap(p, 'Phone and PC'); }, dialog: ['To have it on your Home Screen: choose Show code on the PC', 'gone after a week', 'Forget the key here…'] },
+  { name: 'android-install', go: async p => { await p.paired(); await offered(p); await p.page.getByRole('button', { name: 'Install' }).waitFor(); }, main: ['Put it on your Home Screen, like any other app.', 'Install'] },
   { name: 'progress-without-the-game', first: r => r.head({ game: null }), go: on('Progress'), main: ['Not here right now'], not: ['Lv '] },
 ];
 

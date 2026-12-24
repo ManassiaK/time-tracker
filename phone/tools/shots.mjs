@@ -20,7 +20,7 @@ else {
 async function shoot(kind, only) {
   const [look, size] = kind.split('-'), [width, height] = size.split('x').map(Number), browser = await launch(), made = [];
   for (const s of STATES.filter(s => !only.length || only.includes(s.name))) {
-    const relay = s.relay === false ? null : await relayOf(), p = await phone(browser, { relay, look, size: { width, height } });
+    const relay = s.relay === false ? null : await relayOf(), p = await phone(browser, { relay, look, standalone: s.standalone, size: { width, height } });
     try {
       await enter(s, relay, p);
       if (s.tall) await p.page.setViewportSize({ width, height: Math.max(height, await p.page.evaluate(() => document.documentElement.scrollHeight)) });
