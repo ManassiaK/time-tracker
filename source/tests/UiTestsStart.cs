@@ -209,8 +209,9 @@ static partial class UiTests
             // the phone view: the key opens with Windows' own protection, and nothing was sent
             var svc = Now<Service>("_svc");
             DateTime now = DateTime.Now;
-            Check(svc.PhoneStatus(now).Mode == PhoneMode.On && !svc.PhoneMaySend && !svc.PhoneDue(now), "a --data run with the phone view set up may not send");
-            ((Action)Prog.GetField("PhoneNow", Hidden).GetValue(null))();
+            byte[] k, w;
+            Check(Service.ReadPhoneKey(dir, WinPlatform.Unprotect, out k, out w) && svc.PhoneStatus(now).Mode == PhoneMode.Unavailable && !svc.PhoneMaySend && !svc.PhoneDue(now), "a --data run with the phone view set up may not send");
+            PhoneLink.Now();
             Call("PhoneRun", now);
         };
         yield return () =>
@@ -220,12 +221,12 @@ static partial class UiTests
             // were it allowed, this is the way a run takes: the worker, PhoneLink.Send, the relay's address
             var svc = Now<Service>("_svc");
             svc.PhoneMaySend = true;
-            Check(svc.PhoneDue(DateTime.Now), "allowed, a run would be due");
+            Check(svc.PhoneDue(DateTime.Now) && svc.PhoneStatus(DateTime.Now).Mode == PhoneMode.On, "allowed, a run would be due");
             Call("PhoneRun", DateTime.Now);
             for (int i = 0; i < 250 && Now<int>("_phoneRunning") != 0; i++) Thread.Sleep(20);
-            svc.PhoneMaySend = false;
             Check(PhoneAsked == 1 && phoneAsked[0] == "https://relay.invalid PUT", "a run goes through PhoneLink.Send, and ends when nobody answers: " + string.Join(", ", phoneAsked.ToArray()));
             Eq(PhoneMode.Problem, svc.PhoneStatus(DateTime.Now).Mode, "which the status says");
+            svc.PhoneMaySend = false;
         };
     }
 }

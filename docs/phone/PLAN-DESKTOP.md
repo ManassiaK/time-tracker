@@ -720,10 +720,10 @@ With a fake relay (a dictionary behind `send`), a fake clock, plain protect func
   ```
 
   Failures go to `Log.Info`, not `Log.Error`: `UiTestsStart` fails on any "ERROR" line, and offline is not one.
-- **`Program.PhoneNow`**, a `public static Action`: the page calls it to have a run at once (after "Set up", "Show
+- **`PhoneLink.Now`**, a `public static Action`: the page calls it to have a run at once (after "Set up", "Show
   code", "Disconnect phones…" and "Turn off…"). `Program` sets it to `PhoneRun(DateTime.Now)` when `_online`; the
-  tests set it to one that runs `PhoneSync` inline against their fake relay. If a run is going already, the next
-  `Chores` picks the work up within 30 seconds.
+  tests set it to one that runs `PhoneSync` inline against their fake relay. If a run is going already, another one
+  follows it at once.
 - Nothing in `Quit`, `SessionEnding` or suspend: no network there. The phone shows the age instead.
 - **`tools\update.cs`** builds the real `Program.Main` under other names, and `update <last tag>` applies the same
   swaps to a tag that has no `Phone.cs`. So the swap for the relay has a minimum of 0 and a pattern that also matches
@@ -769,6 +769,10 @@ version information; a string of 214 bytes, one too long for version 10, throws.
 
 ## Step 6. The page (`DialogsPhone.cs`)
 
+Built, under Tools > Phone. As built: "Turn off…" is on the first block, beside the status, and the other buttons on the
+block below it; a line under the two cards says what the relay sees; the two cards' texts are `Service.PhoneGets` and
+`PhoneKeeps`; a code also goes when the window is closed; a copy that may not send shows "Not available".
+
 Follow the `add-dialog` skill and `docs/UI.md`. Mock-ups: `docs/phone/mockups/pc-phone-page-off.png` and `-on.png`.
 
 - **Home: Tools > Phone**, one row in `DialogCatalog.All` after `rules`
@@ -811,10 +815,10 @@ Follow the `add-dialog` skill and `docs/UI.md`. Mock-ups: `docs/phone/mockups/pc
 - "Set up" calls `PhonePair()`. "Show code" calls `PhoneNewCode()`. "Disconnect phones…" and "Turn off…" ask first
   through `Msg.Show` with No as the default (they end in "…" for that reason; the others don't), and say what
   follows: every phone has to scan a new code; the online copy is deleted. Each of the four then calls
-  `Program.PhoneNow`.
+  `PhoneLink.Now`.
 - The code hides itself after two minutes on screen (a timer of the page, disposed in `FormClosed`, as `FocusDialog`
   does) and when the page closes; hiding calls `PhoneForgetCode()`, which withdraws the code on the relay, and then
-  `Program.PhoneNow`. Every "Show code" is a new code, and the one before it is withdrawn. With the code hidden the
+  `PhoneLink.Now`. Every "Show code" is a new code, and the one before it is withdrawn. With the code hidden the
   page shows `PhoneCode.Text` when there is one ("A phone used this code.").
 - `QrView`: user-painted like `Toggle` (`Controls.cs`), size from `Theme.Px`, **black on a white rounded tile in both
   themes**, four modules of quiet zone, whole device pixels per module, `SmoothingMode.None`.
@@ -824,7 +828,7 @@ Follow the `add-dialog` skill and `docs/UI.md`. Mock-ups: `docs/phone/mockups/pc
   dead after one use, after ten minutes and as soon as it is hidden, and of no use to anyone but the relay.
 
 Tests: its place in `AllPages` (`UiTestsWindow.cs`): the row is absent from Tools with an empty `Relay` and there
-with one; off -> "Set up" -> on; "Show code" -> "Getting a code ready…" -> the code (`Program.PhoneNow` running the
+with one; off -> "Set up" -> on; "Show code" -> "Getting a code ready…" -> the code (`PhoneLink.Now` running the
 fake relay inline), a second "Show code" gives another link; it hides, and the fake relay then refuses that code; a
 relay that fails gives the sentence; "Disconnect phones…" and "Turn off…" answered inside `Boxes`, No as the
 default; `Copy` replaced and given the link;

@@ -29,8 +29,7 @@ namespace TimeTracker
         static DateTime _lastNudge;
         static int _phoneRunning;    // 1 while a run of the phone view's uploads is on a worker thread
         static bool _online;         // off when run on a copy of the data (--data): such a run sends and fetches nothing
-        /// <summary>A run of the phone view's uploads at once: its page calls this after a change. Does nothing in a --data run.</summary>
-        public static Action PhoneNow = delegate { };
+        static volatile bool _phoneAgain;   // the page asked for one: when one is going, another follows it
 
         [STAThread]
         static int Main(string[] args)
@@ -117,7 +116,7 @@ namespace TimeTracker
             svc.PhoneProtect = WinPlatform.Protect;
             svc.PhoneUnprotect = WinPlatform.Unprotect;
             svc.PhoneMaySend = _online && PhoneLink.Relay.Length > 0;
-            if (_online) PhoneNow = () => PhoneRun(DateTime.Now);
+            if (_online) PhoneLink.Now = () => { _phoneAgain = true; PhoneRun(DateTime.Now); };
 
             _welcomeDue = svc.WelcomeDueAtStart();   // before the tracker starts: it asks whether anything was tracked before
             _svc = svc;
@@ -632,7 +631,10 @@ namespace TimeTracker
             if (System.Threading.Interlocked.CompareExchange(ref _phoneRunning, 1, 0) != 0) return;
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
-                try { _svc.PhoneSync(now, q => PhoneLink.Send(PhoneLink.Relay, q)); }
+                try
+                {
+                    do { _phoneAgain = false; _svc.PhoneSync(now, q => PhoneLink.Send(PhoneLink.Relay, q)); now = DateTime.Now; } while (_phoneAgain);
+                }
                 catch (Exception ex) { Log.Info("phone: " + ex.Message); }   // never a key, a code or a link: none of the messages has one
                 finally { System.Threading.Interlocked.Exchange(ref _phoneRunning, 0); }
             });

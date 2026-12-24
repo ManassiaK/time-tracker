@@ -432,13 +432,13 @@ static partial class T
         Eq("drop", r.Run(), "phone link: it tries to delete it");
         Check(!r.After(90).Due && r.After(30).Due && r.Run() == "drop" && !r.After(570).Due && r.After(30).Due, "phone link: again in 2 minutes, then every 10");
         r.Start();
-        Check(r.Due && r.Run() == "drop" && r.Status.Text != "Off. Nothing is sent.", "phone link: also after a start");
+        Check(r.Due && r.Run() == "drop" && r.Status.Text.StartsWith("No more updates are sent."), "phone link: also after a start");
         r.Relay.Answer = q => Reply(503, 60);
         r.After(600).Run();
         Eq(1, r.Lines("drop").Length, "phone link: a 503 leaves it for the next time");
         r.Relay.Answer = q => null;
         r.After(600).Run();
-        Check(feed.Dead && r.Lines("drop").Length == 0 && !r.After(86400).Due && r.Status.Text == "Off. Nothing is sent.", "phone link: deleted, and nothing more is due");
+        Check(feed.Dead && r.Lines("drop").Length == 0 && !r.After(86400).Due && r.Status.Text.StartsWith("Nothing is sent."), "phone link: deleted, and nothing more is due");
 
         // given up after 30 days
         r = new PhoneRig();
@@ -520,6 +520,7 @@ static partial class T
         r.Svc.PhoneNewCode(); r.Run(); r.Svc.PhoneDisconnect();
         r.Svc.PhoneMaySend = false;
         Check(!r.After(3600).Due && r.Run() == "", "phone link: not allowed to send: no code, no delete, no upload");
+        Eq(PhoneMode.Unavailable, r.Status.Mode, "phone link: and the page says it can't be had");
         r.Svc.PhoneMaySend = true;
         r.Svc.PhoneProtect = null;
         r.Start(); r.Svc.PhoneUnprotect = null;

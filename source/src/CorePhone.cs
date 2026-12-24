@@ -37,6 +37,28 @@ namespace TimeTracker
     {
         public const string PhoneKeyFile = "phone.key", PhoneStateFile = "phone.state";
         public const string PhoneLinkStart = "https://manassiak.github.io/time-tracker/app/#p=";
+        // what the page says is sent and what isn't (DialogsPhone.cs). README.txt says the same; PROTOCOL.md, section 3, has the
+        // list they are made from
+        public static readonly string[] PhoneGets =
+        {
+            "Your time by hour, app and category",
+            "The names of your apps as this PC shows them. One that nothing names better goes by its file's name without the ending, its folder's name or its window's first title",
+            "The websites you spent time on, by name or by domain, well known or not. Never the page or the rest of the address",
+            "What this PC is doing right now: the app in front, away or paused, and when a pause ends",
+            "The first and last tracked time of each day, and how long the PC was on",
+            "Your limits, level, streak, quests and newest badges",
+        };
+        public static readonly string[] PhoneKeeps =
+        {
+            "Window titles, document and project names, file paths",
+            "Programs' file names as they are stored",
+            "Your Windows user name and this PC's name",
+            "Counts of keys, clicks and mouse travel",
+            "The minute-by-minute timeline",
+            "Your title rules",
+        };
+        public const string PhoneRelaySees = "The copy waits on a relay on the internet. The relay sees when this PC sends and when your phone looks, how much, and from which network addresses. It can't read what is in it.";
+
         const int PhoneRoutine = 300, PhoneFlipWait = 60, PhoneNextMonths = 30, PhoneFlipsAnHour = 6;   // the waits between runs, in seconds
         const int PhoneHeartbeat = 1800, PhoneMonthsARun = 12, PhoneCodeLife = 600, PhoneDropLife = 30 * 86400;
 
@@ -355,10 +377,11 @@ namespace TimeTracker
             lock (_phoneGate)
             {
                 if (_store.ReadOnly) return new PhoneInfo { Mode = PhoneMode.Unavailable, Text = UsageStore.ReadOnlyText };
+                if (!PhoneMaySend) return new PhoneInfo { Mode = PhoneMode.Unavailable, Text = "This copy of Time Tracker can't send anything." };   // a run on a copy of the data, or no relay
                 if (!PhoneReady()) return new PhoneInfo { Mode = PhoneMode.Unavailable, Text = "The phone view can't be used right now." };
                 PhoneSent s = _phoneSent;
                 if (_phoneFeed == null)
-                    return new PhoneInfo { Mode = PhoneMode.Off, Text = s.Drops.Count > 0 ? "Off. The online copy is deleted as soon as the relay can be reached." : "Off. Nothing is sent." };
+                    return new PhoneInfo { Mode = PhoneMode.Off, Text = s.Drops.Count > 0 ? "No more updates are sent. The online copy is deleted as soon as the relay can be reached." : "Nothing is sent. Everything stays on this PC." };
                 long u = PhoneUnix(now);
                 if (s.Problem >= 0) return new PhoneInfo { Mode = PhoneMode.Problem, Text = PhoneProblem(s, u, now) };
                 if (s.Big.Count > 0) return new PhoneInfo { Mode = PhoneMode.Problem, Text = "One part of your history is too big for the relay and was left out." };

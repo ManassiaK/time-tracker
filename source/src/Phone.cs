@@ -14,6 +14,10 @@ namespace TimeTracker
         /// <summary>What everything goes through; the tests put their own here. The first argument is the relay's address.</summary>
         public static Func<string, PhoneRequest, PhoneReply> Send = Http;
 
+        /// <summary>Has a run at once: the page (DialogsPhone.cs) calls it after a change. Program sets it; in a run on a copy of the data
+        /// it does nothing, and the tests put their own here.</summary>
+        public static Action Now = delegate { };
+
         /// <summary>Every answer of the relay's own carries this, for the page; one without it is a proxy's or a login page's.</summary>
         const string Page = "https://manassiak.github.io";
         const int MaxAnswer = 64 * 1024;

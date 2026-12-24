@@ -143,7 +143,8 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   `FitHeader`.
 - **`MainFormMenus.cs`**: List actions, `BuildCategoryMenu`, `Open(id)` and the few `Open*` shortcuts, `ExportCsv`.
 - **`DialogCatalog.cs`**: Every single-open dialog and rail menu item, in order: a new dialog is one row (menus, UI
-  tests and pictures read it).
+  tests and pictures read it). `CatalogEntry.Hidden`: the menu leaves the item out while it says so (Phone, while the exe
+  knows no relay's address); `Open(id)`, the tests and the pictures still have it.
 - **`NavRail.cs`**: The rail on the left (`NavRail`, `RailButton`: Home, Insights, Tools, Progress; Update, only when
   one is found, and Settings at the bottom; `MainForm.UpdateRail` lights the one in use) and the cards:
   `CardTable.AddCard` paints a rounded card behind a run of `_root`'s rows, `CardPanel` (the page host), `PillRow`.
@@ -176,6 +177,11 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
     summary and recap notices).
   - `DialogsTrends.cs`: `TrendChart`, `TrendList`, `TrendNotesView`; `RhythmGrid`, `RhythmDialog`.
   - `DialogsBreaks.cs`: Breaks, Other screens, Calls & sound.
+  - `DialogsPhone.cs`: Tools > Phone (`PhoneDialog`): blocks that lay themselves out (`PhonePage`, `PhoneBlock`), and the code
+    (`QrView`: black on white in both themes, whole pixels per module). It does no network and keeps nothing: twice a second
+    it shows what `Service` says (`PhoneStatus`, `PhoneCodeNow`), and `PhoneLink.Now` has a run at once. The code goes, and is
+    taken back from the relay, after two minutes, with the page, and with the window. What it says is sent and what isn't is
+    `Service.PhoneGets` and `PhoneKeeps`: true to `docs/phone/PROTOCOL.md`, section 3, word for word in `README.txt`.
   - `DialogsWelcome.cs`: the first-run welcome (`Service.WelcomeDueAtStart`, shown once from `Program.ShowWelcome`).
   - `StepPage.cs`: how the welcome and every page of the setup (`SetupWizard.cs`) look: tile, large heading and a line on the
     left, `BlockRow`s on the right, the filled button last in the lower right corner. The size is the same for every page

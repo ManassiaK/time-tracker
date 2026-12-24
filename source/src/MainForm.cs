@@ -482,7 +482,7 @@ namespace TimeTracker
             foreach (CatalogEntry e in DialogCatalog.All)
             {
                 ContextMenuStrip m = e.Menu == "Insights" ? _insights : e.Menu == "Tools" ? _tools : null;
-                if (m == null) continue;
+                if (m == null || (e.Hidden != null && e.Hidden())) continue;
                 CatalogEntry ce = e;
                 if (e.Group != null)
                 {

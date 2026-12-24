@@ -17,6 +17,7 @@ namespace TimeTracker
         public string Tab;                 // its label in that switch (a pill: & shows &)
         public bool Separator;             // a line above the item in its menu
         public bool Shot = true;           // shots/look takes a picture of it (off where a view of its own covers it)
+        public Func<bool> Hidden;          // its menu leaves it out while this is true (asked when the window is built); null: never
     }
 
     /// <summary>A few related pages under one menu item; each page shows a pill switch to the others (DialogPage).</summary>
@@ -41,6 +42,7 @@ namespace TimeTracker
         }
         static CatalogEntry Sep(CatalogEntry e) { e.Separator = true; return e; }
         static CatalogEntry NoShot(CatalogEntry e) { e.Shot = false; return e; }
+        static CatalogEntry HiddenWhile(Func<bool> hidden, CatalogEntry e) { e.Hidden = hidden; return e; }
         static CatalogEntry In(string group, string tab, CatalogEntry e) { e.Group = group; e.Tab = tab; return e; }
 
         /// <summary>The Insights groups, in menu order: one item each, opening the page last used in it.</summary>
@@ -69,6 +71,7 @@ namespace TimeTracker
             D("focus", "Tools", "Focus session", f => new FocusDialog(f)),
             D("limits", "Tools", "Daily limits", f => new LimitsDialog(f)),
             D("rules", "Tools", "Title rules", f => new RulesDialog(f)),
+            HiddenWhile(() => PhoneLink.Relay.Length == 0, D("phone", "Tools", "Phone", f => new PhoneDialog(f))),   // nothing to set up while the exe knows no relay
             Sep(D("whatsnew", "Tools", "What's new", f => new WhatsNewDialog(f))),
 
             D("rewards", null, "Rewards", f => new RewardsDialog(f)),   // from Progress

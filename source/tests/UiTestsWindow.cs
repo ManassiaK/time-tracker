@@ -21,6 +21,8 @@ static partial class UiTests
         {
             form.RefreshAll(false, true);
             Check(form.StatusText.StartsWith("Read-only"), "a read-only window says so in the header: " + form.StatusText);
+            svc.PhoneMaySend = true; svc.PhoneProtect = svc.PhoneUnprotect = b => b;
+            using (var pd = new PhoneDialog(form)) Check(pd.State.Title == "Not available" && pd.State.Says == UsageStore.ReadOnlyText, "and the phone view can't be set up in it: " + pd.State.Says);
         }
         var normal = new UsageStore(NewDir());
         var t2 = new Tracker(normal, () => new Sample("code.exe", null, "x", 0), null, 1.0);
@@ -374,6 +376,7 @@ static partial class UiTests
         {
             MainForm form = window.Form; Service svc = window.Svc; Tracker tracker = window.Tracker;
             DateTime today = window.Today; string d = window.D, y = window.Y;
+            foreach (ToolStripItem it in form.ToolsMenu.Items) Check(it.Text != "Phone", "Tools has no Phone while the exe knows no relay");
             // keyboard shortcuts: 2 = 7 days, 1 = today, Left = yesterday, Right = back to today, C = categories and back
             Check(form.Shortcut(Keys.D2) && form.Mode == "7", "key 2 picks 7 days");
             Check(form.Shortcut(Keys.D1) && form.Mode == "today", "key 1 picks today");
@@ -1064,7 +1067,9 @@ static partial class UiTests
     static void TestPages()
     {
         Service svc; Tracker tracker;
-        WeakReference weak = AllPages(out svc, out tracker);
+        WeakReference weak;
+        try { weak = AllPages(out svc, out tracker); }
+        finally { PhoneLink.Relay = ""; PhoneLink.Send = PhoneLink.Http; }
         // Program frees the window two minutes after it is closed: once every page has been open in it, nothing may still
         // hold it (an event of the Service, which lives on, or anything static), or its memory never goes back
         for (int i = 0; i < 5 && weak.IsAlive; i++) { Application.DoEvents(); GC.Collect(); GC.WaitForPendingFinalizers(); }
@@ -1077,6 +1082,8 @@ static partial class UiTests
     static WeakReference AllPages(out Service service, out Tracker tracker)
     {
         WeakReference weak;
+        PhoneLink.Relay = "https://relay.invalid";   // before the window is made: without one Tools has no Phone (TestMainWindow)
+        PhoneLink.Send = (relay, q) => { Check(false, "a page went online: " + q.Method); return new PhoneReply(); };
         using (var window = new SampleWindow())
         {
             MainForm form = window.Form; Service svc = window.Svc;
@@ -1126,6 +1133,8 @@ static partial class UiTests
                 form.Svc.SetLimit("site:Site 3", "");
                 form.Svc.SetLimit("site:Site 3", "", LimitScope.Weekends);
             }, "website limits on the Limits page");
+
+            NoThrow(() => PhonePage(form, svc), "the phone page");
 
             // a group's pages switch between themselves with the pill switch on top; the menu item goes back to the last one
             NoThrow(() =>

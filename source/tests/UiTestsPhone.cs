@@ -1,13 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+using System.Windows.Forms;
 using TimeTracker;
 
-/// <summary>The phone view's network side (Phone.cs), the real thing, against a listener on this PC only.</summary>
+/// <summary>The phone view's network side (Phone.cs), the real thing, against a listener on this PC only; and its page.</summary>
 static partial class UiTests
 {
     /// <summary>Takes one connection after another on 127.0.0.1, notes each request as it came and gives the next answer.</summary>
@@ -115,5 +117,185 @@ static partial class UiTests
         }
         PhoneReply none = PhoneLink.Http(address, put);
         Check(none.Status == 0 && !none.FromRelay, "phone http: nobody there");
+    }
+
+    // ------------------------------------------------------------------ the page
+    /// <summary>What lies on a made-up relay, as far as the page can tell: codes (false: used) and what was asked, in order.</summary>
+    sealed class PageRelay
+    {
+        public readonly Dictionary<string, bool> Codes = new Dictionary<string, bool>();
+        public readonly List<string> Asked = new List<string>();
+        public bool Down;
+
+        public PhoneReply Answer(PhoneRequest q)
+        {
+            if (Down) return new PhoneReply();
+            string[] p = q.Path.Split('/');
+            Asked.Add(q.Method + " " + (p.Length > 4 ? p[4] : p[2]));
+            int status = q.Method == "DELETE" ? 204 : 200;
+            if (p[2] == "p" && p.Length == 4) { Codes[p[3]] = true; status = 201; }
+            else if (p[2] == "p") { status = Codes[p[3]] ? 200 : 410; Codes[p[3]] = false; }
+            return new PhoneReply { Status = status, FromRelay = true };
+        }
+
+        /// <summary>Whether a phone that has this link would still get the key.</summary>
+        public bool Good(string link) { bool there; return Codes.TryGetValue(IdOf(link), out there) && there; }
+        public void Use(string link) { Codes[IdOf(link)] = false; }
+        static string IdOf(string link) { return PhoneCrypto.Hex(PhoneCrypto.Derive(PhoneCrypto.FromB64Url(link.Substring(Service.PhoneLinkStart.Length))).Id); }
+    }
+
+    /// <summary>Tools > Phone, on the window of AllPages, which was made while there was a relay's address.</summary>
+    static void PhonePage(MainForm form, Service svc)
+    {
+        var relay = new PageRelay();
+        DateTime now = DateTime.Now;
+        string copied = null;
+        Action<string> copy = PhoneDialog.Copy;
+        Action run = () => svc.PhoneSync(now, relay.Answer);
+        try
+        {
+            svc.Clock = () => now;
+            svc.PhoneProtect = WinPlatform.Protect; svc.PhoneUnprotect = WinPlatform.Unprotect;
+            PhoneDialog.Copy = link => copied = link;
+            PhoneLink.Now = run;
+
+            ToolStripItem item = null;
+            foreach (ToolStripItem it in form.ToolsMenu.Items) if (it.Text == "Phone") item = it;
+            Check(item != null, "phone page: it is in Tools, with a relay");
+            if (item == null) return;
+            item.PerformClick(); Application.DoEvents();
+            var p = (PhoneDialog)form.TopDialog;
+            Func<string, bool> offers = text => Find<Button>(p).Exists(b => b.Text == text && b.Visible);
+            Check(p.State.Title == "Not available" && !offers("Set up") && !p.Pair.Visible, "phone page: a copy that may not send offers nothing: " + p.State.Says);
+            svc.PhoneMaySend = true;
+            p.Look();
+            Check(p.State.Title == "Off" && p.State.Says.StartsWith("Nothing is sent.") && !p.Pair.Visible, "phone page: off: " + p.State.Says);
+            CheckPhoneBlocks(form, p, "off");
+            Eq(0, relay.Asked.Count, "phone page: looking at it asks nothing");
+
+            Press(p, "Set up");
+            Check(p.State.Title == "On" && p.State.Says == "Sending older months\u2026" && p.Pair.Visible && !offers("Set up"), "phone page: Set up: " + p.State.Title + ", " + p.State.Says);
+            Eq("PUT names, PUT head", string.Join(", ", relay.Asked.ToArray()), "phone page: which sends at once");
+            CheckPhoneBlocks(form, p, "on");
+
+            relay.Down = true;
+            Press(p, "Show code");
+            Check(p.ShownLink == null && p.Pair.Says.StartsWith("No connection") && offers("Show code"), "phone page: no code without the internet: " + p.Pair.Says);
+            relay.Down = false;
+            PhoneLink.Now = delegate { };   // it takes its time
+            Press(p, "Show code");
+            Check(p.Pair.Title == "Getting a code ready\u2026" && p.ShownLink == null && !Find<Button>(p).Find(b => b.Text == "Show code").Enabled, "phone page: a code on its way: " + p.Pair.Title);
+            PhoneLink.Now = run;
+            run(); p.Look();
+            string first = p.ShownLink;
+            Check(first != null && first.Length == 70 && relay.Good(first) && !offers("Show code") && offers("Hide code"), "phone page: and there it is");
+            CheckPhoneBlocks(form, p, "with its code");
+            CheckQr(p, first);
+
+            Press(p, "Copy link");
+            Check(copied == first && offers("Copied"), "phone page: Copy link");
+            PhoneDialog.Copy = link => { throw new System.Runtime.InteropServices.ExternalException(); };
+            Check(Boxes(DialogResult.OK, () => Press(p, "Copied")).StartsWith("Another program is using the clipboard"), "phone page: a clipboard in use");
+
+            Press(p, "Hide code");
+            Check(p.ShownLink == null && !relay.Good(first) && p.Pair.Title == "Pair a phone" && offers("Show code"), "phone page: a hidden code is good for nobody");
+            Press(p, "Show code");
+            string second = p.ShownLink;
+            Check(second != null && second != first && relay.Good(second) && offers("Copy link"), "phone page: every code is a new one");
+            relay.Use(second);
+            now = now.AddSeconds(119); p.Look();
+            Eq(second, p.ShownLink, "phone page: it stays for two minutes");
+            now = now.AddSeconds(1); p.Look();
+            Check(p.ShownLink == null && p.Pair.Says == "A phone used this code.", "phone page: then it hides itself, and says what became of it: " + p.Pair.Says);
+            Press(p, "Show code");
+            string third = p.ShownLink;
+            now = now.AddHours(-1); p.Look();
+            Check(p.ShownLink == null && !relay.Good(third), "phone page: a clock that is set back can't keep it there");
+            now = now.AddHours(1);
+
+            byte[] k, w, k2;
+            Service.ReadPhoneKey(svc.Store.Dir, WinPlatform.Unprotect, out k, out w);
+            relay.Asked.Clear();
+            string box = Boxes(DialogResult.No, () => Press(p, "Disconnect phones\u2026"));
+            Check(box.StartsWith("Disconnect every phone?") && boxDefault == MessageBoxDefaultButton.Button2 && relay.Asked.Count == 0, "phone page: Disconnect asks first, and No changes nothing: " + box);
+            Boxes(DialogResult.Yes, () => Press(p, "Disconnect phones\u2026"));
+            Service.ReadPhoneKey(svc.Store.Dir, WinPlatform.Unprotect, out k2, out w);
+            Check(p.State.Title == "On" && PhoneCrypto.Hex(k) != PhoneCrypto.Hex(k2) && relay.Asked[0] == "DELETE f" && relay.Asked.Contains("PUT head"), "phone page: Yes makes a new key: " + string.Join(", ", relay.Asked.ToArray()));
+
+            // the page closes with a code on it, and so does the window
+            Press(p, "Show code");
+            string fourth = p.ShownLink;
+            ClosePage(form, p);
+            Check(fourth != null && !relay.Good(fourth), "phone page: leaving it takes the code back");
+            form.Open("phone"); Application.DoEvents();
+            p = (PhoneDialog)form.TopDialog;
+            Press(p, "Show code");
+            string fifth = p.ShownLink;
+            form.Hide(); p.Look();
+            Check(fifth != null && p.ShownLink == null && !relay.Good(fifth), "phone page: and so does closing the window");
+            form.Show(); Application.DoEvents();
+
+            relay.Asked.Clear();
+            box = Boxes(DialogResult.No, () => Press(p, "Turn off\u2026"));
+            Check(box.StartsWith("Turn off the phone view?") && boxDefault == MessageBoxDefaultButton.Button2 && p.State.Title == "On", "phone page: Turn off asks first: " + box);
+            Boxes(DialogResult.Yes, () => Press(p, "Turn off\u2026"));
+            Check(p.State.Title == "Off" && !p.Pair.Visible && string.Join(", ", relay.Asked.ToArray()) == "DELETE f" && !Service.ReadPhoneKey(svc.Store.Dir, WinPlatform.Unprotect, out k, out w), "phone page: and the online copy goes: " + string.Join(", ", relay.Asked.ToArray()));
+            ClosePage(form, p);
+        }
+        finally
+        {
+            // the Service and these statics outlive the window, which must not be held (TestPages)
+            svc.Clock = () => DateTime.Now; svc.PhoneMaySend = false;
+            PhoneLink.Now = delegate { }; PhoneDialog.Copy = copy;
+        }
+    }
+
+    /// <summary>The blocks one under the other, and everything on them inside and apart, also in the smallest window.</summary>
+    static void CheckPhoneBlocks(MainForm form, PhoneDialog p, string when)
+    {
+        CheckPage(form, p);
+        Size was = form.Size;
+        foreach (Size size in new[] { was, form.MinimumSize })
+        {
+            form.Size = size; Application.DoEvents();
+            List<PhoneBlock> blocks = Find<PhoneBlock>(p).FindAll(b => b.Visible);
+            var wrong = new List<string>();
+            for (int i = 0; i < blocks.Count; i++)
+            {
+                for (int j = 0; j < i; j++) if (blocks[i].Bounds.IntersectsWith(blocks[j].Bounds)) wrong.Add(blocks[i].Title + " over " + blocks[j].Title);
+                if (blocks[i].Right > blocks[i].Parent.Width || blocks[i].Bottom > blocks[i].Parent.Height) wrong.Add(blocks[i].Title + " outside the page");
+                var on = new List<Control>();
+                foreach (Control c in blocks[i].Controls) if (c.Visible && c.Width > 0 && (c.Text.Length > 0 || !(c is Label))) on.Add(c);
+                foreach (Control c in on)
+                {
+                    if (!blocks[i].ClientRectangle.Contains(c.Bounds)) wrong.Add("'" + Fmt.Clip(c.Text, 20) + "' outside " + blocks[i].Title);
+                    foreach (Control o in on) if (o != c && o.Bounds.IntersectsWith(c.Bounds)) wrong.Add("'" + Fmt.Clip(c.Text, 20) + "' over '" + Fmt.Clip(o.Text, 20) + "'");
+                }
+            }
+            Check(blocks.Count >= 3 && wrong.Count == 0, "phone page, " + when + ", " + size.Width + " wide: " + string.Join(", ", wrong.ToArray()));
+        }
+        form.Size = was; Application.DoEvents();
+    }
+
+    /// <summary>The code as it is painted: black where the encoder says so, white elsewhere, four modules of white around it.</summary>
+    static void CheckQr(PhoneDialog p, string link)
+    {
+        Control view = Find<Control>(p).Find(c => c.Visible && c.Text == link);
+        Check(view != null && view.Width == view.Height, "phone page: the code is square");
+        if (view == null) return;
+        bool[,] dark = Qr.Encode(link);
+        int n = dark.GetLength(0), m = view.Width / (n + 8), bad = 0;
+        Eq((n + 8) * m, view.Width, "phone page: whole pixels for every module");
+        using (var b = new Bitmap(view.Width, view.Height))
+        {
+            view.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+            for (int r = -3; r < n + 3; r++)
+                for (int c = -3; c < n + 3; c++)
+                {
+                    bool black = r >= 0 && c >= 0 && r < n && c < n && dark[r, c];
+                    foreach (int d in new[] { 0, m - 1 }) if (b.GetPixel((c + 4) * m + d, (r + 4) * m + d).ToArgb() != (black ? Color.Black : Color.White).ToArgb()) bad++;
+                }
+        }
+        Eq(0, bad, "phone page: every module is as the encoder has it, to its corners");
     }
 }

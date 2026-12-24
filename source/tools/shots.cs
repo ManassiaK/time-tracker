@@ -73,6 +73,11 @@ static class Shots
             // the glance's streak nudge reads the real clock (after 6 PM) unless today already counts: keep it counting
             if (fixedText && !svc.GetGame().TodayCounts) throw new Exception("the fake today must count for the streak, or the glance depends on the time of day");
             Theme.Init(theme == "dark", scale);
+            // the phone view as in an exe that knows a relay (before the window: Tools has no Phone without one); nothing goes online
+            PhoneLink.Relay = "https://relay.invalid";
+            PhoneLink.Send = (relay, q) => new PhoneReply { Status = q.Method == "PUT" ? 200 : 201, FromRelay = true };
+            svc.PhoneProtect = svc.PhoneUnprotect = b => b;
+            svc.PhoneMaySend = true;
             string d = Fmt.Iso(today);
             using (var f = new MainForm(svc, tracker))
             {
@@ -237,6 +242,7 @@ static class Shots
                         td.Pick(true, 2); Application.DoEvents();
                         saved += Save("dlg-trends-apps", f); td.Close(); Application.DoEvents();
                     }
+                if (Want("dlg-phone-on") || Want("dlg-phone-code")) saved += Phone(f, svc);
                 f.AllowClose = true;
             }
             if (Want("setup") || (_only != null && Array.IndexOf(_only, "motion-setup") >= 0))
@@ -253,6 +259,25 @@ static class Shots
             try { Directory.Delete(data, true); } catch { }
             try { Directory.Delete(data + "-early", true); } catch { }
         }
+    }
+
+    /// <summary>Tools > Phone while it is on, before and after "Show code": the vectors' key, token and code, so it is always the same one.</summary>
+    static int Phone(MainForm f, Service svc)
+    {
+        int saved = 0, next = 0, minutes = 14;
+        svc.PhoneRandom = n => { var b = new byte[n]; for (int i = 0; i < n; i++) b[i] = (byte)next++; return b; };   // 00.. 1f, 20.. 3f, 40.. 4f
+        PhoneLink.Now = () => svc.PhoneSync(svc.Clock(), q => PhoneLink.Send(PhoneLink.Relay, q));
+        svc.PhonePair();
+        do svc.PhoneSync(svc.Clock().AddMinutes(-minutes), q => PhoneLink.Send(PhoneLink.Relay, q)); while (--minutes > 1);   // every month has gone up
+        using (var pd = new PhoneDialog(f))
+        {
+            f.ShowDialogPage(pd); Application.DoEvents(); saved += Save("dlg-phone-on", f);
+            foreach (Control c in pd.Pair.Controls) if (c.Text == "Show code") ((Button)c).PerformClick();
+            if (pd.ShownLink == null) throw new Exception("no code on the page");
+            Application.DoEvents(); saved += Save("dlg-phone-code", f);
+            pd.Close(); Application.DoEvents();
+        }
+        return saved;
     }
 
     /// <summary>The setup's pages, installing into a temp folder: no registry, no real shortcuts, nothing started.</summary>
