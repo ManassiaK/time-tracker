@@ -173,6 +173,7 @@ static partial class T
         Run(TestDocs);
         Run(TestRewards);
         Run(TestBadgeNews);
+        Run(TestPhoneCrypto);
         CheckAllRan(typeof(T));
         Console.WriteLine(failed == 0 ? "ALL " + passed + " CHECKS PASSED" : failed + " FAILED, " + passed + " passed");
         try { Directory.Delete(TempRoot, true); } catch { }

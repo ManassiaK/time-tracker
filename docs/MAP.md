@@ -109,6 +109,12 @@ One class across these files; a feature's numbers, sentences and settings setter
   `share_summary` is on).
 - **`CoreStatKeys.cs`**: every kind of per-day stats key.
 
+## The phone view (being built: `docs/phone/`)
+An opt-in, encrypted copy of the totals for the user's phone. `docs/phone/PROTOCOL.md` is the contract: change it first.
+- **`CorePhoneCrypto.cs`**: `PhoneCrypto`: the keys (HKDF), the apps' ids, the envelope (AES-CBC, then HMAC; the tag is
+  checked before anything is decrypted), gzip that stops at 4 MB. The page has the same in JavaScript; both are held to
+  `docs/phone/reference/vectors.json`.
+
 ## Spicy content
 - **`CoreSpicy.cs`**: an optional marker for adult sites, videos and games:
   `Spicy.IsName`/`IsApp`/`IsTitle` guess from known titles, words, folders and the `spicy` title flag
