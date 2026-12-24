@@ -8,18 +8,19 @@ import worker, { schema } from '../../relay/worker.js';
 import { KEY, TOKEN, folder, pairing, plainBlobs, sealed } from '../../tools/fakepc.mjs';
 import { derive, unb64url } from '../../app/crypto.js';
 import { versionOf } from '../../tools/version.mjs';
-import { APP } from './browser.mjs';
+import { RELAY as OWN } from '../../app/config.js';
+import { APP, RELAY } from './browser.mjs';
 
 export const FEED = plainBlobs(folder('fixtures')), HEAD = JSON.parse(FEED.head), PC = JSON.parse(readFileSync(folder('fixtures') + 'expected.json', 'utf8'));
 /** The clock of every run: two minutes after the PC made the fixtures. */
 export const NOW = HEAD.at + 120;
-const RELAY = 'https://relay.test', TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' };
+const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' };
 
-/** A file as it is served: with a relay for the tests in the place of the one that isn't there yet, and sw.js with the version of
+/** A file as it is served: with a relay or, for the state before there was one, without; and sw.js with the version of
  *  what is served then. `change`: { file: text => text }, for a newer version of the page. */
 function served(file, relay, change = {}) {
   let body = readFileSync(folder('app') + file);
-  if (relay && (file === 'index.html' || file === 'config.js')) body = Buffer.from(body.toString('utf8').replaceAll('https://relay.invalid', RELAY));
+  if (file === 'index.html' || file === 'config.js') body = Buffer.from(body.toString('utf8').replaceAll(OWN, relay ? RELAY : 'https://relay.invalid'));
   if (change[file]) body = Buffer.from(change[file](body.toString('utf8')));
   if (file === 'sw.js') body = Buffer.from(body.toString('utf8').replace(/const VERSION = '[0-9a-f]{8}'/, `const VERSION = '${versionOf(f => served(f, relay, change))}'`));
   return body;

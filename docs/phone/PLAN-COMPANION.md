@@ -82,7 +82,7 @@ phone/                    all of this half
   relay/                  worker.js  schema.sql  wrangler.jsonc  README.md (how to deploy it)
   test/                   *.test.mjs for  node --test ;  e2e/*.test.mjs are the browser tests
   fixtures/               written by the PC side's tools\phone.cs (PLAN-DESKTOP step 2), as plain JSON: the shared truth
-  tools/                  icons.html, icons.mjs, version.mjs, fakepc.mjs, shots.mjs
+  tools/                  icons.html, icons.mjs, version.mjs, fakepc.mjs, shots.mjs, trial.mjs
 ```
 
 - **The app folder is self-contained.** It has its own copies of the two fonts and of the badge pictures, so it loads
@@ -715,6 +715,9 @@ the PC's code.
   mock-ups or real screenshots, not descriptions).
 
 ## Step 7. Going live
+
+**Prepared**: `GO-LIVE.md` has it as a list with the commands, `go-live-page.patch` is item 2, `try-relay.ps1` the trial of
+item 1 and `phone/tools/trial.mjs` that of item 4.
 
 The order is fixed by PROTOCOL's Versions: **the relay, then the page, then the exe.** Each needs the user's yes.
 

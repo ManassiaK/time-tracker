@@ -1,0 +1,755 @@
+diff --git a/.claude/skills/release/SKILL.md b/.claude/skills/release/SKILL.md
+index bfa3e4e..4f77afb 100644
+--- a/.claude/skills/release/SKILL.md
++++ b/.claude/skills/release/SKILL.md
+@@ -47,7 +47,8 @@ Run from this checkout's `source` folder in PowerShell (`Set-Location` first: th
+    (`ffprobe`, or the file's details in Explorer), set the `width` and `height` of the page's `<video>` to match, and
+    keep the sentence under "Watch it for 20 seconds" true to what the video shows. Commit, push, then
+    `git subtree push --prefix site origin gh-pages`. Until a version is published, the readme, the page and its video
+-   describe the published one, not the newest code.
++   describe the published one, not the newest code. The one exception is `site\app\`, the phone's page: the same push
++   publishes it as it is on `main` (`docs/PHONE.md`), so its tests (`npm test` in `phone\`) have to pass first.
+ 9. **Tell the user** to quit Time Tracker from the tray icon (right-click > Quit), then run this, then start it again
+    (put this checkout's full path in for `<repo>` in the chat only: it holds the Windows user name, and this file is public):
+ 
+diff --git a/.github/workflows/tests.yml b/.github/workflows/tests.yml
+index 2bcc743..e001cd6 100644
+--- a/.github/workflows/tests.yml
++++ b/.github/workflows/tests.yml
+@@ -29,7 +29,7 @@ jobs:
+           call .\build.bat || exit /b 1
+           type dist\version.txt
+   # The phone view (phone\): its reader, its numbers and its relay. The browser tests (npm run test:e2e) are not run
+-  # here: whoever changes phone\app or phone\relay runs them before the push.
++  # here: whoever changes site\app or phone\relay runs them before the push.
+   phone:
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 4b57bd0..c3a5eea 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -51,6 +51,9 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
+   JS, no libraries, nothing loaded from elsewhere but the version number (GitHub's API). Its pictures (`.\tools\tools.bat site`,
+   after `look accept`) and `demo.mp4` show the **published** release, on made-up data. Keep its claims true to that one.
+   After a change: commit, push, `git subtree push --prefix site origin gh-pages`.
++- That push also publishes `site\app\`, **the phone's page** (`docs/PHONE.md`), which does talk to the relay, may be ahead of the
++  published exe, and must go on reading what every published exe writes. Every page on `manassiak.github.io` shares its storage:
++  besides this repository's `site\`, publish nothing there that runs script (the user agreed), and keep both pages' policies.
+ 
+ ## Build and test (PowerShell, in `source\`)
+ ```powershell
+diff --git a/docs/PHONE.md b/docs/PHONE.md
+index 7473865..cd37eb9 100644
+--- a/docs/PHONE.md
++++ b/docs/PHONE.md
+@@ -37,16 +37,16 @@ false and nothing is sent. What puts the address in, and what comes with it: `do
+ - A published exe can't be called back. The page must go on reading every version a published exe writes, and the relay's
+   address in it is final.
+ 
+-## The phone's page and the relay (`phone/`)
+-Plain HTML, CSS and JS modules, served as they lie in `phone/app/`: no library, no build step. `app.js` (what is on show, pairing,
++## The phone's page (`site/app/`) and the relay (`phone/relay/`)
++Plain HTML, CSS and JS modules, served as they lie in `site/app/`: no library, no build step. `app.js` (what is on show, pairing,
+ installing), `feed.js` (asking, checking, keeping), `crypto.js`, `model.js` (numbers and sentences, no DOM: held to the PC's own
+ answers in `fixtures/expected.json`), `screens.js` and `views.js` (what they look like), `early.js` (the look, before anything is
+ drawn), `sw.js` (keeps the page on the phone). The relay is `relay/worker.js`; how it is deployed: `relay/README.md`.
+ 
+-- **After any change in `phone/app/`: `node tools/version.mjs`** (in `phone/`). It writes the files' version into `sw.js`; without
++- **After any change in `site/app/`: `node tools/version.mjs`** (in `phone/`). It writes the files' version into `sw.js`; without
+   it no phone would get the change, and a test says so. A new file goes into `files.js`.
+ - A new version waits until the user taps Update in the sheet, or until the page was closed. A phone that has the page open runs
+-  the old one: the relay's answers and the feed must stay readable for it.
++  the old one: the relay's answers and the feed must stay readable for it. It goes online with every push of `site\` to `gh-pages`.
+ - Old phones: iOS 16.4, Chrome 80, Firefox 113. `page.test.mjs` fails on what they lack (`replaceAll`, `:has()`, `inset`, …).
+ - Names from the feed go onto the page as text only. The policy in `index.html` allows no other script, address or markup.
+ - The key is kept as a `CryptoKey` that can't be taken out. The one exception is a Safari tab on an iPhone, whose Home Screen app
+diff --git a/docs/TESTS.md b/docs/TESTS.md
+index ce440e6..0b45776 100644
+--- a/docs/TESTS.md
++++ b/docs/TESTS.md
+@@ -16,10 +16,10 @@ For Claude. Read this before writing or changing a test. How to run them is in `
+ - **`phone/fixtures/` holds what this program says about a made-up history**, byte for byte: the feed's blobs, `expected.json`
+   (which the phone's page is tested against) and QR codes. So a change to a game rule, a badge's or quest's text, `Fmt` or a
+   `Glance` rule fails `TestPhoneFixtures` until they are written again: run `.\tools\tools.bat phone ..\phone\fixtures`, look at
+-  the diff, copy its blobs to `phone/app/demo/` (the page's sample data, compared by its tests), and commit both with the change.
++  the diff, copy its blobs to `site/app/demo/` (the page's sample data, compared by its tests), and commit both with the change.
+   The history itself must keep certain cases (`PhoneHistoryHolds`).
+ - **The phone's page and relay** (`phone/`, once `npm ci`): `npm run test:unit` (also on GitHub), `npm run test:e2e` (a headless browser
+-  on a pretend phone, the relay's real code behind it; about 40 s, its files side by side; only on this PC, before a push that changes `phone/app` or `phone/relay`).
++  on a pretend phone, the relay's real code behind it; about 40 s, its files side by side; only on this PC, before a push that changes `site/app` or `phone/relay`).
+   No test browser can reach the internet. What the service worker does is tested behind a real connection (`server.mjs`): Playwright can't answer the browser's own look for a newer one.
+   Every state of the page is a row in `phone/test/e2e/states.mjs`, which the tests and the pictures share: `node tools/shots.mjs [state…]`
+   writes them to `phone/test/out/shots`, dark and light, two widths. Look at them after a change; nothing compares them.
+diff --git a/phone/app/config.js b/phone/app/config.js
+deleted file mode 100644
+index d0a710c..0000000
+--- a/phone/app/config.js
++++ /dev/null
+@@ -1,4 +0,0 @@
+-// Where the encrypted copies are. The policy in index.html names the same address (a test compares them). Until there is a
+-// relay both say `.invalid`, and the page has only its sample data to show.
+-export const RELAY = 'https://relay.invalid';
+-export const HAS_RELAY = !RELAY.endsWith('.invalid');
+diff --git a/phone/package.json b/phone/package.json
+index b43144b..7c3849f 100644
+--- a/phone/package.json
++++ b/phone/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "time-tracker-phone",
+-  "description": "The phone view of Time Tracker: a web page and its relay. Nothing here is served or shipped but app/ and relay/worker.js; these packages are for developing and testing only.",
++  "description": "The phone view of Time Tracker: a web page and its relay. Nothing here is served or shipped but relay/worker.js (the page itself is in site/app/); these packages are for developing and testing only.",
+   "private": true,
+   "type": "module",
+   "engines": { "node": ">=22.19.0" },
+diff --git a/phone/test/answers.mjs b/phone/test/answers.mjs
+index d0e72f8..4d50d35 100644
+--- a/phone/test/answers.mjs
++++ b/phone/test/answers.mjs
+@@ -1,6 +1,6 @@
+ // Holds model.js against a set of the PC's own answers: the file PLAN-DESKTOP.md describes as expected.json.
+ import assert from 'node:assert/strict';
+-import * as m from '../app/model.js';
++import * as m from '../../site/app/model.js';
+ 
+ /** The blobs of a folder as model.js wants them. */
+ export function opened(blobs) {
+diff --git a/phone/test/crypto.test.mjs b/phone/test/crypto.test.mjs
+index cd63e47..f4f9191 100644
+--- a/phone/test/crypto.test.mjs
++++ b/phone/test/crypto.test.mjs
+@@ -2,7 +2,7 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { readFileSync } from 'node:fs';
+-import { MAX_PLAIN, b64url, derive, gunzip, gzip, hashOf, hex, open, seal, unb64url } from '../app/crypto.js';
++import { MAX_PLAIN, b64url, derive, gunzip, gzip, hashOf, hex, open, seal, unb64url } from '../../site/app/crypto.js';
+ 
+ const v = JSON.parse(readFileSync(new URL('../../docs/phone/reference/vectors.json', import.meta.url), 'utf8'));
+ const unhex = s => new Uint8Array(Buffer.from(s, 'hex')), te = new TextEncoder(), text = b => new TextDecoder().decode(b);
+diff --git a/phone/test/e2e/browser.mjs b/phone/test/e2e/browser.mjs
+index 77d382f..22a782d 100644
+--- a/phone/test/e2e/browser.mjs
++++ b/phone/test/e2e/browser.mjs
+@@ -2,7 +2,7 @@
+ // cloud image has it), else the PC's Chrome or Edge, with an empty profile of its own.
+ import { existsSync } from 'node:fs';
+ import { chromium } from 'playwright';
+-import { HAS_RELAY, RELAY as OWN } from '../../app/config.js';
++import { HAS_RELAY, RELAY as OWN } from '../../../site/app/config.js';
+ 
+ /** Where the page will live. The relay answers this origin alone, so the tests serve the page under it (step 6). */
+ export const APP = 'https://manassiak.github.io/time-tracker/app/';
+diff --git a/phone/test/e2e/feed.test.mjs b/phone/test/e2e/feed.test.mjs
+index b271ccb..1d295ac 100644
+--- a/phone/test/e2e/feed.test.mjs
++++ b/phone/test/e2e/feed.test.mjs
+@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
+ import { APP, launch } from './browser.mjs';
+ import { startRelay } from '../relay-dev.mjs';
+ import { KEY, TOKEN, folder, pairing, plainBlobs, send } from '../../tools/fakepc.mjs';
+-import { derive, unb64url } from '../../app/crypto.js';
++import { derive, unb64url } from '../../../site/app/crypto.js';
+ 
+ const RELAY = 'https://relay.invalid', FEED = plainBlobs(folder('fixtures'));
+ 
+@@ -18,7 +18,7 @@ test('pair, close, open again without a connection, unpair', async () => {
+ 
+     const context = await browser.newContext({ timezoneId: 'Pacific/Auckland', locale: 'de-DE' }), logged = [];
+     await context.route('**/*', async route => {
+-      const url = new URL(route.request().url()), file = folder('app') + url.pathname.slice(new URL(APP).pathname.length);
++      const url = new URL(route.request().url()), file = folder('../site/app') + url.pathname.slice(new URL(APP).pathname.length);
+       if (url.origin === RELAY) {
+         if (context.cut) return route.abort();
+         const got = await route.fetch({ url: relay.url + url.pathname + url.search });
+diff --git a/phone/test/e2e/install.test.mjs b/phone/test/e2e/install.test.mjs
+index acfd7e1..e0eb76c 100644
+--- a/phone/test/e2e/install.test.mjs
++++ b/phone/test/e2e/install.test.mjs
+@@ -4,7 +4,7 @@ import test, { after, before } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { APP, launch } from './browser.mjs';
+ import { FEED, phone, relayOf, stop } from './page-kit.mjs';
+-import { isCode } from '../../app/feed.js';
++import { isCode } from '../../../site/app/feed.js';
+ import { KEY } from '../../tools/fakepc.mjs';
+ 
+ let browser, relay;
+diff --git a/phone/test/e2e/page-kit.mjs b/phone/test/e2e/page-kit.mjs
+index 6d4bf8b..d359524 100644
+--- a/phone/test/e2e/page-kit.mjs
++++ b/phone/test/e2e/page-kit.mjs
+@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url';
+ import { getPlatformProxy } from 'wrangler';
+ import worker, { schema } from '../../relay/worker.js';
+ import { KEY, TOKEN, folder, pairing, plainBlobs, sealed } from '../../tools/fakepc.mjs';
+-import { derive, unb64url } from '../../app/crypto.js';
++import { derive, unb64url } from '../../../site/app/crypto.js';
+ import { versionOf } from '../../tools/version.mjs';
+-import { RELAY as OWN } from '../../app/config.js';
++import { RELAY as OWN } from '../../../site/app/config.js';
+ import { APP, RELAY } from './browser.mjs';
+ 
+ export const FEED = plainBlobs(folder('fixtures')), HEAD = JSON.parse(FEED.head), PC = JSON.parse(readFileSync(folder('fixtures') + 'expected.json', 'utf8'));
+@@ -19,7 +19,7 @@ const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json:
+ /** A file as it is served: with a relay or, for the state before there was one, without; and sw.js with the version of
+  *  what is served then. `change`: { file: text => text }, for a newer version of the page. */
+ function served(file, relay, change = {}) {
+-  let body = readFileSync(folder('app') + file);
++  let body = readFileSync(folder('../site/app') + file);
+   if (file === 'index.html' || file === 'config.js') body = Buffer.from(body.toString('utf8').replaceAll(OWN, relay ? RELAY : 'https://relay.invalid'));
+   if (change[file]) body = Buffer.from(change[file](body.toString('utf8')));
+   if (file === 'sw.js') body = Buffer.from(body.toString('utf8').replace(/const VERSION = '[0-9a-f]{8}'/, `const VERSION = '${versionOf(f => served(f, relay, change))}'`));
+@@ -76,7 +76,7 @@ export async function phone(browser, { relay = null, look = 'dark', size = { wid
+     }
+     if (!url.href.startsWith(APP)) { p.strange.push(url.href); return { abort: 'failed' }; }
+     const file = url.pathname.slice(new URL(APP).pathname.length) || 'index.html';
+-    if (!existsSync(folder('app') + file)) { p.strange.push('not there: ' + file); return { status: 404, body: '' }; }
++    if (!existsSync(folder('../site/app') + file)) { p.strange.push('not there: ' + file); return { status: 404, body: '' }; }
+     p.files.push([file, headers['cache-control']]);
+     if (p.cut === 'internetdisconnected') return { abort: p.cut };
+     return { status: 200, headers: { 'Content-Type': TYPES[file.split('.').pop()], 'Cache-Control': 'max-age=600' }, body: Buffer.concat([served(file, relay, p.change), Buffer.from(p.spoil === file ? ' ' : '')]) };
+diff --git a/phone/test/e2e/states.mjs b/phone/test/e2e/states.mjs
+index 69e1767..f834601 100644
+--- a/phone/test/e2e/states.mjs
++++ b/phone/test/e2e/states.mjs
+@@ -2,7 +2,7 @@
+ // The tests check them and tools/shots.mjs takes their pictures, so neither can miss one.
+ import { FEED, HEAD } from './page-kit.mjs';
+ import { opened } from '../answers.mjs';
+-import * as m from '../../app/model.js';
++import * as m from '../../../site/app/model.js';
+ 
+ const DATA = opened(FEED), DAY_BACK = '#day-1';
+ const tap = (p, name) => p.page.getByRole('button', { name, exact: true }).click();
+diff --git a/phone/test/e2e/trial.test.mjs b/phone/test/e2e/trial.test.mjs
+index 4a68f7d..e80b250 100644
+--- a/phone/test/e2e/trial.test.mjs
++++ b/phone/test/e2e/trial.test.mjs
+@@ -3,7 +3,7 @@ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { startRelay } from '../relay-dev.mjs';
+ import { code, news, remove, start } from '../../tools/trial.mjs';
+-import { codeIn, createFeed } from '../../app/feed.js';
++import { codeIn, createFeed } from '../../../site/app/feed.js';
+ 
+ test('the trial: a made-up feed, a code, news, and gone', async () => {
+   const relay = await startRelay();
+diff --git a/phone/test/e2e/use.test.mjs b/phone/test/e2e/use.test.mjs
+index 99d1c53..31f41e3 100644
+--- a/phone/test/e2e/use.test.mjs
++++ b/phone/test/e2e/use.test.mjs
+@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
+ import { APP, launch } from './browser.mjs';
+ import { FEED, HEAD, NOW, PC, phone, relayOf, stop } from './page-kit.mjs';
+ import { back } from './states.mjs';
+-import { b64url, hashOf } from '../../app/crypto.js';
++import { b64url, hashOf } from '../../../site/app/crypto.js';
+ 
+ let browser, relay;
+ before(async () => { browser = await launch(); });
+diff --git a/phone/test/feed.test.mjs b/phone/test/feed.test.mjs
+index c49726e..cea8274 100644
+--- a/phone/test/feed.test.mjs
++++ b/phone/test/feed.test.mjs
+@@ -1,8 +1,8 @@
+ // feed.js against PROTOCOL.md, section 6: a relay of its own with a clock of its own, and a phone whose clock the test sets.
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import { codeId, codeIn, createFeed, createSample, isCode } from '../app/feed.js';
+-import { clock, topLine } from '../app/model.js';
++import { codeId, codeIn, createFeed, createSample, isCode } from '../../site/app/feed.js';
++import { clock, topLine } from '../../site/app/model.js';
+ import { KEY, folder, pairing, plainBlobs, sealed, stamped } from '../tools/fakepc.mjs';
+ 
+ const FEED = plainBlobs(folder('fixtures')), AT = JSON.parse(FEED.head).at, HOUR = 3600;
+diff --git a/phone/test/model.test.mjs b/phone/test/model.test.mjs
+index 2953488..a04a50b 100644
+--- a/phone/test/model.test.mjs
++++ b/phone/test/model.test.mjs
+@@ -1,7 +1,7 @@
+ // model.js: the rules that the PC's answers (samples.test.mjs) do not hold, from the cases of PLAN-COMPANION.md, step 2.
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import * as m from '../app/model.js';
++import * as m from '../../site/app/model.js';
+ 
+ const HOUR = 3600, same = assert.deepEqual;
+ const NAMES = { v: 1, cats: ['Games', 'Work', 'Browsing', 'Social', 'Entertainment', 'System', 'Other', 'Deep work', 'Reading', 'A third'],
+diff --git a/phone/test/page.test.mjs b/phone/test/page.test.mjs
+index ea918cc..1c33de6 100644
+--- a/phone/test/page.test.mjs
++++ b/phone/test/page.test.mjs
+@@ -1,12 +1,12 @@
+-// What is served (phone/app), looked at as files: the policy, the rules for strings from the feed, the copies, the colours.
++// What is served (site/app, and the web page beside it), looked at as files: the policy, the rules for strings from the feed, the copies, the colours.
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+-import { HAS_RELAY, RELAY } from '../app/config.js';
++import { HAS_RELAY, RELAY } from '../../site/app/config.js';
+ import { folder } from '../tools/fakepc.mjs';
+ import { lists, versionOf } from '../tools/version.mjs';
+ 
+-const APP = folder('app'), read = f => readFileSync(APP + f, 'utf8'), html = read('index.html'), css = read('app.css');
++const APP = folder('../site/app'), read = f => readFileSync(APP + f, 'utf8'), html = read('index.html'), css = read('app.css');
+ const scripts = readdirSync(APP).filter(f => f.endsWith('.js'));
+ /** A script without its comments and strings' insides that would say a forbidden word without using it. */
+ const code = f => read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+@@ -29,8 +29,9 @@ test('the page holds no script, style or handler of its own, and every file it n
+   for (const name of named) { assert.doesNotMatch(name, /^(https?:|\/|\.\.)/); assert.ok(existsSync(APP + name), name); }
+ });
+ 
++/** What makes markup or code of a text. */
++const forbidden = /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b|new Function|\bFunction\(|DOMParser|createContextualFragment|setHTML|srcdoc|import\(|set(?:Timeout|Interval)\(\s*['"`]/;
+ test('no script can turn text into markup or into code', () => {
+-  const forbidden = /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b|new Function|\bFunction\(|DOMParser|createContextualFragment|setHTML|srcdoc|import\(|set(?:Timeout|Interval)\(\s*['"`]/;
+   for (const f of scripts) assert.doesNotMatch(code(f), forbidden, f);
+   assert.match('x.innerHTML = y', forbidden);
+   // one policy in all, for the service worker's address, and it can say nothing else
+@@ -77,6 +78,17 @@ test('the manifests: the same but for the start address, which iOS must not get;
+   assert.equal(size('icons/apple-touch-icon.png'), '180x180'); assert.match(html, /<link rel="apple-touch-icon" href="icons\/apple-touch-icon\.png">/);
+ });
+ 
++// The web page shares its host with the phone's page, and so its storage: it has a policy of its own and keeps the same rules.
++test('the web page beside it runs its own scripts only, and makes no markup from text', () => {
++  const home = f => readFileSync(folder('../site') + f, 'utf8'), page = home('index.html');
++  assert.equal(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(page)[1], "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'");
++  assert.ok(page.indexOf('Content-Security-Policy') < page.search(/<(script|link|style)\b/));
++  assert.doesNotMatch(page, /<style|\sstyle=|\son[a-z]+=|javascript:/i);
++  const own = [...page.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)].map(([, attributes, inside]) => { assert.equal(inside, ''); return /^ src="([a-z]+\.js)"$/.exec(attributes)[1]; });
++  assert.deepEqual(own.sort(), readdirSync(folder('../site')).filter(f => f.endsWith('.js')).sort());
++  for (const f of own) assert.doesNotMatch(home(f), forbidden, f);
++});
++
+ test('the page stays small', () => {
+   const size = scripts.concat('app.css', 'index.html').reduce((sum, f) => sum + statSync(APP + f).size, 0);
+   assert.ok(size < 200 * 1024, size + ' bytes');
+diff --git a/phone/test/room.test.mjs b/phone/test/room.test.mjs
+index 3c230af..69a735d 100644
+--- a/phone/test/room.test.mjs
++++ b/phone/test/room.test.mjs
+@@ -9,7 +9,7 @@ import { join, relative } from 'node:path';
+ const phone = fileURLToPath(new URL('../', import.meta.url)), repo = fileURLToPath(new URL('../../', import.meta.url));
+ const json = name => JSON.parse(readFileSync(join(phone, name), 'utf8'));
+ 
+-/** Every file of phone/ that is ours: not the packages, wrangler's database or the tests' pictures. */
++/** Every file of phone/ and site/app/ that is ours: not the packages, wrangler's database or the tests' pictures. */
+ function* files(dir = phone) {
+   for (const e of readdirSync(dir, { withFileTypes: true })) {
+     const path = join(dir, e.name), name = relative(phone, path).replaceAll('\\', '/');
+@@ -30,8 +30,8 @@ test('the packages are for developing only, at exact versions the lock file agre
+ });
+ 
+ test('text files have LF line ends and no BOM', () => {
+-  for (const { path, name } of files()) {
+-    if (/\.(woff2|png|ico)$/.test(name) || name === 'app/fonts/OFL.txt') continue;       // the licence stays as its publisher wrote it
++  for (const { path, name } of [...files(), ...files(join(repo, 'site', 'app'))]) {
++    if (/\.(woff2|png|ico)$/.test(name) || name === '../site/app/fonts/OFL.txt') continue;       // the licence stays as its publisher wrote it
+     const b = readFileSync(path);
+     assert.ok(!b.includes(13), name + ' has a CR');
+     assert.ok(!(b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf), name + ' has a BOM');
+@@ -40,15 +40,10 @@ test('text files have LF line ends and no BOM', () => {
+ 
+ // The repository is public: what tools leave behind holds this PC's folders, and with them the Windows user's name.
+ test('nothing a tool left behind is in git, and no file holds a path of somebody\'s PC', () => {
+-  const git = (...args) => execFileSync('git', args, { cwd: phone, encoding: 'utf8', windowsHide: true }).split('\0').filter(Boolean);
++  const git = (...args) => execFileSync('git', [...args, '.', '../site/app'], { cwd: phone, encoding: 'utf8', windowsHide: true }).split('\0').filter(Boolean);
+   const names = git('ls-files', '-z', '--cached', '--others', '--exclude-standard');
+   assert.ok(names.includes('package.json'));
+   assert.deepEqual(names.filter(n => /(^|\/)(node_modules|\.wrangler|out)\/|\.(map|pid|log)$/.test(n)), []);
+   for (const name of names.filter(n => existsSync(join(phone, n))))
+     assert.doesNotMatch(readFileSync(join(phone, name), 'latin1'), /[a-z]:[\\/]+users[\\/]+\w|[\\/](home|Users)[\\/]+(?!runner)\w+[\\/]/i, name);
+ });
+-
+-// Every routine push of site/ to gh-pages publishes all of it. Goes away when the app moves there (step 7).
+-test('nothing of the phone view is under site/ before it goes live', () => {
+-  assert.ok(!existsSync(join(repo, 'site', 'app')));
+-});
+diff --git a/phone/test/samples.test.mjs b/phone/test/samples.test.mjs
+index f2dcde9..619c774 100644
+--- a/phone/test/samples.test.mjs
++++ b/phone/test/samples.test.mjs
+@@ -4,7 +4,7 @@ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { readFileSync, readdirSync } from 'node:fs';
+ import jsqr from 'jsqr';
+-import { derive, gunzip, hashOf, open, unb64url } from '../app/crypto.js';
++import { derive, gunzip, hashOf, open, unb64url } from '../../site/app/crypto.js';
+ import { KEY, folder, plainBlobs, sealed } from '../tools/fakepc.mjs';
+ import { compare, opened } from './answers.mjs';
+ 
+diff --git a/phone/tools/fakepc.mjs b/phone/tools/fakepc.mjs
+index 571cf15..ac3dd94 100644
+--- a/phone/tools/fakepc.mjs
++++ b/phone/tools/fakepc.mjs
+@@ -3,7 +3,7 @@
+ import { readFileSync, readdirSync } from 'node:fs';
+ import { randomBytes } from 'node:crypto';
+ import { fileURLToPath } from 'node:url';
+-import { b64url, derive, gzip, hashOf, seal, unb64url } from '../app/crypto.js';
++import { b64url, derive, gzip, hashOf, seal, unb64url } from '../../site/app/crypto.js';
+ 
+ const bytes = text => new TextEncoder().encode(text), fresh = n => new Uint8Array(randomBytes(n));
+ const vectors = JSON.parse(readFileSync(new URL('../../docs/phone/reference/vectors.json', import.meta.url), 'utf8'));
+diff --git a/phone/tools/icons.mjs b/phone/tools/icons.mjs
+index 28a94ae..b6e48ce 100644
+--- a/phone/tools/icons.mjs
++++ b/phone/tools/icons.mjs
+@@ -1,4 +1,4 @@
+-// The page's icons, from icons.html into app/icons: `node tools/icons.mjs`. Then the service worker's version changes too.
++// The page's icons, from icons.html into site/app/icons: `node tools/icons.mjs`. Then the service worker's version changes too.
+ import { launch } from '../test/e2e/browser.mjs';
+ import { folder } from './fakepc.mjs';
+ 
+@@ -6,6 +6,6 @@ const browser = await launch(), page = await browser.newPage();
+ for (const [name, which, size] of [['192', 'tile', 192], ['512', 'tile', 512], ['maskable-512', 'full', 512], ['apple-touch-icon', 'full', 180]]) {
+   await page.setViewportSize({ width: size, height: size });
+   await page.goto('about:blank'); await page.goto(new URL('icons.html#' + which, import.meta.url).href);
+-  await page.screenshot({ path: folder('app/icons') + name + '.png', omitBackground: true });
++  await page.screenshot({ path: folder('../site/app/icons') + name + '.png', omitBackground: true });
+ }
+ await browser.close();
+diff --git a/phone/tools/trial.mjs b/phone/tools/trial.mjs
+index 2c8aab8..e20a5fe 100644
+--- a/phone/tools/trial.mjs
++++ b/phone/tools/trial.mjs
+@@ -7,7 +7,7 @@
+ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+ import { randomBytes } from 'node:crypto';
+ import { pathToFileURL } from 'node:url';
+-import { b64url, derive, unb64url } from '../app/crypto.js';
++import { b64url, derive, unb64url } from '../../site/app/crypto.js';
+ import { folder, pairing, plainBlobs, send } from './fakepc.mjs';
+ 
+ const FEED = plainBlobs(folder('fixtures')), AGENT = 'TimeTracker/trial';
+diff --git a/phone/tools/version.mjs b/phone/tools/version.mjs
+index 0081d38..f44418a 100644
+--- a/phone/tools/version.mjs
++++ b/phone/tools/version.mjs
+@@ -1,11 +1,11 @@
+-// The version in app/sw.js, which must change whenever a file of the page does: `node tools/version.mjs` writes it there.
++// The version in site/app/sw.js, which must change whenever a file of the page does: `node tools/version.mjs` writes it there.
+ import { createHash } from 'node:crypto';
+ import { readFileSync, writeFileSync } from 'node:fs';
+ import { pathToFileURL } from 'node:url';
+ import { Script } from 'node:vm';
+ import { folder } from './fakepc.mjs';
+ 
+-const read = name => readFileSync(folder('app') + name);
++const read = name => readFileSync(folder('../site/app') + name);
+ /** What files.js says: { FILES, BADGES }. */
+ export function lists() { const self = {}; new Script(read('files.js').toString()).runInNewContext({ self }); return { FILES: [...self.FILES], BADGES: [...self.BADGES] }; }
+ /** As sw.js works it out: the first 8 hex digits of SHA-256 over all files in the order of the list. `bytes`: gives a file. */
+@@ -13,6 +13,6 @@ export function versionOf(bytes = read) { const hash = createHash('sha256'); for
+ 
+ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+   const text = read('sw.js').toString(), next = text.replace(/const VERSION = '[0-9a-f]{8}';/, `const VERSION = '${versionOf()}';`);
+-  if (next !== text) writeFileSync(folder('app') + 'sw.js', next);
++  if (next !== text) writeFileSync(folder('../site/app') + 'sw.js', next);
+   console.log(versionOf() + (next === text ? ', as before' : ', new'));
+ }
+diff --git a/phone/app/app.css b/site/app/app.css
+similarity index 100%
+rename from phone/app/app.css
+rename to site/app/app.css
+diff --git a/phone/app/app.js b/site/app/app.js
+similarity index 100%
+rename from phone/app/app.js
+rename to site/app/app.js
+diff --git a/phone/app/badges/bookworm.svg b/site/app/badges/bookworm.svg
+similarity index 100%
+rename from phone/app/badges/bookworm.svg
+rename to site/app/badges/bookworm.svg
+diff --git a/phone/app/badges/catday.svg b/site/app/badges/catday.svg
+similarity index 100%
+rename from phone/app/badges/catday.svg
+rename to site/app/badges/catday.svg
+diff --git a/phone/app/badges/deepdiver.svg b/site/app/badges/deepdiver.svg
+similarity index 100%
+rename from phone/app/badges/deepdiver.svg
+rename to site/app/badges/deepdiver.svg
+diff --git a/phone/app/badges/earlybird.svg b/site/app/badges/earlybird.svg
+similarity index 100%
+rename from phone/app/badges/earlybird.svg
+rename to site/app/badges/earlybird.svg
+diff --git a/phone/app/badges/hibernation.svg b/site/app/badges/hibernation.svg
+similarity index 100%
+rename from phone/app/badges/hibernation.svg
+rename to site/app/badges/hibernation.svg
+diff --git a/phone/app/badges/levelup.svg b/site/app/badges/levelup.svg
+similarity index 100%
+rename from phone/app/badges/levelup.svg
+rename to site/app/badges/levelup.svg
+diff --git a/phone/app/badges/lunch.svg b/site/app/badges/lunch.svg
+similarity index 100%
+rename from phone/app/badges/lunch.svg
+rename to site/app/badges/lunch.svg
+diff --git a/phone/app/badges/marathon.svg b/site/app/badges/marathon.svg
+similarity index 100%
+rename from phone/app/badges/marathon.svg
+rename to site/app/badges/marathon.svg
+diff --git a/phone/app/badges/nightowl.svg b/site/app/badges/nightowl.svg
+similarity index 100%
+rename from phone/app/badges/nightowl.svg
+rename to site/app/badges/nightowl.svg
+diff --git a/phone/app/badges/olympian.svg b/site/app/badges/olympian.svg
+similarity index 100%
+rename from phone/app/badges/olympian.svg
+rename to site/app/badges/olympian.svg
+diff --git a/phone/app/badges/piday.svg b/site/app/badges/piday.svg
+similarity index 100%
+rename from phone/app/badges/piday.svg
+rename to site/app/badges/piday.svg
+diff --git a/phone/app/badges/quickdraw.svg b/site/app/badges/quickdraw.svg
+similarity index 100%
+rename from phone/app/badges/quickdraw.svg
+rename to site/app/badges/quickdraw.svg
+diff --git a/phone/app/badges/settle.svg b/site/app/badges/settle.svg
+similarity index 100%
+rename from phone/app/badges/settle.svg
+rename to site/app/badges/settle.svg
+diff --git a/phone/app/badges/siesta.svg b/site/app/badges/siesta.svg
+similarity index 100%
+rename from phone/app/badges/siesta.svg
+rename to site/app/badges/siesta.svg
+diff --git a/phone/app/badges/space.svg b/site/app/badges/space.svg
+similarity index 100%
+rename from phone/app/badges/space.svg
+rename to site/app/badges/space.svg
+diff --git a/phone/app/badges/tacotuesday.svg b/site/app/badges/tacotuesday.svg
+similarity index 100%
+rename from phone/app/badges/tacotuesday.svg
+rename to site/app/badges/tacotuesday.svg
+diff --git a/phone/app/badges/touchgrass.svg b/site/app/badges/touchgrass.svg
+similarity index 100%
+rename from phone/app/badges/touchgrass.svg
+rename to site/app/badges/touchgrass.svg
+diff --git a/phone/app/badges/workhorse.svg b/site/app/badges/workhorse.svg
+similarity index 100%
+rename from phone/app/badges/workhorse.svg
+rename to site/app/badges/workhorse.svg
+diff --git a/site/app/config.js b/site/app/config.js
+new file mode 100644
+index 0000000..0e47889
+--- /dev/null
++++ b/site/app/config.js
+@@ -0,0 +1,4 @@
++// Where the encrypted copies are. The policy in index.html names the same address (a test compares them). With an
++// address that ends in `.invalid` the page has only its sample data to show.
++export const RELAY = 'https://RELAY-ADDRESS';
++export const HAS_RELAY = !RELAY.endsWith('.invalid');
+diff --git a/phone/app/crypto.js b/site/app/crypto.js
+similarity index 100%
+rename from phone/app/crypto.js
+rename to site/app/crypto.js
+diff --git a/phone/app/demo/head.json b/site/app/demo/head.json
+similarity index 100%
+rename from phone/app/demo/head.json
+rename to site/app/demo/head.json
+diff --git a/phone/app/demo/m-2026-08.json b/site/app/demo/m-2026-08.json
+similarity index 100%
+rename from phone/app/demo/m-2026-08.json
+rename to site/app/demo/m-2026-08.json
+diff --git a/phone/app/demo/m-2026-09.json b/site/app/demo/m-2026-09.json
+similarity index 100%
+rename from phone/app/demo/m-2026-09.json
+rename to site/app/demo/m-2026-09.json
+diff --git a/phone/app/demo/m-2026-11.json b/site/app/demo/m-2026-11.json
+similarity index 100%
+rename from phone/app/demo/m-2026-11.json
+rename to site/app/demo/m-2026-11.json
+diff --git a/phone/app/demo/m-2026-12.json b/site/app/demo/m-2026-12.json
+similarity index 100%
+rename from phone/app/demo/m-2026-12.json
+rename to site/app/demo/m-2026-12.json
+diff --git a/phone/app/demo/names.json b/site/app/demo/names.json
+similarity index 100%
+rename from phone/app/demo/names.json
+rename to site/app/demo/names.json
+diff --git a/phone/app/early.js b/site/app/early.js
+similarity index 100%
+rename from phone/app/early.js
+rename to site/app/early.js
+diff --git a/phone/app/feed.js b/site/app/feed.js
+similarity index 100%
+rename from phone/app/feed.js
+rename to site/app/feed.js
+diff --git a/phone/app/files.js b/site/app/files.js
+similarity index 100%
+rename from phone/app/files.js
+rename to site/app/files.js
+diff --git a/phone/app/fonts/GoogleSansFlex-Medium.woff2 b/site/app/fonts/GoogleSansFlex-Medium.woff2
+similarity index 100%
+rename from phone/app/fonts/GoogleSansFlex-Medium.woff2
+rename to site/app/fonts/GoogleSansFlex-Medium.woff2
+diff --git a/phone/app/fonts/GoogleSansFlex-Regular.woff2 b/site/app/fonts/GoogleSansFlex-Regular.woff2
+similarity index 100%
+rename from phone/app/fonts/GoogleSansFlex-Regular.woff2
+rename to site/app/fonts/GoogleSansFlex-Regular.woff2
+diff --git a/phone/app/fonts/OFL.txt b/site/app/fonts/OFL.txt
+similarity index 100%
+rename from phone/app/fonts/OFL.txt
+rename to site/app/fonts/OFL.txt
+diff --git a/phone/app/icons/192.png b/site/app/icons/192.png
+similarity index 100%
+rename from phone/app/icons/192.png
+rename to site/app/icons/192.png
+diff --git a/phone/app/icons/512.png b/site/app/icons/512.png
+similarity index 100%
+rename from phone/app/icons/512.png
+rename to site/app/icons/512.png
+diff --git a/phone/app/icons/apple-touch-icon.png b/site/app/icons/apple-touch-icon.png
+similarity index 100%
+rename from phone/app/icons/apple-touch-icon.png
+rename to site/app/icons/apple-touch-icon.png
+diff --git a/phone/app/icons/maskable-512.png b/site/app/icons/maskable-512.png
+similarity index 100%
+rename from phone/app/icons/maskable-512.png
+rename to site/app/icons/maskable-512.png
+diff --git a/phone/app/index.html b/site/app/index.html
+similarity index 95%
+rename from phone/app/index.html
+rename to site/app/index.html
+index 4356c81..1eb1689 100644
+--- a/phone/app/index.html
++++ b/site/app/index.html
+@@ -3,7 +3,7 @@
+ <head>
+ <meta charset="utf-8">
+ <!-- Scripts from this folder only, nothing loaded from anywhere else, and no markup made from text. -->
+-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://manassiak.github.io/time-tracker/app/; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'self' https://relay.invalid; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types worker">
++<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://manassiak.github.io/time-tracker/app/; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'self' https://RELAY-ADDRESS; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types worker">
+ <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+ <meta name="referrer" content="no-referrer">
+ <meta name="robots" content="noindex">
+diff --git a/phone/app/manifest-ios.webmanifest b/site/app/manifest-ios.webmanifest
+similarity index 100%
+rename from phone/app/manifest-ios.webmanifest
+rename to site/app/manifest-ios.webmanifest
+diff --git a/phone/app/manifest.webmanifest b/site/app/manifest.webmanifest
+similarity index 100%
+rename from phone/app/manifest.webmanifest
+rename to site/app/manifest.webmanifest
+diff --git a/phone/app/model.js b/site/app/model.js
+similarity index 100%
+rename from phone/app/model.js
+rename to site/app/model.js
+diff --git a/phone/app/screens.js b/site/app/screens.js
+similarity index 100%
+rename from phone/app/screens.js
+rename to site/app/screens.js
+diff --git a/phone/app/sw.js b/site/app/sw.js
+similarity index 100%
+rename from phone/app/sw.js
+rename to site/app/sw.js
+diff --git a/phone/app/views.js b/site/app/views.js
+similarity index 100%
+rename from phone/app/views.js
+rename to site/app/views.js
+diff --git a/site/early.js b/site/early.js
+new file mode 100644
+index 0000000..28d7b7d
+--- /dev/null
++++ b/site/early.js
+@@ -0,0 +1,7 @@
++// the theme before anything is drawn: the visitor's own pick, else the system's
++(function () {
++  var t = null;
++  try { t = localStorage.getItem('theme'); } catch (e) { }
++  if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
++  document.documentElement.setAttribute('data-theme', t);
++})();
+diff --git a/site/index.html b/site/index.html
+index 3cccd44..d4e4ca2 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -2,26 +2,19 @@
+ <html lang="en" data-theme="dark">
+ <head>
+ <meta charset="utf-8">
++<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>Time Tracker for Windows</title>
+ <meta name="description" content="A small Windows program that shows how long you use each program. It counts only the window in front, and everything it records stays on your PC.">
+ <meta name="color-scheme" content="dark light">
+ <link rel="icon" href="favicon.ico">
+ <link rel="preload" href="fonts/GoogleSansFlex-Regular.woff2" as="font" type="font/woff2" crossorigin>
+-<script>
+-  // the theme before anything is drawn: the visitor's own pick, else the system's
+-  (function () {
+-    var t = null;
+-    try { t = localStorage.getItem('theme'); } catch (e) { }
+-    if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+-    document.documentElement.setAttribute('data-theme', t);
+-  })();
+-</script>
++<script src="early.js"></script>
+ <link rel="stylesheet" href="style.css">
+ </head>
+ <body>
+ 
+-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
++<svg class="icons" width="0" height="0" aria-hidden="true">
+   <symbol id="i-clock" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></symbol>
+   <symbol id="i-home" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+   <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></symbol>
+@@ -104,14 +97,14 @@
+       <h2>Sorted without any setup</h2>
+       <p>It knows over 1,200 programs and 580 websites by name, and puts each in a category. Move any of them if you see it differently.</p>
+       <div class="split" id="split">
+-        <button type="button" style="--c:var(--work);flex:185" data-tip="Work|3h 05m|44% of the day"></button>
+-        <button type="button" style="--c:var(--games);flex:110" data-tip="Games|1h 50m|26% of the day"></button>
+-        <button type="button" style="--c:var(--social);flex:44" data-tip="Social|44m|11% of the day"></button>
+-        <button type="button" style="--c:var(--browsing);flex:40" data-tip="Browsing|40m|10% of the day"></button>
+-        <button type="button" style="--c:var(--fun);flex:18" data-tip="Entertainment|18m|4% of the day"></button>
++        <button type="button" data-tip="Work|3h 05m|44% of the day"></button>
++        <button type="button" data-tip="Games|1h 50m|26% of the day"></button>
++        <button type="button" data-tip="Social|44m|11% of the day"></button>
++        <button type="button" data-tip="Browsing|40m|10% of the day"></button>
++        <button type="button" data-tip="Entertainment|18m|4% of the day"></button>
+       </div>
+       <ul class="legend">
+-        <li style="--c:var(--work)">Work <b>3h 05m</b></li><li style="--c:var(--games)">Games <b>1h 50m</b></li><li style="--c:var(--social)">Social <b>44m</b></li><li style="--c:var(--browsing)">Browsing <b>40m</b></li><li style="--c:var(--fun)">Entertainment <b>18m</b></li>
++        <li>Work <b>3h 05m</b></li><li>Games <b>1h 50m</b></li><li>Social <b>44m</b></li><li>Browsing <b>40m</b></li><li>Entertainment <b>18m</b></li>
+       </ul>
+     </article>
+ 
+diff --git a/site/style.css b/site/style.css
+index 650b55e..456deb0 100644
+--- a/site/style.css
++++ b/site/style.css
+@@ -121,6 +121,11 @@ main > * { max-width: 1280px; margin-inline: auto; }
+ .split { display: flex; gap: 4px; margin: 26px 0 16px; }
+ .split button { height: 18px; min-width: 14px; padding: 0; border-radius: 9px; background: var(--c); transition: height var(--move-fast), margin var(--move-fast); }
+ .split button:hover, .split button:focus-visible { height: 26px; margin: -4px 0; border-radius: 13px; }
++.split button:nth-child(1) { flex: 185; } .split button:nth-child(1), .legend li:nth-child(1) { --c: var(--work); }
++.split button:nth-child(2) { flex: 110; } .split button:nth-child(2), .legend li:nth-child(2) { --c: var(--games); }
++.split button:nth-child(3) { flex: 44; } .split button:nth-child(3), .legend li:nth-child(3) { --c: var(--social); }
++.split button:nth-child(4) { flex: 40; } .split button:nth-child(4), .legend li:nth-child(4) { --c: var(--browsing); }
++.split button:nth-child(5) { flex: 18; } .split button:nth-child(5), .legend li:nth-child(5) { --c: var(--fun); }
+ .split { clip-path: inset(-6px -6px -6px -6px); transition: clip-path 600ms cubic-bezier(.27, 1.06, .18, 1); }
+ .split.wait { clip-path: inset(-6px 100% -6px -6px); transition: none; }
+ .legend { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 15px; }
+@@ -248,3 +253,6 @@ footer { color: var(--muted); font-size: 14px; padding: 40px 0 36px; }
+   html { scroll-behavior: auto; }
+   *, *::before, *::after, details::details-content { transition-duration: 1ms !important; transition-delay: 0s !important; }
+ }
++
++/* the pictures' shapes, used by the page and never seen themselves */
++.icons { position: absolute; }
+diff --git a/source/tests/TestsGame.cs b/source/tests/TestsGame.cs
+index 67dadc0..379f01e 100644
+--- a/source/tests/TestsGame.cs
++++ b/source/tests/TestsGame.cs
+@@ -205,7 +205,8 @@ static partial class T
+             foreach (string path in Directory.GetFiles(site, "*.*", SearchOption.AllDirectories))
+             {
+                 string name = path.Substring(site.Length + 1).Replace('\\', '/');
+-                if (name != "index.html" && name != ".nojekyll" && name != "fonts/OFL.txt" && !used.Contains(name)) unused.Add(name);
++                if (name != "index.html" && name != ".nojekyll" && name != "fonts/OFL.txt" && !name.StartsWith("app/", StringComparison.Ordinal)
++                    && !used.Contains(name)) unused.Add(name);   // app/ is the phone's page: phone\test looks at that one
+             }
+             Eq("", string.Join(", ", missing.ToArray()), "site: every picture, font and script the page names is there");
+             Eq("", string.Join(", ", unused.ToArray()), "site: no file the page doesn't use");

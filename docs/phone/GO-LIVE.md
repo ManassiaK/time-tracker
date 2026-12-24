@@ -1,14 +1,14 @@
-# Going live: the PC's last step
+# Going live: the last step of both halves
 
-Everything the PC needs is built and on `main`, and invisible: `PhoneLink.Relay` is empty, so Tools has no Phone and nothing
-is sent. This page is what is left, in order. `PLAN-COMPANION.md`, step 7, has the phone's and the relay's side of it.
+Everything is built and on `main`, and invisible: `PhoneLink.Relay` is empty, so Tools has no Phone and nothing is sent; the
+phone's page is in `phone/app/`, which is not published. This page is what is left, in order.
 **Nothing here is a session's to start**: each part waits for the user's word.
 
 | | What | Who |
 |---|---|---|
 | 1 | The relay goes online: `phone/relay/README.md`, about ten minutes, once. Its address is final. | the user |
 | 2 | The relay is tried the way the exe asks (below) | a session |
-| 3 | The phone's page goes online with that address, and is tried with made-up numbers (`PLAN-COMPANION.md`, step 7, items 1 to 4) | a session, on the user's yes; the user's phone |
+| 3 | The phone's page goes online with that address, and is tried with made-up numbers (below) | a session, on the user's yes; the user's phone |
 | 4 | The address and the texts go into the exe, in one commit (below) | a session, once the user has read the privacy text |
 | 5 | The user's own copy and phone (the list below) | the user |
 | 6 | The release | a session, on the user's yes for that release |
@@ -22,6 +22,36 @@ Before the address is in anything. In `source\`, `.\build.bat`, then from the to
 The exe's own code asks, under its own name, for a throw-away feed: makes it, reads it, deletes it. It ends with "This relay
 takes the exe's requests." When it says that something in between turns the exe away, that is Cloudflare refusing the
 `User-Agent`: solve it (another one on both sides, or a domain of its own for the relay) before any exe has the address.
+
+## 3. The page
+
+`go-live-page.patch` moves `phone/app/` to `site/app/` with everything that names it, and gives the web page a policy of its
+own (its inline script goes into `site/early.js`, its inline styles into `style.css`), because the two share their storage.
+It was tried on 24 December 2026 with a made-up address: all tests passed, and the web page looked the same.
+
+1. The user has said yes to two things: that the page goes public, and that nothing else that runs script will ever be published
+   under `manassiak.github.io`. If not the second, the page needs a host of its own: stop here, that changes PROTOCOL.md.
+2. `git apply --3way docs/phone/go-live-page.patch`. The real address for `https://RELAY-ADDRESS` in `site/app/config.js` and
+   `site/app/index.html`. Then in `phone/`: `node tools/version.mjs`, and `npm test`; in `source/`: `.\test.bat`. Delete the patch.
+   Look at `site/index.html` in dark and light. Commit, push.
+3. `git subtree push --prefix site origin gh-pages`. **From then on it is public**, though linked from nowhere.
+4. The user opens https://manassiak.github.io/time-tracker/app/ on the phone: the sample data works, it can be put on the Home
+   Screen, and it starts in airplane mode.
+5. In `phone/`: `node tools/trial.mjs start https://<the relay>` sends a made-up feed and prints a link that works once, for ten
+   minutes; `code` prints another, `news` sends again, `delete` ends it. The user goes through the list below with it.
+6. **On an iPhone, which way did it go?** When the app on the Home Screen paired by itself at its first start, both ways stay.
+   When it asked for the code, take out what was for that: `manifest-ios.webmanifest` (also in `files.js` and where `app.js` puts
+   it in), the `replaceState` with `#p=` in `copyCode`, and their tests. Then `node tools/version.mjs`, and publish again.
+
+The user's list, on the phone (what no test can do):
+- Open the link: numbers, four screens, dark and light, the phone's largest text size. Open the same link again: nothing happens.
+  With a second phone, or in a private tab: "already used". A code left for eleven minutes: "run out".
+- Android: Install, open it from the Home Screen: paired already.
+- iPhone: Copy code, Share, Add to Home Screen, open it there: paired by itself, or Paste. Then "Forget the key here" in Safari.
+  Copy code a quarter of an hour later: it asks for the PC's code. Restart the phone: the app still shows its numbers.
+- Airplane mode, then start it: the last numbers, "Offline". After `news`: Refresh says "Paused · you're away".
+- After `delete`: "This PC no longer shares with this phone", with the last numbers. Then "Unpair this phone…".
+- Switch `OFF` on in the relay for a minute (its README): "Can't reach the relay".
 
 ## 4. The commit
 
