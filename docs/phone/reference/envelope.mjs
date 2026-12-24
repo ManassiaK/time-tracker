@@ -57,7 +57,7 @@ export const hashOf = async json => hex(await subtle.digest('SHA-256', json)).sl
 const appId = async (appHex, key) => hex(await subtle.sign('HMAC', await subtle.importKey('raw', unhex(appHex), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), te.encode(key))).slice(0, 12);
 
 // ---- the check
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split(/[\\/]/).pop())) {
   const v = JSON.parse(readFileSync(new URL('./vectors.json', import.meta.url), 'utf8'));
   let bad = 0;
   const ok = (what, yes) => { console.log((yes ? 'ok    ' : 'FAIL  ') + what); if (!yes) bad++; };

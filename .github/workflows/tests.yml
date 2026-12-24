@@ -2,7 +2,7 @@
 name: Tests
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/**']   # claude/**: the branches cloud sessions push to
   pull_request:
 permissions:
   contents: read
