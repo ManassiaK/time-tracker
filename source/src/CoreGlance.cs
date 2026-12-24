@@ -114,9 +114,11 @@ namespace TimeTracker
             return tiles;
         }
 
-        /// <summary>The facts beside a longer period's total. The date is written in the thread's culture (Fmt.ShortDay).</summary>
-        public static List<KeyValuePair<string, string>> PeriodTiles(Summary d, DateTime today, bool byCategory)
+        /// <summary>The facts beside a period's total. One day gets a day's (dl: its length, null for a longer period; culture:
+        /// see DayTiles), and "All time" is one day on the very first. A longer one's date is in the thread's culture (Fmt.ShortDay).</summary>
+        public static List<KeyValuePair<string, string>> PeriodTiles(Summary d, DayLength dl, DateTime today, bool byCategory, CultureInfo culture)
         {
+            if (d.Kind == "hour") return DayTiles(d, dl, byCategory, culture);
             var tiles = new List<KeyValuePair<string, string>>();
             Bucket busiest = Busiest(d);
             Tile(tiles, "Daily average", Fmt.Dur(d.DailyAvg));

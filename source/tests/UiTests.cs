@@ -171,6 +171,7 @@ static partial class UiTests
         Run(TestPageActions);
         Run(TestMouse);
         Run(TestReadOnlyWindow);
+        Run(TestAllTimeFirstDay);
         Run(TestUpdateButton);
         Run(TestRemoveTimeWindow);
         Run(TestWindowBeforeTheGame);

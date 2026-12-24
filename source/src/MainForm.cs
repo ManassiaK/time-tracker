@@ -150,6 +150,7 @@ namespace TimeTracker
         public ContextMenuStrip RowMenu { get { return _menu; } }   // for tests
         public string StatusText { get { return _status.Text; } }   // for tests
         public void FlipPause() { _pause.Checked = !_pause.Checked; }   // for pictures: without asking for how long
+        public string PeriodText { get { return _period.Text; } }        // for tests
         public string ListHintText { get { return _listHint.Text; } }   // for tests
         public TimelineControl TimelineStrip { get { return _timeline; } }   // for tests
 
@@ -616,11 +617,12 @@ namespace TimeTracker
             get
             {
                 if (!_svc.HintsWanted) return "";
-                if (_chartFolded) return "Hover over the timeline for details  ·  drag across it to remove time";
+                // all time on the first day has hours too, but only a day has the timeline
+                if (_chartFolded) return DayMode ? "Hover over the timeline for details  ·  drag across it to remove time" : "";
                 string kind = _view != null ? _view.Kind : "hour";
                 return kind == "day" ? "Hover over a bar for details  ·  click a day to open it"
                      : kind == "week" ? "Hover over a bar for details  ·  click a week to see just its apps"
-                     : "Hover for details  ·  click an hour to see just its apps  ·  drag across the timeline to remove time";
+                     : "Hover for details  ·  click an hour to see just its apps" + (DayMode ? "  ·  drag across the timeline to remove time" : "");
             }
         }
 

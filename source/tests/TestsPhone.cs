@@ -182,7 +182,7 @@ static partial class T
         p.Buckets.Add(new Bucket { Key = "2025-12-29", Total = 5400 });
         System.Globalization.CultureInfo was = System.Threading.Thread.CurrentThread.CurrentCulture;
         System.Threading.Thread.CurrentThread.CurrentCulture = Fmt.Inv;
-        try { Eq("Daily average=45m, Busiest week=Dec 29, 2025 \u00b7 1h 30m, Most used=\u2014, Apps=0", Tiles(Glance.PeriodTiles(p, new DateTime(2026, 1, 3), false)), "glance: a period's tiles, a date in another year"); }
+        try { Eq("Daily average=45m, Busiest week=Dec 29, 2025 \u00b7 1h 30m, Most used=\u2014, Apps=0", Tiles(Glance.PeriodTiles(p, null, new DateTime(2026, 1, 3), false, Fmt.Inv)), "glance: a period's tiles, a date in another year"); }
         finally { System.Threading.Thread.CurrentThread.CurrentCulture = was; }
     }
 

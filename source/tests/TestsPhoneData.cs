@@ -373,7 +373,7 @@ public static class PhoneData
         j.Key("cats").Arr();
         foreach (AppTotal a in cats.Apps) j.Obj().Key("name").Text(a.Name).Key("s").Num(a.Seconds).Key("text").Text(Fmt.Dur(a.Seconds)).EndObj();
         j.EndArr();
-        if (p.Key != "today") Tiles(j, Glance.PeriodTiles(d, Today, false));
+        if (p.Key != "today") Tiles(j, Glance.PeriodTiles(d, d.Kind == "hour" ? svc.GetDayLength(d.Start) : null, Today, false, CultureInfo.InvariantCulture));
         j.Key("apps").Arr();
         foreach (AppTotal a in d.Apps)
         {

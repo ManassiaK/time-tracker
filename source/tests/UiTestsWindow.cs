@@ -31,6 +31,57 @@ static partial class UiTests
         }
     }
 
+    // All time on the very first day is one day, by the hour like Today: the same facts, and nothing takes an hour for a date
+    static void TestAllTimeFirstDay()
+    {
+        var store = new UsageStore(NewDir());
+        DateTime first = new DateTime(2026, 12, 3), today = first;
+        string d = Fmt.Iso(first);
+        store.AddUsage(d, 10, "code.exe", "", 3600); store.AddSegment(d, "code.exe", 10 * 3600, 11 * 3600);
+        store.AddUsage(d, 11, "chrome.exe", "", 1200); store.AddSegment(d, "chrome.exe", 11.5 * 3600, 11.5 * 3600 + 1200);
+        var tracker = new Tracker(store, () => new Sample("code.exe", null, "x", 0), null, 1.0);
+        var svc = new Service(store, tracker, () => today);
+        using (var form = new MainForm(svc, tracker) { ShowInTaskbar = false, Location = new Point(-30000, -30000) })
+        {
+            StopPolling(form);
+            form.Show(); Application.DoEvents();
+            HeroPanel hero = form.Hero;
+            Func<string> facts = () => string.Join(", ", hero.Facts.ConvertAll(f => f.Key + "=" + f.Value).ToArray());
+            Func<string, bool> click = fact => { bool did = hero.ClickFact(hero.Facts.FindIndex(f => f.Key == fact)); Application.DoEvents(); return did; };
+            foreach (bool cats in new[] { false, true })
+            {
+                string how = cats ? ", by category" : "";
+                form.SetGrouping(cats);
+                form.PickRange("today"); Application.DoEvents();
+                string day = facts();
+                Check(day.StartsWith("Busiest hour=10 AM", StringComparison.Ordinal), "(today has a day's facts" + how + ": " + day + ")");
+                form.PickRange("all"); Application.DoEvents();
+                Check(!form.StatusText.StartsWith("Error", StringComparison.Ordinal), "all time on the first day is drawn" + how + ": " + form.StatusText);
+                Eq(day, facts(), "with the day's facts" + how);
+                Eq(2, form.ListControl.Items.Count, "and its rows" + how);
+            }
+            form.SetGrouping(false); Application.DoEvents();
+            Eq("All time", hero.Caption, "it is still called All time");
+            Eq(Fmt.ShortDay(first, today), form.PeriodText, "and is one date, not a range from it to itself");
+            Check(form.InfoText.Contains("click an hour") && !form.InfoText.Contains("timeline"), "the hint names the hours, not the timeline only a day has: " + form.InfoText);
+            form.SetChartFolded(true); form.RefreshAll(false, false);
+            Eq("", form.InfoText, "with the chart folded there is nothing to hover over");
+            form.SetChartFolded(false); form.RefreshAll(false, false); Application.DoEvents();
+
+            Check(click("Busiest hour"), "the busiest hour is clickable");
+            Check(form.FilterBucket == "10" && form.ListControl.Items.Count == 1 && form.ListHintText.StartsWith("Only 10 AM", StringComparison.Ordinal), "and narrows the list to that hour: " + form.ListHintText);
+            Check(click("Busiest hour") && !form.Filtering && form.ListControl.Items.Count == 2, "a click again shows everything");
+            int eleven = svc.GetSummary(null, d).Buckets.FindIndex(b => b.Key == "11");
+            form.ClickBar(eleven); Application.DoEvents();
+            Check(form.Mode == "all" && form.FilterBucket == "11" && form.ListControl.Items.Count == 1, "a click on a bar picks its hour, and stays in All time");
+
+            today = first.AddDays(1);   // the day rolls over with the hour still picked: now it has days
+            form.RefreshAll(false, false); Application.DoEvents();
+            Check(!form.StatusText.StartsWith("Error", StringComparison.Ordinal) && !form.Filtering, "the next day the hour is no longer picked: " + form.StatusText);
+            Check(facts().StartsWith("Daily average=", StringComparison.Ordinal) && click("Busiest day") && form.Mode == "day" && form.Day == first, "and the busiest day opens that day: " + facts());
+        }
+    }
+
     // a newer version found by the daily check: the rail says so, and a click leads to "Update now" in Settings
     static void TestUpdateButton()
     {

@@ -34,6 +34,31 @@ static partial class T
         Near(3600, Secs(st, day, day), "chrome untouched");
     }
 
+    /// <summary>All time on the very first day is one day, by the hour like Today: its facts are a day's, not "the busiest day",
+    /// which read the hour's key as a date and left the window half drawn. From the second day on it has days.</summary>
+    static void TestAllTimeFirstDay()
+    {
+        const string day = "2026-12-03", next = "2026-12-04";
+        DateTime today = new DateTime(2026, 12, 3);
+        var st = new UsageStore(NewDir());
+        var svc = new Service(st, MakeTracker(st), () => today);
+        Period all = Period.Find("all");
+        Func<bool, string> tiles = byCategory =>
+        {
+            Summary d = svc.GetSummary(all.Start(today), all.End(today), byCategory);
+            return Tiles(Glance.PeriodTiles(d, d.Kind == "hour" ? svc.GetDayLength(d.Start) : null, today, byCategory, Fmt.Inv));
+        };
+        Eq("Most used=\u2014, Apps=0", tiles(false), "all time before anything is recorded");
+        st.AddUsage(day, 9, "code.exe", "", 700); st.AddUsage(day, 11, "chrome.exe", "", 300);
+        st.AddSegment(day, "code.exe", 9 * 3600, 9 * 3600 + 700); st.AddSegment(day, "chrome.exe", 11 * 3600, 11 * 3600 + 300);
+        Eq("Busiest hour=9 AM \u00b7 11m, Most used=Code, First \u2013 last=9:00 AM \u2013 11:05 AM, Apps=2", tiles(false), "all time on the first day");
+        st.AddStat(day, StatKeys.On, 7200);
+        Eq("Busiest hour=9 AM \u00b7 11m, Most used=Work, First \u2013 last=9:00 AM \u2013 11:05 AM, PC on=2h 00m", tiles(true), "all time on the first day, by category");
+        today = today.AddDays(1);
+        st.AddUsage(next, 9, "code.exe", "", 60);
+        Check(tiles(false).StartsWith("Daily average=8m, Busiest day=", StringComparison.Ordinal), "all time from the second day on: " + tiles(false));
+    }
+
     /// <summary>A weekend limit replaces the every-day one on Saturday and Sunday, in the statuses and in the streak.</summary>
     static void TestWeekendLimits()
     {

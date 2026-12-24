@@ -138,6 +138,7 @@ static partial class T
         Run(TestActiveStreak);
         Run(TestAfterMidnight);
         Run(TestRecapAcrossYears);
+        Run(TestAllTimeFirstDay);
         Run(TestSummaryBuckets);
         Run(TestTrendNotes);
         Run(TestFocusStops);

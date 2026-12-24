@@ -251,7 +251,7 @@ namespace TimeTracker
             if (DayMode)
                 _period.Text = _day == today ? "Today" : Fmt.DayLabel(_day, _day.Year != today.Year);
             else
-                _period.Text = Fmt.ShortDay(Fmt.ParseDay(d.Start), today) + " – " + Fmt.ShortDay(Fmt.ParseDay(d.End), today);
+                _period.Text = (d.Start == d.End ? "" : Fmt.ShortDay(Fmt.ParseDay(d.Start), today) + " – ") + Fmt.ShortDay(Fmt.ParseDay(d.End), today);
             // the arrows step through days: without a day there is nothing to step through
             _prev.Visible = _next.Visible = DayMode;
             _next.Enabled = _day < today;
@@ -319,8 +319,8 @@ namespace TimeTracker
             }
             Bucket busiest = Glance.Busiest(d);
             string key = busiest == null ? null : busiest.Key;
-            List<KeyValuePair<string, string>> facts = DayMode ? Glance.DayTiles(d, _svc.GetDayLength(Fmt.Iso(_day)), _byCategory, System.Globalization.CultureInfo.CurrentCulture)
-                                                               : Glance.PeriodTiles(d, today, _byCategory);
+            List<KeyValuePair<string, string>> facts = Glance.PeriodTiles(d, d.Kind == "hour" ? _svc.GetDayLength(d.Start) : null, today, _byCategory,
+                                                                          System.Globalization.CultureInfo.CurrentCulture);
             foreach (KeyValuePair<string, string> f in facts)
             {
                 Action click = null;
