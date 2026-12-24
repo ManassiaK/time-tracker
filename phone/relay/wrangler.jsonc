@@ -1,0 +1,20 @@
+// How the relay is deployed: README.md beside this file. The limits and what they are for: worker.js.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // Final once an exe carries the address: https://time-tracker-relay.<the account's subdomain>.workers.dev
+  "name": "time-tracker-relay",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // no second address for each version that was ever deployed
+  "preview_urls": false,
+  "d1_databases": [
+    // "database_id" goes in here before the first deploy (README.md, step 2). An identifier, not a secret.
+    { "binding": "DB", "database_name": "time-tracker-relay" }
+  ],
+  // once a day, 3:17 UTC: codes, counters, feeds nobody writes to
+  "triggers": { "crons": ["17 3 * * *"] },
+  // nothing is logged; and a deploy leaves the variables that were set in the dashboard alone (OFF, OPEN, a limit)
+  "observability": { "enabled": false },
+  "keep_vars": true
+}
