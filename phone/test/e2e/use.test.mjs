@@ -32,7 +32,7 @@ test('today says what the PC says, number for number', async () => {
   assert.deepEqual(await texts(in_('.limit b')), PC.limits.map(l => l.text));
   assert.deepEqual(await in_('.quests li').evaluateAll(all => all.map(q => q.querySelector('.how').textContent.replace(/\u00a0/g, ' '))), HEAD.game.quests.map(q => q.progress));
   // the bars: 24 of them, as high as their hours, and the same as text
-  const bars = await in_('.hours > span').evaluateAll(all => all.map(b => b.getBoundingClientRect().height / b.parentNode.getBoundingClientRect().height));
+  const bars = await in_('.bars > span').evaluateAll(all => all.map(b => b.getBoundingClientRect().height / b.parentNode.getBoundingClientRect().height));
   today.bars.forEach(([, s], i) => assert.ok(s ? Math.abs(bars[i] - Math.max(.06, s / 3600)) < .02 : bars[i] < .05, `bar ${i}: ${bars[i]} for ${s}`));
   assert.equal(await in_('.sr li').count(), today.bars.filter(b => b[1] > 0).length);
   await p.close();
@@ -196,7 +196,7 @@ test('the sample asks the relay for nothing, and leads back', async () => {
 
 test('everything can be tapped, read and enlarged', async () => {
   const p = await (await both({ size: { width: 320, height: 640 } })).paired();
-  const small = () => p.page.evaluate(() => [...document.querySelectorAll('button')].filter(b => { const r = b.getBoundingClientRect(); return r.height < 44 || r.width < 44 || !(b.getAttribute('aria-label') || b.textContent).trim(); }).map(b => b.outerHTML.slice(0, 80)));
+  const small = () => p.page.evaluate(() => [...document.querySelectorAll('button:not([hidden])')].filter(b => { const r = b.getBoundingClientRect(); return r.height < 44 || r.width < 44 || !(b.getAttribute('aria-label') || b.textContent).trim(); }).map(b => b.outerHTML.slice(0, 80)));
   assert.deepEqual(await small(), []);
   // twice the text size: nothing sticks out at the side, nothing is cut off
   await p.page.addStyleTag({ url: 'app.css' }).catch(() => {}); await p.page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });

@@ -1,7 +1,8 @@
-// The page: what is on show, and when to ask for more. The feed is feed.js, the numbers model.js, the elements views.js.
+// The page: what is on show, and when to ask for more. The feed is feed.js, the numbers model.js, the screens screens.js.
 import { HAS_RELAY, RELAY } from './config.js';
 import { browserStore, codeId, codeIn, createFeed, createSample } from './feed.js';
 import * as m from './model.js';
+import * as s from './screens.js';
 import * as v from './views.js';
 
 const ROUND = 60, TICK = 15;                       // seconds: how often to ask, how often the age is written again
@@ -9,18 +10,30 @@ const MET = 'time-tracker-phone-code';             // the id of the last code me
 
 let feed, source;                                  // the paired feed, and what is on show: it or the sample
 let frame = null;                                  // views.js's frame while numbers are on show, null on the first start
-let screen = 'today', shown = null;                // the tab, and the day on it (null: today, whatever day that becomes)
+/** Where the user is. day, month: null is today's, whatever day that becomes; span: History's period, period: that of Apps; app: the
+ *  one whose page is open; rows: how much of a long list. A copy lies with each step in the browser's history, for "back". */
+const START = { screen: 'today', day: null, whole: false, span: '7', month: null, kind: 'apps', period: '7', app: null, rows: 40 };
+let at = START;
 let data = null, months = {}, drawn = [];          // model.js's data, how each month is, and what the screen was drawn from
 let busy = false, turn = 0;
 
 // ---- drawing
-const dayShown = () => shown || data.head.today;
+const dayShown = () => at.day || data.head.today, monthShown = () => at.month || data.head.today.slice(0, 7);
+
+/** The months the screen needs: '2026-11'. */
+function needed(head) {
+  if (at.screen === 'today') return m.monthsOf(head, ...m.around(at.day || head.today));
+  if (at.screen === 'apps') return m.monthsOf(head, ...m.needs(head, at.period));
+  if (at.screen !== 'history') return [];
+  const months = m.monthsOf(head, ...m.needs(head, at.span)), { month } = at;
+  return month && (head.months || {})[month] && !months.includes(month) ? [month, ...months] : months;
+}
 
 /** Gets what the screen needs, then draws it. What takes a moment is not waited for with an empty page. */
 async function load() {
   const mine = ++turn, from = source, { head } = from;
   if (!head) { data = null; draw(); return; }
-  const before = data, wanted = m.monthsOf(head, ...m.around(shown || head.today));
+  const before = data, wanted = needed(head);
   /** Draws with what is here. Names not here yet are undefined, names that did not come null. */
   const drawWith = (names, states) => {
     data = { head: from.head, names, months: {} }; months = states;
@@ -35,20 +48,20 @@ async function load() {
 
 function draw() {
   if (!frame) {
-    frame = v.frame({ refresh: () => refresh(true), settings: () => v.sheet(self.look), go });
+    frame = v.frame({ refresh: () => refresh(true), settings, go: tab, back: () => history.back() });
     drawn = [];
     show(frame.root);
   }
   line();
-  const now = [screen, data && dayShown(), source, source.problem, data && data.head, data && data.names, ...Object.keys(months).flatMap(ym => [months[ym].state, months[ym].json])];
+  const now = [JSON.stringify(at), source, source.problem, data && data.head, data && data.names, ...Object.keys(months).flatMap(ym => [months[ym].state, months[ym].json])];
   if (now.length === drawn.length && now.every((x, i) => x === drawn[i])) return;      // nothing new: leave the page alone
   drawn = now;
-  const focus = document.activeElement && document.activeElement.id;
+  const { activeElement: held } = document, focus = held && held.id, inside = frame.main.contains(held);
   frame.main.setAttribute('aria-busy', String(data ? data.names === undefined || Object.values(months).some(x => x.state === 'loading') : !source.problem));
   frame.main.textContent = '';
   frame.main.append(...notes(), ...content());
   const again = focus && document.getElementById(focus);
-  if (again) (again.disabled ? frame.title : again).focus({ preventScroll: true });
+  if (again || inside) (again && !again.disabled ? again : frame.title).focus({ preventScroll: true });
 }
 
 /** The top line, written again as time passes. */
@@ -57,9 +70,13 @@ function line() {
   const { problem, age, sample } = source, { head } = source;
   const top = m.topLine({ head, names: data && data.names }, { problem, age, sample });
   const fresh = head && !problem && (sample || !/^No update/.test(top.text));
-  frame.set({ screen, top, busy, mood: !fresh ? '' : head.state === 'active' ? 'on' : head.state === 'idle' || head.state === 'paused' ? 'away' : '',
-    name: screen === 'today' && data ? m.dayTitle(data.head, dayShown()) : v.SCREENS.find(s => s[0] === screen)[1] });
+  const { screen } = at, inner = screen === 'apps' && at.app;
+  frame.set({ screen, top, busy, inner, mood: !fresh ? '' : head.state === 'active' ? 'on' : head.state === 'idle' || head.state === 'paused' ? 'away' : '',
+    name: screen === 'today' && data ? m.dayTitle(data.head, dayShown()) : inner && data && data.names ? m.appName(data, at.app) : v.SCREENS.find(([key]) => key === screen)[1] });
+  const left = document.getElementById('left');
+  if (left && data && data.head.game) left.textContent = v.whole(questsLeft() || '');
 }
+const questsLeft = () => m.questsLeft(data.head.game.left, source.sinceStored || 0);
 
 function notes() {
   if (source.sample) return [v.note('Sample data: a made-up PC, not yours.', HAS_RELAY ? 'Pair this phone' : 'Close', first)];
@@ -70,12 +87,19 @@ function notes() {
 
 function content() {
   if (!data) return [waiting()].filter(Boolean);
-  if (screen !== 'today') return [v.empty(v.SCREENS.find(s => s[0] === screen)[1], 'This screen is still being built.')];
+  const { screen, app } = at, { head } = data;
+  if (screen === 'progress') return s.progress({ data, left: head.game && questsLeft(), tell: b => v.badge(s.medal(b), b.name, b.text, m.badgeText(b, head.today)) });
+  if (screen === 'history') return s.history({ data, months, key: at.span, ym: monthShown(), shown: at.rows, more, pick: span => go({ span, rows: START.rows }, false),
+    turn: month => go({ month }, false), open: day => go({ screen: 'today', day: day === head.today ? null : day, whole: false }) });
+  if (screen === 'apps' && app) return s.app({ data, months, id: app, key: at.period, pick: period => go({ period, rows: START.rows }, false) });
+  if (screen === 'apps') return s.apps({ data, months, kind: at.kind, key: at.period, shown: at.rows, more, pickKind: kind => go({ kind, rows: START.rows }, false), pick: period => go({ period, rows: START.rows }, false),
+    open: id => go({ app: id }) });
   if (data.names === undefined) return [v.empty('Opening…', 'Getting the names of your apps.')];
-  const day = dayShown(), ym = day.slice(0, 7), month = months[ym], isToday = day === data.head.today;
-  const older = !isToday && !month && data.head.more;                         // not named by the PC yet: it sends the newest first
+  const day = dayShown(), ym = day.slice(0, 7), month = months[ym], isToday = day === head.today;
+  const older = !isToday && !month && head.more;                             // not named by the PC yet: it sends the newest first
   return [older && v.note('Older months are still arriving.', null, null, true),
-    ...v.day({ data, day, go, show: showDay, state: isToday ? 'ok' : month ? month.state : older ? 'missing' : 'ok', age: month && month.age })].filter(Boolean);
+    ...s.day({ data, day, whole: at.whole, show: d => go({ day: d >= head.today ? null : d, whole: false }, false), more: isToday ? () => go({ screen: 'apps', kind: 'apps', period: 'today', app: null, rows: START.rows }) : () => go({ whole: true }, false),
+      state: isToday ? 'ok' : month ? month.state : older ? 'missing' : 'ok', age: month && month.age })].filter(Boolean);
 }
 
 /** Paired, and not one copy yet. */
@@ -93,11 +117,47 @@ function waiting() {
 function show(root) { const page = document.getElementById('page'); page.textContent = ''; page.append(root); }
 
 // ---- moving about
-function go(to) {
-  screen = to; if (to === 'today') shown = null;
-  scrollTo(0, 0); load();
+/** To another place. `step` false: the same page changed, which "back" doesn't undo. */
+function go(change, step = true) {
+  if (step) history.replaceState({ ...at, y: scrollY }, '');
+  at = { ...at, ...change };
+  history[step ? 'pushState' : 'replaceState'](at, '');
+  if (step) scrollTo(0, 0);
+  return load();
 }
-function showDay(day) { shown = day >= data.head.today ? null : day; load(); }
+/** The bar at the bottom. The tab one is on leads to its beginning. */
+function tab(screen) {
+  const change = { screen, day: null, whole: false, month: null, app: null, rows: START.rows };
+  if (screen === at.screen && !at.app) { scrollTo(0, 0); go(change, false); } else go(change);
+}
+const more = () => go({ rows: at.rows + 100 }, false);
+
+/** Back, or forward: to the place that was left, as far down as it was, with the focus on what had led away from it. */
+async function returned({ state }) {
+  if (!frame || !state || !state.screen) return;
+  const open = document.querySelector('dialog'), left = at, { y = 0, ...place } = state;
+  if (open) open.close();
+  at = { ...START, ...place };
+  await load();
+  scrollTo(0, y);
+  const from = document.getElementById(at.screen === 'history' ? 'd' + left.day : 'a' + left.app);
+  if (from) from.focus({ preventScroll: true });
+}
+
+/** What the cog shows. */
+async function settings() {
+  const { head, age, sample } = source, { paired } = feed, rows = [];
+  if (sample) rows.push(['Sample data', 'a made-up PC']); else rows.push(['Paired since', m.pairedText(paired, -new Date(paired * 1000).getTimezoneOffset())]);
+  if (head && age) rows.push(['Last update', m.updatedText(head, age)]);
+  if (head) rows.push(['The PC\'s day starts at', m.hourLabel(head.dayStart)]);
+  if (head && head.app) rows.push(['Time Tracker on the PC', head.app]);
+  if (await v.sheet({ look: self.look, rows, unpair: !sample }) === 'unpair') await unpair();
+}
+async function unpair() {
+  if (!await v.ask('Unpair this phone?', 'Its key and the numbers kept here are deleted, on this phone only. The PC goes on as before: to cut every phone off choose Disconnect phones… there, and to stop sharing choose Turn off… (Tools > Phone).', 'Unpair', 'Cancel')) return;
+  await feed.forget();
+  first();
+}
 
 async function refresh(asked) {
   if (!source || busy) return;
@@ -111,11 +171,15 @@ async function refresh(asked) {
 // ---- pairing
 /** The first start, and what became of a code on it. */
 function first(more = {}) {
-  source = null; frame = null; data = null; months = {}; shown = null; screen = 'today'; turn++;
+  source = null; frame = null; data = null; months = {}; at = START; turn++;
   if (feed.paired) { use(feed); return; }
   show(v.pair({ canPair: HAS_RELAY, busy: false, paste, sample, ...(more instanceof Event ? {} : more) }));
 }
-const use = what => { source = what; frame = null; data = null; months = {}; shown = null; return load().then(() => refresh(true)); };
+const use = (what, place) => {
+  source = what; frame = null; data = null; months = {}; at = { ...START, ...place };
+  history.replaceState(at, '');
+  return load().then(() => refresh(true));
+};
 
 async function sample() {
   const made = createSample();
@@ -141,7 +205,7 @@ async function take(code) {
   const got = await feed.pair(code), again = got.why === 'offline' || got.why === 'relay';     // never got there: the code is as good as before
   if (!again) met();
   busy = false; line();
-  if (got.ok) { screen = 'today'; await use(feed); return; }
+  if (got.ok) { await use(feed); return; }
   if (!paired) first({ trouble: got.text, retry: again ? () => take(code) : null });
   else if (await v.ask('Not paired', got.text, again ? 'Try again' : 'Close', again && 'Close') && again) await take(code);
 }
@@ -149,7 +213,7 @@ async function take(code) {
 /** The code in the address, taken out of it. */
 function addressed() {
   const code = codeIn(location.hash.startsWith('#p=') ? location.hash : '');
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
   return code;
 }
 
@@ -180,8 +244,10 @@ async function start() {
   addEventListener('hashchange', () => { const next = addressed(); here = here.then(() => meet(next)); });      // one code after the other
   await here;
   pulling();
-  if (feed.paired !== null) use(feed); else first();
+  if (feed.paired !== null) use(feed, history.state); else first();
   await (here = here.then(() => meet(code)));
+  history.scrollRestoration = 'manual';
+  addEventListener('popstate', returned);
   const visible = () => document.visibilityState === 'visible';
   document.addEventListener('visibilitychange', () => { if (visible()) refresh(true); });
   setInterval(() => { if (visible()) refresh(false); }, ROUND * 1000);

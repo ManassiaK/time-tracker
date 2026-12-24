@@ -19,7 +19,7 @@ For Claude. Read this before writing or changing a test. How to run them is in `
   the diff, copy its blobs to `phone/app/demo/` (the page's sample data, compared by its tests), and commit both with the change.
   The history itself must keep certain cases (`PhoneHistoryHolds`).
 - **The phone's page and relay** (`phone/`, once `npm ci`): `npm run test:unit` (also on GitHub), `npm run test:e2e` (a headless browser
-  on a pretend phone, the relay's real code behind it; about 25 s; only on this PC, before a push that changes `phone/app` or `phone/relay`).
+  on a pretend phone, the relay's real code behind it; about 30 s, its files side by side; only on this PC, before a push that changes `phone/app` or `phone/relay`).
   Every state of the page is a row in `phone/test/e2e/states.mjs`, which the tests and the pictures share: `node tools/shots.mjs [state…]`
   writes them to `phone/test/out/shots`, dark and light, two widths. Look at them after a change; nothing compares them.
 - `UiTests*.cs` (`UiTestsWindow.cs`: `TestMainWindow` and `TestPages`, both on a `SampleWindow`): show forms at (-30000, -30000), location set **before** `Show()` (and `test.bat` runs them through `tests\run.cs` on a desktop that is never shown, as `tools.bat` does its window tools: a shown window takes the focus, from a game too, and a menu is pulled back onto the screen; run `build\uitests.exe` by hand only through `build\run.exe`), and

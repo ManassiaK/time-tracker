@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { Script } from 'node:vm';
 import { HAS_RELAY, RELAY } from '../app/config.js';
 import { folder } from '../tools/fakepc.mjs';
 
@@ -41,6 +42,14 @@ test('nothing newer than the browsers in PROTOCOL.md', () => {
   assert.doesNotMatch(read('early.js'), /=>|\b(?:let|const)\b|\?\./, 'the first script runs in any browser');
 });
 
+test('badges/ holds the download page\'s pictures, and files.js names each of them', () => {
+  const there = readdirSync(APP + 'badges'), self = {};
+  new Script(read('files.js')).runInNewContext({ self });
+  assert.deepEqual(there.sort(), readdirSync(folder('../site/img/badges')).sort());
+  assert.deepEqual([...self.BADGES].map(n => n + '.svg'), there.sort());
+  for (const f of there) assert.ok(readFileSync(APP + 'badges/' + f).equals(readFileSync(folder('../site/img/badges') + f)), f);
+});
+
 test('demo/ is the made-up feed of fixtures/, and fonts/ the download page\'s fonts with their licence', () => {
   const same = (a, b, names) => { assert.deepEqual(readdirSync(a).sort(), names.sort()); for (const n of names) assert.ok(readFileSync(a + n).equals(readFileSync(b + n)), n); };
   const head = JSON.parse(read('demo/head.json'));
@@ -58,7 +67,7 @@ test('every text can be read in both looks', () => {
   const block = s => Object.fromEntries([...css.slice(css.indexOf(s), css.indexOf('}', css.indexOf(s))).matchAll(/--([a-z0-9-]+): (#[0-9a-f]{3,6})/g)].map(m => [m[1], m[2]]));
   const light = c => { const h = c.length === 4 ? c.replace(/\w/g, '$&$&') : c, [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
   const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
-  const texts = ['fg window', 'fg card', 'fg s1', 'fg s2', 'muted window', 'muted card', 'muted s1', 'accent card', 'accent window', 'accent s1', 'on-accent accent', 'on-soft soft', 'on-good-soft good-soft', 'on-bad-soft bad-soft', 'good card', 'bad s1'];
+  const texts = ['fg window', 'fg card', 'fg s1', 'fg s2', 'muted window', 'muted card', 'muted s1', 'accent card', 'accent window', 'accent s1', 'on-accent accent', 'on-soft soft', 'on-good-soft good-soft', 'on-bad-soft bad-soft', 'good card', 'bad card', 'bad s1', ...[1, 2, 3].map(n => 'on-heat heat' + n), 'on-heat4 heat4', 'on-heat5 heat5', 'on-heat5 heat6'];
   const shapes = ['work', 'games', 'browsing', 'fun', 'social', 'system', 'other', 'cyan', 'purple', 'flame', 'outline', 'accent', 'bad'];
   for (const [look, c] of [['dark', block(':root {')], ['light', block(':root[data-theme="light"] {')]]) {
     c.flame ||= block(':root {').flame;

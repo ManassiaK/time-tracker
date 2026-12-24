@@ -18,6 +18,8 @@ export async function back(p, n) {
 const refresh = async p => { await tap(p, 'Refresh'); await p.page.locator('[aria-label=Refresh][aria-busy=false]').waitFor(); };
 /** The PC sends a head that differs, and the phone looks. */
 const changed = change => async (p, r) => { await p.paired(); await r.head({ at: HEAD.at + 60, ...change }); await refresh(p); };
+/** To a tab, then what to tap there. */
+const on = (tab, ...taps) => async p => { await p.paired(); await tap(p, tab); await p.page.locator('h1', { hasText: tab }).waitFor(); for (const t of taps) { await p.page.locator('main').getByRole('button', { name: t, exact: true }).click(); await p.page.locator('[aria-pressed=true]', { hasText: t }).waitFor(); } await p.page.locator('main[aria-busy=false]').waitFor(); };
 const offline = async p => { p.cut = 'internetdisconnected'; p.wasCut = true; await p.context.setOffline(true); };
 
 /** name, go(phone, relay), then what is said: `line` at the top (exact), `main` (each somewhere), `not` (nowhere).
@@ -57,7 +59,26 @@ export const STATES = [
   { name: 'older-copy-of-a-month', go: async (p, r) => { await p.paired(); await back(p, 1); await r.head({ at: HEAD.at + 60, months: { ...HEAD.months, '2026-12': '00000000' } }); await refresh(p); await p.page.locator('.note').waitFor(); },
     main: ['An earlier copy of this month', 'Tuesday, 22 December', 'By hour'] },
   { name: 'older-months-arriving', first: r => r.head({ more: true, months: { '2026-12': HEAD.months['2026-12'] } }), go: async p => { await p.paired(); await back(p, 23); }, main: ['Older months are still arriving.', 'Monday, 30 November'], not: ['By hour'] },
-  { name: 'the-sheet', go: async p => { await p.paired(); await tap(p, 'Phone and PC'); }, dialog: ['Phone and PC', 'System', 'Dark', 'Light'] },
+  { name: 'the-sheet', first: r => r.head({ app: '2026.12.23' }), go: async p => { await p.paired(); await tap(p, 'Phone and PC'); }, dialog: ['Phone and PC', 'Paired since\n23 December 2026', 'Last update\n4:05 PM, just now', 'The PC\'s day starts at\n4 AM', 'Time Tracker on the PC\n2026.12.23', 'System', 'Dark', 'Light', 'Unpair this phone…'] },
+  { name: 'unpair', go: async p => { await p.paired(); await tap(p, 'Phone and PC'); await tap(p, 'Unpair this phone…'); }, dialog: ['Unpair this phone?', 'on this phone only', 'Disconnect phones…', 'Turn off…'] },
+  { name: 'history-7-days', go: on('History'), tall: true, main: ['17 – 23 December', '36h 59m\nin total', '5h 17m\na day', '6h 03m less than the 7 days before', '18 Dec · 8h 02m', 'Wednesday, 23 Dec', 'so far'], not: ['Older months'] },
+  { name: 'history-30-days', go: on('History', '30 days'), tall: true, main: ['24 November – 23 December', '176h 06m', '15h 41m more than the 30 days before', 'Tuesday, 24 Nov'] },
+  { name: 'history-all-time', go: on('History', 'All time'), tall: true, main: ['20 August – 23 December', '582h 53m', '4h 37m\na day', '9 Nov · 51h 29m', 'Show more days'], not: ['before', 'more than', 'less than'] },
+  { name: 'history-another-month', go: async p => { await on('History')(p); for (let i = 0; i < 2; i++) await tap(p, 'The month before'); await p.page.locator('.month', { hasText: 'October' }).waitFor(); await tap(p, 'The month before'); await p.page.locator('.month', { hasText: 'September' }).waitFor(); }, main: ['September'] },
+  { name: 'history-older-months-arriving', first: r => r.head({ more: true, months: { '2026-12': HEAD.months['2026-12'] } }), go: async p => { await on('History', 'All time')(p); await tap(p, 'The month before'); }, main: ['Older months are still arriving.'] },
+  { name: 'history-a-month-missing', first: r => r.head({ months: { ...HEAD.months, '2026-11': '00000000' } }), go: on('History', '30 days'), main: ['November hasn\'t arrived yet: the numbers here are without it.', '24 November – 23 December'], not: ['the 30 days before'] },
+  { name: 'history-nothing-yet', first: r => r.head({ first: null, state: 'none', now: -1, months: {}, day: { d: HEAD.today, r: [], on: 0 }, game: null, limits: [] }), go: on('History'), main: ['Nothing yet. Use your PC and apps will show up here.'], not: ['Days', 'in total', 'M\nT\nW'] },
+  { name: 'apps', go: on('Apps'), tall: true, main: ['17 – 23 December', 'vs the 7 days before', 'Work · 41%', '▼ 6h 18m', '(not tracked)'] },
+  { name: 'apps-all-time', go: on('Apps', 'All time'), tall: true, main: ['323h 00m', 'Work · 55%'], not: ['▲', '▼'] },
+  { name: 'apps-categories', go: on('Apps', 'Categories'), main: ['Work', 'Deep work', 'Garden'], not: ['Google Chrome'] },
+  { name: 'apps-sites', go: on('Apps', 'Sites', '30 days'), main: ['YouTube'], not: ['%', '▲', 'Work'] },
+  { name: 'apps-games', go: on('Apps', 'Games'), main: ['Star Miner', 'Tidepool'], not: ['Steam', '%', '▲'] },
+  { name: 'apps-no-sites', first: r => r.head({ day: { ...HEAD.day, s: undefined } }), go: on('Apps', 'Sites', 'Today'), main: ['No websites in this period.'] },
+  { name: 'an-app', go: async p => { await on('Apps')(p); await p.page.locator('.rows button').first().click(); await p.page.locator('h1', { hasText: 'Code' }).waitFor(); }, tall: true, main: ['15h 17m', 'Work · 41% of the time', '▼ 6h 18m'], not: ['Google Chrome'] },
+  { name: 'progress', go: on('Progress'), tall: true, main: ['Elite Code Wizard', '71,726 of 74,200 XP · 2,474 to go', '+502 XP today', '58 days', 'New quests in 11h 55m', 'Latest badges · 143 earned', 'Shortest Day', '582h', 'Lv 60', '20 Aug'] },
+  { name: 'progress-every-tier', first: r => r.head({ game: { ...HEAD.game, left: -1, next: undefined, recent: HEAD.game.recent.map((b, i) => ({ ...b, tier: i + 1, name: ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Master', 'Legend', 'Special'][i], art: ['nightowl', 'space', 'none', 'touchgrass', 'marathon', 'none', 'siesta', 'earlybird'][i] })) } }), go: on('Progress'), tall: true, main: ['Legend'], not: ['New quests', 'Next reward'] },
+  { name: 'progress-a-badge', go: async p => { await on('Progress')(p); await p.page.locator('.medals button').nth(5).click(); }, dialog: ['Level Up', 'Reach level 50', 'Gold · 11 Dec'] },
+  { name: 'progress-without-the-game', first: r => r.head({ game: null }), go: on('Progress'), main: ['Not here right now'], not: ['Lv '] },
 ];
 
 /** Brings a fresh phone into a state. */

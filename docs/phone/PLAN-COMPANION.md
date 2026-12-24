@@ -73,7 +73,7 @@ phone/                    all of this half
   package.json            dev dependencies only: wrangler, playwright (1.63.0, the cloud image's), a QR decoder
   package-lock.json       committed: `npm ci` needs it
   app/                    what will be served, and nothing else. Moves to site/app/ at go-live (step 7)
-    index.html  app.css  app.js  config.js  files.js  crypto.js  feed.js  model.js  views.js  sw.js
+    index.html  app.css  early.js  app.js  config.js  files.js  crypto.js  feed.js  model.js  views.js  screens.js  sw.js
     manifest.webmanifest  manifest-ios.webmanifest   (the second only while step 5's trick is tried or kept)
     fonts/                GoogleSansFlex-Regular.woff2, GoogleSansFlex-Medium.woff2, OFL.txt: copies of site/fonts/
     badges/               the badge pictures the page has: copies of site/img/badges/*.svg

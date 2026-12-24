@@ -168,3 +168,63 @@ test('a day\'s page: its title, what stands there when it is empty, its hours as
   same([{ kind: 'cat', name: 'Games', limit: 200, used: 50 }, { kind: 'app', name: 'Code', limit: 10, used: 50 }, { kind: 'site', name: 'x', limit: 0, used: 0 }].map(l => m.limitBar(d, l)),
     [{ part: .25, colour: 'games' }, { part: 1, colour: null }, { part: 1, colour: null }]);
 });
+
+test('a period in words: the days, the months it needs, what its bars are called', () => {
+  const T = '2026-12-23', d = data([['2025-03-04', [[9, 'code', 100]]], [T, [[9, 'code', 100]]]]);
+  same([['2026-12-17', T], ['2026-11-24', T], ['2025-03-04', T], [T, T], ['2025-12-01', '2025-12-02']].map(([a, b]) => m.rangeText(a, b, T)),
+    ['17 – 23 December', '24 November – 23 December', '4 March 2025 – 23 December 2026', '23 December', '1 – 2 December 2025']);
+  same(['today', '7', '30', 'all'].map(key => m.needs(d.head, key)), [['2026-12-22', T], ['2026-12-10', T], ['2026-10-25', T], ['2025-03-04', T]]);
+  const marks = (start, end) => m.axis(m.summary(d, start, end), T).map(x => x.text + '/' + x.n);
+  same(marks(T, T), ['4 AM/4', '8 AM/4', '12 PM/4', '4 PM/4', '8 PM/4', '12 AM/4']);
+  same(marks('2026-12-17', T), ['Thu/1', 'Fri/1', 'Sat/1', 'Sun/1', 'Mon/1', 'Tue/1', 'Wed/1']);
+  same(marks('2026-11-24', T), ['24 Nov/5', '29 Nov/5', '4 Dec/5', '9 Dec/5', '14 Dec/5', '19 Dec/5']);
+  same(marks('2026-08-20', T), ['17 Aug/4', '14 Sep/4', '12 Oct/4', '9 Nov/4', '7 Dec/3']);
+  same(marks('2026-08-10', T), ['10 Aug/4', '7 Sep/4', '5 Oct/4', '2 Nov/4', '30 Nov/4'], 'twenty weeks');
+  same(marks('2026-08-03', T).slice(4), ['23 Nov/4', '/1'], 'no room for a sixth');
+  same(marks('2025-03-04', T), ['Mar 2025/24', 'Aug 2025/24', 'Feb 2026/24', 'Jul 2026/23'], 'with the year when it began in another');
+  same([m.nothingIn(d.head), m.nothingIn({ ...d.head, first: null })], ['Nothing recorded in this period.', 'Nothing yet. Use your PC and apps will show up here.']);
+});
+
+test('a period\'s bars as sentences, its tiles, its days', () => {
+  const T = '2026-12-23', d = data([['2026-12-20', [[9, 'code', 3600]]], ['2026-12-21', [[9, 'code', 7200], [10, 'chat', 600]]], ['2026-12-22', [[9, 'code', 7230]]], [T, [[9, 'code', 100]]]]), sum = m.summary(d, '2026-12-17', T);
+  same(m.barTexts(sum, T).slice(0, 2), ['Sunday, 20 December: 1h 00m. Work 1h 00m', 'Monday, 21 December: 2h 10m. Work 2h 00m, Social 10m']);
+  same(m.barTexts(m.summary(d, '2026-08-20', T), T), ['Week of 14 Dec: 1h 00m. Work 1h 00m', 'Week of 21 Dec: 4h 12m. Work 4h 02m, Social 10m']);
+  same(m.barTiles(d, sum), [['Busiest day', '21 Dec · 2h 10m'], ['Most used', 'Code']]);
+  const rows = m.dayRows(d, '2026-12-17', T);
+  same(rows.map(r => [r.day, r.number, r.name, r.text, r.change]), [[T, 23, 'Wednesday, 23 Dec', '1m', 'so far'], ['2026-12-22', 22, 'Tuesday, 22 Dec', '2h 00m', '▼ 9m'], ['2026-12-21', 21, 'Monday, 21 Dec', '2h 10m', '▲ 1h 10m'], ['2026-12-20', 20, 'Sunday, 20 Dec', '1h 00m', '']], 'the first day has none before it');
+  same(rows.map(r => r.part), [100 / 7800, 7230 / 7800, 1, 3600 / 7800]);
+  same(m.dayRows(data([['2025-12-31', [[9, 'code', 60]]]]), '2025-12-31', T)[0].name, 'Wed, 31 Dec 2025');
+  same(m.dayRows(data([['2026-12-10', [[9, 'code', 60]]], ['2026-12-12', [[9, 'code', 60]]]]), '2026-12-11', '2026-12-13').map(r => [r.day, r.change]), [['2026-12-12', '']], 'after a day with nothing it is new, as an app would be');
+  same(m.dayRows(data([['2026-12-10', [[9, 'code', 0]]]]), '2026-12-10', T), []);
+});
+
+test('a month as a calendar', () => {
+  const T = '2026-12-23', d = data([['2026-11-30', [[9, 'code', 9000]]], ['2026-12-01', [[9, 'code', 6000]]], ['2026-12-02', [[9, 'code', 1000]]], ['2026-12-03', [[9, 'code', 1001]]], ['2026-12-04', [[9, 'code', 1]]], [T, [[9, 'code', 100]]]]), c = m.calendar(d, '2026-12');
+  same([c.title, c.before, c.days.length, c.days.map(x => x.level).join('')], ['December', 1, 31, '6121000000000000000000100000000'.slice(0, 31)]);
+  same([c.days[0].text, c.days[9].text, c.days[22].open, c.days[23].open], ['Tuesday, 1 December: 1h 40m', 'Thursday, 10 December: nothing', true, false]);
+  const n = m.calendar(d, '2026-11'); same([n.days.length, n.days[28].open, n.days[29].open, n.before], [30, false, true, 6], 'closed before the first day there is');
+  const small = m.calendar(data([['2025-12-30', [[9, 'code', 0]]], ['2025-12-31', [[9, 'code', 20]]], [T, []]]), '2025-12');
+  same(small.days.map(x => x.level).join(''), '0'.repeat(30) + '6', 'the last day counts too, and the biggest is the strongest however small');
+  same([m.calendar(d, '2024-02').days.length, m.calendar(d, '2024-02').title], [29, 'February 2024']);
+  same([m.nextMonth('2026-12', 1), m.nextMonth('2026-01', -1), m.nextMonth('2026-06', -1)], ['2027-01', '2025-12', '2026-05']);
+});
+
+test('what a period says about months that are not as they should be', () => {
+  const months = ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04'], head = { today: '2026-12-23', months: Object.fromEntries(months.map(ym => [ym, 'x'])) };
+  const say = (...states) => m.monthsText(head, Object.fromEntries(states.map((state, i) => [months[i], { state }])), '2025-01-01', head.today);
+  same(say('ok', 'ok'), null);
+  same(say('ok', 'missing'), 'January hasn\'t arrived yet: the numbers here are without it.');
+  same(say('missing', 'missing', 'missing'), 'December 2025, January and February haven\'t arrived yet: the numbers here are without them.');
+  same(say('missing', 'missing', 'missing', 'missing', 'old'), '4 months haven\'t arrived yet: the numbers here are without them. The newest copy of April hasn\'t arrived yet: the numbers here are from an earlier one.');
+  same(say('version'), 'December 2025 is from a newer Time Tracker: the numbers here are without it. Update this page.');
+});
+
+test('Progress\'s facts, a badge, and what the sheet says', () => {
+  const head = data([['2025-01-05', [[9, 'code', 60]]]], { game: { seconds: 7311600, top: 'Code', next: { name: 'x', level: 100 } } }).head;
+  same(m.facts(head), [['Hours tracked', '2,031h'], ['Most used', 'Code'], ['Next reward', 'Lv 100'], ['Tracking since', '5 Jan 2025']]);
+  same(m.facts({ ...head, first: null, game: { seconds: 0, top: '' } }), [['Hours tracked', '0s'], ['Most used', '—']]);
+  same(m.badgeText({ tierName: 'Gold', day: '2026-12-11' }, head.today), 'Gold · 11 Dec');
+  same([[5, false], [130, false], [3599, false], [3600, false], [200, true]].map(([seconds, longAgo]) => m.updatedText(head, { seconds, longAgo })),
+    ['4:30 PM, just now', '4:30 PM, 2 min ago', '4:30 PM, 59 min ago', '4:30 PM', '23 Dec, 4:30 PM']);
+  same([m.pairedText(head.at, 60), m.pairedText(head.at, 600), m.pairedText(head.at, -960)], ['23 December 2026', '24 December 2026', '22 December 2026'], 'by the phone\'s own time zone');
+});

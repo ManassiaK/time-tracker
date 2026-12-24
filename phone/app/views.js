@@ -1,6 +1,5 @@
 // The screens, as elements. Names from the feed (apps, sites, quests, badges) are other people's text: they get in as text
 // and never as markup, so nothing here, or anywhere in this folder, builds markup out of strings (a test looks).
-import * as m from './model.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const ICONS = {   // Google's Material icons
@@ -37,30 +36,38 @@ export function icon(name) {
   path.setAttribute('d', ICONS[name]); svg.append(path);
   return svg;
 }
-const paint = name => ({ background: `var(--${name})` });
+export const paint = name => ({ background: `var(--${name})` });
 /** A time never breaks inside: "9:10 AM", "1h 05m". */
-const whole = text => text.replace(/(\d) (AM|PM)/g, '$1\u00a0$2').replace(/(\dh) (\d)/g, '$1\u00a0$2');
-const card = (title, ...inside) => el('section', { class: 'card' }, title && el('h2', null, title), ...inside);
-const track = (part, colour, more) => el('span', { class: 'track' + (more ? ' ' + more : ''), 'aria-hidden': 'true' },
+export const whole = text => text.replace(/(\d) (AM|PM)/g, '$1\u00a0$2').replace(/(\dh) (\d)/g, '$1\u00a0$2');
+export const card = (title, ...inside) => el('section', { class: 'card' }, title && el('h2', null, title), ...inside);
+export const track = (part, colour, more) => el('span', { class: 'track' + (more ? ' ' + more : ''), 'aria-hidden': 'true' },
   el('i', { style: { width: Math.max(0, Math.min(1, part)) * 100 + '%', ...(colour ? paint(colour) : {}) } }));
+
+/** Buttons of which one is on. `options`: [{ key, label }]. */
+const choice = className => (label, options, chosen, pick) => el('div', { class: className, role: 'group', 'aria-label': label }, options.map(o =>
+  el('button', { type: 'button', id: label.toLowerCase() + '-' + o.key, 'aria-pressed': String(o.key === chosen), tap: () => pick(o.key) }, o.label)));
+export const chips = choice('chips'), seg = choice('seg');
 
 // ---- the frame around the screens
 export const SCREENS = [['today', 'Today'], ['history', 'History'], ['apps', 'Apps'], ['progress', 'Progress']];
 
 /** The header, the place for a screen and the bar at the bottom, made once: { root, set }. */
-export function frame({ refresh, settings, go }) {
+export function frame({ refresh, settings, go, back }) {
   const title = el('h1', { tabindex: '-1' }), dot = el('i', { class: 'dot', 'aria-hidden': 'true' }), line = el('span'), under = el('small');
   const again = el('button', { class: 'round', type: 'button', 'aria-label': 'Refresh', tap: refresh }, icon('refresh'));
+  const arrow = el('button', { class: 'round', type: 'button', 'aria-label': 'Back', hidden: true, tap: back }, icon('back'));
   const main = el('main'), tabs = SCREENS.map(([key, name]) => el('button', { type: 'button', tap: () => go(key) }, el('span', { class: 'pill' }, icon(key)), name));
   const root = el('div', { class: 'app' },
     el('header', { class: 'bar' },
-      el('div', { class: 'row' }, title, again, el('button', { class: 'round', type: 'button', 'aria-label': 'Phone and PC', tap: settings }, icon('cog'))),
+      el('div', { class: 'top' }, arrow, title, again, el('button', { class: 'round', type: 'button', 'aria-label': 'Phone and PC', tap: settings }, icon('cog'))),
       el('p', { class: 'fresh' }, dot, el('span', null, line, ' ', under))),
     main, el('nav', { class: 'nav', 'aria-label': 'Screens' }, el('div', null, tabs)));
   return {
     root, main, title,
-    /** `top`: model.js's topLine. `mood`: on, away or empty, the dot's colour; the line says the same in words. */
-    set({ screen, name, top, mood, busy }) {
+    /** `top`: model.js's topLine. `mood`: on, away or empty, the dot's colour; the line says the same in words.
+     *  `inner`: a page inside a screen, with a way back. */
+    set({ screen, name, top, mood, busy, inner }) {
+      arrow.hidden = !inner;
       title.textContent = name; line.textContent = top.text; under.textContent = top.under || '';
       dot.className = 'dot' + (mood ? ' ' + mood : '');
       again.classList.toggle('busy', busy); again.setAttribute('aria-busy', String(busy));
@@ -73,63 +80,6 @@ export function frame({ refresh, settings, go }) {
 export const note = (text, button, tap, plain) => el('div', { class: 'note' + (plain ? ' plain' : '') }, el('p', null, text), button && el('button', { type: 'button', tap }, button));
 /** A card instead of numbers. */
 export const empty = (title, text, button, tap) => el('section', { class: 'card empty' }, el('h2', null, title), el('p', null, text), button && el('button', { class: 'btn tonal', type: 'button', tap }, button));
-
-// ---- a day
-/** One day, top to bottom. `state`: how its month is (feed.js's blob), `age`: of an older copy of it. */
-export function day({ data, day, state = 'ok', age = 0, show, go }) {
-  const { head } = data, isToday = day === head.today, sum = m.summary(data, day, day), chip = m.chip(m.comparison(data, day, day), sum.cats);
-  const step = (n, label, image, there) => el('button', { class: 'round', type: 'button', id: 'day' + n, 'aria-label': label, disabled: !there, tap: () => show(m.addDays(day, n)) }, icon(image));
-  const here = state !== 'missing' && state !== 'version' && state !== 'loading', any = here && sum.total > 0;
-  const words = here ? m.nothingText(head, day) : state === 'loading' ? 'Opening…' : state === 'version' ? 'This month is from a newer Time Tracker. Update this page to see it.' : 'This month hasn\'t arrived yet.';
-  return [
-    card(null,
-      el('div', { class: 'day' }, step(-1, 'The day before', 'back', head.first && day > head.first), el('span', null, m.longDay(day, head.today)), step(1, 'The day after', 'on', !isToday)),
-      any ? el('p', { class: 'total' }, m.dur(sum.total)) : el('p', { class: 'nothing' }, words),
-      here && chip && chipOf(chip),
-      any && el('div', { class: 'split', 'aria-hidden': 'true' }, m.split(data, sum).map(c => el('i', { style: { 'flex-grow': c.s, 'flex-basis': '0', ...paint(c.colour) } }))),
-      any && el('ul', { class: 'legend' }, m.split(data, sum).map(c => el('li', null, el('i', { 'aria-hidden': 'true', style: paint(c.colour) }), c.name + ' ', el('b', null, whole(c.text)))))),
-    state === 'old' && note(`An earlier copy of this month${age < 60 ? '' : ', ' + m.dur(age) + ' old'}. The newest hasn't arrived yet.`, null, null, true),
-    any && hours(data, sum),
-    any && el('dl', { class: 'tiles' }, m.dayTiles(data, sum).map(([label, value]) => el('div', { class: 'tile' }, el('dt', { class: 'cap' }, label), el('dd', null, whole(value))))),
-    isToday && head.game && streak(head.game),
-    any && top(data, sum, isToday, go),
-    isToday && head.limits.length > 0 && limits(data),
-  ].filter(Boolean);
-}
-
-const chipOf = ({ text, tone }) => el('p', { class: 'chip' + (tone > 0 ? ' good' : tone < 0 ? ' bad' : '') },
-  /^[▲▼]/.test(text) && icon(text[0] === '▲' ? 'up' : 'down'), el('span', null, whole(text.replace(/^[▲▼] /, ''))));
-
-function hours(data, sum) {
-  const colours = sum.cats.map(c => [c.name, m.colour(data, c.name)]);
-  return card('By hour',
-    el('div', { class: 'hours', 'aria-hidden': 'true' }, sum.bars.map(b => el('span', { style: b.s > 0 ? { height: Math.min(100, Math.max(6, b.s / 36)) + '%' } : {} },
-      colours.filter(([name]) => b.cats.get(name) > 0).map(([name, colour]) => el('i', { style: { 'flex-grow': b.cats.get(name), 'flex-basis': '0', ...paint(colour) } }))))),
-    el('p', { class: 'axis', 'aria-hidden': 'true' }, sum.bars.filter((b, i) => i % 4 === 0).map(b => el('span', null, m.hourLabel(+b.key)))),
-    el('ul', { class: 'sr' }, m.hourTexts(sum).map(text => el('li', null, text))));
-}
-
-const streak = game => el('section', { class: 'card' },
-  el('div', { class: 'streak' }, icon('flame'), el('b', null, m.streakLine(game)), el('span', { class: 'level' }, 'Lv ' + game.level), track(m.levelPart(game), null, 'thick'), el('span', { class: 'sr' }, m.xpLine(game))),
-  quests(game));
-
-/** Today's quests. The feed's own words, so the page knows no quest by name. */
-export const quests = game => el('ul', { class: 'quests' }, game.quests.map(q => el('li', { class: q.done ? 'done' : q.missed ? 'missed' : false },
-  el('span', { class: 'tick', 'aria-hidden': 'true' }, q.done ? icon('tick') : q.missed && icon('cross')),
-  el('span', { class: 'what' }, q.bonus && el('span', { class: 'tag' }, 'Bonus'), q.bonus && ' ', q.text), el('span', { class: 'how' }, whole(q.progress)))));
-
-function top(data, sum, isToday, go) {
-  const { top, more } = m.topApps(sum);
-  return top.length > 0 && card(isToday ? 'Top apps today' : 'Top apps',
-    el('ul', { class: 'rows' }, top.map(a => el('li', null, letter(a.name), el('span', { class: 'name' }, a.name), el('span', { class: 'time' }, m.dur(a.s)), track(a.s / sum.total, m.colour(data, m.appCategory(data, a.id)))))),
-    more && el('button', { class: 'more', type: 'button', tap: () => go('apps') }, more));
-}
-const letter = name => el('span', { class: 'letter', 'aria-hidden': 'true' }, (Array.from(name.trim())[0] || '?').toUpperCase());
-
-const limits = data => card('Limits', el('ul', { class: 'limits' }, data.head.limits.map(l => {
-  const bar = m.limitBar(data, l);
-  return el('li', { class: l.over ? 'over' : false }, el('p', { class: 'limit' }, el('span', { class: 'name' }, l.name + ' ', el('span', { class: 'cap' }, m.limitKind(l))), el('b', null, whole(m.limitText(l)))), track(bar.part, l.over ? null : bar.colour, 'thick'));
-})));
 
 // ---- before there are numbers
 /** The first start. `trouble`: why a code did not work, `retry`: tries it again; `canPair` is false until there is a relay. */
@@ -177,10 +127,17 @@ export const askCode = codeIn => over('', close => {
     el('button', { class: 'btn', type: 'button', tap: take }, 'Pair'), el('button', { class: 'btn text', type: 'button', tap: () => close(null) }, 'Cancel')];
 });
 
-/** The sheet behind the cog. */
-export const sheet = look => over('sheet', () => {
-  const choices = [['system', 'System'], ['dark', 'Dark'], ['light', 'Light']].map(([key, name]) => el('button', { type: 'button', tap: () => { look.set(key); mark(); }, 'data-look': key }, name));
-  const mark = () => choices.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.look === look.get())));
-  mark();
-  return [el('p', { class: 'grab' }), el('h2', { id: 'over' }, 'Phone and PC'), el('p', { id: 'looks' }, 'Look'), el('div', { class: 'seg', role: 'group', 'aria-labelledby': 'looks' }, choices)];
+/** The sheet behind the cog. `rows`: [label, value]. Gives 'unpair' when that was tapped. */
+export const sheet = ({ look, rows, unpair }) => over('sheet', close => {
+  const looks = seg('Look', [{ key: 'system', label: 'System' }, { key: 'dark', label: 'Dark' }, { key: 'light', label: 'Light' }], look.get(), key => {
+    look.set(key);
+    for (const b of looks.children) b.setAttribute('aria-pressed', String(b.id === 'look-' + key));
+  });
+  return [el('p', { class: 'grab' }), el('h2', { id: 'over' }, 'Phone and PC'),
+    el('dl', { class: 'about' }, rows.map(([label, value]) => el('div', null, el('dt', null, label), el('dd', null, whole(value))))),
+    el('p', null, 'Look'), looks,
+    unpair && el('button', { class: 'btn text away', type: 'button', tap: () => close('unpair') }, 'Unpair this phone…')];
 });
+/** What a badge is for. */
+export const badge = (picture, name, text, when) => over('badge', close => [picture, el('h2', { id: 'over' }, name), el('p', null, text), el('p', { class: 'cap' }, when),
+  el('button', { class: 'btn tonal', type: 'button', tap: () => close(null) }, 'Close')]);

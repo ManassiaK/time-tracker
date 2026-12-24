@@ -245,10 +245,10 @@ export function periodTiles(data, sum) {
   ];
 }
 
-/** The day's five biggest apps, and "+2 more apps" (null when that was all). Not-tracked apps and those under 30 s are out. */
+/** The day's five biggest apps, "+2 more apps" (null when that was all) and those. Not-tracked apps and those under 30 s are out. */
 export function topApps(sum) {
   const apps = sum.apps.filter(a => !a.ignored && a.s >= 30), more = apps.length - 5;
-  return { top: apps.slice(0, 5), more: more > 0 ? `+${more} more app${more === 1 ? '' : 's'}` : null };
+  return { top: apps.slice(0, 5), more: more > 0 ? `+${more} more app${more === 1 ? '' : 's'}` : null, rest: apps.slice(5) };
 }
 
 // ---- the state and the age
@@ -307,3 +307,91 @@ export const hourTexts = sum => sum.bars.filter(b => b.s > 0).map(b => hourLabel
   + sum.cats.filter(c => b.cats.get(c.name)).map(c => c.name + ' ' + dur(b.cats.get(c.name))).join(', '));
 /** A limit's bar: how much is used (0 to 1), and its category's colour if it is a category's. */
 export const limitBar = (data, l) => ({ part: l.limit > 0 ? Math.min(1, l.used / l.limit) : 1, colour: l.kind === 'cat' ? colour(data, l.name) : null });
+
+// ---- a period's page
+/** The first and last day whose months a period's page needs: the days before it too, which it is compared with. */
+export function needs(head, key) { const { start, end, all } = period(head, key); return [all ? start : before(start, end).start, end]; }
+/** "17 – 23 December", "24 November – 23 December", "5 January 2025 – 23 December 2026": the year where one isn't today's. */
+export function rangeText(start, end, today) {
+  const years = start.slice(0, 4) !== today.slice(0, 4) || end.slice(0, 4) !== today.slice(0, 4);
+  const long = d => +d.slice(8) + ' ' + monthName(d) + (years ? ' ' + d.slice(0, 4) : '');
+  return start === end ? long(end) : (start.slice(0, 7) === end.slice(0, 7) ? String(+start.slice(8)) : long(start)) + ' – ' + long(end);
+}
+/** What stands there when a period has nothing. */
+export const nothingIn = head => !head.first ? nothingText(head) : 'Nothing recorded in this period.';
+/** The two tiles under a period's bars, which have no scale: what the highest one is, and the most used app. */
+export const barTiles = (data, sum) => periodTiles(data, sum).filter(([label]) => /^(Busiest|Most used)/.test(label));
+
+/** What stands under the bars: { text, n } for `n` bars from the left, at most six. Seven days have their weekdays. */
+export function axis(sum, today) {
+  const { bars, kind } = sum, n = bars.length;
+  if (kind === 'hour') return bars.filter((b, i) => i % 4 === 0).map(b => ({ text: hourLabel(+b.key), n: 4 }));
+  if (n <= 7) return bars.map(b => ({ text: weekdayShort(b.key), n: 1 }));
+  const old = bars[0].key.slice(0, 4) !== today.slice(0, 4), step = Math.ceil(n / (old ? 4 : 6)), marks = [];
+  for (let i = 0; i < n; i += step) {
+    const { key } = bars[i], left = Math.min(step, n - i);
+    marks.push({ text: left < step * 0.7 ? '' : old ? monthName(key).slice(0, 3) + ' ' + key.slice(0, 4) : shortDay(key, today), n: left });
+  }
+  return marks;
+}
+/** The bars of a period as sentences: "Thursday, 17 December: 5h 12m. Work 4h 02m, Social 1h 10m". */
+export const barTexts = (sum, today) => sum.kind === 'hour' ? hourTexts(sum) : sum.bars.filter(b => b.s > 0).map(b => (sum.kind === 'week' ? 'Week of ' + shortDay(b.key, today) : longDay(b.key, today))
+  + ': ' + dur(b.s) + '. ' + sum.cats.filter(c => b.cats.get(c.name)).map(c => c.name + ' ' + dur(b.cats.get(c.name))).join(', '));
+
+/** The recorded days of a period, newest first: { day, number, name, text, part, change }. `part`: of the biggest one. */
+export function dayRows(data, start, end) {
+  const { today } = data.head, days = [];
+  for (const { day } of daysOf(data, start, end)) { const s = day.r.reduce((sum, r) => sum + r[3], 0); if (s > 0) days.push({ day: day.d, s }); }
+  const most = days.reduce((max, d) => Math.max(max, d.s), 0);
+  return days.reverse().map(({ day, s }) => ({ day, s, number: +day.slice(8), text: dur(s), part: s / most,
+    name: day.slice(0, 4) === today.slice(0, 4) ? WEEKDAYS[weekday(day)] + ', ' + shortDay(day, today) : weekdayShort(day) + ', ' + shortDay(day, today),
+    /** Against the day before; worked out when it is shown, as all time can have thousands of days. */
+    get change() { if (day === today) return 'so far'; const c = comparison(data, day, day); return c ? changeText(c.current, c.previous) : ''; } }));
+}
+
+/**
+ * A month as a calendar: { title, before, days }. `before`: how many places stay empty in the first week, from Monday.
+ * days: { day, number, text, level, open }. `level` is 0 to 6: nothing, then by sixths of the month's biggest day; `open`:
+ * there can be something, from the first day there is to today.
+ */
+export function calendar(data, ym) {
+  const { head } = data, first = ym + '-01', days = [], times = new Map();
+  for (const { day } of daysOf(data, first, ym + '-31')) times.set(day.d, day.r.reduce((sum, r) => sum + r[3], 0));
+  const most = Math.max(0, ...times.values());
+  for (let day = first; day.slice(0, 7) === ym; day = addDays(day, 1)) {
+    const s = times.get(day) || 0, open = !!head.first && day >= head.first && day <= head.today;
+    days.push({ day, number: +day.slice(8), open, level: s > 0 ? Math.max(1, Math.ceil(s / most * 6)) : 0, text: longDay(day, head.today) + ': ' + (s > 0 ? dur(s) : 'nothing') });
+  }
+  return { title: monthName(first) + (ym.slice(0, 4) === head.today.slice(0, 4) ? '' : ' ' + ym.slice(0, 4)), before: weekday(first), days };
+}
+/** The month before or after: '2026-11'. */
+export const nextMonth = (ym, n) => { const i = +ym.slice(0, 4) * 12 + +ym.slice(5, 7) - 1 + n; return Math.floor(i / 12) + '-' + String(i % 12 + 1).padStart(2, '0'); };
+
+/** What a page of a period has to say about its months, how each is by '2026-11': sentences, or null when all is well. */
+export function monthsText(head, states, start, end) {
+  const those = state => monthsOf(head, start, end).filter(ym => states[ym] && states[ym].state === state);
+  const names = list => list.map(ym => monthName(ym) + (ym.slice(0, 4) === head.today.slice(0, 4) ? '' : ' ' + ym.slice(0, 4)));
+  const said = list => { const all = names(list); return all.length > 3 ? all.length + ' months' : all.length > 1 ? all.slice(0, -1).join(', ') + ' and ' + all[all.length - 1] : all[0]; };
+  const missing = those('missing'), old = those('old'), version = those('version'), them = list => list.length > 1 ? 'them' : 'it';
+  const have = list => list.length > 1 ? 'haven\'t' : 'hasn\'t';
+  return [
+    missing.length && `${said(missing)} ${have(missing)} arrived yet: the numbers here are without ${them(missing)}.`,
+    old.length && `The newest copy of ${said(old)} hasn't arrived yet: the numbers here are from an earlier one.`,
+    version.length && `${said(version)} ${version.length > 1 ? 'are' : 'is'} from a newer Time Tracker: the numbers here are without ${them(version)}. Update this page.`,
+  ].filter(Boolean).join(' ') || null;
+}
+
+// ---- Progress and the sheet
+/** The four facts at the end of Progress: [label, value]. */
+export const facts = head => [
+  ['Hours tracked', span(head.game.seconds)],
+  ['Most used', head.game.top || '—'],
+  ...(head.game.next ? [['Next reward', 'Lv ' + num(head.game.next.level)]] : []),
+  ...(head.first ? [['Tracking since', shortDay(head.first, head.today)]] : []),
+];
+/** A badge in words, for whoever cannot see its colour: "Special · 21 Dec". */
+export const badgeText = (b, today) => b.tierName + ' · ' + shortDay(b.day, today);
+/** "4:05 PM, 2 min ago"; after an hour without "ago", after 36 hours with the date. `age`: feed.js's. */
+export const updatedText = (head, { seconds, longAgo }) => madeAt(head, longAgo) + (longAgo || seconds >= HOUR ? '' : seconds < 60 ? ', just now' : `, ${Math.floor(seconds / 60)} min ago`);
+/** When this phone was paired, by its own clock (the PC wasn't asked): "23 December 2026". `off`: minutes from UTC. */
+export function pairedText(unix, off) { const day = iso(unix + off * 60); return +day.slice(8) + ' ' + monthName(day) + ' ' + day.slice(0, 4); }
