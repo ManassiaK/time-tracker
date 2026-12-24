@@ -17,6 +17,6 @@ dist/
 source/tools/out/
 
 # The phone view (phone\): its dev packages, wrangler's local database, and the pictures its tests take
-phone/node_modules/
-phone/.wrangler/
+phone/**/node_modules/
+phone/**/.wrangler/
 phone/test/out/
