@@ -7,12 +7,12 @@ import { startRelay } from '../relay-dev.mjs';
 import { KEY, TOKEN, folder, pairing, plainBlobs, send } from '../../tools/fakepc.mjs';
 import { derive, unb64url } from '../../app/crypto.js';
 
-const RELAY = 'https://relay.invalid', HAND = plainBlobs(folder('test/hand'));
+const RELAY = 'https://relay.invalid', FEED = plainBlobs(folder('fixtures'));
 
 test('pair, close, open again without a connection, unpair', async () => {
   const [relay, browser] = await Promise.all([startRelay({ OPEN: '1' }), launch()]);
   try {
-    assert.deepEqual(await send(relay.url, KEY, TOKEN, HAND), [201, 200, 200, 200]);
+    assert.deepEqual(await send(relay.url, KEY, TOKEN, FEED), Object.keys(FEED).map((_, i) => i ? 200 : 201));
     const { id } = await derive(unb64url(KEY)), p = await pairing(KEY);
     assert.equal((await fetch(`${relay.url}/v1/p/${p.id}`, { method: 'POST', body: p.envelope })).status, 201);
 
@@ -44,7 +44,7 @@ test('pair, close, open again without a connection, unpair', async () => {
     assert.equal(paired, false);
     assert.deepEqual(await page.evaluate(code => feed.pair(code), p.code), { ok: true });
     const seen = await page.evaluate(async () => { await feed.refresh(); return { problem: feed.problem, head: feed.head, names: await feed.names(), month: await feed.month('2026-12') }; });
-    assert.deepEqual(seen, { problem: null, head: JSON.parse(HAND.head), names: { state: 'ok', json: JSON.parse(HAND.names) }, month: { state: 'ok', json: JSON.parse(HAND['m-2026-12']) } });
+    assert.deepEqual(seen, { problem: null, head: JSON.parse(FEED.head), names: { state: 'ok', json: JSON.parse(FEED.names) }, month: { state: 'ok', json: JSON.parse(FEED['m-2026-12']) } });
     assert.equal((await page.evaluate(code => feed.pair(code), p.code)).why, 'used');
     await page.close();
 
@@ -52,7 +52,7 @@ test('pair, close, open again without a connection, unpair', async () => {
     ({ page, paired } = await open());
     assert.equal(paired, true);
     const kept = await page.evaluate(async () => { await feed.refresh(); return { problem: feed.problem, at: feed.head.at, names: (await feed.names()).state, month: (await feed.month('2026-12')).state, other: (await feed.month('2026-11')).state }; });
-    assert.deepEqual(kept, { problem: 'relay', at: JSON.parse(HAND.head).at, names: 'ok', month: 'ok', other: 'missing' });
+    assert.deepEqual(kept, { problem: 'relay', at: JSON.parse(FEED.head).at, names: 'ok', month: 'ok', other: 'missing' });
     const keys = await page.evaluate(async () => {
       const db = await new Promise(done => { const r = indexedDB.open('time-tracker-phone'); r.onsuccess = () => done(r.result); });
       const link = await new Promise(done => { const r = db.transaction('feed').objectStore('feed').get('link'); r.onsuccess = () => done(r.result); });
