@@ -23,13 +23,19 @@ public static class PhoneData
     public const string Key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8", Token = "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8";
     public const string Link = "https://manassiak.github.io/time-tracker/app/#p=QEFCQ0RFRkdISUpLTE1OTw";
 
-    const string NoTimeline = "2026-09-05", ShortOn = "2026-12-13";   // rows but no timeline; the PC-on time only just began
+    const string NoTimeline = "2026-09-12", ShortOn = "2026-12-13";   // rows but no timeline; the PC-on time only just began
+
+    /// <summary>Days on which the clocks change somewhere (October has no data anyway). A badge is about using the PC on such a
+    /// day, by the time zone Windows is set to: with data on one, the game would come out differently from PC to PC.</summary>
+    const string ClocksChange = "2026-09-05 2026-09-06 2026-09-20 2026-09-27 2026-11-01";
 
     // ---------------------------------------------------------------- the history
-    /// <summary>Made-up numbers that are the same on every machine and .NET.</summary>
+    /// <summary>Made-up numbers that are the same on every machine and .NET. Each day has its own, so a change to one day leaves the
+    /// others as they are. Seed: any number whose history has every case PhoneHistoryHolds asks for.</summary>
     sealed class Dice
     {
-        uint _x = 20261223;
+        uint _x;
+        public Dice(DateTime day) { _x = Seed * 1000 + (uint)day.DayOfYear; for (int i = 0; i < 8; i++) Next(1); }
         public int Next(int n) { _x ^= _x << 13; _x ^= _x >> 17; _x ^= _x << 5; return (int)(_x % (uint)n); }
         /// <summary>So many minutes, a to b, with more decimals than the files keep.</summary>
         public double Minutes(int a, int b) { return (a + Next(b - a)) * 60 + Next(60000000) / 1000000.0; }
@@ -60,6 +66,8 @@ public static class PhoneData
         public Pen At(double hour) { T = Math.Max(T, hour * 3600); return this; }
     }
 
+    const uint Seed = 10049;
+
     public static void Fill(UsageStore st)
     {
         st.EditSettings(s => { s.QuestsFrom = "2026-08-20"; s.InputStats = false; s.TrackTitles = true; });
@@ -88,10 +96,10 @@ public static class PhoneData
         st.SetLimit(SiteKey.Of("YouTube"), 2700);
         st.SetLimit("spotify.exe", 3600, LimitScope.Weekends);
 
-        var dice = new Dice();
         for (DateTime d = new DateTime(2026, 8, 20); d < Today.AddDays(-1); d = d.AddDays(1))
         {
-            if (d.Month == 10) continue;   // a month away: no data at all
+            if (d.Month == 10 || ClocksChange.Contains(Fmt.Iso(d))) continue;   // a month away: no data at all
+            var dice = new Dice(d);
             if (d.DayOfWeek == DayOfWeek.Saturday || d.DayOfWeek == DayOfWeek.Sunday) DayOff(st, d, dice);
             else WorkDay(st, d, dice);
         }
@@ -139,12 +147,13 @@ public static class PhoneData
     static void DayOff(UsageStore st, DateTime d, Dice dice)
     {
         string day = Fmt.Iso(d);
-        if (day != NoTimeline && day != ShortOn && dice.OneIn(4)) return;   // nothing at all
+        bool lately = d >= new DateTime(2026, 12, 12);   // the last two weekends: both there, with as much radio (a change of "\u2013")
+        if (day != NoTimeline && !lately && dice.OneIn(4)) return;   // nothing at all
         double start = 10 * 3600 + dice.Minutes(0, 50);
         var pen = new Pen(st, day, start);
         pen.Use("chrome.exe", dice.Minutes(10, 30), "Wikipedia", "Wikipedia");
         if (day != ShortOn) pen.Use("orchard.exe", dice.Minutes(20, 80));
-        pen.Use("cafe.exe", dice.Minutes(8, 25));
+        pen.Use("cafe.exe", lately ? 960.1234 + d.Day * 0.4321 : dice.Minutes(8, 25));
         if (d == new DateTime(2026, 12, 12)) pen.Use("calculatorapp.exe", 75.1234);
         if (d == new DateTime(2026, 12, 19)) pen.Use("calculatorapp.exe", 98.7654).Use("notebook.exe", 1260.6543);
         pen.At(14).Use("steam.exe", dice.Minutes(1, 3)).Use("tidepool.exe", dice.Minutes(40, 120));

@@ -154,6 +154,16 @@ static partial class T
             if (kv.Key.StartsWith("m-", StringComparison.Ordinal))
                 foreach (object d in (List<object>)Obj(Json.Parse(kv.Value))["days"]) if (Obj(d).ContainsKey("fl") && (double)((List<object>)Obj(d)["fl"])[1] > 86400) after = true;
         Check(after && !files.ContainsKey("m-2026-10.json"), "phone data: a day that goes on after midnight, and a month with no data");
+        // a badge goes by the days the clocks change: with data on one, the head would differ from PC to PC, by their time zones
+        var days = new List<DateTime>();
+        foreach (var kv in files)
+            if (kv.Key.StartsWith("m-", StringComparison.Ordinal)) foreach (object d in (List<object>)Obj(Json.Parse(kv.Value))["days"]) days.Add(Fmt.ParseDay(Str(d, "d")));
+        string changes = "";
+        foreach (TimeZoneInfo zone in TimeZoneInfo.GetSystemTimeZones())
+            if (zone.SupportsDaylightSavingTime)
+                foreach (DateTime d in days)
+                    if (zone.GetUtcOffset(d.AddHours(0.5)) != zone.GetUtcOffset(d.AddHours(23.5))) changes += Fmt.Iso(d) + " (" + zone.Id + ") ";
+        Check(days.Count > 60 && changes == "", "phone data: nothing on a day the clocks change somewhere (add it to ClocksChange): " + changes);
         Eq("+1 more app", Str(e, "glance", "more"), "phone data: six apps over half a minute today, and one under");
         Eq(1, ((List<object>)e["limits"]).FindAll(l => (bool)Obj(l)["over"]).Count, "phone data: one limit is reached");
         Eq(3, ((List<object>)e["limits"]).Count, "phone data: a limit of each kind holds today, the weekend's doesn't");
