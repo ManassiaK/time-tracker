@@ -323,7 +323,7 @@ connection.
 | One feed | 200 blobs, 2 MB |
 | Writes to one feed | 400 a day, counted after the token matched (normal use is under 150) |
 | Writes in all | 30,000 a day |
-| New feeds | 5 a day from one address, 200 a day in all; none past 500 live feeds or 400 MB |
+| New feeds | 20 a day from one address (every "Set up" and "Disconnect phones" makes one), 200 a day in all; none past 500 live feeds or 400 MB |
 | Pairing codes | 30 a day from one address, 3,000 a day in all; 1 KB; 10 minutes |
 | A feed nobody wrote to | deleted after 90 days (tombstone) |
 | A tombstone, a used code's id | for good; until the daily clean-up after its ten minutes |

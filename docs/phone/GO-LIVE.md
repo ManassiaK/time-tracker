@@ -22,7 +22,8 @@ top folder:
 
     .\docs\phone\try-relay.ps1 https://<the relay's address>
 
-The exe's own code asks, under its own name, for a throw-away feed: makes it, reads it, deletes it. It ends with "This relay
+The exe's own code asks, under its own name, for a throw-away feed: makes it, reads it, deletes it. Each run, and each
+`trial.mjs start`, uses up one of the day's new feeds of this home address (20), deleted or not. It ends with "This relay
 takes the exe's requests." When it says that something in between turns the exe away, that is Cloudflare refusing the
 `User-Agent`: solve it (another one on both sides, or a domain of its own for the relay) before any exe has the address.
 

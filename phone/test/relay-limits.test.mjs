@@ -74,10 +74,10 @@ test('30,000 writes a day in all', async () => {
   assert.equal(await put(feed, as, 'head', { now: DAY }), 200);
 });
 
-test('five new feeds a day from one address, 200 in all; feeds that are there go on', async () => {
+test('20 new feeds a day from one address, 200 in all; feeds that are there go on', async () => {
   const feed = id(), as = token();
   await put(feed, as);
-  for (let i = 0; i < 4; i++) assert.equal(await put(id(), token()), 201);
+  for (let i = 0; i < 19; i++) assert.equal(await put(id(), token()), 201);
   assert.equal(await put(id(), token()), 429);
   assert.equal(await put(feed, as), 200);
   assert.equal(await put(id(), token(), 'head', { ip: '203.0.113.8' }), 201, 'another address');
@@ -161,9 +161,9 @@ test('writes to one feed at once are each counted, and its sums stay right', asy
 });
 
 test('a burst from one address does not get past its caps', async () => {
-  let DB = atOnce(12);
-  const feeds = await Promise.all(Array.from({ length: 12 }, () => put(id(), token(), 'head', { DB })));
-  assert.deepEqual([feeds.filter(s => s === 201).length, feeds.filter(s => s === 429).length], [5, 7]);
+  let DB = atOnce(27);
+  const feeds = await Promise.all(Array.from({ length: 27 }, () => put(id(), token(), 'head', { DB })));
+  assert.deepEqual([feeds.filter(s => s === 201).length, feeds.filter(s => s === 429).length], [20, 7]);
   DB = atOnce(40);
   const codes = await Promise.all(Array.from({ length: 40 }, () => status('POST', '/v1/p/' + id(), { DB, body: envelope() })));
   assert.deepEqual([codes.filter(s => s === 201).length, codes.filter(s => s === 429).length], [30, 10]);

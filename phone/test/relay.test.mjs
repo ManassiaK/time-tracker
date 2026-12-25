@@ -182,7 +182,7 @@ test('what counts as one address', () => {
 });
 
 test('the counters go by that address', async () => {
-  for (let i = 0; i < 5; i++) assert.equal(await put(id(), token(), 'head', { ip: `2001:db8:1:2::${i + 1}` }), 201);
+  for (let i = 0; i < 20; i++) assert.equal(await put(id(), token(), 'head', { ip: `2001:db8:1:2::${i + 1}` }), 201);
   assert.equal(await put(id(), token(), 'head', { ip: '2001:db8:1:2:ffff::9' }), 429);
   assert.equal(await put(id(), token(), 'head', { ip: '2001:db8:1:3::1' }), 201);
   assert.equal(await put(id(), token(), 'head', { ip: null }), 201);
