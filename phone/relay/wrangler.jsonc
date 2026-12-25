@@ -9,8 +9,8 @@
   // no second address for each version that was ever deployed
   "preview_urls": false,
   "d1_databases": [
-    // "database_id" goes in here before the first deploy (README.md, step 2). An identifier, not a secret.
-    { "binding": "DB", "database_name": "time-tracker-relay" }
+    // the id is an identifier, not a secret (README.md, step 2)
+    { "binding": "DB", "database_name": "time-tracker-relay", "database_id": "bfe2bd91-55b0-47e3-a87c-c27f8ac94f23" }
   ],
   // once a day, 3:17 UTC: codes, counters, feeds nobody writes to
   "triggers": { "crons": ["17 3 * * *"] },
