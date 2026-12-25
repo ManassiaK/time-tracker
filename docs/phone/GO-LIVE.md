@@ -29,8 +29,8 @@ takes the exe's requests." When it says that something in between turns the exe 
 own (its inline script goes into `site/early.js`, its inline styles into `style.css`), because the two share their storage.
 It was tried on 24 December 2026 with a made-up address: all tests passed, and the web page looked the same.
 
-1. The user has said yes to two things: that the page goes public, and that nothing else that runs script will ever be published
-   under `manassiak.github.io`. If not the second, the page needs a host of its own: stop here, that changes PROTOCOL.md.
+1. The user has said yes to the page going public: **ask, that is still open**. Agreed on 24 December 2026: besides this
+   repository's `site/`, nothing that runs script will ever be published under `manassiak.github.io`, so the address stays.
 2. `git apply --3way docs/phone/go-live-page.patch`. The real address for `https://RELAY-ADDRESS` in `site/app/config.js` and
    `site/app/index.html`. Then in `phone/`: `node tools/version.mjs`, and `npm test`; in `source/`: `.\test.bat`. Delete the patch.
    Look at `site/index.html` in dark and light. Commit, push.

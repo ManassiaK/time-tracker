@@ -792,7 +792,7 @@ The order is fixed by PROTOCOL's Versions: **the relay, then the page, then the 
 - iPhone or Android (or both)? It decides how much of step 5 matters first.
 - The Cloudflare account, the relay's public name (final once an exe carries it) and the deploy: theirs to do, once.
 - **Besides this repository's `site/`, nothing that runs script is published under `manassiak.github.io`**, now or
-  later: every page there shares the app's storage. The landing page is on that host already, so it counts as part
+  later (**agreed**, 24 December 2026): every page there shares the app's storage. The landing page is on that host already, so it counts as part
   of the app and gets its own policy at go-live (step 7, item 2). If they would rather not promise that, the app
   needs a host of its own before step 7, and that is a change to PROTOCOL first (the link, the relay's allowed
   origin, the policy).
