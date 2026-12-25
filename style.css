@@ -121,6 +121,11 @@ main > * { max-width: 1280px; margin-inline: auto; }
 .split { display: flex; gap: 4px; margin: 26px 0 16px; }
 .split button { height: 18px; min-width: 14px; padding: 0; border-radius: 9px; background: var(--c); transition: height var(--move-fast), margin var(--move-fast); }
 .split button:hover, .split button:focus-visible { height: 26px; margin: -4px 0; border-radius: 13px; }
+.split button:nth-child(1) { flex: 185; } .split button:nth-child(1), .legend li:nth-child(1) { --c: var(--work); }
+.split button:nth-child(2) { flex: 110; } .split button:nth-child(2), .legend li:nth-child(2) { --c: var(--games); }
+.split button:nth-child(3) { flex: 44; } .split button:nth-child(3), .legend li:nth-child(3) { --c: var(--social); }
+.split button:nth-child(4) { flex: 40; } .split button:nth-child(4), .legend li:nth-child(4) { --c: var(--browsing); }
+.split button:nth-child(5) { flex: 18; } .split button:nth-child(5), .legend li:nth-child(5) { --c: var(--fun); }
 .split { clip-path: inset(-6px -6px -6px -6px); transition: clip-path 600ms cubic-bezier(.27, 1.06, .18, 1); }
 .split.wait { clip-path: inset(-6px 100% -6px -6px); transition: none; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 15px; }
@@ -248,3 +253,6 @@ footer { color: var(--muted); font-size: 14px; padding: 40px 0 36px; }
   html { scroll-behavior: auto; }
   *, *::before, *::after, details::details-content { transition-duration: 1ms !important; transition-delay: 0s !important; }
 }
+
+/* the pictures' shapes, used by the page and never seen themselves */
+.icons { position: absolute; }
