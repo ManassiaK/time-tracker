@@ -115,7 +115,7 @@ export function createFeed({ relay, store, fetch = (...a) => globalThis.fetch(..
     if (!got || (!got.tooNew && !Number.isFinite(got.json.at))) { problem = 'unread'; return; }
     if (got.tooNew) { problem = 'version'; return; }
     if (got.json.at < link.top && !believed(got.hash)) { problem = 'clock'; await save({ link }); return; }
-    const gone = got.json.more ? [] : [...copies.keys()].filter(n => n.startsWith('m-') && !(got.json.months || {})[n.slice(2)]);
+    const gone = [...copies.keys()].filter(n => (n.startsWith('i-') || (n.startsWith('m-') && !got.json.more)) && !listed(got.json, n));
     for (const name of gone) { copies.delete(name); plain.delete(name); }
     await accept(got.json.at, keep('head', a, got), gone.map(n => 'blob:' + n));
   }
@@ -144,13 +144,14 @@ export function createFeed({ relay, store, fetch = (...a) => globalThis.fetch(..
     return asking;
   }
 
-  // ---- names and months
-  const wanted = name => { const h = head(); return h ? (name === 'names' ? h.names : (h.months || {})[name.slice(2)]) : undefined; };
+  // ---- names, months and icons
+  const listed = (h, name) => name === 'names' ? h.names : ((name[0] === 'i' ? h.icons : h.months) || {})[name.slice(2)];
+  const wanted = name => { const h = head(); return h ? listed(h, name) : undefined; };
 
   /**
    * A blob as the newest head names it. `state`:
    *   ok        it is `json`
-   *   none      the PC has no such month
+   *   none      the PC has no such month or icons
    *   old       the newest one could not be had: `json` is the copy from before, `age` seconds old
    *   missing   not here yet
    *   version   from a PC that is too new for this page
@@ -264,6 +265,8 @@ export function createFeed({ relay, store, fetch = (...a) => globalThis.fetch(..
     names: () => blob('names'),
     /** One month of past days: '2026-11'. */
     month: ym => blob('m-' + ym),
+    /** One of the blobs with icons, by its place in head's `icons`. */
+    icons: key => blob('i-' + key),
     get head() { return head(); },
     get problem() { return problem; },
     get paired() { return link ? link.paired : null; },
@@ -332,6 +335,7 @@ export function createSample(fetch = (...a) => globalThis.fetch(...a)) {
     refresh: async () => {},
     names: () => blob('names'),
     month: async ym => head.months[ym] ? blob('m-' + ym) : { state: 'none' },
+    icons: async () => ({ state: 'none' }),
     get head() { return head; },
     problem: null, paired: null, hand: null, sinceStored: null, age: null, sample: true,
   };
