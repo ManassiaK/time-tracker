@@ -83,7 +83,7 @@ test('a code pasted before the address was ever met: the address stays quiet aft
 test('the key itself goes eleven minutes after Copy code; the pairing stays, and the PC has to show a new code', async () => {
   await start();
   const p = await safari(); await copy(p);
-  await p.pass(9 * 60); await tap(p, 'Refresh'); assert.ok((await stored(p)).includes(KEY));
+  await p.pass(9 * 60); await tap(p, 'Refresh'); await p.page.locator('[aria-label=Refresh][aria-busy=false]').waitFor(); assert.ok((await stored(p)).includes(KEY));
   await p.pass(2 * 60); await says(p, 'Choose Show code on the PC');
   assert.ok(!(await stored(p)).includes(KEY)); assert.equal(await button(p, 'Copy code').count(), 0);
   assert.equal(await p.page.locator('.total').count(), 1); await tap(p, 'Refresh'); assert.match(await p.line(), /^(Tracking|No update)/);
