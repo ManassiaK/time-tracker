@@ -113,7 +113,7 @@ One class across these files; a feature's numbers, sentences and settings setter
   `share_summary` is on).
 - **`CoreStatKeys.cs`**: every kind of per-day stats key.
 
-## The phone view (being built: `docs/phone/`)
+## The phone view (how it fits together: `docs/PHONE.md`)
 An opt-in, encrypted copy of the totals for the user's phone. `docs/phone/PROTOCOL.md` is the contract: change it first.
 - **`CorePhoneCrypto.cs`**: `PhoneCrypto`: the keys (HKDF), the apps' ids, the envelope (AES-CBC, then HMAC; the tag is
   checked before anything is decrypted), gzip that stops at 4 MB. The page has the same in JavaScript; both are held to
@@ -129,7 +129,7 @@ An opt-in, encrypted copy of the totals for the user's phone. `docs/phone/PROTOC
   transport it is given. The key can change while the relay is asked: a run notes what was confirmed only while its key
   is still the one (`PhoneNote`), and the lock is never held during a request. Nothing secret goes to the log.
 - **`Phone.cs`**: the only part that goes online: `PhoneLink.Http`, one request and its answer (0 when there is none, never
-  an exception for the network). `PhoneLink.Relay` is the relay's address, empty until the feature is released: then
+  an exception for the network). `PhoneLink.Relay` is the relay's address, final; where it is empty (tests, the update tool)
   nothing is sent and Tools has no Phone (`DialogsPhone.cs`, `docs/UI.md`). `Program.Chores` asks `PhoneDue`, `Program.PhoneRun` runs `PhoneSync` on a worker; a `--data` run
   (`_online` false) never does. The keys are protected by `WinPlatform.Protect` (DPAPI).
 

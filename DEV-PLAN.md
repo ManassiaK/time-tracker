@@ -198,7 +198,7 @@ The rules are in `docs/DATA.md` ("Old titles stay on disk") and at the top of `S
 
 - **C# 5 stays.** It builds on any Windows with nothing installed; the .NET SDK compiler is the backup only (`build-roslyn.bat`).
 - **No sound effects.** Built in 2026.12.3.11 and removed the same day: the user didn't like them.
-- **Two PCs, one history**: dropped (one PC only).
+- **Two PCs, one history**: dropped (one PC only; a phone shows one PC, too).
 - **Goals** (the opposite of limits): dropped, daily quests cover it.
 - **Break reminder** is off by default.
 - **Quit** is in Tools and the tray menu, not a footer button.
@@ -213,5 +213,5 @@ The rules are in `docs/DATA.md` ("Old titles stay on disk") and at the top of `S
 - **The demo video goes on the web page** (2026-12-13), under "Watch it for 20 seconds": `site\demo.mp4`, one file
   replaced each time a release is published (about 1.2 MB of git history per release). Not a release asset.
 - **The update check** is on by default, once a day, sends nothing, and never installs without a click.
-- **Left out on purpose**: cloud sync (the app goes online only for the update check), blocking or minimising apps, typing
+- **Left out on purpose**: cloud sync (the one exception is the phone view: opt-in, one-way, encrypted, one PC), blocking or minimising apps, typing
   in offline activities.

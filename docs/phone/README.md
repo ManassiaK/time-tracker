@@ -1,8 +1,8 @@
 # Time Tracker on your phone: the plan
 
 The idea: check from the phone how much time went where on the PC. This folder is the plan for it, written to be
-handed to Claude Code. **Being built**: both halves are done and invisible (no exe has the relay's address yet; the relay
-and the phone's page are online, linked from nowhere). How it fits together: `docs/PHONE.md`. What is left: `GO-LIVE.md`.
+handed to Claude Code. **Being built**: both halves are done and online; no published exe has it yet, and the
+phone's page is linked from nowhere. How it fits together: `docs/PHONE.md`. What is left: `GO-LIVE.md`.
 
 | File | For |
 |---|---|
@@ -10,7 +10,7 @@ and the phone's page are online, linked from nowhere). How it fits together: `do
 | `PROTOCOL.md` | The contract between the PC and the phone: keys, the pairing code, the envelope, the feed, the relay. Both plans cite it, and it wins where anything else differs. |
 | `PLAN-COMPANION.md` | **Plan 1**: the phone's web app and the relay. |
 | `PLAN-DESKTOP.md` | **Plan 2**: what Time Tracker itself has to learn. |
-| `GO-LIVE.md`, `go-live.patch`, `try-relay.ps1` | The last step: the relay online and tried, the page online and tried, the address and the texts into the exe, the user's own checks. |
+| `GO-LIVE.md`, `try-relay.ps1` | The last step: the relay online and tried, the page online and tried, the address and the texts into the exe, the user's own checks. |
 | `mockups/` | The phone's screens and the PC's page as pictures, and `prototype.html` to tap through. Their numbers are illustrations until the fixtures exist. |
 | `reference/` | The encryption on both sides, as it was run against each other, with shared test vectors. |
 

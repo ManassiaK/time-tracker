@@ -154,9 +154,8 @@ static partial class T
             Eq((Game.BadgeCount - Game.SpicyBadgeCount).ToString(), m.Groups[1].Value.Replace(",", ""), "docs: README's badge count matches the code (without the spicy ones)");
             Eq((Game.FamilyCount - Game.SpicyFamilyCount).ToString(), m.Groups[2].Value, "docs: README's family count matches the code (without the spicy ones)");
         }
-        // what the phone view's page says is sent and what isn't is in the manual word for word; until go-live in the patch that puts it there
-        string patch = Path.Combine(Path.Combine(Path.Combine(top, "docs"), "phone"), "go-live.patch");
-        string says = System.Text.RegularExpressions.Regex.Replace(File.Exists(patch) ? File.ReadAllText(patch).Replace("\n+", "\n") : text, @"\s+", " ");
+        // what the phone view's page says is sent and what isn't is in the manual word for word
+        string says = System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
         var unsaid = new List<string>();
         foreach (string[] card in new[] { Service.PhoneGets, Service.PhoneKeeps, new[] { Service.PhoneRelaySees } })
             foreach (string line in card) if (!says.Contains("- " + line)) unsaid.Add(line);

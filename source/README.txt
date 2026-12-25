@@ -1,7 +1,7 @@
 TIME TRACKER
 ============
 Shows how long you use each program on your PC. It counts only the window you are actually using,
-and everything it records stays on this PC.
+and everything it records stays on this PC, unless you set up the phone view.
 
 Website and downloads: https://manassiak.github.io/time-tracker/
 
@@ -66,7 +66,7 @@ MORE, ON THE LEFT
                 or year at a glance, with the arrows to step back, printable, and a year in review.
   Tools         Focus sessions, daily limits (an app, a website or a category; every day, weekdays or
                 weekends), title rules (for example "YouTube in Chrome counts as Entertainment"),
-                what's new, and Quit.
+                your phone, what's new, and Quit.
   Progress      Your level, streak, today's quests, rewards and badges.
   Settings      What is tracked, window size, how the chart fits your hours, notifications,
                 start with Windows, the shortcut key, updates, and on the Data tab: backups, export to CSV, the data
@@ -93,6 +93,18 @@ LEVELS, QUESTS AND BADGES (OPTIONAL)
   interrupts you, and nothing changes if you ignore it. Confetti can be turned off in Settings.
 
 
+ON YOUR PHONE (OPTIONAL)
+  Tools > Phone puts today's time, your history and your progress on your phone, in its browser. It is off until
+  you choose "Set up" there. Then choose "Show code" and point the phone's camera at the code.
+  Each phone needs a code of its own. A code works once, for ten minutes, and hides itself after two.
+  The phone only shows: it can't pause, change or delete anything here. It gets new numbers every few minutes while
+  this PC is on, and says how old they are.
+  On an iPhone, put the page on the Home Screen: it says how. It needs iOS 16.4 or newer.
+  Backups don't carry it along: on a new PC, set it up again there.
+  Lost a phone? "Disconnect phones" locks out all of them; those you still have scan a new code. "Turn off" stops the
+  sending and deletes the online copy. A phone goes on showing what it loaded last until you unpair it there.
+
+
 WHAT IT RECORDS, AND YOUR PRIVACY
   - Which program is in front, once a second. Background programs are not counted.
   - Window titles, used for time per document. Turn this off in Settings.
@@ -103,8 +115,33 @@ WHAT IT RECORDS, AND YOUR PRIVACY
     and title rules don't look at it.
   - Counts of keys, clicks and mouse distance. Never what you type, and nothing while
     you have paused. Turn this off in Settings.
-  - Nothing is uploaded. Once a day it reads one small file from its downloads page to see whether a
-    newer version exists, and sends nothing about you. Turn this off in Settings > General.
+  - Nothing is uploaded unless you set up Tools > Phone. Once a day it reads one small file from its downloads page
+    to see whether a newer version exists, and sends nothing about you. Turn this off in Settings > General.
+
+  While the phone view is on, an encrypted copy of your totals goes online every few minutes. Only a phone you pair
+  can read it.
+  What your phone gets:
+  - Your time by hour, app and category
+  - The names of your apps as this PC shows them. One that nothing names better goes by its file's name without the
+    ending, its folder's name or its window's first title
+  - The websites you spent time on, by name or by domain, well known or not. Never the page or the rest of the address
+  - What this PC is doing right now: the app in front, away or paused, and when a pause ends
+  - The first and last tracked time of each day, and how long the PC was on
+  - Your limits, level, streak, quests and newest badges
+  What never leaves this PC:
+  - Window titles (but for one that is an app's only name), document and project names, file paths
+  - Programs' file names as they are stored
+  - Your Windows user name and this PC's name
+  - Counts of keys, clicks and mouse travel
+  - The minute-by-minute timeline
+  - Your title rules
+  Also good to know:
+  - The copy waits on a relay on the internet. The relay sees when this PC sends and when your phone looks, how much,
+    and from which network addresses. It can't read what is in it.
+  - For ten minutes after you show a code the relay also holds the key to your copy, sealed with that code. So don't
+    share a picture of a code.
+  - A browser tab whose title is written exactly like a web address (example.com) is taken for that website.
+  - "Turn off" in Tools > Phone deletes the online copy. A copy that gets nothing new for 90 days is deleted, too.
 
 
 UPDATES
@@ -135,7 +172,7 @@ YOUR DATA AND BACKUPS
 REMOVING IT
   Settings > General > Uninstall Time Tracker, or Windows Settings > Apps > Installed apps.
   It asks first, and your tracked time is kept unless you switch on "Also delete my tracked time". Even then it
-  goes to the Recycle Bin, so you can put it back.
+  goes to the Recycle Bin, so you can put it back. The phone view's online copy is deleted with it.
   The setup file can do it too: open it again to repair, go back to its version, or remove.
   If you run TimeTracker.exe from a folder without installing: turn off "Start with Windows", quit
   from the tray and delete the file. Your data is in %APPDATA%\TimeTracker.

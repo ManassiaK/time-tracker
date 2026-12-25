@@ -840,7 +840,7 @@ one view to `tools\shots.cs` for the code shown, with the vectors' key, token an
 
 ## Step 7. Say it truthfully
 
-**Prepared** (24 December 2026): `go-live.patch`; `GO-LIVE.md` says how it goes in. `docs/PHONE.md` is written.
+**Done** (25 December 2026) with the address, in one commit. `docs/PHONE.md` is written.
 
 "Everything stays on this PC" is said in many places. Each must be true of every exe that is published: it stays the
 default, with the one exception named. The exe cannot upload while `PhoneLink.Relay` is empty, so these texts change

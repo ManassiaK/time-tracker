@@ -1,7 +1,7 @@
 # Going live: the last step of both halves
 
-Everything is built and on `main`, and invisible on the PC: `PhoneLink.Relay` is empty, so Tools has no Phone and nothing is
-sent. **The relay is online** (`https://time-tracker-relay.quiet-harbor-relay.workers.dev`), **and so is the phone's page**
+Everything is built and on `main`, with the relay's address in the exe: Tools has Phone, off until it is set up. No published
+version has it yet. **The relay is online** (`https://time-tracker-relay.quiet-harbor-relay.workers.dev`), **and so is the phone's page**
 (`site/app/`, https://manassiak.github.io/time-tracker/app/), linked from nowhere. This page is what is left, in order.
 **Nothing here is a session's to start**: each part waits for the user's word.
 
@@ -9,8 +9,8 @@ sent. **The relay is online** (`https://time-tracker-relay.quiet-harbor-relay.wo
 |---|---|---|
 | 1 | **Done**, 25 December 2026. The relay goes online: `phone/relay/README.md`. Its address is final once an exe has it. | the user |
 | 2 | **Done**, the same day: everything right. The relay is tried the way the exe asks (below) | a session |
-| 3 | Online since 25 December 2026, on the user's yes. **Left: it is tried with made-up numbers** (below, from item 2) | the user's phone |
-| 4 | The address and the texts go into the exe, in one commit (below) | a session, once the user has read the privacy text |
+| 3 | **Done**, 25 December 2026: online, on the user's yes, and tried on the user's phone with made-up numbers (below) | the user's phone |
+| 4 | **Done**, the same day: the address and the texts are in the exe (below) | a session, once the user has read the privacy text |
 | 5 | The user's own copy and phone (the list below) | the user |
 | 6 | The release | a session, on the user's yes for that release |
 
@@ -54,18 +54,8 @@ The user's list, on the phone (what no test can do):
 
 ## 4. The commit
 
-`go-live.patch` has every text that changes with the address: `README.txt` twice, the welcome, the setup, `CLAUDE.md`,
-`DEV-PLAN.md` and the docs. It was tried on 24 December 2026 with a made-up address: all tests passed, `tools.bat update`
-too, and only the pictures of the welcome and the setup's first page changed.
-
-1. The user has read the privacy text: "ON YOUR PHONE" and "WHAT IT RECORDS, AND YOUR PRIVACY" as the patch has them.
-2. `git apply --3way docs/phone/go-live.patch`, then in `source\src\Phone.cs` the real address for `https://RELAY-ADDRESS`:
-   `https://`, the host in small letters, no slash after it (a test checks that).
-3. If the relay isn't on `workers.dev`: its host into the "still has a real name" check of `source\tools\update.cs`.
-4. In the same commit: delete `go-live.patch` (from then on `TestDocs` holds `README.txt` itself to what the page says),
-   and in `PROTOCOL.md` the last sentence of "Status" (no exe has an address yet).
-5. `.\test.bat`, look at `dlg-welcome` and `setup-install`, `look accept dlg-welcome,setup-install`,
-   `.\tools\tools.bat update` and `.\tools\tools.bat update <last tag>`. Commit, push, `.\build.bat`. **Publish nothing.**
+Done on 25 December 2026: the address in `source\src\Phone.cs`, and every text that changes with it: `README.txt` twice, the
+welcome, the setup, `CLAUDE.md`, `DEV-PLAN.md` and the docs. `TestDocs` holds `README.txt` to what the page says.
 
 From then on `main` has the phone view in it: the next release, whatever it is for, brings it to everybody.
 

@@ -8,8 +8,9 @@ namespace TimeTracker
     /// answer, as docs/phone/PROTOCOL.md, section 4 has it. Call from a worker thread, never the UI thread.</summary>
     public static class PhoneLink
     {
-        /// <summary>The relay's address, "https://..." without a slash at the end. Empty: there is none yet, and nothing is ever sent.</summary>
-        public static string Relay = "";
+        /// <summary>The relay's address, "https://..." without a slash at the end. Final: every published exe carries it. Empty (in the
+        /// tests and tools\update.cs): nothing is ever sent.</summary>
+        public static string Relay = "https://time-tracker-relay.quiet-harbor-relay.workers.dev";
 
         /// <summary>What everything goes through; the tests put their own here. The first argument is the relay's address.</summary>
         public static Func<string, PhoneRequest, PhoneReply> Send = Http;

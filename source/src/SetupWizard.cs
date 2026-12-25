@@ -157,7 +157,7 @@ namespace TimeTracker
             bool update = _old != null;
             Turn(way, "install", "schedule", update ? "Update Time Tracker" : "Install Time Tracker",
                  update ? (_old == "" ? "To version " : "From " + _old + " to ") + _p.Version + ". " + KeptText
-                        : "See how long you use each program. Everything it records stays on this PC.", delegate
+                        : "See how long you use each program. Everything it records stays on this PC, unless you set up the phone view.", delegate
             {
                 Desktop = Switch(!update || File.Exists(_p.DesktopLink));
                 Autostart = Switch(!update || StartsWithWindows());

@@ -1,8 +1,9 @@
 # TimeTracker: notes for Claude
 
 A native Windows time tracker: .NET Framework 4.x WinForms, one exe, no dependencies. It counts only the **foreground**
-window, sampled once a second. The same exe is its own setup wizard and uninstaller. It goes online for one thing only:
-the daily update check, which sends nothing about the user and has a Settings switch.
+window, sampled once a second. The same exe is its own setup wizard and uninstaller. It goes online for two things only:
+the daily update check, which sends nothing about the user and has a Settings switch, and the phone view, off until the
+user sets it up, which sends an encrypted copy of the totals (`docs/PHONE.md`).
 
 This file is what every session needs. **Read the matching doc before you start:**
 

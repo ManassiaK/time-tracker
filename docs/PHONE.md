@@ -4,8 +4,8 @@ Tools > Phone shows a code; a phone that scans it can read this PC's totals in i
 one-way, encrypted: the relay in between stores what it can't read. **`docs/phone/PROTOCOL.md` is the contract** with the
 phone's page and the relay (`phone/`): change it first, then both sides. Each file's line is in `docs/MAP.md` and `docs/UI.md`.
 
-**Not switched on yet**: `PhoneLink.Relay` (`Phone.cs`) is empty in every exe. Then Tools has no Phone, `PhoneMaySend` is
-false and nothing is sent. What puts the address in, and what comes with it: `docs/phone/GO-LIVE.md`.
+**The relay's address** is `PhoneLink.Relay` (`Phone.cs`), the same in every published exe. Where it is empty (tests, the
+update tool) Tools has no Phone, `PhoneMaySend` is false and nothing is sent.
 
 ## How it goes
 1. `Program.Chores` asks `Service.PhoneDue` every 30 seconds. It is cheap: no file, no history.
