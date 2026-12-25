@@ -3,31 +3,30 @@
 The relay is one small Cloudflare Worker (`worker.js`) with one D1 database. It keeps the sealed copies PCs send and
 hands them to phones; it cannot read them. What it answers is in `docs/phone/PROTOCOL.md`, section 4.
 
-Putting it online is done **once**, in the browser, in about ten minutes. Nothing has to be installed on the PC. The menu
-names below are from Cloudflare's documentation of 24 December 2026; its dashboard changes, so a name may differ on the
-day. Whether signing up asks for a payment card was not checked. The free plan is enough: don't choose a paid one.
+**It is online since 25 December 2026: https://time-tracker-relay.quiet-harbor-relay.workers.dev.** What follows is how that
+was done, for looking it up or doing it again. It is done **once**, in the browser, in about ten minutes. Nothing has to be
+installed on the PC. The names are the dashboard's of that day; it changes. The free plan is enough: don't choose a paid one.
 
 ## Putting it online
 
 **1. The address, which is final.** It will be `https://time-tracker-relay.<your subdomain>.workers.dev`. It is public,
 and every published exe carries it: changed later, it cuts off every installed copy until that copy updates.
 - Sign up or in at `dash.cloudflare.com`.
-- Open **Workers & Pages** and look for **Your subdomain**. Choose **Change** and pick a word that says nothing about
-  you: not your name, not the part before the @ of your email address. Look at it also when Cloudflare has already
-  filled one in.
+- Open **Workers & Pages** and look for **Subdomain** on the right. Click the pencil and pick a word that says nothing about
+  you. **Cloudflare has already filled one in, made from your email address**: change it before the first deploy.
 - The first half, `time-tracker-relay`, is the `name` in `wrangler.jsonc`. If you want another one, say so before step 3.
 
 **2. The database.**
-- Open **D1 SQL database**, choose **Create Database**, name it `time-tracker-relay`, leave the rest as it is.
+- Open **D1 SQLite Database**, choose **Create Database**, name it `time-tracker-relay`, leave the rest as it is.
 - On the new database's page, copy its **id** (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`) and give it to Claude. It is an
   identifier, not a secret. A session writes it into `wrangler.jsonc` as `database_id` and pushes that to `main`.
 - **Wait until that is on `main`.** Step 3 reads the file from there. Without the id Cloudflare would make a second
   database by itself, and nothing in this repository would say which one is in use.
 
 **3. The Worker, from this repository.**
-- **Workers & Pages** > **Create application** > **GitHub**. When GitHub asks what Cloudflare may see, choose **Only
-  select repositories** and this one.
-- Before **Save and Deploy**, set:
+- **Workers & Pages** > **Create application** > **Connect GitHub**. When GitHub asks what Cloudflare may see, choose **Only
+  select repositories** and this one. If it got all of them: GitHub > Settings > Applications > Cloudflare Workers and Pages.
+- Before **Deploy**, set (the root directory is **Path** under **Advanced settings**):
 
   | Setting | Value |
   |---|---|
@@ -36,16 +35,17 @@ and every published exe carries it: changed later, it cuts off every installed c
   | Build command | empty |
   | Deploy command | `npx wrangler@4.177.0 deploy` (the version it was tested with) |
   | Production branch | `main` |
-  | Preview builds, or builds for other branches | off |
+  | Enable Preview builds | off |
+  | API token | leave it: Cloudflare makes one for its own builds. It may edit every Worker and database of the account, so keep nothing else in that account. |
 
-- Then, in the Worker: **Settings** > **Build** > **Build watch paths**, include `phone/relay/*` instead of `*`. From then
-  on only a change to the relay deploys it, not every push.
+- Then, in the Worker: **Settings** > **Builds** > **Build watch paths**, include `phone/relay/*` instead of `*`, **Save**. From
+  then on only a change in this folder deploys it, not every push. **So a push to `main` that touches it is live a minute later.**
 
 **4. Is it there?** Open `https://time-tracker-relay.<your subdomain>.workers.dev/v1/`. It must say `{"ok":true}`. The
 tables make themselves at the first real request; `schema.sql` is only for reading.
 
-**5. Its logs stay off.** `wrangler.jsonc` switches them off; look once at the Worker's **Observability** page that it
-collects nothing. **Never open the live logs, and never run `wrangler tail` on it**: they would show where feeds are.
+**5. Its logs stay off.** `wrangler.jsonc` switches them off; look once that Logs, Traces and Issues are off in the Worker's
+**Settings** > **Observability**. **Never open the live logs, and never run `wrangler tail` on it**: they would show where feeds are.
 
 **6. Tell Claude the address.** A session first tries the exe's own way of asking against it. Only then does the address go
 into the page, and last into the exe (`docs/phone/PLAN-COMPANION.md`, step 7).

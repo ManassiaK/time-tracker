@@ -1,8 +1,8 @@
 # Time Tracker on your phone: the plan
 
 The idea: check from the phone how much time went where on the PC. This folder is the plan for it, written to be
-handed to Claude Code. **Being built**: both halves are done and invisible (no exe has a relay's address yet, the phone's page and the
-relay are in `phone/` and not online). How it fits together: `docs/PHONE.md`. What is left: `GO-LIVE.md`.
+handed to Claude Code. **Being built**: both halves are done and invisible (no exe has the relay's address yet, and the phone's page is in `phone/`
+and not online; the relay is). How it fits together: `docs/PHONE.md`. What is left: `GO-LIVE.md`.
 
 | File | For |
 |---|---|

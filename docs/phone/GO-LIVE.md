@@ -1,13 +1,14 @@
 # Going live: the last step of both halves
 
 Everything is built and on `main`, and invisible: `PhoneLink.Relay` is empty, so Tools has no Phone and nothing is sent; the
-phone's page is in `phone/app/`, which is not published. This page is what is left, in order.
+phone's page is in `phone/app/`, which is not published. **The relay is online** (parts 1 and 2 are done):
+`https://time-tracker-relay.quiet-harbor-relay.workers.dev`. This page is what is left, in order.
 **Nothing here is a session's to start**: each part waits for the user's word.
 
 | | What | Who |
 |---|---|---|
-| 1 | The relay goes online: `phone/relay/README.md`, about ten minutes, once. Its address is final. | the user |
-| 2 | The relay is tried the way the exe asks (below) | a session |
+| 1 | **Done**, 25 December 2026. The relay goes online: `phone/relay/README.md`. Its address is final once an exe has it. | the user |
+| 2 | **Done**, the same day: everything right. The relay is tried the way the exe asks (below) | a session |
 | 3 | The phone's page goes online with that address, and is tried with made-up numbers (below) | a session, on the user's yes; the user's phone |
 | 4 | The address and the texts go into the exe, in one commit (below) | a session, once the user has read the privacy text |
 | 5 | The user's own copy and phone (the list below) | the user |
@@ -15,7 +16,8 @@ phone's page is in `phone/app/`, which is not published. This page is what is le
 
 ## 2. Trying the relay
 
-Before the address is in anything. In `source\`, `.\build.bat`, then from the top folder:
+Done on 25 December 2026: the exe's requests, then a made-up feed with `trial.mjs`, its code taken once and refused the second
+time, the feed read as the phone reads it and deleted. Again if the relay changes. Before the address is in anything. In `source\`, `.\build.bat`, then from the top folder:
 
     .\docs\phone\try-relay.ps1 https://<the relay's address>
 
