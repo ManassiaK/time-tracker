@@ -39,13 +39,13 @@ test('a feed of 200 blobs', async () => {
   await sums();
 });
 
-test('a feed of 2 MB', async () => {
+test('a feed of 3 MB', async () => {
   const feed = id(), as = token(), big = envelope(65536).length;
-  await put(feed, as, 'head', { body: envelope(65536) }); await fill(feed, 31, big);
+  await put(feed, as, 'head', { body: envelope(65536) }); await fill(feed, 47, big);
   assert.equal(await put(feed, as, 'head', { body: envelope(65536) }), 200, 'the old size is given back');
-  assert.equal(await put(feed, as, 'names', { body: envelope(384) }), 200, '32 of the biggest and this are 12 bytes under');
-  assert.equal(await put(feed, as, month(40), { body: envelope(68) }), 413);
-  assert.equal(await put(feed, as, 'names', { body: envelope(400) }), 413);
+  assert.equal(await put(feed, as, 'names', { body: envelope(576) }), 200, '48 of the biggest and this are 12 bytes under');
+  assert.equal(await put(feed, as, month(60), { body: envelope(68) }), 413);
+  assert.equal(await put(feed, as, 'names', { body: envelope(592) }), 413);
   await sums();
 });
 

@@ -69,6 +69,48 @@ static partial class UiTests
         }
     }
 
+    /// <summary>The icons as they are sent (PhoneIcons.cs): from an exe, from the kept copy when that is gone, and a website's.</summary>
+    static void TestPhonePictures()
+    {
+        string dir = NewDir(), exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+        var store = new UsageStore(dir);
+        store.UpsertApp("explorer.exe", exe, null); store.UpsertApp("gone.exe", @"C:\nowhere\gone.exe", null); store.UpsertApp("pathless.exe", null, null);
+        var svc = new Service(store, new Tracker(store, () => null, p => null, 1.0), () => DateTime.Today);
+        Func<PhoneIcon, Bitmap> read = i => { using (var ms = new MemoryStream(i.Png)) using (Image img = Image.FromStream(ms)) return new Bitmap(img); };
+        PhoneIcon a = PhoneIcons.For(svc, "explorer.exe", false), again = PhoneIcons.For(svc, "explorer.exe", false);
+        Check(a != null && a.Png.Length <= Service.PhoneIconBytes && Convert.ToBase64String(a.Png) == Convert.ToBase64String(again.Png), "phone icons: an exe's, and twice the same bytes");
+        using (Bitmap b = read(a)) Check(b.Width == 64 && b.Height == 64, "phone icons: 64 px");
+        Check(!Directory.Exists(Path.Combine(dir, "icons")), "phone icons: making them writes nothing");
+        Check(PhoneIcons.For(svc, "gone.exe", false) == null && PhoneIcons.For(svc, "pathless.exe", false) == null && PhoneIcons.For(svc, "never.exe", false) == null, "phone icons: none for an exe that is gone");
+        using (Bitmap b = read(a)) MainForm.KeptIcon(dir, "gone.exe", b);
+        PhoneIcon kept = PhoneIcons.For(svc, "gone.exe", false);
+        Check(kept != null && kept.Png.Length > 200, "phone icons: but for the copy that the window kept");
+
+        PhoneIcon site = PhoneIcons.For(svc, "GitHub", true), tube = PhoneIcons.For(svc, "YouTube", true);
+        Check(site != null && tube != null && tube.Plate == 0, "phone icons: a website's");
+        Check(PhoneIcons.For(svc, "kottke.org", true) == null, "phone icons: none for a site not on the list");
+        int none = 0, plates = 0;
+        foreach (string name in Sites.Known().Keys) { PhoneIcon i = PhoneIcons.For(svc, name, true); if (i == null) none++; else if (i.Plate != 0) plates++; }
+        Check(none < 20 && plates > 20, "phone icons: nearly every well-known site has one (" + none + " have none), and some need a plate (" + plates + ")");
+
+        // one that can't be packed at 64 px goes smaller
+        using (var busy = new Bitmap(64, 64))
+        {
+            var dice = new Random(3);
+            for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) busy.SetPixel(x, y, Color.FromArgb(dice.Next(256), dice.Next(256), dice.Next(256)));
+            PhoneIcon i = PhoneIcons.Small(busy);
+            Check(i != null && i.Png.Length <= Service.PhoneIconBytes, "phone icons: a busy one still fits");
+            using (Bitmap b = read(i)) Check(b.Width == 48, "phone icons: at 48 px");
+        }
+        using (var dark = new Bitmap(64, 64))
+        {
+            using (Graphics g = Graphics.FromImage(dark)) g.FillEllipse(Brushes.Black, 8, 8, 48, 48);
+            Check(PhoneIcons.Small(dark).Plate == 1, "phone icons: a black one needs a pale plate");
+            using (Graphics g = Graphics.FromImage(dark)) g.FillEllipse(Brushes.White, 7, 7, 50, 50);
+            Check(PhoneIcons.Small(dark).Plate == 2, "phone icons: a white one a dark plate");
+        }
+    }
+
     static void TestPhoneHttp()
     {
         Check(exeRelay == "" || System.Text.RegularExpressions.Regex.IsMatch(exeRelay, @"^https://[a-z0-9-]+(\.[a-z0-9-]+)+$"), "phone http: the relay's address is none, or https and a host, no slash after it: " + exeRelay);

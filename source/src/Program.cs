@@ -115,6 +115,7 @@ namespace TimeTracker
             _online = preview == null;
             svc.PhoneProtect = WinPlatform.Protect;
             svc.PhoneUnprotect = WinPlatform.Unprotect;
+            svc.PhoneIconOf = (name, site) => PhoneIcons.For(svc, name, site);
             svc.PhoneMaySend = _online && PhoneLink.Relay.Length > 0;
             if (_online) PhoneLink.Now = () => { _phoneAgain = true; PhoneRun(DateTime.Now); };
 

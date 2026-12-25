@@ -164,7 +164,7 @@ written as below reports three).
   Errors have an empty body. `OPTIONS` is answered for completeness (`204`, `Access-Control-Allow-Methods: GET, POST`);
   the page never causes one.
 - Only the paths of PROTOCOL's table exist. An id that is not 32 lower-case hex digits or a name that does not match
-  `^(head|names|m-\d{4}-\d{2})$` is `400`; any other path or method is `404`. No path lists anything.
+  `^(head|names|i-[0-9a-f]|m-\d{4}-\d{2})$` is `400`; any other path or method is `404`. No path lists anything.
 - "Now" is `env.NOW` when set (tests only), else the clock, in Unix seconds. A day is a UTC day. `Retry-After` on a
   `429` is the seconds to the next UTC day.
 - **Every database error is caught** and answered with `503`, `Retry-After: 600` and the usual headers: an uncaught one
@@ -187,7 +187,7 @@ written as below reports three).
    - none: a new feed. `OPEN` set to `0`, 500 live feeds, or 400 MB held: `403`. Five new feeds today from this
      address, or 200 today in all: `429`. Else it is created; the answer will be `201`.
 4. Counted from here on, so only after the token matched: 400 writes today to this feed, or 30,000 today in all: `429`.
-5. A new name when the feed has 200 blobs, or a body that takes the feed over 2 MB: `413`.
+5. A new name when the feed has 200 blobs, or a body that takes the feed over 3 MB: `413`.
 6. One batch: the blob (body, size, hash, `stored` = now), the feed's row (`blobs`, `bytes`, `written`, `day`,
    `writes`, and for a feed that is created or comes back also `dead` = 0), and the day's `writes` counter. A new
    feed adds its two counters.
@@ -243,7 +243,7 @@ deleted rows restorable for some days (7 on the free plan when this was written)
 arrives as text: turn it into a number):
 
 ```js
-const LIMITS = { BLOB: 65536, FEED_BLOBS: 200, FEED_BYTES: 2097152, FEED_WRITES: 400, WRITES: 30000,
+const LIMITS = { BLOB: 65536, FEED_BLOBS: 200, FEED_BYTES: 3145728, FEED_WRITES: 400, WRITES: 30000,
                  NEW_PER_ADDRESS: 20, NEW: 200, LIVE_FEEDS: 500, HELD_BYTES: 419430400,
                  CODES_PER_ADDRESS: 30, CODES: 3000, CODE_BYTES: 1024, CODE_SECONDS: 600,
                  FEED_DAYS: 90, EVERY: 300 };

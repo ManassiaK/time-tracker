@@ -1,6 +1,6 @@
 // Every state of the page that PLAN-COMPANION.md, step 3, asks for: how a phone gets there, and what it must say then.
 // The tests check them and tools/shots.mjs takes their pictures, so neither can miss one.
-import { FEED, HEAD } from './page-kit.mjs';
+import { FEED, HEAD, PICTURED } from './page-kit.mjs';
 import { opened } from '../answers.mjs';
 import * as m from '../../../site/app/model.js';
 
@@ -20,6 +20,8 @@ const refresh = async p => { await tap(p, 'Refresh'); await p.page.locator('[ari
 const changed = change => async (p, r) => { await p.paired(); await r.head({ at: HEAD.at + 60, ...change }); await refresh(p); };
 /** To a tab, then what to tap there. */
 const on = (tab, ...taps) => async p => { await p.paired(); await tap(p, tab); await p.page.locator('h1', { hasText: tab }).waitFor(); for (const t of taps) { await p.page.locator('main').getByRole('button', { name: t, exact: true }).click(); await p.page.locator('[aria-pressed=true]', { hasText: t }).waitFor(); } await p.page.locator('main[aria-busy=false]').waitFor(); };
+/** The icons come after the numbers. */
+const pictured = go => async p => { await go(p); await p.page.locator('.face canvas').first().waitFor(); };
 const offline = async p => { p.cut = 'internetdisconnected'; p.wasCut = true; await p.context.setOffline(true); };
 
 const copied = async p => { await p.paired(); await tap(p, 'Copy code'); await p.page.getByText('Copied. It works once').waitFor(); };
@@ -27,7 +29,7 @@ const copied = async p => { await p.paired(); await tap(p, 'Copy code'); await p
 const offered = p => p.page.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => {}; e.userChoice = Promise.resolve({}); dispatchEvent(e); });
 
 /** name, go(phone, relay), then what is said: `line` at the top (exact), `main` (each somewhere), `not` (nowhere).
- *  `feed` false: the PC has sent nothing. `relay` false: a page that has none yet. `standalone`: an iPhone, see page-kit.mjs. `tall`: the picture shows it all. */
+ *  `feed` false: the PC has sent nothing. `icons`: it sends icons, too. `relay` false: a page that has none yet. `standalone`: an iPhone, see page-kit.mjs. `tall`: the picture shows it all. */
 export const STATES = [
   { name: 'first-start', go: p => p.open(), main: ['Your PC\'s time, on your phone', 'Tools > Phone', 'Show code', 'Paste a code instead', 'Look around with sample data'] },
   { name: 'no-relay-yet', relay: false, go: p => p.open(), main: ['Pairing isn\'t open yet', 'Look around with sample data'], not: ['Paste a code', 'Show code'] },
@@ -44,6 +46,7 @@ export const STATES = [
   { name: 'pair-again', go: async (p, r) => { await p.paired(); await p.open((await r.code()).link); await p.page.locator('dialog').waitFor(); }, dialog: ['Pair with this code?', 'already paired', 'If you choose No, the code stays unused.'] },
   { name: 'waiting-for-the-first-copy', feed: false, go: p => p.paired(), expect: [404], line: 'Waiting for the PC\'s first copy', main: ['Your PC sends its first copy within a few minutes.'] },
   { name: 'today', go: p => p.paired(), tall: true, line: 'Tracking · Code · updated just now', main: ['Wednesday, 23 December', '2h 40m', '58-day streak', 'Top apps today', '7m of 5m · reached'] },
+  { name: 'today-with-icons', icons: true, go: pictured(p => p.paired()), tall: true, line: 'Tracking · Code · updated just now', main: ['2h 40m', 'Top apps today'] },
   { name: 'day-before', go: async p => { await p.paired(); await back(p, 1); }, tall: true, main: ['Tuesday, 22 December', 'the day before', 'Top apps'], not: ['streak', 'Limits', 'Top apps today'] },
   { name: 'empty-day', go: async p => { await p.paired(); await back(p, EMPTY); }, main: ['Nothing recorded on this day.'], not: ['By hour', 'Most used'] },
   { name: 'nothing-yet-today', go: changed({ state: 'idle', now: -1, day: { d: HEAD.today, r: [], on: 0 } }), line: 'Paused · you\'re away · updated just now', main: ['Nothing recorded yet today.', '58-day streak'], not: ['By hour'] },
@@ -73,6 +76,10 @@ export const STATES = [
   { name: 'history-a-month-missing', first: r => r.head({ months: { ...HEAD.months, '2026-11': '00000000' } }), go: on('History', '30 days'), main: ['November hasn\'t arrived yet: the numbers here are without it.', '24 November – 23 December'], not: ['the 30 days before'] },
   { name: 'history-nothing-yet', first: r => r.head({ first: null, state: 'none', now: -1, months: {}, day: { d: HEAD.today, r: [], on: 0 }, game: null, limits: [] }), go: on('History'), main: ['Nothing yet. Use your PC and apps will show up here.'], not: ['Days', 'in total', 'M\nT\nW'] },
   { name: 'apps', go: on('Apps'), tall: true, main: ['17 – 23 December', 'vs the 7 days before', 'Work · 41%', '▼ 6h 18m', '(not tracked)'] },
+  { name: 'apps-with-icons', icons: true, go: pictured(on('Apps')), tall: true, main: ['17 – 23 December', 'Work · 41%', '▼ 6h 18m', '(not tracked)'] },
+  { name: 'sites-with-icons', icons: true, go: pictured(on('Apps', 'Sites', '30 days')), main: ['YouTube', 'GitHub', 'example.com'] },
+  { name: 'games-with-icons', icons: true, go: pictured(on('Apps', 'Games')), main: ['Star Miner', 'Tidepool'] },
+  { name: 'an-app-with-icons', icons: true, go: async p => { await pictured(on('Apps'))(p); await p.page.locator('.rows button').first().click(); await p.page.locator('.whose .face').waitFor(); }, main: ['15h 17m', 'Work · 41% of the time'] },
   { name: 'apps-all-time', go: on('Apps', 'All time'), tall: true, main: ['323h 00m', 'Work · 55%'], not: ['▲', '▼'] },
   { name: 'apps-categories', go: on('Apps', 'Categories'), main: ['Work', 'Deep work', 'Garden'], not: ['Google Chrome'] },
   { name: 'apps-sites', go: on('Apps', 'Sites', '30 days'), main: ['YouTube'], not: ['%', '▲', 'Work'] },
@@ -97,7 +104,7 @@ export const STATES = [
 
 /** Brings a fresh phone into a state. */
 export async function enter(state, r, p) {
-  if (r && state.feed !== false) { await r.send(FEED); if (state.first) await state.first(r); }
+  if (r && state.feed !== false) { await r.send(state.icons ? PICTURED : FEED); if (state.first) await state.first(r); }
   if (state.init) await p.context.addInitScript(state.init);
   await state.go(p, r);
 }

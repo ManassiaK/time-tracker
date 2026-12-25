@@ -10,8 +10,8 @@ update tool) Tools has no Phone, `PhoneMaySend` is false and nothing is sent.
 ## How it goes
 1. `Program.Chores` asks `Service.PhoneDue` every 30 seconds. It is cheap: no file, no history.
 2. When something is due, `Program.PhoneRun` has `Service.PhoneSync` run on a worker, one at a time. In this order: codes
-   to take back, a code that waits, old feeds to delete, the months that changed, `names`, and `head` last (it names the
-   others' hashes).
+   to take back, a code that waits, old feeds to delete, the months that changed, `names`, the icons (`CorePhoneIcons.cs`;
+   looked at once an hour), and `head` last (it names the others' hashes).
 3. Each blob is built (`CorePhoneFeed.cs`), hashed, and sealed and sent only when the hash changed. What the relay confirmed is
    noted in `phone.state`.
 4. The page (`DialogsPhone.cs`) sends nothing itself. It changes what `Service` wants (`PhonePair`, `PhoneNewCode`, …), calls
@@ -49,6 +49,8 @@ drawn), `sw.js` (keeps the page on the phone). The relay is `relay/worker.js`; h
   the old one: the relay's answers and the feed must stay readable for it. It goes online with every push of `site\` to `gh-pages`.
 - Old phones: iOS 16.4, Chrome 80, Firefox 113. `page.test.mjs` fails on what they lack (`replaceAll`, `:has()`, `inset`, …).
 - Names from the feed go onto the page as text only. The policy in `index.html` allows no other script, address or markup.
+- Icons are drawn on a canvas (`pictures` in `app.js`): so they need no image address, which the policy would have to allow, and
+  don't flicker when a screen is drawn again. What has none shows its first letter.
 - The key is kept as a `CryptoKey` that can't be taken out. The one exception is a Safari tab on an iPhone, whose Home Screen app
   has a storage of its own: it keeps the key for ten minutes after "Copy code", a day at most (`hand` in `feed.js`).
 - Tests and pictures: `docs/TESTS.md`.

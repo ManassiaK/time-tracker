@@ -84,6 +84,7 @@ static partial class T
         public readonly PhoneRelay Relay = new PhoneRelay();
         public DateTime Now = new DateTime(2026, 12, 23, 15, 0, 0);
         public UsageStore Store; public Tracker Tracker; public Service Svc;
+        public Func<string, bool, PhoneIcon> Icons;   // null: this PC sends none
         double _mono;
 
         /// <summary>months: with a day of data each, the last of them this one, plus yesterday and today.</summary>
@@ -112,7 +113,7 @@ static partial class T
             Tracker = new Tracker(Store, () => null, p => null, 1.0);
             Svc = new Service(Store, Tracker, () => Tracker.LogicalDay(Now, 4))
             {
-                Clock = () => Now, PhoneOffsetMinutes = t => 60, PhoneUserName = "robin", PhoneRandom = PhoneBytes, PhoneMaySend = true,
+                Clock = () => Now, PhoneOffsetMinutes = t => 60, PhoneUserName = "robin", PhoneRandom = PhoneBytes, PhoneMaySend = true, PhoneIconOf = Icons,
                 PhoneProtect = b => Array.ConvertAll(b, x => (byte)(x ^ 0x5A)), PhoneUnprotect = b => Array.ConvertAll(b, x => (byte)(x ^ 0x5A))
             };
             Front("code.exe");
@@ -182,6 +183,10 @@ static partial class T
             foreach (var kv in hashes)
                 if (kv.Key.StartsWith("m-", StringComparison.Ordinal) && (!(bool)head["more"] || named.Contains(kv.Key.Substring(2)))) there += kv.Key.Substring(2) + kv.Value + " ";
             Eq(there + hashes["names"], named + head["names"], "phone sync: the head names what is there");
+            there = named = "";
+            if (head.ContainsKey("icons")) foreach (var kv in Obj(head, "icons")) named += kv.Key + kv.Value + " ";
+            foreach (var kv in hashes) if (kv.Key.StartsWith("i-", StringComparison.Ordinal)) there += kv.Key.Substring(2) + kv.Value + " ";
+            Eq(there, named, "phone sync: the head names the icons that are there");
         }
     }
 
@@ -661,7 +666,7 @@ static partial class T
         Log.Path = Path.Combine(NewDir(), "tracker.log");
         try
         {
-            Run(TestPhoneSync); Run(TestPhoneSyncWaits); Run(TestPhoneSyncChanges); Run(TestPhoneSyncAnswers); Run(TestPhoneLinkEnds); Run(TestPhoneCodes);
+            Run(TestPhoneSync); Run(TestPhoneSyncWaits); Run(TestPhoneSyncChanges); Run(TestPhoneSyncAnswers); Run(TestPhoneIcons); Run(TestPhoneIconsSent); Run(TestPhoneLinkEnds); Run(TestPhoneCodes);
             string log = File.ReadAllText(Log.Path);
             Check(log.Contains("phone: the relay answered 429") && log.Contains("phone: no answer") && phoneSecrets.Count > 200, "phone log: it says what the relay answered");
             Eq(null, phoneSecrets.Find(log.Contains), "phone log: no key, token, code or id");

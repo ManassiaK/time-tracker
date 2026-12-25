@@ -96,7 +96,7 @@ bit, cut short), and a pairing code with its blob (`pair`), which the link key m
 
 ## 3. The feed
 
-Three kinds of blob: `head`, `names` and one `m-YYYY-MM` per month.
+Four kinds of blob: `head`, `names`, one `m-YYYY-MM` per month, and up to 16 with icons, `i-0` to `i-f`.
 
 **Rules for the writer** (the PC writes its JSON by hand; there is no serializer in the app)
 - **The same data gives the same bytes**, or hashes change for nothing and everything is sent again:
@@ -136,7 +136,7 @@ Three kinds of blob: `head`, `names` and one `m-YYYY-MM` per month.
 with its ending, for some with a folder in front), the Windows user name, the PC's name, counts of keys, clicks or mouse travel, the timeline's segments, rule texts, and anything of the
 spicy setting (no mark, no flag, no badge of such a family, whatever the setting says).
 
-**In it, and worth saying in the privacy text**: the names of apps as the PC shows them (for a program that nothing
+**In it, and worth saying in the privacy text**: the names and icons of apps as the PC shows them (for a program that nothing
 names better, that is its exe's name without the ending, its folder's name, or the title its window had when it was
 first seen); the websites the user spent time on, by name or by domain (`example.com`: every domain the PC read from
 an address bar, well known or not), never the page or the rest of the address; which app is in front right now and whether the user is away or paused; when a timed pause ends;
@@ -166,7 +166,8 @@ Spaced out here to be read; on the wire it has no whitespace.
   "limits": [{ "kind": "cat", "name": "Games", "limit": 7200, "used": 2880, "over": false }],
   "game": { "…": "below" },
   "names": "9f2c11ab",
-  "months": { "2026-11": "d7096924", "2026-12": "5d0e77a1" } }
+  "months": { "2026-11": "d7096924", "2026-12": "5d0e77a1" },
+  "icons": { "2": "77aa01c3", "7": "0b1f9e52" } }
 ```
 
 In this example only the ids of Code (`278b6469215e`) and the hash of `2026-11` are real (they are the vectors'); the
@@ -187,6 +188,7 @@ other ids and hashes are made up, and `game` is the object shown further down.
 | `game` | Level, streak, quests, newest badges; `null` if it cannot be had. |
 | `names` | The hash of the `names` blob. |
 | `months` | The hash of every month blob that is **on the relay now**. A month that isn't listed has no data (or, while `more`, hasn't arrived). |
+| `icons` | The hash of every icon blob that is on the relay now, by the last digit of its name, ascending. Absent when there is none. |
 
 **Day object** (the same in `head` and in a month):
 
@@ -261,12 +263,30 @@ other ids and hashes are made up, and `game` is the object shown further down.
 Every recorded day of that month (one with at least one row) **before today**, ascending. Today is only ever in `head`.
 Measured with the writer on the stress test's "heavy use" history, seconds with three decimals and every website sent:
 the biggest month 24 KB sealed, a year about 280 KB, `head` 2.5 KB, `names` 1.5 KB. The fixtures' months are under 5 KB.
-At that size the relay's 2 MB a feed hold about seven years.
+At that size the relay's 3 MB a feed hold about seven years beside the icons.
+
+### `i-0` to `i-f`: icons (sent when they change)
+
+```json
+{ "v": 1, "apps": { "278b6469215e": [0, "iVBORw0KGgo…"] }, "sites": { "GitHub": [1, "iVBORw0KGgo…"] } }
+```
+
+- `apps` by app id, `sites` by the name the site has in the feed, each sorted ordinally; both are always there. An app is in
+  the blob of its id's first digit, a site in that of the first hex digit of SHA-256 over its name (UTF-8). That only spreads
+  them: the reader takes every blob and looks an icon up by id or name (a site's in any case of letters).
+- An icon is `[plate, PNG as base64url]`: at most 64 x 64 pixels and 14,000 bytes. `plate`: 0 shows on any ground, 1 is dark
+  and needs a pale plate behind it in the dark look, 2 is pale and needs a dark one in the light look.
+- **Which**: the 100 apps with the most recorded time, and of the well-known sites (`Sites.KnownName`) the 60 with the most.
+  Only sites whose name may be sent anyway, and of those only icons that are built into the exe: the PC never fetches one.
+  What has no icon is left out, and so are the least used of a blob that would pass 60,000 bytes.
+- The PC looks once an hour, and when `names` was sent, whether that list is another one, and makes the icons again only then
+  or when a new month begins. They wait until every month has been sent once.
+- They are an extra: a reader shows the first letter for what has no icon, and never waits for one.
 
 ## 4. The relay
 
 Base address: one value in the exe and one in the page (set when the relay is deployed; see `PLAN-COMPANION.md`).
-Blob names match `^(head|names|m-\d{4}-\d{2})$`; ids are 32 lower-case hex digits; anything else is `400`.
+Blob names match `^(head|names|i-[0-9a-f]|m-\d{4}-\d{2})$`; ids are 32 lower-case hex digits; anything else is `400`.
 
 | Request | Who | Answer |
 |---|---|---|
@@ -308,7 +328,7 @@ Blob names match `^(head|names|m-\d{4}-\d{2})$`; ids are 32 lower-case hex digit
 | `404` | no such feed, blob or code (a code: never there, or run out) | a DELETE counts as done |
 | `409` | a code with that id is there or was used | makes a new code |
 | `410` | GET on a feed that was deleted; a take of a code that was already taken | (phone: section 6) |
-| `413` | a blob over 64 KB, the feed over 200 blobs or 2 MB, or a code over 1 KB | leaves that blob until it changes, goes on with the rest, state "problem"; a month's older copy is deleted and `head` stops naming it (a code: a bug, the code fails) |
+| `413` | a blob over 64 KB, the feed over 200 blobs or 3 MB, or a code over 1 KB | leaves that blob until it changes, goes on with the rest, state "problem"; a month's older copy is deleted and `head` stops naming it (a code: a bug, the code fails; icons: no "problem", the older ones stay) |
 | `429` | too many: writes to this feed, writes in all, new feeds or codes from this address or in all. With `Retry-After` to the next UTC day | waits `Retry-After`, at least 10 minutes |
 | `503` | switched off, or the database refused (its daily limit). With `Retry-After` | waits `Retry-After`, at least 10 minutes |
 
@@ -320,7 +340,7 @@ connection.
 | What | Limit |
 |---|---|
 | One blob | 64 KB |
-| One feed | 200 blobs, 2 MB |
+| One feed | 200 blobs, 3 MB |
 | Writes to one feed | 400 a day, counted after the token matched (normal use is under 150) |
 | Writes in all | 30,000 a day |
 | New feeds | 20 a day from one address (every "Set up" and "Disconnect phones" makes one), 200 a day in all; none past 500 live feeds or 400 MB |
@@ -360,7 +380,7 @@ except that it never goes back behind a `head` it has seen (section 6).
 - After a failure: again in 2 minutes, then every 10; the table in section 4 says what each answer means.
 - Order within a run: withdrawals of codes no longer shown (`POST …/take`, the answer thrown away); a waiting pairing
   code; then deletes of feeds that were switched off; then month blobs,
-  `names`, and `head` last, so `head` never names a hash that isn't there yet.
+  `names`, the icons, and `head` last, so `head` never names a hash that isn't there yet.
 - What the relay answers to a withdrawal, a code or a delete of an old feed never stops the uploads of the live one.
 - A `201` for a feed the PC thought was there means the relay lost it: forget what was sent and send everything again.
 - A month that has lost all its days is deleted on the relay and leaves `head.months`.
@@ -380,7 +400,8 @@ except that it never goes back behind a `head` it has seen (section 6).
   and the Home Screen app takes it. The tab deletes K by itself ten minutes after the last "Copy code" and at the
   latest 24 hours after pairing (checked at every start and refresh); a hand-over after that needs the PC's code again.
 - Fetches `head` when it opens, comes back to the front, is pulled down, and every 60 s while visible, with `?if=`.
-- Fetches `names` and the months a view needs when their hash in `head` differs from its copy. **A blob whose hash is
+- Fetches `names`, the icons and the months a view needs when their hash in `head` differs from its copy (the icons once the
+  numbers are on show). **A blob whose hash is
   not the one in the newest `head` is never shown and never kept**: the phone fetches `head` once more, and if it still
   doesn't match keeps its previous copy of that blob with its age, or shows "This month hasn't arrived yet" and tries
   again at the next `head`. A listed month that answers `404` is treated the same.

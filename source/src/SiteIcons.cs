@@ -24,6 +24,13 @@ namespace TimeTracker
         /// or null.</summary>
         public static Bitmap Load(string site)
         {
+            Bitmap b = Raw(site);
+            return b != null ? Backed(b, Theme.Dark) : null;
+        }
+
+        /// <summary>The same as it is, without a tile.</summary>
+        public static Bitmap Raw(string site)
+        {
             string known = Sites.KnownName(site);
             if (known == null) return null;
             long[] at;
@@ -39,7 +46,7 @@ namespace TimeTracker
                         if ((n = s.Read(data, got, data.Length - got)) <= 0) return null;
                     using (var ms = new MemoryStream(data))
                     using (var img = Image.FromStream(ms))
-                        return Backed(new Bitmap(img), Theme.Dark);   // a copy: GDI+ would keep reading the stream
+                        return new Bitmap(img);   // a copy: GDI+ would keep reading the stream
                 }
             }
             catch (Exception ex) { Log.Error("site icon " + known, ex); return null; }
@@ -48,6 +55,28 @@ namespace TimeTracker
         /// <summary>A dark logo on a see-through ground (X, many newspapers) gets a pale tile behind it in the dark theme, and a
         /// pale one a dark tile in the light theme, as it would vanish otherwise. Takes <paramref name="b"/> over.</summary>
         public static Bitmap Backed(Bitmap b, bool dark)
+        {
+            if (Plate(b) != (dark ? 1 : 2)) return b;
+            int w = b.Width, h = b.Height;
+            var t = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(t))
+            {
+                g.Clear(Color.Transparent);
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                using (System.Drawing.Drawing2D.GraphicsPath path = HeroPanel.Rounded(new RectangleF(0, 0, w - 1, h - 1), w * 0.22f))
+                using (var br = new SolidBrush(dark ? Color.FromArgb(236, 236, 240) : Color.FromArgb(56, 56, 62)))
+                    g.FillPath(br, path);
+                float inset = w * 0.14f;
+                g.DrawImage(b, new RectangleF(inset, inset, w - 2 * inset, h - 2 * inset));
+            }
+            b.Dispose();
+            return t;
+        }
+
+        /// <summary>0: it shows on any ground; 1: it is dark and needs a pale tile in the dark theme; 2: it is pale and needs a dark
+        /// one in the light theme.</summary>
+        public static int Plate(Bitmap b)
         {
             int w = b.Width, h = b.Height;
             var px = new int[w * h];
@@ -66,23 +95,8 @@ namespace TimeTracker
                 pale += a * Math.Min(r, Math.Min(g, bl)) / 255.0;     // how near white
                 weight += a;
             }
-            if (!clear || weight == 0) return b;   // a filled square shows on anything
-            bool need = dark ? bright / weight < 0.3 : pale / weight > 0.86;
-            if (!need) return b;
-            var t = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-            using (Graphics g = Graphics.FromImage(t))
-            {
-                g.Clear(Color.Transparent);
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                using (System.Drawing.Drawing2D.GraphicsPath path = HeroPanel.Rounded(new RectangleF(0, 0, w - 1, h - 1), w * 0.22f))
-                using (var br = new SolidBrush(dark ? Color.FromArgb(236, 236, 240) : Color.FromArgb(56, 56, 62)))
-                    g.FillPath(br, path);
-                float inset = w * 0.14f;
-                g.DrawImage(b, new RectangleF(inset, inset, w - 2 * inset, h - 2 * inset));
-            }
-            b.Dispose();
-            return t;
+            if (!clear || weight == 0) return 0;   // a filled square shows on anything
+            return bright / weight < 0.3 ? 1 : pale / weight > 0.86 ? 2 : 0;
         }
 
         static Stream Open() { return typeof(SiteIcons).Assembly.GetManifestResourceStream(Resource); }

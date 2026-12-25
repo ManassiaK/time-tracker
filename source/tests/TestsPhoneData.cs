@@ -224,6 +224,77 @@ public static class PhoneData
         return blobs;
     }
 
+    // ---------------------------------------------------------------- made-up icons
+    /// <summary>A round icon with a shape in it: as real a PNG as any, written byte by byte so that it is the same everywhere. Some
+    /// apps and sites have none.</summary>
+    public static PhoneIcon IconOf(string name, bool site)
+    {
+        int i = Array.IndexOf(Pictured, name);
+        if (i < 0) return null;
+        int plate = i % 5 == 3 ? 1 : i % 5 == 4 ? 2 : 0;
+        int back = plate == 1 ? 0x1B1F23 : plate == 2 ? 0xF7F7F9 : new[] { 0x2F80ED, 0xE2574C, 0x27AE60, 0xF2994A, 0x9B51E0, 0x00A3A3 }[i % 6];
+        return new PhoneIcon { Png = Png(back, plate == 2 ? 0xC4CBD4 : plate == 1 ? 0x57606A : 0xFFFFFF, i % 3), Plate = plate };
+    }
+    static readonly string[] Pictured = { "code.exe", "chrome.exe", "excel.exe", "GitHub", "Wikipedia", "discord.exe", "spotify.exe", "YouTube", "steam.exe", "notebook.exe", "starminer.exe" };
+
+    static byte[] Png(int back, int front, int shape)
+    {
+        var rows = new MemoryStream();
+        for (int y = 0; y < 64; y++)
+        {
+            rows.WriteByte(0);
+            for (int x = 0; x < 64; x += 4)
+            {
+                int four = 0;
+                for (int n = 0; n < 4; n++)
+                {
+                    int dx = 2 * (x + n) - 63, dy = 2 * y - 63;   // twice the way from the middle
+                    bool inside = shape == 0 ? Math.Abs(dx) + Math.Abs(dy) < 34 : shape == 1 ? Math.Max(Math.Abs(dx), Math.Abs(dy)) < 24 : dx * dx + dy * dy < 30 * 30 && dx * dx + dy * dy > 14 * 14;
+                    four = four << 2 | (dx * dx + dy * dy > 61 * 61 ? 0 : inside ? 2 : 1);
+                }
+                rows.WriteByte((byte)four);
+            }
+        }
+        byte[] raw = rows.ToArray();
+        uint a = 1, b = 0;
+        foreach (byte x in raw) { a = (a + x) % 65521; b = (b + a) % 65521; }
+        var data = new MemoryStream();   // not packed: what a packer makes differs from one .NET to another
+        data.Write(new byte[] { 0x78, 1, 1, (byte)raw.Length, (byte)(raw.Length >> 8), (byte)~raw.Length, (byte)(~raw.Length >> 8) }, 0, 7);
+        data.Write(raw, 0, raw.Length);
+        data.Write(Four(b << 16 | a), 0, 4);
+        var png = new MemoryStream();
+        png.Write(new byte[] { 0x89, 0x50, 0x4E, 0x47, 13, 10, 26, 10 }, 0, 8);
+        Chunk(png, "IHDR", new byte[] { 0, 0, 0, 64, 0, 0, 0, 64, 2, 3, 0, 0, 0 });
+        Chunk(png, "PLTE", new byte[] { 0, 0, 0, (byte)(back >> 16), (byte)(back >> 8), (byte)back, (byte)(front >> 16), (byte)(front >> 8), (byte)front });
+        Chunk(png, "tRNS", new byte[] { 0 });
+        Chunk(png, "IDAT", data.ToArray());
+        Chunk(png, "IEND", new byte[0]);
+        return png.ToArray();
+    }
+
+    static byte[] Four(uint n) { return new[] { (byte)(n >> 24), (byte)(n >> 16), (byte)(n >> 8), (byte)n }; }
+
+    static void Chunk(Stream to, string kind, byte[] data)
+    {
+        var all = new byte[4 + data.Length];
+        Encoding.ASCII.GetBytes(kind).CopyTo(all, 0);
+        data.CopyTo(all, 4);
+        uint crc = 0xFFFFFFFF;
+        foreach (byte x in all) { crc ^= x; for (int i = 0; i < 8; i++) crc = (crc & 1) != 0 ? crc >> 1 ^ 0xEDB88320 : crc >> 1; }
+        to.Write(Four((uint)data.Length), 0, 4); to.Write(all, 0, all.Length); to.Write(Four(~crc), 0, 4);
+    }
+
+    /// <summary>icons.json: the icon blobs of the made-up history, name -> plain JSON as a text. Apart from the feed's own files, whose
+    /// head names none, so the page is tested with and without them.</summary>
+    static string Icons(Service svc)
+    {
+        svc.PhoneIconOf = IconOf;
+        PhoneJson j = new PhoneJson().Obj();
+        foreach (var kv in svc.PhoneIconBlobs(AppKey())) j.Key("i-" + kv.Key).Text(kv.Value);
+        svc.PhoneIconOf = null;
+        return j.EndObj().ToString();
+    }
+
     public static string Hash(string json) { return PhoneCrypto.HashOf(Encoding.UTF8.GetBytes(json)); }
 
     /// <summary>Every fixture: file name -> text (UTF-8, no BOM, LF). dir: an empty folder to work in.</summary>
@@ -245,6 +316,7 @@ public static class PhoneData
         var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var kv in Blobs(svc, AppKey())) files[kv.Key + ".json"] = kv.Value;
         files["expected.json"] = Expected(svc, new Tracker(new UsageStore(Path.Combine(dir, "paused")), () => null, p => null, 1.0));
+        files["icons.json"] = Icons(svc);
         foreach (var kv in QrTexts()) files[kv.Key] = Matrix(Qr.Encode(kv.Value));
         return files;
     }

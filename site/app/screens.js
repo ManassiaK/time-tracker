@@ -55,11 +55,19 @@ const quests = game => el('ul', { class: 'quests' }, game.quests.map(q => el('li
 function top(data, sum, isToday, all, tap) {
   const { top, more, rest } = m.topApps(sum), rows = all ? top.concat(rest) : top;
   return top.length > 0 && card(isToday ? 'Top apps today' : 'Top apps',
-    el('ul', { class: 'rows' }, rows.map(a => el('li', { class: 'row' }, letter(a.name), el('span', { class: 'name' }, a.name), el('span', { class: 'time' }, m.dur(a.s)), track(a.s / sum.total, m.colour(data, m.appCategory(data, a.id)))))),
+    el('ul', { class: 'rows' }, rows.map(a => el('li', { class: 'row' }, face(data, 'a' + a.id, a.name), el('span', { class: 'name' }, a.name), el('span', { class: 'time' }, m.dur(a.s)), track(a.s / sum.total, m.colour(data, m.appCategory(data, a.id)))))),
     more && !all && el('button', { class: 'more', type: 'button', tap }, more));
 }
 const first = name => (Array.from(name.trim())[0] || '?').toUpperCase();
 const letter = (name, alone) => el('span', { class: 'letter' + (alone ? ' alone' : ''), 'aria-hidden': 'true' }, first(name));
+/** An app's or a website's icon, or its letter. `key`: as in app.js's pictures. */
+function face(data, key, name, alone) {
+  const picture = data.pictures && data.pictures.get(key);
+  if (!picture) return letter(name, alone);
+  const { image, plate } = picture, canvas = el('canvas', { width: image.width, height: image.height });
+  canvas.getContext('2d').drawImage(image, 0, 0);
+  return el('span', { class: 'face' + (plate === 1 ? ' on-pale' : plate === 2 ? ' on-dark' : '') + (alone ? ' alone' : ''), 'aria-hidden': 'true' }, canvas);
+}
 
 const limits = data => card('Limits', el('ul', { class: 'limits' }, data.head.limits.map(l => {
   const bar = m.limitBar(data, l);
@@ -125,7 +133,7 @@ export function apps({ data, kind, key, months, shown, pickKind, pick, open, mor
   const list = kind === 'sites' ? m.sites(data, p.start, p.end) : kind === 'games' ? m.games(data, p.start, p.end) : m.list(data, sum, c, kind === 'cats');
   const top = el('p', { class: 'cap span' }, el('span', null, m.rangeText(p.start, p.end, head.today)), c && el('span', null, '▲▼ ' + c.label));
   const row = a => [
-    kind === 'cats' ? el('span', { class: 'letter', 'aria-hidden': 'true' }, dot(m.colour(data, a.name))) : letter(a.name, !own),
+    kind === 'cats' ? el('span', { class: 'letter', 'aria-hidden': 'true' }, dot(m.colour(data, a.name))) : face(data, kind === 'sites' ? 's' + a.name.toLowerCase() : 'a' + a.id, a.name, !own),
     el('span', { class: 'name' }, named(a)), el('span', { class: 'time' }, whole(m.dur(a.s))),
     own && el('span', { class: 'sub' }, el('span', null, kind === 'apps' && [dot(m.colour(data, a.category)), a.category + ' · '], a.share), ' ', change(a))];
   return [
@@ -145,7 +153,7 @@ export function app({ data, id, key, months, pick }) {
     choose, ...about(data, months, p.start, p.end, p.all),
     card(null,
       el('p', { class: 'cap' }, m.rangeText(p.start, p.end, head.today)),
-      row ? el('p', { class: 'total' }, whole(row.text)) : el('p', { class: 'nothing' }, 'Not used in this period.'),
+      row ? el('div', { class: 'whose' }, el('p', { class: 'total' }, whole(row.text)), face(data, 'a' + id, row.name)) : el('p', { class: 'nothing' }, 'Not used in this period.'),
       row && el('p', { class: 'sub' }, el('span', null, dot(m.colour(data, row.category)), row.category + ' · ' + row.share + ' of the time'), ' ', change(row)),
       row && el('div', { class: 'plot' }, bars(data, sum))),
   ].filter(Boolean);

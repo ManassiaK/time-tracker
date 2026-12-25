@@ -66,7 +66,7 @@ test('DELETE of a feed leaves a tombstone, which its own token alone can bring b
   for (let i = 0; i < 2; i++) assert.equal(await status('DELETE', `/v1/f/${feed}`, { as, now: 5 + i }), 204);
   assert.deepEqual(await sql('SELECT blobs, bytes, dead FROM feeds'), [{ blobs: 0, bytes: 0, dead: T0 + 5 }]);
   assert.deepEqual(await sql('SELECT name FROM blobs'), []);
-  for (const name of ['head', 'names', 'm-2026-01']) assert.equal((await get(feed, name)).status, 410);
+  for (const name of ['head', 'names', 'm-2026-01', 'i-a']) assert.equal((await get(feed, name)).status, 410);
   assert.equal(await status('DELETE', `/v1/f/${feed}/head`, { as }), 204, 'a blob of a tombstone counts as gone');
   assert.equal(await put(feed, token()), 401);
   assert.equal(await put(feed, as), 201);
@@ -152,7 +152,7 @@ test('400: a bad id, a bad name, a body that is no envelope', async () => {
     assert.equal(await status('POST', '/v1/p/' + bad, { body: envelope() }), 400, bad);
     assert.equal(await status('DELETE', '/v1/f/' + bad, { as }), 400, bad);
   }
-  for (const bad of ['Head', 'm-2026-1', 'm-26-11', 'm-2026-11x', 'pair', 'head%20']) assert.equal(await put(id0, as, bad), 400, bad);
+  for (const bad of ['Head', 'm-2026-1', 'm-26-11', 'm-2026-11x', 'i-', 'i-g', 'i-A', 'i-10', 'pair', 'head%20']) assert.equal(await put(id0, as, bad), 400, bad);
   const wrong = envelope(); wrong[3] = 2;
   for (const body of [undefined, new Uint8Array(), envelope().slice(0, 52), envelope().slice(0, 83), new Uint8Array([...envelope(), 1]), wrong]) {
     assert.equal(await put(id0, as, 'head', { body }), 400);

@@ -127,7 +127,7 @@ static partial class UiTests
     /// about as long as the others. "" = everything.</summary>
     static string part = "";
     static readonly string[] Actions = { "TestListActions", "TestSettingsPage", "TestPageActions", "TestMouse" };
-    static string PartOf(string test) { return test == "TestPages" ? "pages" : test == "TestSetup" || test == "TestPhoneHttp" ? "setup" : Array.IndexOf(Actions, test) >= 0 ? "actions" : "rest"; }
+    static string PartOf(string test) { return test == "TestPages" ? "pages" : test == "TestSetup" || test == "TestPhoneHttp" || test == "TestPhonePictures" ? "setup" : Array.IndexOf(Actions, test) >= 0 ? "actions" : "rest"; }
 
     static void Run(Action test)
     {
@@ -177,6 +177,7 @@ static partial class UiTests
         Run(TestAllTimeFirstDay);
         Run(TestUpdateButton);
         Run(TestPhoneHttp);
+        Run(TestPhonePictures);
         Run(TestRemoveTimeWindow);
         Run(TestWindowBeforeTheGame);
         Run(TestSetup);

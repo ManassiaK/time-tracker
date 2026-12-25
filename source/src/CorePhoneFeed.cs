@@ -182,7 +182,7 @@ namespace TimeTracker
 
     /// <summary>
     /// The phone's copy of your totals: the plain JSON of its blobs, "head" (today, the state, the limits, the game), "names"
-    /// and one a month, exactly as docs/phone/PROTOCOL.md, section 3, lists them. CorePhoneCrypto.cs seals them. Apps go by an id
+    /// and one a month (the icons: CorePhoneIcons.cs), exactly as docs/phone/PROTOCOL.md, section 3, lists them. CorePhoneCrypto.cs seals them. Apps go by an id
     /// made with a key nobody but this PC has (PhoneCrypto.AppKey), never by their exe. The same data gives the same bytes,
     /// before and after a restart, so a blob is only sent again when it changed.
     /// </summary>
@@ -387,13 +387,14 @@ namespace TimeTracker
         }
 
         /// <summary>The blob "head": today, what the PC is doing, and the hashes of the others. <paramref name="months"/>: the
-        /// blobs that are on the relay (yyyy-MM -> hash); <paramref name="more"/>: older ones are still to come.</summary>
-        public string PhoneHead(byte[] appKey, string names, IEnumerable<KeyValuePair<string, string>> months, bool more)
+        /// blobs that are on the relay (yyyy-MM -> hash); <paramref name="more"/>: older ones are still to come;
+        /// <paramref name="icons"/>: the icon blobs there (last digit -> hash).</summary>
+        public string PhoneHead(byte[] appKey, string names, IEnumerable<KeyValuePair<string, string>> months, bool more, SortedDictionary<string, string> icons = null)
         {
-            return PhoneHeadNow(appKey, names, months, more).Json;
+            return PhoneHeadNow(appKey, names, months, more, icons).Json;
         }
 
-        public PhoneHeadText PhoneHeadNow(byte[] appKey, string names, IEnumerable<KeyValuePair<string, string>> months, bool more)
+        public PhoneHeadText PhoneHeadNow(byte[] appKey, string names, IEnumerable<KeyValuePair<string, string>> months, bool more, SortedDictionary<string, string> icons = null)
         {
             _tracker.Commit();
             var ids = new PhoneIds(appKey);
@@ -426,7 +427,14 @@ namespace TimeTracker
             var sorted = new SortedDictionary<string, string>(StringComparer.Ordinal);
             foreach (var kv in months) sorted[kv.Key] = kv.Value;
             foreach (var kv in sorted) j.Key(kv.Key).Text(kv.Value);
-            j.EndObj().EndObj();
+            j.EndObj();
+            if (icons != null && icons.Count > 0)
+            {
+                j.Key("icons").Obj();
+                foreach (var kv in icons) j.Key(kv.Key).Text(kv.Value);
+                j.EndObj();
+            }
+            j.EndObj();
             return new PhoneHeadText { Json = j.ToString(), Still = j.Still(), Today = today, State = state };
         }
 

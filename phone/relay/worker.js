@@ -4,7 +4,7 @@
 
 /** Every limit, with PROTOCOL's values. A variable of the same name in the Worker's settings overrides one. */
 const LIMITS = {
-  BLOB: 65536, FEED_BLOBS: 200, FEED_BYTES: 2097152, FEED_WRITES: 400, WRITES: 30000,
+  BLOB: 65536, FEED_BLOBS: 200, FEED_BYTES: 3145728, FEED_WRITES: 400, WRITES: 30000,
   NEW_PER_ADDRESS: 20, NEW: 200, LIVE_FEEDS: 500, HELD_BYTES: 419430400,
   CODES_PER_ADDRESS: 30, CODES: 3000, CODE_BYTES: 1024, CODE_SECONDS: 600,
   FEED_DAYS: 90, EVERY: 300,
@@ -99,7 +99,7 @@ async function route(request, env) {
     : (name === undefined ? { POST: storeCode } : name === 'take' ? { POST: takeCode } : {});
   if (!Object.hasOwn(acts, method)) return reply(404);
   if (!/^[0-9a-f]{32}$/.test(id)) return reply(400);
-  if (kind === 'f' && name !== undefined && !/^(head|names|m-\d{4}-\d{2})$/.test(name)) return reply(400);
+  if (kind === 'f' && name !== undefined && !/^(head|names|i-[0-9a-f]|m-\d{4}-\d{2})$/.test(name)) return reply(400);
   const now = env.NOW === undefined ? Math.floor(Date.now() / 1000) : Number(env.NOW);   // NOW: tests only
   return acts[method]({ request, env, db: env.DB, url, id, name, now, day: dayOf(now) });
 }

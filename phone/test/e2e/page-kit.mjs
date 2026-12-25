@@ -5,13 +5,15 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { getPlatformProxy } from 'wrangler';
 import worker, { schema } from '../../relay/worker.js';
-import { KEY, TOKEN, folder, pairing, plainBlobs, sealed } from '../../tools/fakepc.mjs';
+import { KEY, TOKEN, folder, iconBlobs, pairing, plainBlobs, sealed, stamped } from '../../tools/fakepc.mjs';
 import { derive, unb64url } from '../../../site/app/crypto.js';
 import { versionOf } from '../../tools/version.mjs';
 import { RELAY as OWN } from '../../../site/app/config.js';
 import { APP, RELAY } from './browser.mjs';
 
 export const FEED = plainBlobs(folder('fixtures')), HEAD = JSON.parse(FEED.head), PC = JSON.parse(readFileSync(folder('fixtures') + 'expected.json', 'utf8'));
+/** The same feed with the made-up icons: some of its apps and sites have one, and its head names their blobs. */
+export const PICTURED = await stamped({ ...FEED, ...iconBlobs(folder('fixtures')) });
 /** The clock of every run: two minutes after the PC made the fixtures. */
 export const NOW = HEAD.at + 120;
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' };

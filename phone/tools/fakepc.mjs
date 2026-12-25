@@ -21,11 +21,15 @@ export function plainBlobs(dir) {
 /** One blob as it goes out: gzipped and sealed under its name. */
 export async function sealed(key, name, text) { return seal(await derive(unb64url(key), true), name, await gzip(bytes(text)), fresh(16)); }
 
+/** The icon blobs of the shared fixtures, made up like the rest: { 'i-2': '{"v":1,…', … }. */
+export const iconBlobs = dir => JSON.parse(readFileSync(dir + '/icons.json', 'utf8'));
+
 /** `head` naming the other blobs as they are now: for data that a test changed. */
 export async function stamped(blobs) {
-  const head = JSON.parse(blobs.head), months = Object.keys(blobs).filter(n => n.startsWith('m-')).sort();
-  head.names = await hashOf(bytes(blobs.names)); head.months = {};
-  for (const name of months) head.months[name.slice(2)] = await hashOf(bytes(blobs[name]));
+  const head = JSON.parse(blobs.head), names = start => Object.keys(blobs).filter(n => n.startsWith(start)).sort();
+  head.names = await hashOf(bytes(blobs.names)); head.months = {}; delete head.icons;
+  for (const name of names('m-')) head.months[name.slice(2)] = await hashOf(bytes(blobs[name]));
+  for (const name of names('i-')) (head.icons = head.icons || {})[name.slice(2)] = await hashOf(bytes(blobs[name]));
   return { ...blobs, head: JSON.stringify(head) };
 }
 

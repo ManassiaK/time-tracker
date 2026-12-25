@@ -1,5 +1,6 @@
 // The page: what is on show, and when to ask for more. The feed is feed.js, the numbers model.js, the screens screens.js.
 import { HAS_RELAY, RELAY } from './config.js';
+import { unb64url } from './crypto.js';
 import { browserStore, codeId, codeIn, createFeed, createSample } from './feed.js';
 import * as m from './model.js';
 import * as s from './screens.js';
@@ -21,6 +22,7 @@ const START = { screen: 'today', day: null, whole: false, span: '7', month: null
 let at = START;
 let data = null, months = {}, drawn = [];          // model.js's data, how each month is, and what the screen was drawn from
 let busy = false, turn = 0;
+let pictures = new Map(), shelves = {};            // the icons, see `fetchPictures`, and the blobs they came in
 let install = null, worker = null;                 // the browser's own offer to install, and the service worker's registration
 let hint = null;                                   // what the hand-over has to say
 
@@ -43,15 +45,42 @@ async function load() {
   const before = data, wanted = needed(head);
   /** Draws with what is here. Names not here yet are undefined, names that did not come null. */
   const drawWith = (names, states) => {
-    data = { head: from.head, names, months: {} }; months = states;
+    data = { head: from.head, names, months: {}, pictures }; months = states;
     for (const ym of Object.keys(states)) if (states[ym].json) data.months[ym] = states[ym].json;
     draw();
   };
   const slow = setTimeout(() => { if (mine === turn) drawWith(before ? before.names : undefined, Object.fromEntries(wanted.map(ym => [ym, months[ym] || { state: 'loading' }]))); }, 150);
   const [names, ...got] = await Promise.all([from.names(), ...wanted.map(ym => from.month(ym))]);
   clearTimeout(slow);
-  if (mine === turn && from === source) drawWith(names.json || null, Object.fromEntries(wanted.map((ym, i) => [ym, got[i]])));
+  if (mine !== turn || from !== source) return;
+  drawWith(names.json || null, Object.fromEntries(wanted.map((ym, i) => [ym, got[i]])));
+  fetchPictures();
 }
+
+/** The icons of apps ('a' and the id) and websites ('s' and the name in small letters): { image, plate }. An extra: the numbers are
+ *  on show before they are asked for, and what has none shows its letter. They are kept unpacked, because a canvas is drawn at
+ *  once: an image element would flicker at every new drawing, and need an address that the page's policy forbids. */
+async function fetchPictures() {
+  const from = source, keys = Object.keys((from.head && from.head.icons) || {});
+  const got = await Promise.all(keys.map(key => from.icons(key))), next = {};
+  await Promise.all(keys.map(async (key, i) => {
+    const { json } = got[i], was = shelves[key];
+    next[key] = !json || (was && was.json === json) ? was : { json, pictures: await unpacked(json) };
+  }));
+  if (from !== source || (keys.length === Object.keys(shelves).length && keys.every(key => next[key] === shelves[key]))) return;
+  shelves = next; pictures = new Map();
+  for (const shelf of Object.values(next)) if (shelf) for (const [key, picture] of shelf.pictures) pictures.set(key, picture);
+  if (data) { data = { ...data, pictures }; draw(); }
+}
+async function unpacked(json) {
+  const all = [...Object.entries(json.apps || {}).map(([id, icon]) => ['a' + id, icon]), ...Object.entries(json.sites || {}).map(([name, icon]) => ['s' + name.toLowerCase(), icon])];
+  const some = await Promise.all(all.map(async ([key, icon]) => {
+    try { return [key, { image: await createImageBitmap(new Blob([unb64url(icon[1])], { type: 'image/png' })), plate: icon[0] }]; } catch { return null; }
+  }));
+  return some.filter(Boolean);
+}
+/** Another PC, or the sample: its icons are not the last one's. */
+function noPictures() { pictures = new Map(); shelves = {}; }
 
 function draw() {
   if (!frame) {
@@ -60,7 +89,7 @@ function draw() {
     show(frame.root);
   }
   line();
-  const now = [JSON.stringify(at), hint, source.hand, !!install, source, source.problem, data && data.head, data && data.names, ...Object.keys(months).flatMap(ym => [months[ym].state, months[ym].json])];
+  const now = [JSON.stringify(at), hint, source.hand, !!install, source, source.problem, data && data.head, data && data.names, pictures, ...Object.keys(months).flatMap(ym => [months[ym].state, months[ym].json])];
   if (now.length === drawn.length && now.every((x, i) => x === drawn[i])) return;      // nothing new: leave the page alone
   drawn = now;
   const { activeElement: held } = document, focus = held && held.id, inside = frame.main.contains(held);
@@ -245,7 +274,7 @@ function first(more = {}) {
   show(v.pair({ canPair: HAS_RELAY, home: HOME, busy: false, paste: HOME ? pasteHere : paste, byHand: paste, sample, ...(more instanceof Event ? {} : more) }));
 }
 const use = (what, place) => {
-  source = what; frame = null; data = null; months = {}; at = { ...START, ...place };
+  source = what; frame = null; data = null; months = {}; at = { ...START, ...place }; noPictures();
   history.replaceState(at, '');
   return load().then(() => refresh(true));
 };

@@ -29,8 +29,9 @@ namespace TimeTracker
     //                 The feature is on while this file is there and opens. One that doesn't open is left alone: off.
     //   phone.state   what is on the relay. Lost, it costs one pass over the months. v=1, made= (the key these lines belong
     //                 to; of another key only the drop= lines count), sent=, head= (its hash with the clock's numbers as
-    //                 0), today=, all= (when every month had been sent once), names=, m-yyyy-MM=, problem=status since,
-    //                 big=blob hash (refused as too big), drop=id token since (a feed that was switched off).
+    //                 0), today=, all= (when every month had been sent once), names=, m-yyyy-MM=, i-0= to i-f=, icons= (what
+    //                 they were made for), problem=status since, big=blob hash (refused as too big), drop=id token since (a
+    //                 feed that was switched off).
     //
     // K, W, a code, an id or a link never goes to the log, nor into an exception's text.
     public sealed partial class Service
@@ -42,7 +43,7 @@ namespace TimeTracker
         public static readonly string[] PhoneGets =
         {
             "Your time by hour, app and category",
-            "The names of your apps as this PC shows them. One that nothing names better goes by its file's name without the ending, its folder's name or its window's first title",
+            "The names and icons of your apps as this PC shows them. One that nothing names better goes by its file's name without the ending, its folder's name or its window's first title",
             "The websites you spent time on, by name or by domain, well known or not. Never the page or the rest of the address",
             "What this PC is doing right now: the app in front, away or paused, and when a pause ends",
             "The first and last tracked time of each day, and how long the PC was on",
@@ -101,6 +102,8 @@ namespace TimeTracker
             public bool Fill = true;                // every month has to be looked at once
             public readonly List<string> Pending = new List<string>();   // the months still to look at, newest first
             public int Epoch;                       // UsageStore.Epoch when Pending was last filled
+            public bool IconsWait;                  // the icons are still to come (CorePhoneIcons.cs)
+            public long IconsLooked;                // when the list of who gets an icon was last looked at
 
             public PhoneFeed(byte[] k, byte[] w)
             {
@@ -116,19 +119,21 @@ namespace TimeTracker
         {
             public long Made, At, All, ProblemAt;
             public int Problem = -1;   // the status, 0 for no answer, -1 for none
-            public string Head, Today, Names;
+            public string Head, Today, Names, IconsKey;
             public readonly SortedDictionary<string, string> Months = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            public readonly SortedDictionary<string, string> Icons = new SortedDictionary<string, string>(StringComparer.Ordinal);
             public readonly SortedDictionary<string, string> Big = new SortedDictionary<string, string>(StringComparer.Ordinal);
             public readonly List<PhoneDrop> Drops = new List<PhoneDrop>();
 
             public bool Any { get { return Head != null || Names != null || Months.Count > 0; } }
-            public void Forget() { Head = Today = Names = null; All = 0; Months.Clear(); Big.Clear(); }
+            public void Forget() { Head = Today = Names = IconsKey = null; All = 0; Months.Clear(); Icons.Clear(); Big.Clear(); }
 
             /// <summary>What the relay has, for a run to work on; the drops stay where they are.</summary>
             public PhoneSent Copy()
             {
-                var c = new PhoneSent { Made = Made, At = At, All = All, Problem = Problem, ProblemAt = ProblemAt, Head = Head, Today = Today, Names = Names };
+                var c = new PhoneSent { Made = Made, At = At, All = All, Problem = Problem, ProblemAt = ProblemAt, Head = Head, Today = Today, Names = Names, IconsKey = IconsKey };
                 foreach (var kv in Months) c.Months[kv.Key] = kv.Value;
+                foreach (var kv in Icons) c.Icons[kv.Key] = kv.Value;
                 foreach (var kv in Big) c.Big[kv.Key] = kv.Value;
                 return c;
             }
@@ -203,11 +208,12 @@ namespace TimeTracker
                     case "all": s.All = n; break;
                     case "head": s.Head = line.Value; break;
                     case "names": s.Names = line.Value; break;
+                    case "icons": s.IconsKey = line.Value; break;
                     case "today": { DateTime day; if (Fmt.TryParseDay(line.Value, out day)) s.Today = line.Value; break; }
                     case "problem": { int status; if (p.Length == 2 && int.TryParse(p[0], NumberStyles.None, Fmt.Inv, out status)) { s.Problem = status; s.ProblemAt = n; } break; }
                     case "big": if (p.Length == 2) s.Big[p[0]] = p[1]; break;
                     case "drop": if (p.Length == 3) s.Drops.Add(new PhoneDrop { Id = p[0], Kept = p[1], W = PhoneOpened(p[1], PhoneUnprotect), At = n }); break;
-                    default: { DateTime day; if (line.Key.StartsWith("m-", StringComparison.Ordinal) && Fmt.TryParseDay(line.Key.Substring(2) + "-01", out day)) s.Months[line.Key.Substring(2)] = line.Value; break; }
+                    default: { DateTime day; if (line.Key.Length == 3 && line.Key.StartsWith("i-", StringComparison.Ordinal)) s.Icons[line.Key.Substring(2)] = line.Value; else if (line.Key.StartsWith("m-", StringComparison.Ordinal) && Fmt.TryParseDay(line.Key.Substring(2) + "-01", out day)) s.Months[line.Key.Substring(2)] = line.Value; break; }
                 }
             }
             return s;
@@ -225,6 +231,8 @@ namespace TimeTracker
             if (s.All > 0) line("all", s.All.ToString(Fmt.Inv));
             if (s.Names != null) line("names", s.Names);
             foreach (var kv in s.Months) line("m-" + kv.Key, kv.Value);
+            foreach (var kv in s.Icons) line("i-" + kv.Key, kv.Value);
+            if (s.IconsKey != null) line("icons", s.IconsKey);
             if (s.Problem >= 0) line("problem", s.Problem.ToString(Fmt.Inv) + " " + s.ProblemAt.ToString(Fmt.Inv));
             foreach (var kv in s.Big) line("big", kv.Key + " " + kv.Value);
             foreach (PhoneDrop d in s.Drops) line("drop", d.Id + " " + d.Kept + " " + d.At.ToString(Fmt.Inv));
@@ -384,7 +392,8 @@ namespace TimeTracker
                     return new PhoneInfo { Mode = PhoneMode.Off, Text = s.Drops.Count > 0 ? "No more updates are sent. The online copy is deleted as soon as the relay can be reached." : "Nothing is sent. Everything stays on this PC." };
                 long u = PhoneUnix(now);
                 if (s.Problem >= 0) return new PhoneInfo { Mode = PhoneMode.Problem, Text = PhoneProblem(s, u, now) };
-                if (s.Big.Count > 0) return new PhoneInfo { Mode = PhoneMode.Problem, Text = "One part of your history is too big for the relay and was left out." };
+                foreach (string big in s.Big.Keys)
+                    if (!big.StartsWith("i-", StringComparison.Ordinal)) return new PhoneInfo { Mode = PhoneMode.Problem, Text = "One part of your history is too big for the relay and was left out." };
                 return new PhoneInfo { Mode = PhoneMode.On, Text = s.At == 0 ? "Sending for the first time\u2026" : s.All == 0 ? "Sending older months\u2026" : "Last sent " + PhoneAgo(s.At, u, now) + "." };
             }
         }
@@ -451,7 +460,7 @@ namespace TimeTracker
             if (f.Now || u < f.Ran) return true;   // the second: the clock was set back
             double since = (u - f.Ran) / f.Stretch;
             if (f.Fails > 0) return since >= (f.Fails == 1 ? 120 : 600);
-            if (since >= PhoneRoutine || (since >= PhoneNextMonths && (_phoneSent.All == 0 || f.Pending.Count > 0))) return true;
+            if (since >= PhoneRoutine || (since >= PhoneNextMonths && (_phoneSent.All == 0 || f.Pending.Count > 0 || f.IconsWait))) return true;
             if (since < PhoneFlipWait || f.State == null || f.State == _tracker.State) return false;
             f.Flips.RemoveAll(t => t > u || u - t >= 3600);
             return flip = f.Flips.Count < PhoneFlipsAnHour;
@@ -663,11 +672,13 @@ namespace TimeTracker
             if (all && run.Sent.All == 0 && !PhoneNote(run, s => s.All = run.U)) return;
 
             string names = PhoneNamesBlob(f.AppKey), hash = PhoneHash(names);
-            if (hash == run.Sent.Names) { if (!PhoneFits(run, "names")) return; }
+            bool named = hash != run.Sent.Names;
+            if (!named) { if (!PhoneFits(run, "names")) return; }
             else if (!PhonePut(run, "names", names, hash, s => s.Names = hash)) return;
+            if (!PhoneIconsUp(run, named)) return;
 
             // last, so that it never names a hash that isn't there
-            PhoneHeadText head = PhoneHeadNow(f.AppKey, run.Sent.Names, run.Sent.Months, run.Sent.All == 0);
+            PhoneHeadText head = PhoneHeadNow(f.AppKey, run.Sent.Names, run.Sent.Months, run.Sent.All == 0, run.Sent.Icons);
             string still = PhoneHash(head.Still);
             bool same = still == run.Sent.Head && run.U >= run.Sent.At && run.U - run.Sent.At < PhoneHeartbeat;
             // after a failure it goes up all the same: only an answer says that the relay is back
@@ -732,11 +743,16 @@ namespace TimeTracker
             else if (had == null || json != null) return PhoneFits(run, name);
 
             // no day left, or too big as it is now: an older copy would show wrong numbers without a word
-            if (had == null) return true;
+            return had == null || PhoneGone(run, name, s => { s.Months.Remove(month); if (json == null) s.Big.Remove(name); });
+        }
+
+        /// <summary>Deletes a blob on the relay and notes it.</summary>
+        bool PhoneGone(PhoneRun run, string name, Action<PhoneSent> note)
+        {
             if (!PhoneStillOn(run)) return false;
             PhoneReply r = AskRelay(run, "DELETE", "/v1/f/" + run.Feed.Id + "/" + name, run.Feed.Token, null);
             if (r.Status != 204 && r.Status != 404) return PhoneFailed(run, r, name);
-            return PhoneNote(run, s => { s.Months.Remove(month); s.Problem = -1; if (json == null) s.Big.Remove(name); });
+            return PhoneNote(run, s => { s.Problem = -1; note(s); });
         }
     }
 }

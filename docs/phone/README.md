@@ -114,7 +114,7 @@ Checked, in this repository's own terms:
   its own blob and nothing else. `node reference/envelope.mjs` repeats it.
 - **The size is no problem at first.** Measured with the stress test's "heavy use" generator and the writer of step 2: the
   biggest month of hours and websites is 24 KB sealed, a year about 280 KB, a routine update one piece of 2.5 KB. The
-  relay takes 64 KB a piece and 2 MB a PC: about seven years of such heavy use, more of an everyday one.
+  relay takes 64 KB a piece and 3 MB a PC: about seven years of such heavy use, more of an everyday one.
 - **The pairing link fits a small QR code**: 70 characters, version 5 at level M, 37 x 37 modules.
 - **A key in a link would outlive its use.** Tried in Chromium: a page that removed `#k=…` from its address with
   `history.replaceState` still left the whole link in the browser's History file. Hence the one-time code.

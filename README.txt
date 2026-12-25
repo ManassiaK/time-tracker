@@ -122,8 +122,8 @@ WHAT IT RECORDS, AND YOUR PRIVACY
   can read it.
   What your phone gets:
   - Your time by hour, app and category
-  - The names of your apps as this PC shows them. One that nothing names better goes by its file's name without the
-    ending, its folder's name or its window's first title
+  - The names and icons of your apps as this PC shows them. One that nothing names better goes by its file's name
+    without the ending, its folder's name or its window's first title
   - The websites you spent time on, by name or by domain, well known or not. Never the page or the rest of the address
   - What this PC is doing right now: the app in front, away or paused, and when a pause ends
   - The first and last tracked time of each day, and how long the PC was on

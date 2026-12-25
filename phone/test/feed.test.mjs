@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { codeId, codeIn, createFeed, createSample, isCode } from '../../site/app/feed.js';
 import { clock, topLine } from '../../site/app/model.js';
-import { KEY, folder, pairing, plainBlobs, sealed, stamped } from '../tools/fakepc.mjs';
+import { KEY, folder, iconBlobs, pairing, plainBlobs, sealed, stamped } from '../tools/fakepc.mjs';
 
 const FEED = plainBlobs(folder('fixtures')), AT = JSON.parse(FEED.head).at, HOUR = 3600;
 const OTHER = 'QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8';
@@ -242,6 +242,32 @@ test('two looks at once ask once', async () => {
   const w = await world();
   await Promise.all([w.feed.month('2026-11'), w.feed.month('2026-11'), w.feed.refresh(), w.feed.refresh(false)]);
   assert.deepEqual(w.asked.sort(), ['GET /v1/f/ID/head?if', 'GET /v1/f/ID/m-2026-11']);
+});
+
+// ---- icons
+test('icons: each blob that head names, asked for once, kept, and gone when head names it no more', async () => {
+  const icons = iconBlobs(folder('fixtures')), blobs = await stamped({ ...FEED, ...icons }), keys = Object.keys(JSON.parse(blobs.head).icons), w = await world({ blobs });
+  assert.deepEqual(keys.map(k => 'i-' + k), Object.keys(icons));
+  for (const k of keys) assert.deepEqual(await w.feed.icons(k), { state: 'ok', json: JSON.parse(icons['i-' + k]) });
+  assert.equal(w.count(), keys.length);
+  await w.open(); w.online = false;
+  assert.deepEqual([(await w.feed.icons(keys[0])).state, w.count()], ['ok', 0], 'opened again, without a connection');
+  w.online = true;
+  assert.deepEqual([await w.feed.icons('5'), w.count()], [{ state: 'none' }, 0], 'one that head does not name is not asked for');
+  const { [Object.keys(icons)[0]]: first, ...rest } = icons, less = await stamped({ ...FEED, ...rest });
+  await w.send({ head: JSON.stringify({ ...JSON.parse(less.head), at: AT + 60, more: true }) }); await w.feed.refresh();
+  assert.ok(!w.store.all.has('blob:i-' + keys[0]) && w.store.all.has('blob:i-' + keys[1]), 'older months on their way keep nothing of the icons');
+  await w.send({ head: JSON.stringify({ ...JSON.parse(FEED.head), at: AT + 90 }) }); await w.feed.refresh();
+  assert.deepEqual([...w.store.all.keys()].filter(k => k.startsWith('blob:i-')), [], 'a PC that sends none any more');
+});
+
+test('icons that are not the ones head names are never shown; the ones from before stay', async () => {
+  const icons = iconBlobs(folder('fixtures')), blobs = await stamped({ ...FEED, ...icons }), w = await world({ blobs }), [name] = Object.keys(icons), key = name.slice(2);
+  await w.feed.icons(key);
+  const head = JSON.parse(blobs.head); head.icons[key] = '00000000'; head.at += 60;
+  await w.send({ head: JSON.stringify(head) }); await w.feed.refresh();
+  const got = await w.feed.icons(key);
+  assert.deepEqual([got.state, got.json], ['old', JSON.parse(icons[name])]);
 });
 
 // ---- never backwards

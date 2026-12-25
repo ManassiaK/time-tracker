@@ -72,7 +72,7 @@ For Claude. What each file in `source/src` does and what to watch out for, excep
   (`/resource:assets\site-icons.bin,TimeTracker.site-icons.bin`). Fetched once on the dev machine by `tools.bat icons`
   (`tools\icons.cs`: the site's own icons, its `Overrides` for the ones it gets wrong, review sheets in
   `tools\out\icons`; run it again when sites are added). `SiteIcons.Load(name)` finds one by any spelling or address,
-  `Backed` puts a dark logo on a pale tile in the dark theme (and the other way round); `MainForm.SiteIconFor` keeps
+  `Backed` puts a dark logo on a pale tile in the dark theme (and the other way round; `Plate` says which need one); `MainForm.SiteIconFor` keeps
   them while the window is up, a letter tile for a site with none. The app never goes online for them.
 
 ## The store
@@ -124,6 +124,10 @@ An opt-in, encrypted copy of the totals for the user's phone. `docs/phone/PROTOC
   `PhoneNamesBlob` and `PhoneMonth`; `PhoneNames` (which website names may leave the PC, never the Windows user's name);
   `PhoneJson`, the writer. The same data must give the same bytes: rows come from `UsageStore.StoredRows` (as the files
   hold them, nothing cached), everything is sorted ordinally, the game's texts are made in the invariant culture.
+- **`CorePhoneIcons.cs`**, **`PhoneIcons.cs`**: the icons. The first says who gets one (the most used apps and well-known
+  sites), packs them into the blobs `i-0` to `i-f` and sends them; the second makes the small PNGs from the window's icons
+  (`Service.PhoneIconOf`, which only `Program` sets). Making them reads files, so it happens only when that list changed or a
+  month began, never in a routine run.
 - **`CorePhone.cs`**: the link and the sending: `phone.key` and `phone.state` (in no backup, on purpose), pairing codes,
   `PhoneStatus` (the sentence the page shows), `PhoneDue` (cheap, asked every 30 seconds) and `PhoneSync`, one run through a
   transport it is given. The key can change while the relay is asked: a run notes what was confirmed only while its key
