@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { APP, launch } from './browser.mjs';
 import { startRelay } from '../relay-dev.mjs';
 import { KEY, TOKEN, folder, pairing, plainBlobs, send } from '../../tools/fakepc.mjs';
-import { derive, unb64url } from '../../app/crypto.js';
+import { derive, unb64url } from '../../../site/app/crypto.js';
 
 const RELAY = 'https://relay.invalid', FEED = plainBlobs(folder('fixtures'));
 
@@ -18,7 +18,7 @@ test('pair, close, open again without a connection, unpair', async () => {
 
     const context = await browser.newContext({ timezoneId: 'Pacific/Auckland', locale: 'de-DE' }), logged = [];
     await context.route('**/*', async route => {
-      const url = new URL(route.request().url()), file = folder('app') + url.pathname.slice(new URL(APP).pathname.length);
+      const url = new URL(route.request().url()), file = folder('../site/app') + url.pathname.slice(new URL(APP).pathname.length);
       if (url.origin === RELAY) {
         if (context.cut) return route.abort();
         const got = await route.fetch({ url: relay.url + url.pathname + url.search });

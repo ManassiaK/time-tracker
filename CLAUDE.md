@@ -51,6 +51,9 @@ Skills for recurring jobs: `release`, `add-dialog`, `add-tracker` (count somethi
   JS, no libraries, nothing loaded from elsewhere but the version number (GitHub's API). Its pictures (`.\tools\tools.bat site`,
   after `look accept`) and `demo.mp4` show the **published** release, on made-up data. Keep its claims true to that one.
   After a change: commit, push, `git subtree push --prefix site origin gh-pages`.
+- That push also publishes `site\app\`, **the phone's page** (`docs/PHONE.md`), which does talk to the relay, may be ahead of the
+  published exe, and must go on reading what every published exe writes. Every page on `manassiak.github.io` shares its storage:
+  besides this repository's `site\`, publish nothing there that runs script (the user agreed), and keep both pages' policies.
 
 ## Build and test (PowerShell, in `source\`)
 ```powershell

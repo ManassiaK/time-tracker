@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import jsqr from 'jsqr';
-import { derive, gunzip, hashOf, open, unb64url } from '../app/crypto.js';
+import { derive, gunzip, hashOf, open, unb64url } from '../../site/app/crypto.js';
 import { KEY, folder, plainBlobs, sealed } from '../tools/fakepc.mjs';
 import { compare, opened } from './answers.mjs';
 

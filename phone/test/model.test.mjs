@@ -1,7 +1,7 @@
 // model.js: the rules that the PC's answers (samples.test.mjs) do not hold, from the cases of PLAN-COMPANION.md, step 2.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as m from '../app/model.js';
+import * as m from '../../site/app/model.js';
 
 const HOUR = 3600, same = assert.deepEqual;
 const NAMES = { v: 1, cats: ['Games', 'Work', 'Browsing', 'Social', 'Entertainment', 'System', 'Other', 'Deep work', 'Reading', 'A third'],

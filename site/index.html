@@ -2,26 +2,19 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Time Tracker for Windows</title>
 <meta name="description" content="A small Windows program that shows how long you use each program. It counts only the window in front, and everything it records stays on your PC.">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="favicon.ico">
 <link rel="preload" href="fonts/GoogleSansFlex-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<script>
-  // the theme before anything is drawn: the visitor's own pick, else the system's
-  (function () {
-    var t = null;
-    try { t = localStorage.getItem('theme'); } catch (e) { }
-    if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', t);
-  })();
-</script>
+<script src="early.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<svg class="icons" width="0" height="0" aria-hidden="true">
   <symbol id="i-clock" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
   <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></symbol>
@@ -104,14 +97,14 @@
       <h2>Sorted without any setup</h2>
       <p>It knows over 1,200 programs and 580 websites by name, and puts each in a category. Move any of them if you see it differently.</p>
       <div class="split" id="split">
-        <button type="button" style="--c:var(--work);flex:185" data-tip="Work|3h 05m|44% of the day"></button>
-        <button type="button" style="--c:var(--games);flex:110" data-tip="Games|1h 50m|26% of the day"></button>
-        <button type="button" style="--c:var(--social);flex:44" data-tip="Social|44m|11% of the day"></button>
-        <button type="button" style="--c:var(--browsing);flex:40" data-tip="Browsing|40m|10% of the day"></button>
-        <button type="button" style="--c:var(--fun);flex:18" data-tip="Entertainment|18m|4% of the day"></button>
+        <button type="button" data-tip="Work|3h 05m|44% of the day"></button>
+        <button type="button" data-tip="Games|1h 50m|26% of the day"></button>
+        <button type="button" data-tip="Social|44m|11% of the day"></button>
+        <button type="button" data-tip="Browsing|40m|10% of the day"></button>
+        <button type="button" data-tip="Entertainment|18m|4% of the day"></button>
       </div>
       <ul class="legend">
-        <li style="--c:var(--work)">Work <b>3h 05m</b></li><li style="--c:var(--games)">Games <b>1h 50m</b></li><li style="--c:var(--social)">Social <b>44m</b></li><li style="--c:var(--browsing)">Browsing <b>40m</b></li><li style="--c:var(--fun)">Entertainment <b>18m</b></li>
+        <li>Work <b>3h 05m</b></li><li>Games <b>1h 50m</b></li><li>Social <b>44m</b></li><li>Browsing <b>40m</b></li><li>Entertainment <b>18m</b></li>
       </ul>
     </article>
 

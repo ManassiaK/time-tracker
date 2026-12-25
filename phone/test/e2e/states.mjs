@@ -2,7 +2,7 @@
 // The tests check them and tools/shots.mjs takes their pictures, so neither can miss one.
 import { FEED, HEAD } from './page-kit.mjs';
 import { opened } from '../answers.mjs';
-import * as m from '../../app/model.js';
+import * as m from '../../../site/app/model.js';
 
 const DATA = opened(FEED), DAY_BACK = '#day-1';
 const tap = (p, name) => p.page.getByRole('button', { name, exact: true }).click();

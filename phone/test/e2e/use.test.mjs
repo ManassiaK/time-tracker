@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { APP, launch } from './browser.mjs';
 import { FEED, HEAD, NOW, PC, phone, relayOf, stop } from './page-kit.mjs';
 import { back } from './states.mjs';
-import { b64url, hashOf } from '../../app/crypto.js';
+import { b64url, hashOf } from '../../../site/app/crypto.js';
 
 let browser, relay;
 before(async () => { browser = await launch(); });

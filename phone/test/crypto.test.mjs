@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MAX_PLAIN, b64url, derive, gunzip, gzip, hashOf, hex, open, seal, unb64url } from '../app/crypto.js';
+import { MAX_PLAIN, b64url, derive, gunzip, gzip, hashOf, hex, open, seal, unb64url } from '../../site/app/crypto.js';
 
 const v = JSON.parse(readFileSync(new URL('../../docs/phone/reference/vectors.json', import.meta.url), 'utf8'));
 const unhex = s => new Uint8Array(Buffer.from(s, 'hex')), te = new TextEncoder(), text = b => new TextDecoder().decode(b);

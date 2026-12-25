@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startRelay } from '../relay-dev.mjs';
 import { code, news, remove, start } from '../../tools/trial.mjs';
-import { codeIn, createFeed } from '../../app/feed.js';
+import { codeIn, createFeed } from '../../../site/app/feed.js';
 
 test('the trial: a made-up feed, a code, news, and gone', async () => {
   const relay = await startRelay();

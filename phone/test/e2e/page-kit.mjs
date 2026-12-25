@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { getPlatformProxy } from 'wrangler';
 import worker, { schema } from '../../relay/worker.js';
 import { KEY, TOKEN, folder, pairing, plainBlobs, sealed } from '../../tools/fakepc.mjs';
-import { derive, unb64url } from '../../app/crypto.js';
+import { derive, unb64url } from '../../../site/app/crypto.js';
 import { versionOf } from '../../tools/version.mjs';
-import { RELAY as OWN } from '../../app/config.js';
+import { RELAY as OWN } from '../../../site/app/config.js';
 import { APP, RELAY } from './browser.mjs';
 
 export const FEED = plainBlobs(folder('fixtures')), HEAD = JSON.parse(FEED.head), PC = JSON.parse(readFileSync(folder('fixtures') + 'expected.json', 'utf8'));
@@ -19,7 +19,7 @@ const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json:
 /** A file as it is served: with a relay or, for the state before there was one, without; and sw.js with the version of
  *  what is served then. `change`: { file: text => text }, for a newer version of the page. */
 function served(file, relay, change = {}) {
-  let body = readFileSync(folder('app') + file);
+  let body = readFileSync(folder('../site/app') + file);
   if (file === 'index.html' || file === 'config.js') body = Buffer.from(body.toString('utf8').replaceAll(OWN, relay ? RELAY : 'https://relay.invalid'));
   if (change[file]) body = Buffer.from(change[file](body.toString('utf8')));
   if (file === 'sw.js') body = Buffer.from(body.toString('utf8').replace(/const VERSION = '[0-9a-f]{8}'/, `const VERSION = '${versionOf(f => served(f, relay, change))}'`));
@@ -76,7 +76,7 @@ export async function phone(browser, { relay = null, look = 'dark', size = { wid
     }
     if (!url.href.startsWith(APP)) { p.strange.push(url.href); return { abort: 'failed' }; }
     const file = url.pathname.slice(new URL(APP).pathname.length) || 'index.html';
-    if (!existsSync(folder('app') + file)) { p.strange.push('not there: ' + file); return { status: 404, body: '' }; }
+    if (!existsSync(folder('../site/app') + file)) { p.strange.push('not there: ' + file); return { status: 404, body: '' }; }
     p.files.push([file, headers['cache-control']]);
     if (p.cut === 'internetdisconnected') return { abort: p.cut };
     return { status: 200, headers: { 'Content-Type': TYPES[file.split('.').pop()], 'Cache-Control': 'max-age=600' }, body: Buffer.concat([served(file, relay, p.change), Buffer.from(p.spoil === file ? ' ' : '')]) };

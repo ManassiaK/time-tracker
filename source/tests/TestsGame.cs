@@ -205,7 +205,8 @@ static partial class T
             foreach (string path in Directory.GetFiles(site, "*.*", SearchOption.AllDirectories))
             {
                 string name = path.Substring(site.Length + 1).Replace('\\', '/');
-                if (name != "index.html" && name != ".nojekyll" && name != "fonts/OFL.txt" && !used.Contains(name)) unused.Add(name);
+                if (name != "index.html" && name != ".nojekyll" && name != "fonts/OFL.txt" && !name.StartsWith("app/", StringComparison.Ordinal)
+                    && !used.Contains(name)) unused.Add(name);   // app/ is the phone's page: phone\test looks at that one
             }
             Eq("", string.Join(", ", missing.ToArray()), "site: every picture, font and script the page names is there");
             Eq("", string.Join(", ", unused.ToArray()), "site: no file the page doesn't use");

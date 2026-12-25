@@ -716,7 +716,7 @@ the PC's code.
 
 ## Step 7. Going live
 
-**Prepared**: `GO-LIVE.md` has it as a list with the commands, `go-live-page.patch` is item 2, `try-relay.ps1` the trial of
+**Prepared**: `GO-LIVE.md` has it as a list with the commands, item 2 is done (25 December 2026), `try-relay.ps1` the trial of
 item 1 and `phone/tools/trial.mjs` that of item 4.
 
 The order is fixed by PROTOCOL's Versions: **the relay, then the page, then the exe.** Each needs the user's yes.

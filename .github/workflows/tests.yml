@@ -29,7 +29,7 @@ jobs:
           call .\build.bat || exit /b 1
           type dist\version.txt
   # The phone view (phone\): its reader, its numbers and its relay. The browser tests (npm run test:e2e) are not run
-  # here: whoever changes phone\app or phone\relay runs them before the push.
+  # here: whoever changes site\app or phone\relay runs them before the push.
   phone:
     runs-on: ubuntu-latest
     timeout-minutes: 10

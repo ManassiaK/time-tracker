@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { b64url, derive, unb64url } from '../app/crypto.js';
+import { b64url, derive, unb64url } from '../../site/app/crypto.js';
 import { folder, pairing, plainBlobs, send } from './fakepc.mjs';
 
 const FEED = plainBlobs(folder('fixtures')), AGENT = 'TimeTracker/trial';

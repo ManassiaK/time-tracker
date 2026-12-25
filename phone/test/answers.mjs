@@ -1,6 +1,6 @@
 // Holds model.js against a set of the PC's own answers: the file PLAN-DESKTOP.md describes as expected.json.
 import assert from 'node:assert/strict';
-import * as m from '../app/model.js';
+import * as m from '../../site/app/model.js';
 
 /** The blobs of a folder as model.js wants them. */
 export function opened(blobs) {

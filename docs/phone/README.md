@@ -1,8 +1,8 @@
 # Time Tracker on your phone: the plan
 
 The idea: check from the phone how much time went where on the PC. This folder is the plan for it, written to be
-handed to Claude Code. **Being built**: both halves are done and invisible (no exe has the relay's address yet, and the phone's page is in `phone/`
-and not online; the relay is). How it fits together: `docs/PHONE.md`. What is left: `GO-LIVE.md`.
+handed to Claude Code. **Being built**: both halves are done and invisible (no exe has the relay's address yet; the relay
+and the phone's page are online, linked from nowhere). How it fits together: `docs/PHONE.md`. What is left: `GO-LIVE.md`.
 
 | File | For |
 |---|---|
@@ -10,7 +10,7 @@ and not online; the relay is). How it fits together: `docs/PHONE.md`. What is le
 | `PROTOCOL.md` | The contract between the PC and the phone: keys, the pairing code, the envelope, the feed, the relay. Both plans cite it, and it wins where anything else differs. |
 | `PLAN-COMPANION.md` | **Plan 1**: the phone's web app and the relay. |
 | `PLAN-DESKTOP.md` | **Plan 2**: what Time Tracker itself has to learn. |
-| `GO-LIVE.md`, `go-live-page.patch`, `go-live.patch`, `try-relay.ps1` | The last step: the relay online and tried, the page online and tried, the address and the texts into the exe, the user's own checks. |
+| `GO-LIVE.md`, `go-live.patch`, `try-relay.ps1` | The last step: the relay online and tried, the page online and tried, the address and the texts into the exe, the user's own checks. |
 | `mockups/` | The phone's screens and the PC's page as pictures, and `prototype.html` to tap through. Their numbers are illustrations until the fixtures exist. |
 | `reference/` | The encryption on both sides, as it was run against each other, with shared test vectors. |
 
@@ -183,8 +183,7 @@ First this folder goes to `main` (decision 8). Then:
   branch, runs `.\test.bat` and pushes `main` as `CLAUDE.md` says. PC sessions work as `CLAUDE.md` says.
 - `main` stays releasable throughout: while `PhoneLink.Relay` is empty the feature is invisible (its row is left out
   of the Tools menu), so an unrelated release can ship in between.
-- Nothing appears under `site/` before go-live, because every routine `git subtree push` publishes all of it. Until
-  then the phone's app lives in `phone/app/`.
+- Every routine `git subtree push` publishes all of `site/`, the phone's page in `site/app/` included.
 
 ## For the user to decide
 

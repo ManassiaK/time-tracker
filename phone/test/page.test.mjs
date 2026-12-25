@@ -1,12 +1,12 @@
-// What is served (phone/app), looked at as files: the policy, the rules for strings from the feed, the copies, the colours.
+// What is served (site/app, and the web page beside it), looked at as files: the policy, the rules for strings from the feed, the copies, the colours.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { HAS_RELAY, RELAY } from '../app/config.js';
+import { HAS_RELAY, RELAY } from '../../site/app/config.js';
 import { folder } from '../tools/fakepc.mjs';
 import { lists, versionOf } from '../tools/version.mjs';
 
-const APP = folder('app'), read = f => readFileSync(APP + f, 'utf8'), html = read('index.html'), css = read('app.css');
+const APP = folder('../site/app'), read = f => readFileSync(APP + f, 'utf8'), html = read('index.html'), css = read('app.css');
 const scripts = readdirSync(APP).filter(f => f.endsWith('.js'));
 /** A script without its comments and strings' insides that would say a forbidden word without using it. */
 const code = f => read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
@@ -29,8 +29,9 @@ test('the page holds no script, style or handler of its own, and every file it n
   for (const name of named) { assert.doesNotMatch(name, /^(https?:|\/|\.\.)/); assert.ok(existsSync(APP + name), name); }
 });
 
+/** What makes markup or code of a text. */
+const forbidden = /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b|new Function|\bFunction\(|DOMParser|createContextualFragment|setHTML|srcdoc|import\(|set(?:Timeout|Interval)\(\s*['"`]/;
 test('no script can turn text into markup or into code', () => {
-  const forbidden = /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b|new Function|\bFunction\(|DOMParser|createContextualFragment|setHTML|srcdoc|import\(|set(?:Timeout|Interval)\(\s*['"`]/;
   for (const f of scripts) assert.doesNotMatch(code(f), forbidden, f);
   assert.match('x.innerHTML = y', forbidden);
   // one policy in all, for the service worker's address, and it can say nothing else
@@ -75,6 +76,17 @@ test('the manifests: the same but for the start address, which iOS must not get;
   const size = f => { const b = readFileSync(APP + f); assert.equal(b.toString('latin1', 1, 4), 'PNG'); return b.readUInt32BE(16) + 'x' + b.readUInt32BE(20); };
   for (const icon of full.icons) assert.equal(size(icon.src), icon.sizes, icon.src);
   assert.equal(size('icons/apple-touch-icon.png'), '180x180'); assert.match(html, /<link rel="apple-touch-icon" href="icons\/apple-touch-icon\.png">/);
+});
+
+// The web page shares its host with the phone's page, and so its storage: it has a policy of its own and keeps the same rules.
+test('the web page beside it runs its own scripts only, and makes no markup from text', () => {
+  const home = f => readFileSync(folder('../site') + f, 'utf8'), page = home('index.html');
+  assert.equal(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(page)[1], "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'");
+  assert.ok(page.indexOf('Content-Security-Policy') < page.search(/<(script|link|style)\b/));
+  assert.doesNotMatch(page, /<style|\sstyle=|\son[a-z]+=|javascript:/i);
+  const own = [...page.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)].map(([, attributes, inside]) => { assert.equal(inside, ''); return /^ src="([a-z]+\.js)"$/.exec(attributes)[1]; });
+  assert.deepEqual(own.sort(), readdirSync(folder('../site')).filter(f => f.endsWith('.js')).sort());
+  for (const f of own) assert.doesNotMatch(home(f), forbidden, f);
 });
 
 test('the page stays small', () => {

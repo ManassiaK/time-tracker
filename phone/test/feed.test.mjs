@@ -1,8 +1,8 @@
 // feed.js against PROTOCOL.md, section 6: a relay of its own with a clock of its own, and a phone whose clock the test sets.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { codeId, codeIn, createFeed, createSample, isCode } from '../app/feed.js';
-import { clock, topLine } from '../app/model.js';
+import { codeId, codeIn, createFeed, createSample, isCode } from '../../site/app/feed.js';
+import { clock, topLine } from '../../site/app/model.js';
 import { KEY, folder, pairing, plainBlobs, sealed, stamped } from '../tools/fakepc.mjs';
 
 const FEED = plainBlobs(folder('fixtures')), AT = JSON.parse(FEED.head).at, HOUR = 3600;

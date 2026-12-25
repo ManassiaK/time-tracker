@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { b64url, derive, gzip, hashOf, seal, unb64url } from '../app/crypto.js';
+import { b64url, derive, gzip, hashOf, seal, unb64url } from '../../site/app/crypto.js';
 
 const bytes = text => new TextEncoder().encode(text), fresh = n => new Uint8Array(randomBytes(n));
 const vectors = JSON.parse(readFileSync(new URL('../../docs/phone/reference/vectors.json', import.meta.url), 'utf8'));

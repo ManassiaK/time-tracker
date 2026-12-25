@@ -47,7 +47,8 @@ Run from this checkout's `source` folder in PowerShell (`Set-Location` first: th
    (`ffprobe`, or the file's details in Explorer), set the `width` and `height` of the page's `<video>` to match, and
    keep the sentence under "Watch it for 20 seconds" true to what the video shows. Commit, push, then
    `git subtree push --prefix site origin gh-pages`. Until a version is published, the readme, the page and its video
-   describe the published one, not the newest code.
+   describe the published one, not the newest code. The one exception is `site\app\`, the phone's page: the same push
+   publishes it as it is on `main` (`docs/PHONE.md`), so its tests (`npm test` in `phone\`) have to pass first.
 9. **Tell the user** to quit Time Tracker from the tray icon (right-click > Quit), then run this, then start it again
    (put this checkout's full path in for `<repo>` in the chat only: it holds the Windows user name, and this file is public):
 

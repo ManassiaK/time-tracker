@@ -9,7 +9,7 @@ import { join, relative } from 'node:path';
 const phone = fileURLToPath(new URL('../', import.meta.url)), repo = fileURLToPath(new URL('../../', import.meta.url));
 const json = name => JSON.parse(readFileSync(join(phone, name), 'utf8'));
 
-/** Every file of phone/ that is ours: not the packages, wrangler's database or the tests' pictures. */
+/** Every file of phone/ and site/app/ that is ours: not the packages, wrangler's database or the tests' pictures. */
 function* files(dir = phone) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, e.name), name = relative(phone, path).replaceAll('\\', '/');
@@ -30,8 +30,8 @@ test('the packages are for developing only, at exact versions the lock file agre
 });
 
 test('text files have LF line ends and no BOM', () => {
-  for (const { path, name } of files()) {
-    if (/\.(woff2|png|ico)$/.test(name) || name === 'app/fonts/OFL.txt') continue;       // the licence stays as its publisher wrote it
+  for (const { path, name } of [...files(), ...files(join(repo, 'site', 'app'))]) {
+    if (/\.(woff2|png|ico)$/.test(name) || name === '../site/app/fonts/OFL.txt') continue;       // the licence stays as its publisher wrote it
     const b = readFileSync(path);
     assert.ok(!b.includes(13), name + ' has a CR');
     assert.ok(!(b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf), name + ' has a BOM');
@@ -40,15 +40,10 @@ test('text files have LF line ends and no BOM', () => {
 
 // The repository is public: what tools leave behind holds this PC's folders, and with them the Windows user's name.
 test('nothing a tool left behind is in git, and no file holds a path of somebody\'s PC', () => {
-  const git = (...args) => execFileSync('git', args, { cwd: phone, encoding: 'utf8', windowsHide: true }).split('\0').filter(Boolean);
+  const git = (...args) => execFileSync('git', [...args, '.', '../site/app'], { cwd: phone, encoding: 'utf8', windowsHide: true }).split('\0').filter(Boolean);
   const names = git('ls-files', '-z', '--cached', '--others', '--exclude-standard');
   assert.ok(names.includes('package.json'));
   assert.deepEqual(names.filter(n => /(^|\/)(node_modules|\.wrangler|out)\/|\.(map|pid|log)$/.test(n)), []);
   for (const name of names.filter(n => existsSync(join(phone, n))))
     assert.doesNotMatch(readFileSync(join(phone, name), 'latin1'), /[a-z]:[\\/]+users[\\/]+\w|[\\/](home|Users)[\\/]+(?!runner)\w+[\\/]/i, name);
-});
-
-// Every routine push of site/ to gh-pages publishes all of it. Goes away when the app moves there (step 7).
-test('nothing of the phone view is under site/ before it goes live', () => {
-  assert.ok(!existsSync(join(repo, 'site', 'app')));
 });

@@ -4,7 +4,7 @@ importScripts('files.js');
 
 // The first 8 hex digits of SHA-256 over all the files of files.js, one after the other: another version whenever one of them
 // changed. The page's tests say what it has to be.
-const VERSION = 'dbc3acb5';
+const VERSION = '8781ef90';
 const OURS = 'time-tracker-phone-', CACHE = OURS + VERSION, HOME = new URL('./', self.location.href).href;
 const read = async name => {
   // past the browser's own cache, which may hold files of the version before for ten minutes

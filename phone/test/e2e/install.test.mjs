@@ -4,7 +4,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { APP, launch } from './browser.mjs';
 import { FEED, phone, relayOf, stop } from './page-kit.mjs';
-import { isCode } from '../../app/feed.js';
+import { isCode } from '../../../site/app/feed.js';
 import { KEY } from '../../tools/fakepc.mjs';
 
 let browser, relay;

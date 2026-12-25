@@ -2,7 +2,7 @@
 // cloud image has it), else the PC's Chrome or Edge, with an empty profile of its own.
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { HAS_RELAY, RELAY as OWN } from '../../app/config.js';
+import { HAS_RELAY, RELAY as OWN } from '../../../site/app/config.js';
 
 /** Where the page will live. The relay answers this origin alone, so the tests serve the page under it (step 6). */
 export const APP = 'https://manassiak.github.io/time-tracker/app/';

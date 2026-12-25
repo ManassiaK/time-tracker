@@ -16,10 +16,10 @@ For Claude. Read this before writing or changing a test. How to run them is in `
 - **`phone/fixtures/` holds what this program says about a made-up history**, byte for byte: the feed's blobs, `expected.json`
   (which the phone's page is tested against) and QR codes. So a change to a game rule, a badge's or quest's text, `Fmt` or a
   `Glance` rule fails `TestPhoneFixtures` until they are written again: run `.\tools\tools.bat phone ..\phone\fixtures`, look at
-  the diff, copy its blobs to `phone/app/demo/` (the page's sample data, compared by its tests), and commit both with the change.
+  the diff, copy its blobs to `site/app/demo/` (the page's sample data, compared by its tests), and commit both with the change.
   The history itself must keep certain cases (`PhoneHistoryHolds`).
 - **The phone's page and relay** (`phone/`, once `npm ci`): `npm run test:unit` (also on GitHub), `npm run test:e2e` (a headless browser
-  on a pretend phone, the relay's real code behind it; about 40 s, its files side by side; only on this PC, before a push that changes `phone/app` or `phone/relay`).
+  on a pretend phone, the relay's real code behind it; about 40 s, its files side by side; only on this PC, before a push that changes `site/app` or `phone/relay`).
   No test browser can reach the internet. What the service worker does is tested behind a real connection (`server.mjs`): Playwright can't answer the browser's own look for a newer one.
   Every state of the page is a row in `phone/test/e2e/states.mjs`, which the tests and the pictures share: `node tools/shots.mjs [state…]`
   writes them to `phone/test/out/shots`, dark and light, two widths. Look at them after a change; nothing compares them.
