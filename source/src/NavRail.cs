@@ -99,9 +99,9 @@ namespace TimeTracker
             FlatStyle = FlatStyle.Flat;
             FlatAppearance.BorderSize = 0;
             UseMnemonic = false;
-            Font = Theme.Small;
+            Font = Theme.SmallBold;   // chosen or not: a label that changed its weight changed its width too
             Cursor = Cursors.Hand;
-            Size = new Size(Theme.Px(80), Pill.Height + Theme.Px(4) + TextRenderer.MeasureText("Ag", Theme.Small).Height);
+            Size = new Size(Theme.Px(80), Pill.Height + Theme.Px(4) + TextRenderer.MeasureText("Ag", Font).Height);
         }
 
         static Size Pill { get { return new Size(Theme.Px(56), Theme.Px(32)); } }
@@ -155,8 +155,7 @@ namespace TimeTracker
                     g.DrawPath(pen, p);
                 g.SmoothingMode = SmoothingMode.Default; g.PixelOffsetMode = PixelOffsetMode.Default;
             }
-            Font f = _active ? Theme.SmallBold : Theme.Small;
-            TextRenderer.DrawText(g, Text, f, new Rectangle(0, pill.Height + Theme.Px(4), Width, Height - pill.Height - Theme.Px(4)),
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(0, pill.Height + Theme.Px(4), Width, Height - pill.Height - Theme.Px(4)),
                                   Theme.Blend(Theme.Fg, Theme.Muted, _tonal && !_active ? 0 : tint), TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
         }
     }
