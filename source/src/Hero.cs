@@ -12,6 +12,51 @@ namespace TimeTracker
         public string Name;
         public double Seconds;
         public Color Color;
+
+        /// <summary>Where the parts lie in a bar: each as wide as its time, on whole pixels, the last one ending at the bar's edge.
+        /// One with too little time to be round is a dot as wide as the bar is high, and the others share what is left.</summary>
+        public static List<RectangleF> Lay(List<SplitPart> parts, RectangleF bar, float gap)
+        {
+            int n = parts.Count;
+            double free = bar.Width - gap * (n - 1), least = Math.Max(0, Math.Min(bar.Height, free / Math.Max(1, n)));
+            var dot = new bool[n];
+            double time = 0, room = free;
+            foreach (SplitPart p in parts) time += p.Seconds;
+            for (bool again = true; again; )   // each dot leaves less for the others, which can make another one too small
+            {
+                again = false;
+                for (int i = 0; i < n; i++)
+                    if (!dot[i] && parts[i].Seconds * room < least * time) { dot[i] = again = true; time -= parts[i].Seconds; room -= least; }
+            }
+            var all = new List<RectangleF>();
+            double x = bar.X;
+            for (int i = 0; i < n; i++)
+            {
+                double w = dot[i] ? least : time > 0 ? parts[i].Seconds / time * room : 0;
+                float left = (float)Math.Round(x), right = i == n - 1 ? bar.Right : (float)Math.Round(x + w);
+                all.Add(new RectangleF(left, bar.Y, Math.Max(0, right - left), bar.Height));
+                x += w + gap;
+            }
+            return all;
+        }
+
+        /// <summary>The hover card of a part: its name, time and share.</summary>
+        public static HoverText Card(List<SplitPart> parts, int i)
+        {
+            if (i < 0 || i >= parts.Count) return null;
+            double total = 0;
+            foreach (SplitPart p in parts) total += p.Seconds;
+            return new HoverText(parts[i].Name, Fmt.Dur(parts[i].Seconds), parts[i].Color)
+                .Add(Math.Round(parts[i].Seconds / Math.Max(1, total) * 100).ToString(Fmt.Inv) + "% of the time");
+        }
+
+        /// <summary>The part at a point, or -1. The bar is thin, and the gaps are nothing of their own: near it is on it.</summary>
+        public static int At(List<RectangleF> laid, Point p)
+        {
+            for (int i = 0; i < laid.Count; i++)
+                if (p.X >= laid[i].Left - Theme.Px(2) && p.X < laid[i].Right + Theme.Px(2) && p.Y >= laid[i].Top - Theme.Px(6) && p.Y <= laid[i].Bottom + Theme.Px(6)) return i;
+            return -1;
+        }
     }
 
     /// <summary>
@@ -43,7 +88,7 @@ namespace TimeTracker
         public int Selected = -1;
         int _hover = -1, _hoverFact = -1;
         string _hoverName;   // of the part under the mouse
-        readonly List<RectangleF> _partRects = new List<RectangleF>();
+        List<RectangleF> _partRects = new List<RectangleF>();
         readonly List<Rectangle> _factRects = new List<Rectangle>();
 
         const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
@@ -197,18 +242,16 @@ namespace TimeTracker
             foreach (SplitPart p in Parts) total += p.Seconds;
             _partRects.Clear();
             _is = new Dictionary<string, RectangleF>();
-            if (total <= 0) UI.FillRound(g, track.X, track.Y, track.Width, track.Height, 6, Theme.Surface2);
+            if (total <= 0) UI.FillRound(g, track.X, track.Y, track.Width, track.Height, bh / 2f / Theme.S, Theme.Surface2);
             else
             {
-                float x = L, pgap = Math.Max(2f, 4 * Theme.S);
+                _partRects = SplitPart.Lay(Parts, track, Theme.Px(4));
                 for (int i = 0; i < Parts.Count; i++)
                 {
-                    float w = (float)(Parts[i].Seconds / total * track.Width);
-                    _partRects.Add(new RectangleF(x, by, w, bh));
                     Color c = Parts[i].Color;
                     int focus = _hover >= 0 ? _hover : Selected;
                     if (focus >= 0 && focus != i) c = Theme.Blend(c, Theme.Bg, 0.40);
-                    float bx = x, bw = w - (i < Parts.Count - 1 ? pgap : 0);
+                    float bx = _partRects[i].X, bw = _partRects[i].Width;
                     if (_slide.Moving)
                     {
                         RectangleF was;
@@ -216,8 +259,7 @@ namespace TimeTracker
                         bx = _slide.Between(was.X, bx); bw = _slide.Between(was.Width, bw);
                     }
                     _is[Parts[i].Name] = new RectangleF(bx, by, bw, bh);
-                    if (bw > 0.5f) UI.FillRound(g, bx, by, bw, bh, Math.Min(6f, bw / 2f / Theme.S), c);
-                    x += w;
+                    if (bw > 0.5f) UI.FillRound(g, bx, by, bw, bh, Math.Min(bh, bw) / 2f / Theme.S, c);
                 }
             }
 
@@ -314,12 +356,7 @@ namespace TimeTracker
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            int found = -1;
-            for (int i = 0; i < _partRects.Count; i++)
-            {
-                RectangleF r = _partRects[i];
-                if (e.X >= r.Left && e.X < r.Right && e.Y >= r.Top - Theme.Px(6) && e.Y <= r.Bottom + Theme.Px(6)) { found = i; break; }
-            }
+            int found = SplitPart.At(_partRects, e.Location);
             SetHover(found);
             SetFactHover(found >= 0 ? -1 : FactAt(e.Location));
         }

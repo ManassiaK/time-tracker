@@ -98,6 +98,14 @@ namespace TimeTracker
             return y + qh;
         }
 
+        List<RectangleF> _partRects = new List<RectangleF>();
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            HoverTip.Set(this, SplitPart.Card(Parts, SplitPart.At(_partRects, e.Location)));   // the bar has no legend here
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
@@ -151,16 +159,13 @@ namespace TimeTracker
             int bh = Theme.Px(8);
             double total = 0;
             foreach (SplitPart p in Parts) total += p.Seconds;
-            if (total <= 0) UI.FillRound(g, 0, y, W, bh, 4, Theme.Surface2);
+            _partRects.Clear();
+            if (total <= 0) UI.FillRound(g, 0, y, W, bh, bh / 2f / Theme.S, Theme.Surface2);
             else
             {
-                float x = 0, gap = Math.Max(2f, 3 * Theme.S);
+                _partRects = SplitPart.Lay(Parts, new RectangleF(0, y, W, bh), Theme.Px(3));
                 for (int i = 0; i < Parts.Count; i++)
-                {
-                    float w = (float)(Parts[i].Seconds / total * W), pw = w - (i < Parts.Count - 1 ? gap : 0);
-                    if (pw > 0.5f) UI.FillRound(g, x, y, pw, bh, Math.Min(4f, pw / 2f / Theme.S), Parts[i].Color);
-                    x += w;
-                }
+                    UI.FillRound(g, _partRects[i].X, y, _partRects[i].Width, bh, Math.Min(bh, _partRects[i].Width) / 2f / Theme.S, Parts[i].Color);
             }
             y += bh;
             if (Game != null) y = PaintGame(g, y, W);

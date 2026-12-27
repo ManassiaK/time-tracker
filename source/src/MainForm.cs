@@ -411,7 +411,7 @@ namespace TimeTracker
 
             // hero: the total in large type, "vs before" chip, facts on the right, the day split by category; a card of its own
             _hero = new HeroPanel { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, Theme.Px(10)) };
-            _hero.HoverChanged += delegate { HoverTip.Set(_hero, _hero.PartHover >= 0 ? PartCard(_hero.PartHover) : _hero.FactTip != null ? new HoverText(_hero.FactTip) : null); };
+            _hero.HoverChanged += delegate { HoverTip.Set(_hero, _hero.PartHover >= 0 ? SplitPart.Card(_hero.Parts, _hero.PartHover) : _hero.FactTip != null ? new HoverText(_hero.FactTip) : null); };
             _hero.PartClicked += i => ClickCategory(i);
 
             root.Controls.Add(_hero); row(SizeType.Absolute, HeroPanel.PreferredHeightNow() + Theme.Px(20));   // plus its margins

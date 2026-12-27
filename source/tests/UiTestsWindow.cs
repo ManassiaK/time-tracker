@@ -742,6 +742,10 @@ static partial class UiTests
                         g.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
                         Check(HasColour(b, Theme.Series[0]), "quick glance draws Work in its blue");
                     }
+                    string says = "";
+                    for (int at = 0; at < g.Panel.Height && says == ""; at += 2) { Mouse(g.Panel, "Move", 3, at); says = HoverTip.TextOn(g.Panel); }
+                    Check(says.StartsWith("Work \u00b7 ") && says.EndsWith("% of the time"), "its category bar says which part is which, as the window's does: " + says);
+                    Leave(g.Panel);
                     // focus as a state: one click starts the default session, the pop-up and the header lead with it
                     Eq("Focus 25 min", g.FocusButton.Text, "the quick glance offers a focus session");
                     g.FocusButton.PerformClick(); Application.DoEvents();

@@ -352,16 +352,6 @@ namespace TimeTracker
         /// <summary>An app's icon (cached by this window; don't dispose it).</summary>
         public Bitmap IconFor(string exe, string name) { return IconOf(exe, name); }
 
-        /// <summary>The hover card of a part of the category bar.</summary>
-        HoverText PartCard(int i)
-        {
-            List<SplitPart> parts = _hero.Parts;
-            if (i < 0 || i >= parts.Count) return null;
-            double total = 0;
-            foreach (SplitPart p in parts) total += p.Seconds;
-            return new HoverText(parts[i].Name, Fmt.Dur(parts[i].Seconds), CategoryColor(parts[i].Name))
-                .Add(Math.Round(parts[i].Seconds / Math.Max(1, total) * 100).ToString(Fmt.Inv) + "% of the time");
-        }
         void RenderLegend()
         {
             var entries = new List<KeyValuePair<Color, string>>();

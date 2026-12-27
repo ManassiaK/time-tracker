@@ -563,6 +563,17 @@ static partial class UiTests
         using (Bitmap b = Render(new HeroPanel { Total = "0m" }, Theme.Px(700), HeroPanel.PreferredHeightNow()))
             Check(Colours(b) > 3, "a day with no time yet still has its card");
 
+        // the category bar: by time, but nothing too short to be round; whole pixels, to the very edge
+        {
+            Func<double[], List<RectangleF>> lay = times => SplitPart.Lay(new List<double>(times).ConvertAll(s => new SplitPart { Seconds = s }), new RectangleF(10, 0, 400, 12), 4);
+            List<RectangleF> two = lay(new double[] { 300, 100 }), few = lay(new double[] { 90000, 30000, 300, 60, 1 }), tiny = lay(Array.ConvertAll(new double[60], z => 5.0)), one = lay(new double[] { 1 });
+            Check(two[0].Left == 10 && two[0].Width == 297 && two[1].Left == 311 && two[1].Right == 410, "two parts are as long as their times: " + two[0] + two[1]);
+            Check(few.TrueForAll(r => r.Width >= 12) && few[2].Width == 12 && few[4].Width == 12 && few[4].Right == 410 && few[3].Left - few[2].Right == 4, "a few minutes beside whole days are dots: " + few[2] + few[4]);
+            Check(Math.Abs(few[0].Width / few[1].Width - 3) < 0.05, "and the others share the rest by time");
+            Check(one[0] == new RectangleF(10, 0, 400, 12), "one part is the whole bar");
+            Check(tiny.Count == 60 && tiny[59].Right == 410 && tiny.TrueForAll(r => r.Width >= 0 && r.Width <= 12), "more than fit as dots get smaller, inside the bar");
+        }
+
         // a chart bar: one flat colour (Material has no gradients), a round top only when asked for
         using (var b = new Bitmap(60, 80))
         using (Graphics g = Graphics.FromImage(b))
