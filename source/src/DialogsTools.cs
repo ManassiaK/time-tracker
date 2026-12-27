@@ -45,8 +45,8 @@ namespace TimeTracker
             var r = Grid(1);
             r.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             r.Controls.Add(UI.MakeLabel("Focusing", Theme.Head, Theme.Fg), 0, 0);
-            _clock = UI.MakeLabel("25:00", new Font(Theme.Base.FontFamily, Theme.Pt(34f), FontStyle.Bold), Theme.Fg);
-            _clock.Margin = new Padding(0, Theme.Px(8), 0, Theme.Px(4));
+            _clock = new EdgeLabel { Text = "25:00", Font = new Font(Theme.Hero.FontFamily, Theme.Pt(34f)), ForeColor = Theme.Fg };
+            _clock.Margin = new Padding(EdgeLabel.Inset(Theme.Head), Theme.Px(8), 0, Theme.Px(10));
             r.Controls.Add(_clock, 0, 1);
             _detail = UI.MakeLabel("", Theme.Base, Theme.Muted);
             _detail.MaximumSize = new Size(Theme.Px(380), 0);
