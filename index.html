@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Time Tracker for Windows</title>
-<meta name="description" content="A small Windows program that shows how long you use each program. It counts only the window in front, and everything it records stays on your PC.">
+<meta name="description" content="A small Windows program that shows how long you use each program. It counts only the window in front, and everything it records stays on your PC, unless you set up the phone view.">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="favicon.ico">
 <link rel="preload" href="fonts/GoogleSansFlex-Regular.woff2" as="font" type="font/woff2" crossorigin>
@@ -55,7 +55,7 @@
   <section class="hero" data-spy="top">
     <div class="words">
       <h1>See where your time on the PC goes</h1>
-      <p class="lead">Time Tracker shows how long you use each program. It counts only the window in front of you, and everything it records stays on your PC.</p>
+      <p class="lead">Time Tracker shows how long you use each program. It counts only the window in front of you, and everything it records stays on your PC, unless you set up the phone view.</p>
       <div class="actions">
         <a class="btn big get" href="https://github.com/ManassiaK/time-tracker/releases/latest/download/TimeTrackerSetup.exe"><svg><use href="#i-download"/></svg>Download for Windows</a>
         <a class="btn big tonal" id="watch" href="#video"><svg><use href="#i-play"/></svg>Watch it</a>
@@ -88,14 +88,14 @@
       <h2>Today is one click away</h2>
       <p>Click the icon next to the clock for your total, your quests and your top apps.</p>
       <div class="peek">
-        <img class="d" src="img/dark/glance.webp" width="569" height="917" loading="lazy" alt="The quick look: today's total, the streak, three quests and the top apps">
-        <img class="l" src="img/light/glance.webp" width="569" height="917" loading="lazy" alt="The quick look: today's total, the streak, three quests and the top apps">
+        <img class="d" src="img/dark/glance.webp" width="586" height="917" loading="lazy" alt="The quick look: today's total, the streak, three quests and the top apps">
+        <img class="l" src="img/light/glance.webp" width="586" height="917" loading="lazy" alt="The quick look: today's total, the streak, three quests and the top apps">
       </div>
     </article>
 
     <article class="card sorted">
       <h2>Sorted without any setup</h2>
-      <p>It knows over 1,200 programs and 580 websites by name, and puts each in a category. Move any of them if you see it differently.</p>
+      <p>It knows over 1,200 programs and 580 websites by name, and puts each program in a category. Move any of them if you see it differently.</p>
       <div class="split" id="split">
         <button type="button" data-tip="Work|3h 05m|44% of the day"></button>
         <button type="button" data-tip="Games|1h 50m|26% of the day"></button>
@@ -111,7 +111,7 @@
     <article class="card third">
       <svg class="lead-icon"><use href="#i-lock"/></svg>
       <h2>Stays on your PC</h2>
-      <p>Your time is saved as plain text files in your own user folder. There is no account, and nothing is uploaded.</p>
+      <p>Your time is saved as plain text files in your own user folder. There is no account, and nothing is uploaded unless you set up the phone view.</p>
     </article>
     <article class="card third">
       <svg class="lead-icon"><use href="#i-coffee"/></svg>
@@ -159,13 +159,13 @@
   <div class="pair" id="progress" data-spy="progress">
     <section class="card game">
       <h2 class="title">A little game, if you like</h2>
-      <p>Levels, a daily streak, three small quests a day and 864 badges, each with a picture of its own. It never nags, and a day with the PC off doesn't break your streak.</p>
+      <p>Levels, a daily streak, three small quests a day and 870 badges in 282 families, each family with a picture of its own. It never nags, and a day with the PC off doesn't break your streak.</p>
       <ul class="medals">
         <li tabindex="0" class="gold" data-tip="Early bird|Gold|30+ min from 5 to 7 AM, on 25 mornings"><img src="img/badges/earlybird.svg" width="64" height="64" loading="lazy" alt="Early bird"></li>
         <li tabindex="0" class="platinum" data-tip="Night owl|Platinum|30+ min after midnight, on 50 nights"><img src="img/badges/nightowl.svg" width="64" height="64" loading="lazy" alt="Night owl"></li>
         <li tabindex="0" class="diamond" data-tip="Workhorse|Diamond|1,200 hours of Work"><img src="img/badges/workhorse.svg" width="64" height="64" loading="lazy" alt="Workhorse"></li>
         <li tabindex="0" class="silver" data-tip="Bookworm|Silver|25 hours reading PDFs"><img src="img/badges/bookworm.svg" width="64" height="64" loading="lazy" alt="Bookworm"></li>
-        <li tabindex="0" class="special" data-tip="Siesta|Special|A 1-hour break between noon and 4 PM"><img src="img/badges/siesta.svg" width="64" height="64" loading="lazy" alt="Siesta"></li>
+        <li tabindex="0" class="special" data-tip="Siesta|Special|A 1-hour break between noon and 4 PM, with 2 hours of use on each side"><img src="img/badges/siesta.svg" width="64" height="64" loading="lazy" alt="Siesta"></li>
         <li tabindex="0" class="bronze" data-tip="Deep Diver|Bronze|A 45-minute focus session"><img src="img/badges/deepdiver.svg" width="64" height="64" loading="lazy" alt="Deep Diver"></li>
         <li tabindex="0" class="gold" data-tip="Space Cadet|Gold|Press the spacebar 250,000 times"><img src="img/badges/space.svg" width="64" height="64" loading="lazy" alt="Space Cadet"></li>
         <li tabindex="0" class="master" data-tip="Level Up|Master|Reach level 150"><img src="img/badges/levelup.svg" width="64" height="64" loading="lazy" alt="Level Up"></li>
@@ -180,8 +180,8 @@
         <li tabindex="0" class="special" data-tip="Pi Day|Special|Active at 3:14 PM on March 14"><img src="img/badges/piday.svg" width="64" height="64" loading="lazy" alt="Pi Day"></li>
         <li tabindex="0" class="special" data-tip="Hibernation|Special|Your biggest month of the year is December or January"><img src="img/badges/hibernation.svg" width="64" height="64" loading="lazy" alt="Hibernation"></li>
       </ul>
-      <img class="d level" src="img/dark/card.webp" width="1002" height="348" loading="lazy" alt="A player card: level 98, 57 days in a row, the highest and the newest badges">
-      <img class="l level" src="img/light/card.webp" width="1002" height="348" loading="lazy" alt="A player card: level 98, 57 days in a row, the highest and the newest badges">
+      <img class="d level" src="img/dark/card.webp" width="1002" height="377" loading="lazy" alt="A player card: level 98, 57 days in a row, the highest and the newest badges">
+      <img class="l level" src="img/light/card.webp" width="1002" height="377" loading="lazy" alt="A player card: level 98, 57 days in a row, the highest and the newest badges">
     </section>
     <section class="card film" id="video">
       <h2 class="title">Watch it for 20 seconds</h2>
@@ -215,8 +215,9 @@
   <section class="questions" id="questions" data-spy="questions">
     <h2 class="title">Questions</h2>
     <div class="list">
-      <details><summary>What exactly does it record?<svg><use href="#i-down"/></svg></summary><div><p>Which program is in front and for how long. If you leave them on: the name of the website in front (never the full address), window titles (for time per document) and counts of key presses, clicks and mouse distance. Pages in private windows are left out. It never records what you type.</p></div></details>
-      <details><summary>Does it use the internet?<svg><use href="#i-down"/></svg></summary><div><p>Once a day it reads one small text file from this project's GitHub page to see whether a newer version exists. It sends nothing about you or your PC, and you can turn the check off in Settings.</p></div></details>
+      <details><summary>What exactly does it record?<svg><use href="#i-down"/></svg></summary><div><p>Which program is in front and for how long, and which ones use the microphone or camera, play sound behind it or show on another screen. If you leave them on: the name of the website in front (never the full address), the names of the documents and projects you work on, and counts of key presses, clicks and mouse distance. Whole window titles are kept only if you switch that on. Pages in private windows are left out. It never records what you type.</p></div></details>
+      <details><summary>Does it use the internet?<svg><use href="#i-down"/></svg></summary><div><p>Once a day it reads two small text files from this project's GitHub page to see whether a newer version exists. It sends nothing about you or your PC, and you can turn the check off in Settings. If you set up the phone view, it also sends an encrypted copy of your totals every few minutes, which only a phone you paired can read. That is off until you switch it on, and switching it off deletes the copy.</p></div></details>
+      <details><summary>Can I see it on my phone?<svg><use href="#i-down"/></svg></summary><div><p>Yes, if you want to. In Tools &gt; Phone choose "Set up", then "Show code". Scan the code, and your phone's browser shows today, your history and your progress. To see it first, open <a href="app/">its page</a> and tap "Look around with sample data".</p></div></details>
       <details><summary>How do updates work?<svg><use href="#i-down"/></svg></summary><div><p>When a newer version is out, "Update" shows on the left of the window, above Settings. Click it, then "Update now": it downloads the new version, checks it, and opens again by itself. Your tracked time and settings are kept. Every release is signed with a key that is kept off the internet, and Time Tracker only offers an update that carries that signature.</p></div></details>
       <details><summary>Will it slow my PC down?<svg><use href="#i-down"/></svg></summary><div><p>No. It takes one look a second and saves once a minute, less often while you are away. Measured with a year of made-up data and its window closed, it used about 23 MB of memory in Task Manager. With a few days of data it was about 5 MB.</p></div></details>
       <details><summary>Can I turn things off?<svg><use href="#i-down"/></svg></summary><div><p>Yes. Window titles, websites, key and click counts, notifications and the update check each have their own switch in Settings. You can also pause for 15 minutes, an hour, until tomorrow or until you resume.</p></div></details>
