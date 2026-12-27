@@ -788,7 +788,7 @@ namespace TimeTracker
             string cat = _cat.SelectedIndex > 0 ? _cats[_cat.SelectedIndex] : "";
             _grid.Category = cat;
             _grid.Tint = cat.Length == 0 ? Theme.Accent : App.CategoryColor(cat);
-            _facts.Text = _grid.Data.Facts(cat);
+            _facts.Text = DialogUi.Unbroken(_grid.Data.Facts(cat));
             _grid.Invalidate();
         }
     }

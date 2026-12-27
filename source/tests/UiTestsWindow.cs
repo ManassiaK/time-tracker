@@ -1312,7 +1312,7 @@ static partial class UiTests
                     Check(cd.Panel.AutoScrollPosition.Y < at, "and the wheel over it still scrolls the page: " + at + " -> " + cd.Panel.AutoScrollPosition.Y);
                     form.Size = was; Application.DoEvents();
                     Check(cd.Overview != null && cd.Overview.Total >= 3600 && cd.Panel.Calendar.Visible, "a category's hub has the overview: " + (cd.Overview == null ? "none" : Fmt.Dur(cd.Overview.Total)));
-                    Check(cd.Text.StartsWith("Work", StringComparison.Ordinal) && cd.Key == "cat:Work", "titled by the category");
+                    Check(cd.Text == "Work" && cd.Key == "cat:Work", "titled by the category");
                     ClosePage(form, cd);
                 }
                 using (ContextMenuStrip m = form.BuildCategoryMenu("cat:Work"))
@@ -1366,6 +1366,8 @@ static partial class UiTests
                     Check(!cd.CanGoForward, "no years after this one");
                     Check(cd.FactsText.Contains("with the PC on"), "calendar facts: " + cd.FactsText);
                     int browsing = Array.IndexOf(cd.MetricLabels, "Browsing");
+                    KeyNumbers facts = Find<KeyNumbers>(cd)[0];
+                    Check(facts.Number(0).Left == 0 && facts.Number(1).Left > facts.Number(0).Right && facts.Number(3).Right <= facts.Width, "its numbers stand side by side: " + cd.FactsText);
                     Check(cd.MetricLabels[0] == "All categories" && browsing > 0 && cd.MetricLabels.Length == 1 + svc.AllCategories().Count, "the metric drop-down lists the real categories: " + string.Join(" ", cd.MetricLabels));
                     cd.PickMetric(browsing); Application.DoEvents();
                     Check(cd.FactsText.Contains("with Browsing") && cd.FactsText.Contains("of Browsing"), "facts for one category: " + cd.FactsText);
@@ -1555,7 +1557,11 @@ static partial class UiTests
                 form.Open("records"); Application.DoEvents();
                 var rd = form.TopDialog as RecordsDialog;
                 Check(rd != null && rd.DayLinks.Count >= 2, "records: the top days are links");
+                Label fact = rd.DayLinks[0].Key; string factText = fact.Text; int line = fact.Height;
+                fact.Text = "A day with the longest name of an app that anybody has seen so far, too long for the page: a name like that wraps, it isn't cut off at the edge " + factText; Application.DoEvents();
+                Check(fact.Height > line && fact.Width > fact.Parent.Width / 2 && fact.Right <= fact.Parent.Width, "a long value takes the width there is, then wraps: " + fact.Bounds + " in " + fact.Parent.Size);
                 CheckPage(form, rd);
+                fact.Text = factText; Application.DoEvents();
                 Check(rd.DayLinks[0].Key.Cursor == Cursors.Hand, "with the hand cursor");
                 Label busiest = rd.DayLinks[1].Key;
                 var facts = (BlockGrid)busiest.Parent;
@@ -1578,6 +1584,23 @@ static partial class UiTests
                 Check(texts("cat:Browsing").Exists(t => t.StartsWith("Open Sites", StringComparison.Ordinal)), "the Browsing menu opens Sites & docs");
                 Check(!texts("cat:Work").Exists(t => t.StartsWith("Open ", StringComparison.Ordinal)), "Work has no page of its own");
             }, "click through to the details");
+
+            NoThrow(() =>
+            {
+                // with little room the key numbers stand closer, then captions drop their date, the last one first
+                using (var k = new KeyNumbers(2))
+                {
+                    k.Set(0, "1h", "busiest day, Dec 23", "busiest day"); k.Set(1, "2h", "longest session, Dec 23", "longest session");
+                    Func<string> captions = () => { string s = ""; foreach (Control c in k.Controls) if (c.Text.Contains(" ")) s += c.Text + " | "; return s; };
+                    k.Width = Theme.Px(900); int wide = k.Number(1).Left;
+                    Eq("busiest day, Dec 23 | longest session, Dec 23 | ", captions(), "key numbers with room say everything");
+                    int need = 0; foreach (Control c in k.Controls) need = Math.Max(need, c.Right);
+                    k.Width = need - Theme.Px(5); Check(k.Number(1).Left < wide && captions().EndsWith("Dec 23 | "), "with less they stand closer");
+                    k.Width = need - Theme.Px(30); Eq("busiest day, Dec 23 | longest session | ", captions(), "and then the last date goes");
+                    Check(k.Words.EndsWith("Dec 23"), "the page still knows it");
+                    k.Width = Theme.Px(900); Check(captions().EndsWith("Dec 23 | "), "and it comes back with the room");
+                }
+            }, "key numbers");
 
             NoThrow(() =>
             {

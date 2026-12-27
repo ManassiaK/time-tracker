@@ -304,7 +304,7 @@ namespace TimeTracker
         readonly MainForm _app;
         readonly string _noun;   // "app" or "category", for the empty texts
         AppOverview _overview;
-        readonly Label[] _factValue = new Label[4], _factText = new Label[4];
+        readonly KeyNumbers _facts = new KeyNumbers(4);
         readonly CalendarStrip _cal;
         RowStyle _calRow;
         readonly Label _calHead, _rhythmText;
@@ -317,9 +317,9 @@ namespace TimeTracker
         public SimpleList SitesList { get { return _sites; } }
         public SimpleList DocsList { get { return _docs; } }
         /// <summary>The four facts, "value text" each (for tests).</summary>
-        public string FactsText { get { var l = new List<string>(); for (int i = 0; i < 4; i++) l.Add(_factValue[i].Text + " " + _factText[i].Text); return string.Join(" | ", l.ToArray()); } }
+        public string FactsText { get { return _facts.Words; } }
         /// <summary>The best day: a link to it in the main window.</summary>
-        public Label BestDayLink { get { return _factValue[2]; } }
+        public Label BestDayLink { get { return _facts.Number(2); } }
 
         public OverviewPanel(MainForm app, string noun)
         {
@@ -332,20 +332,8 @@ namespace TimeTracker
             p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             int row = 0;
 
-            // as wide as each fact needs (a day under a number is wider than "days used"), the rest of the row empty
-            var facts = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 5, Margin = new Padding(0) };
-            for (int i = 0; i < 4; i++)
-            {
-                facts.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-                var f = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0, 0, Theme.Px(28), 0) };
-                _factValue[i] = UI.MakeLabel("", Theme.Mid, Theme.Fg);
-                _factText[i] = UI.MakeLabel("", Theme.Small, Theme.Muted);
-                f.Controls.Add(_factValue[i]); f.Controls.Add(_factText[i]);
-                facts.Controls.Add(f, i, 0);
-            }
-            facts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            DialogUi.Link(_factValue[2], delegate { if (_overview != null && _overview.BestDay != null) _app.ShowDay(Fmt.ParseDay(_overview.BestDay.Day)); });
-            p.Controls.Add(facts, 0, row); p.SetColumnSpan(facts, 2); row++;
+            DialogUi.Link(BestDayLink, delegate { if (_overview != null && _overview.BestDay != null) _app.ShowDay(Fmt.ParseDay(_overview.BestDay.Day)); });
+            p.Controls.Add(_facts, 0, row); p.SetColumnSpan(_facts, 2); row++;
 
             _calHead = Ui3.Head("");
             _calHead.Margin = new Padding(0, Theme.Px(16), 0, Theme.Px(6));
@@ -360,14 +348,13 @@ namespace TimeTracker
             };
             p.Controls.Add(_cal, 0, row); p.SetColumnSpan(_cal, 2); row++;
 
-            var rh = Ui3.Head("When you use it");
+            var rh = Ui3.Head("When you use it · last " + AppOverview.RhythmWeeks + " weeks");
             rh.Margin = new Padding(0, Theme.Px(16), 0, 0);
             p.Controls.Add(rh, 0, row); p.SetColumnSpan(rh, 2); row++;
             _rhythm = new RhythmGrid { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(6), 0, 0), BackColor = Theme.Bg, Height = Theme.Px(170) };
             p.Controls.Add(_rhythm, 0, row); p.SetColumnSpan(_rhythm, 2); row++;
-            _rhythmText = DialogUi.Note("", Theme.Px(520));
+            _rhythmText = DialogUi.Note("", DialogUi.PageWidth);
             _rhythmText.Margin = new Padding(0, Theme.Px(4), 0, 0);
-
             p.Controls.Add(_rhythmText, 0, row); p.SetColumnSpan(_rhythmText, 2); row++;
 
             var sitesHead = Ui3.Head("Top websites");
@@ -390,13 +377,6 @@ namespace TimeTracker
             Controls.Add(p);
         }
 
-        string RhythmFacts()
-        {
-            if (_overview == null || _overview.Rhythm == null) return "";
-            string f = _overview.Rhythm.Facts("");
-            return "The last " + AppOverview.RhythmWeeks + " weeks, on average." + (string.IsNullOrEmpty(f) ? "" : " " + f);
-        }
-
         /// <summary>Fills in the overview of an app (its exe) or a category ("cat:Name"), for this year, in the category's colour.</summary>
         public void Load(string key, string category)
         {
@@ -404,29 +384,20 @@ namespace TimeTracker
             catch (Exception ex) { Log.Error("overview failed", ex); return; }
             AppOverview o = _overview;
             DateTime today = _app.Svc.Today;
-            _factValue[0].Text = Fmt.Dur(o.Total); _factText[0].Text = o.FirstDay == null ? "in total" : "since " + Fmt.ShortDay(Fmt.ParseDay(o.FirstDay), today);
-            _factValue[1].Text = o.DaysUsed.ToString(CultureInfo.CurrentCulture); _factText[1].Text = o.DaysUsed == 1 ? "day used" : "days used";
-            if (o.BestDay != null)
-            {
-                DateTime bd = Fmt.ParseDay(o.BestDay.Day);
-                _factValue[2].Text = Fmt.Dur(o.BestDay.Seconds);
-                _factText[2].Text = "busiest day, " + Fmt.ShortDay(bd, today);
-            }
-            else { _factValue[2].Text = "\u2014"; _factText[2].Text = "busiest day"; }
-            _factValue[2].Cursor = o.BestDay != null ? Cursors.Hand : Cursors.Default;
-            if (o.LongestSession != null)
-            {
-                _factValue[3].Text = Fmt.Dur(o.LongestSession.Length);
-                _factText[3].Text = "longest session, " + Fmt.ShortDay(Fmt.ParseDay(o.LongestSessionDay), today);
-            }
-            else { _factValue[3].Text = "\u2014"; _factText[3].Text = "longest session"; }
+            _facts.Set(0, Fmt.Dur(o.Total), o.FirstDay == null ? "in total" : "since " + Fmt.ShortDay(Fmt.ParseDay(o.FirstDay), today));
+            _facts.Set(1, o.DaysUsed.ToString(CultureInfo.CurrentCulture), o.DaysUsed == 1 ? "day used" : "days used");
+            if (o.BestDay == null) _facts.Set(2, "\u2014", "busiest day");
+            else _facts.Set(2, Fmt.Dur(o.BestDay.Seconds), "busiest day, " + Fmt.ShortDay(Fmt.ParseDay(o.BestDay.Day), today), "busiest day");
+            BestDayLink.Cursor = o.BestDay != null ? Cursors.Hand : Cursors.Default;
+            if (o.LongestSession == null) _facts.Set(3, "\u2014", "longest session");
+            else _facts.Set(3, Fmt.Dur(o.LongestSession.Length), "longest session, " + Fmt.ShortDay(Fmt.ParseDay(o.LongestSessionDay), today), "longest session");
 
             _calHead.Text = today.Year.ToString(CultureInfo.InvariantCulture);
             _cal.Tint = _rhythm.Tint = _app.CategoryColor(category);
             _cal.SetData(o.Year, 0);
             _rhythm.Data = o.Rhythm;
             _rhythm.Invalidate();
-            _rhythmText.Text = RhythmFacts();
+            _rhythmText.Text = o.Rhythm == null ? "" : DialogUi.Unbroken(o.Rhythm.Facts(""));
 
             FillNames(_sites, o.Sites, "No websites recorded for this " + _noun + ".", StatKeys.Site);
             FillNames(_docs, o.Docs, "No documents recorded for this " + _noun + ".", StatKeys.Doc);
@@ -460,7 +431,7 @@ namespace TimeTracker
         public OverviewPanel Panel { get { return _ov; } }
         public TextBox LimitBox { get { return _limit; } }
 
-        public CategoryDialog(MainForm app, string catKey) : base(app, Categories.NameOf(catKey) + " (category)")
+        public CategoryDialog(MainForm app, string catKey) : base(app, Categories.NameOf(catKey))
         {
             _key = Categories.KeyOf(Categories.NameOf(catKey));
             var g = Grid(3);
@@ -507,7 +478,7 @@ namespace TimeTracker
             List<CategoryApp> apps = App.Svc.AppsInCategory(name, null, null);
             _ov.Load(_key, name);
             double total = _ov.Overview != null ? _ov.Overview.Total : 0;
-            _sub.Text = apps.Count + (apps.Count == 1 ? " app" : " apps") + " · " + Fmt.Dur(total) + " in total";
+            _sub.Text = "Category · " + apps.Count + (apps.Count == 1 ? " app" : " apps") + " · " + Fmt.Dur(total) + " in total";
             double lim;
             _limit.Text = _limitWas = App.Svc.Store.GetLimits().TryGetValue(_key, out lim) ? Fmt.Dur(lim) : "";
             _limHint.Text = DialogUi.LimitHint(App.Svc.DayLimitsText(_key), "For all its apps together. Leave empty for no limit.");
@@ -569,11 +540,11 @@ namespace TimeTracker
             g.SetColumnSpan(_name, 2);
 
             _sub = UI.MakeLabel(exe, Theme.Small, Theme.Muted);
-            _sub.Margin = new Padding(Theme.Px(8), Theme.Px(2), 0, 0);
+            _sub.Margin = new Padding(Theme.Px(8) + Theme.FieldPad - Theme.Px(4), Theme.Px(2), 0, 0);   // its text under the name's (a label adds a little room itself)
             // the exe and total, with the progress to the next hour milestone under it
             var subBox = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 1, Margin = new Padding(0) };
             subBox.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            _milestone = new MilestoneBar { Dock = DockStyle.Fill, Margin = new Padding(Theme.Px(8), Theme.Px(8), Theme.Px(8), 0) };
+            _milestone = new MilestoneBar { Dock = DockStyle.Fill, Margin = new Padding(Theme.Px(8), Theme.Px(8), 0, 0) };
             subBox.Controls.Add(_sub, 0, 0); subBox.Controls.Add(_milestone, 0, 1);
             g.Controls.Add(subBox, 1, 1);
             g.SetColumnSpan(subBox, 2);
@@ -862,7 +833,6 @@ namespace TimeTracker
             l.Margin = new Padding(Theme.Px(10), Theme.Px(5), Theme.Px(16), Theme.Px(5));
             var v = UI.MakeLabel(value, Theme.BaseBold, Theme.Fg);
             v.Margin = new Padding(0, Theme.Px(5), Theme.Px(10), Theme.Px(5));
-            v.MaximumSize = new Size(Theme.Px(380), 0);
             var blocks = g as BlockGrid;
             if (blocks != null) blocks.Blocks.Add(row);
             g.Controls.Add(l, 0, row); g.Controls.Add(v, 1, row);
@@ -870,6 +840,9 @@ namespace TimeTracker
             row++;
             return v;
         }
+
+        /// <summary>A sentence whose hours never end up on two lines ("9 / AM").</summary>
+        public static string Unbroken(string text) { return text.Replace(" AM", "\u00a0AM").Replace(" PM", "\u00a0PM"); }
 
         /// <summary>Make a label act as a link (a day that opens in the main window): the hand cursor, the accent colour
         /// under the mouse, and a click.</summary>
@@ -882,6 +855,69 @@ namespace TimeTracker
             l.Click += delegate { click(); };
         }
 
+    }
+
+    /// <summary>A page's key numbers in a row, each over a small caption and as wide as its text needs. With little room they
+    /// stand closer; then captions lose their date, the last one first.</summary>
+    public sealed class KeyNumbers : Panel
+    {
+        readonly Label[] _number, _caption;
+        readonly string[] _full, _brief;
+        bool _placing = true;   // until every label is there
+
+        public KeyNumbers(int count)
+        {
+            _number = new Label[count]; _caption = new Label[count]; _full = new string[count]; _brief = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                Controls.Add(_number[i] = UI.MakeLabel("", Theme.Mid, Theme.Fg));
+                Controls.Add(_caption[i] = UI.MakeLabel("", Theme.Small, Theme.Muted));
+                _full[i] = _brief[i] = "";
+            }
+            Dock = DockStyle.Fill; Margin = new Padding(0);
+            Height = count == 0 ? 0 : _number[0].PreferredHeight + _caption[0].PreferredHeight;
+            _placing = false;
+        }
+
+        /// <summary>A number's label, to make it a <see cref="DialogUi.Link"/>.</summary>
+        public Label Number(int i) { return _number[i]; }
+        /// <summary>"number caption" each, with every date (for tests).</summary>
+        public string Words { get { var l = new List<string>(); for (int i = 0; i < _number.Length; i++) l.Add(_number[i].Text + " " + _full[i]); return string.Join(" | ", l.ToArray()); } }
+
+        /// <summary>One number and its caption; <paramref name="brief"/>: what the caption says when there is too little room (null: the same).</summary>
+        public void Set(int i, string number, string caption, string brief = null)
+        {
+            _number[i].Text = number; _full[i] = caption; _brief[i] = brief ?? caption;
+            PerformLayout();
+        }
+
+        int Need(int gap)
+        {
+            int w = gap * (_number.Length - 1);
+            for (int i = 0; i < _number.Length; i++) w += Math.Max(_number[i].PreferredWidth, _caption[i].PreferredWidth);
+            return w;
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            if (_placing) return;
+            _placing = true;
+            try
+            {
+                int near = Theme.Px(14), wide = Theme.Px(28);
+                for (int i = 0; i < _caption.Length; i++) _caption[i].Text = _full[i];
+                for (int i = _caption.Length - 1; i >= 0 && Need(near) > Width; i--) _caption[i].Text = _brief[i];
+                int gap = Need(wide) <= Width ? wide : near, x = 0;
+                for (int i = 0; i < _number.Length; i++)
+                {
+                    _number[i].Location = new Point(x, 0);
+                    _caption[i].Location = new Point(x, _number[i].PreferredHeight);
+                    x += Math.Max(_number[i].PreferredWidth, _caption[i].PreferredWidth) + gap;
+                }
+            }
+            finally { _placing = false; }
+        }
     }
 
     /// <summary>

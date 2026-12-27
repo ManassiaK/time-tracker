@@ -256,7 +256,7 @@ namespace TimeTracker
         readonly ComboBox _metric;   // a drop-down: a switch cut off the last categories, your own among them
         readonly Label _yearLabel;
         readonly Button _prev, _next;
-        readonly Label[] _factValue = new Label[4], _factText = new Label[4];
+        readonly KeyNumbers _facts = new KeyNumbers(4);
         readonly RowStyle _stripRow;
         int _year;
         CalendarYear _data;
@@ -266,7 +266,7 @@ namespace TimeTracker
         /// <summary>The metric drop-down's labels: "All categories", then every real category (for tests).</summary>
         public readonly string[] MetricLabels;
         public void PickMetric(int metric) { _metric.SelectedIndex = metric; }
-        public string FactsText { get { var l = new List<string>(); for (int i = 0; i < 4; i++) l.Add(_factValue[i].Text + " " + _factText[i].Text); return string.Join(" | ", l.ToArray()); } }
+        public string FactsText { get { return _facts.Words; } }
         public bool CanGoBack { get { return _prev.Enabled; } }
         public bool CanGoForward { get { return _next.Enabled; } }
 
@@ -275,43 +275,38 @@ namespace TimeTracker
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            // the year to show, then the metric: all time or one of the real categories (as many as there are), then the strip
-            var yr = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, Theme.Px(10)) });
+            // the year to show, and at the right the metric: all time or one of the real categories (as many as there are); then the strip
+            var bar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(0, 0, 0, Theme.Px(14)) };
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var yr = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Left });
             _prev = UI.MakeNavButton(false, delegate { ShowYear(_year - 1); });
             _yearLabel = UI.MakeLabel("", Theme.Mid, Theme.Fg);
             _yearLabel.Margin = new Padding(Theme.Px(14), 0, Theme.Px(14), 0);
             _next = UI.MakeNavButton(true, delegate { ShowYear(_year + 1); });
             yr.Controls.Add(_prev); yr.Controls.Add(_yearLabel); yr.Controls.Add(_next);
-            g.Controls.Add(yr, 0, 0);
+            bar.Controls.Add(yr, 0, 0);
             var labels = new List<string> { "All categories" };
             labels.AddRange(app.Svc.AllCategories());
             MetricLabels = labels.ToArray();
-            ThemedCombo metric = Ui3.Combo(false, Theme.Px(180));
+            ThemedCombo metric = Ui3.Combo(false, Theme.Px(150));
             metric.Tonal = true;
             _metric = metric;
-            _metric.Margin = new Padding(0, 0, 0, Theme.Px(14));
+            _metric.Margin = new Padding(0); _metric.Anchor = AnchorStyles.Right;   // no Top or Bottom: centred beside the year
             _metric.Items.AddRange(MetricLabels);
             _metric.SelectedIndex = 0;
             _metric.SelectedIndexChanged += delegate { Render(); };
-            g.Controls.Add(_metric, 0, 1);
+            bar.Controls.Add(_metric, 2, 0);
+            g.Controls.Add(bar, 0, 0);
 
             _strip = new CalendarStrip { Dock = DockStyle.Fill, Margin = new Padding(0), CategoryColor = app.CategoryColor };
             _strip.DayClicked += d => App.ShowDay(d);
-            g.Controls.Add(_strip, 0, 2);
+            g.Controls.Add(_strip, 0, 1);
 
-            var facts = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 4, Margin = new Padding(0, Theme.Px(14), 0, 0) };
-            for (int i = 0; i < 4; i++)
-            {
-                facts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
-                var p = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0, 0, Theme.Px(8), 0) };
-                _factValue[i] = UI.MakeLabel("", Theme.Mid, Theme.Fg);
-                _factText[i] = UI.MakeLabel("", Theme.Small, Theme.Muted);
-                p.Controls.Add(_factValue[i]); p.Controls.Add(_factText[i]);
-                facts.Controls.Add(p, i, 0);
-            }
-            g.Controls.Add(facts, 0, 3);
-            g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 4);
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            _facts.Margin = new Padding(0, Theme.Px(14), 0, 0);
+            g.Controls.Add(_facts, 0, 2);
+            g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 3);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             _stripRow = new RowStyle(SizeType.Absolute, Theme.Px(150));
             g.RowStyles.Add(_stripRow);
@@ -391,13 +386,10 @@ namespace TimeTracker
             int used, run; double total, best; string bestDay;
             _data.Facts(m, out used, out total, out bestDay, out best, out run);
             string cat = _data.CategoryOf(m);
-            Set(0, used == 1 ? "1 day" : used.ToString("#,0", CultureInfo.CurrentCulture) + " days", cat == null ? "with the PC on" : "with " + cat);
-            Set(1, Fmt.Dur(total), cat == null ? "in all" : "of " + cat);
-            Set(2, bestDay == null ? "–" : Fmt.Dur(best), bestDay == null ? "busiest day" : "busiest day, " + Fmt.ShortDay(Fmt.ParseDay(bestDay)));
-            Set(3, run == 1 ? "1 day" : run.ToString("#,0", CultureInfo.CurrentCulture) + " days", "longest run in a row");
+            _facts.Set(0, used == 1 ? "1 day" : used.ToString("#,0", CultureInfo.CurrentCulture) + " days", cat == null ? "with the PC on" : "with " + cat);
+            _facts.Set(1, Fmt.Dur(total), cat == null ? "in all" : "of " + cat);
+            _facts.Set(2, bestDay == null ? "–" : Fmt.Dur(best), bestDay == null ? "busiest day" : "busiest day, " + Fmt.ShortDay(Fmt.ParseDay(bestDay)), "busiest day");
+            _facts.Set(3, run == 1 ? "1 day" : run.ToString("#,0", CultureInfo.CurrentCulture) + " days", "longest run in a row");
         }
-
-        void Set(int i, string value, string text) { _factValue[i].Text = value; _factText[i].Text = text; }
-
     }
 }
