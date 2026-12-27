@@ -40,14 +40,14 @@ namespace TimeTracker
             f.FormBorderStyle = FormBorderStyle.None;
             f.Location = Point.Empty;
 
-            _body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Bg };
+            _body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Bg, TabIndex = 1 };
             _body.HandleCreated += delegate { Theme.DarkControl(_body); }; SlimScroll.Attach(_body);
             _body.Controls.Add(f);
             Controls.Add(_body);
 
             // Material's top app bar: the back arrow as an icon button, the title beside it
             _most = Theme.Px(DialogCatalog.MaxWidthOf(f.GetType()));
-            var top = _top = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, Theme.Px(8), 0, Theme.Px(4)), BackColor = Theme.Bg };
+            var top = _top = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, Theme.Px(8), 0, Theme.Px(4)), BackColor = Theme.Bg, TabIndex = 0 };   // first with Tab as well, though added last
             top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             BackButton = UI.MakeIconButton("arrow_back", "Back", delegate { app.ClosePage(this); });

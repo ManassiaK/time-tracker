@@ -116,6 +116,17 @@ static partial class UiTests
             Leave(l);
             Eq(-1, l.HotRow, "and goes out again");
 
+            // the keyboard opens a row's menu too, under the row
+            Pick(l, "code.exe");
+            foreach (Keys k in new[] { Keys.Apps, Keys.Shift | Keys.F10 })
+            {
+                Key(l, k);
+                Check(form.RowMenu.Visible, k + " opens the menu of the selected row");
+                form.RowMenu.Close(); Application.DoEvents();
+            }
+            l.SelectedItems.Clear(); Key(l, Keys.Apps);
+            Check(!form.RowMenu.Visible, "and nothing when none is selected");
+
             // one app: its right-click menu
             Pick(l, "code.exe");
             Press(form.RowMenu.Items, "Stop tracking");

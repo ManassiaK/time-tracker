@@ -1154,6 +1154,7 @@ static partial class UiTests
         Control host = p;   // the page around the dialog, with its Back button
         while (host.Parent != null && !(host is DialogPage)) host = host.Parent;
         CheckSeeThrough(host, name);
+        Check(host.GetNextControl(null, true) != null && host.GetNextControl(host, true).Contains(((DialogPage)host).BackButton), name + ": Tab comes to the bar with Back before the page");
         Check(!Find<Label>(host).Exists(l => l.AutoEllipsis && !(l is ClipLabel)) && !Find<ListView>(host).Exists(l => l.ShowItemToolTips), name + ": no Windows tooltip on a label or a list");
         Size was = form.Size;
         form.Size = form.MinimumSize; Application.DoEvents();

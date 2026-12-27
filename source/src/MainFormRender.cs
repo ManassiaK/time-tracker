@@ -544,6 +544,7 @@ namespace TimeTracker
 
         void OnListKeyDown(object sender, KeyEventArgs e)
         {
+            if (e.KeyCode == Keys.Apps || e.KeyData == (Keys.Shift | Keys.F10)) { e.Handled = true; ShowRowMenu(); return; }
             if (!ListTakes(e.KeyCode)) return;   // (Esc and the other arrows: Shortcut)
             AppRow r = _list.SelectedRow;
             if (e.KeyCode == Keys.Right) { ToggleExpand(r.Exe); e.Handled = true; }
@@ -553,6 +554,16 @@ namespace TimeTracker
                 if (_expanded.Contains(exe)) ToggleExpand(exe);
                 e.Handled = true;
             }
+        }
+
+        /// <summary>The keyboard's way to a row's menu: what a right click on the name of the selected one opens.</summary>
+        void ShowRowMenu()
+        {
+            if (_list.SelectedItems.Count == 0) return;
+            ListViewItem it = _list.FocusedItem != null && _list.FocusedItem.Selected ? _list.FocusedItem : _list.SelectedItems[0];
+            it.EnsureVisible();
+            Rectangle r = it.Bounds;
+            OnListMouseUp(_list, new MouseEventArgs(MouseButtons.Right, 1, r.Left + Theme.Px(60), r.Bottom - r.Height / 4, 0));
         }
 
         void RenderTimeline()
