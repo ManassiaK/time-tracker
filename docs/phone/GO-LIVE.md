@@ -1,9 +1,8 @@
 # Going live: the last step of both halves
 
-Everything is built and on `main`, with the relay's address in the exe: Tools has Phone, off until it is set up. No published
-version has it yet. **The relay is online** (`https://time-tracker-relay.quiet-harbor-relay.workers.dev`), **and so is the phone's page**
-(`site/app/`, https://manassiak.github.io/time-tracker/app/), linked from nowhere. This page is what is left, in order.
-**Nothing here is a session's to start**: each part waits for the user's word.
+Everything is built and published, first with 2026.12.27.4: Tools has Phone, off until it is set up. **The relay is online** (`https://time-tracker-relay.quiet-harbor-relay.workers.dev`), **and so is the phone's page**
+(`site/app/`, https://manassiak.github.io/time-tracker/app/), linked from the web page. Kept for parts 2, 3 and 5: how to try
+the relay and the page after a change, and what only a person can try.
 
 | | What | Who |
 |---|---|---|
@@ -12,7 +11,7 @@ version has it yet. **The relay is online** (`https://time-tracker-relay.quiet-h
 | 3 | **Done**, 25 December 2026: online, on the user's yes, and tried on the user's phone with made-up numbers (below) | the user's phone |
 | 4 | **Done**, the same day: the address and the texts are in the exe (below) | a session, once the user has read the privacy text |
 | 5 | The user's own copy and phone (the list below) | the user |
-| 6 | The release | a session, on the user's yes for that release |
+| 6 | **Done**, 27 December 2026: 2026.12.27.4 | a session, on the user's yes for that release |
 
 ## 2. Trying the relay
 
@@ -94,4 +93,4 @@ No test can do these. Quit Time Tracker, copy the new exe over the old one, star
     you switch it on, and switching it off deletes the copy."
   - A new "Can I see it on my phone?": "Yes, if you want to. Tools > Phone shows a code; scan it, and your phone's browser
     shows today, your history and your progress. Its page is <a href="app/">here</a>, with sample numbers until you pair it."
-- Afterwards: this page and the two PLAN files can go. `PROTOCOL.md` and `reference/` stay.
+- The two PLAN files stay: the phone page's code and the tests cite them for its rules.
