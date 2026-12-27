@@ -704,7 +704,7 @@ static partial class UiTests
             string d = window.D;
             svc.Store.AddStat(d, StatKeys.Keys, 5); svc.Store.AddStat(d, StatKeys.Of(StatKeys.KeyCode, "65"), 5);
             svc.Store.AddStat(d, StatKeys.LeftClicks, 3); svc.Store.AddStat(d, StatKeys.Of(StatKeys.Heat, "0"), 3);
-            svc.Store.AddStat(d, StatKeys.Of(StatKeys.AppKeys, "code.exe"), 5); svc.Store.AddStat(d, StatKeys.Of(StatKeys.AppClicks, "chrome.exe"), 3);
+            svc.Store.AddStat(d, StatKeys.Of(StatKeys.AppKeys, "code.exe"), 5); svc.Store.AddStat(d, StatKeys.Of(StatKeys.AppClicks, "chrome.exe"), 9);
             form.Open("input"); Application.DoEvents();
             Form p = form.TopDialog;
             KeyboardHeatmap kb = Find<KeyboardHeatmap>(p)[0];
@@ -717,7 +717,8 @@ static partial class UiTests
             using (Bitmap b = draw(kb)) Check(HasColour(b, Ui3Heat(1)), "the key pressed most is in the strongest colour");
             using (Bitmap b = draw(Find<ClickHeatmap>(p)[0])) Check(HasColour(b, Ui3Heat(1)), "so is the corner clicked most");
             SimpleList apps = Find<SimpleList>(p)[0];
-            Check(apps.Items.Count == 2 && apps.Items[0].Text == "Code" && apps.Items[0].SubItems[1].Text == "5" && apps.Items[1].SubItems[2].Text == "3", "and the apps list their keys and clicks");
+            Check(apps.Items.Count == 2 && apps.Items[0].Text == "Code" && apps.Items[0].SubItems[1].Text == "5" && apps.Items[1].SubItems[2].Text == "9", "and the apps list their keys and clicks, by keys first");
+            Check(!kb.CanSelect && !Find<ClickHeatmap>(p)[0].CanSelect, "Tab passes by the pictures, which do nothing with keys");
             form.ClosePages();
 
             // Rhythm: another number of weeks, and an hour's own numbers under the grid

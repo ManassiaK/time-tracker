@@ -219,6 +219,7 @@ namespace TimeTracker
         public KeyboardHeatmap()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.Selectable, false); TabStop = false;   // it does nothing with keys
         }
 
         static List<Key> BuildLayout()
@@ -251,12 +252,17 @@ namespace TimeTracker
             return keys;
         }
 
-        float Unit { get { return Math.Min((Width - 2) / 18.5f, (Height - 2) / 6.2f); } }
+        const float Wide = 18.5f, High = 6.2f;   // in keys, with the gaps between the blocks of them
+
+        /// <summary>How high it is at this width: a key gets no bigger than 52 px.</summary>
+        public static int HeightFor(int width) { return (int)Math.Ceiling(High * Math.Min(Theme.Px(52), width / Wide)); }
+
+        float Unit { get { return Math.Min(Width / Wide, Height / High); } }
 
         RectangleF RectOf(Key k)
         {
             float u = Unit, gap = Math.Max(2, u * 0.08f);
-            return new RectangleF(1 + k.X * u + gap / 2, 1 + k.Y * u * 1.0f + (k.Y > 0 ? u * 0.2f : 0) + gap / 2, k.W * u - gap, u - gap);
+            return new RectangleF(k.X * u, k.Y * u + (k.Y > 0 ? u * 0.2f : 0), k.W * u - gap, u - gap);   // from the page's left edge on
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -267,7 +273,7 @@ namespace TimeTracker
             double max = 0;
             foreach (Key k in KeyLayout) { double c; if (Counts.TryGetValue(k.Vk, out c)) max = Math.Max(max, c); }
             float u = Unit;
-            using (var f = new Font(Theme.Base.FontFamily, Math.Max(6f, u * 0.24f), FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var f = new Font(Theme.Base.FontFamily, Math.Max(6f, u * 0.31f), FontStyle.Regular, GraphicsUnit.Pixel))
                 for (int i = 0; i < KeyLayout.Count; i++)
                 {
                     Key k = KeyLayout[i];
@@ -280,9 +286,17 @@ namespace TimeTracker
                         using (var br = new SolidBrush(fill)) g.FillPath(br, path);
                         if (i == _hover) using (var pen = new Pen(Theme.Fg, 1.5f)) g.DrawPath(pen, path);
                     }
-                    Color ink = t > 0.55 ? Theme.AccentText : Theme.Fg;
+                    Color ink = c > 0 && Contrast(Theme.Bg, fill) > Contrast(Theme.Fg, fill) ? Theme.Bg : Theme.Fg;
                     TextRenderer.DrawText(g, k.Label, f, Rectangle.Round(r), ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 }
+        }
+
+        /// <summary>How well one colour can be read on another (WCAG's ratio, near enough): a half-warm key is neither light nor dark.</summary>
+        static double Contrast(Color a, Color b)
+        {
+            Func<Color, double> light = x => 0.05 + 0.2126 * Math.Pow(x.R / 255.0, 2.2) + 0.7152 * Math.Pow(x.G / 255.0, 2.2) + 0.0722 * Math.Pow(x.B / 255.0, 2.2);
+            double la = light(a), lb = light(b);
+            return la > lb ? la / lb : lb / la;
         }
 
         static System.Drawing.Drawing2D.GraphicsPath RoundRect(RectangleF r, float rad)
@@ -319,6 +333,7 @@ namespace TimeTracker
         public ClickHeatmap()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.Selectable, false); TabStop = false;   // it does nothing with keys
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -332,30 +347,43 @@ namespace TimeTracker
             // leave a corner of the rectangle around them that belongs to neither)
             float scale = Math.Min((Width - 2f) / vs.Width, (Height - 2f) / vs.Height);
             float w = vs.Width * scale, h = vs.Height * scale, ox = 0, oy = 0;
-            Screen[] screens;
-            try { screens = Screen.AllScreens; } catch { screens = new Screen[0]; }
-            using (var br = new SolidBrush(Theme.Hover))
+            var screens = new List<RectangleF>();   // each a block, 2 px from the next
+            try { foreach (Screen s in Screen.AllScreens) screens.Add(new RectangleF(ox + (s.Bounds.Left - vs.Left) * scale + 1, oy + (s.Bounds.Top - vs.Top) * scale + 1, s.Bounds.Width * scale - 2, s.Bounds.Height * scale - 2)); }
+            catch { screens.Clear(); }
+            if (screens.Count == 0) screens.Add(new RectangleF(ox, oy, w, h));
+            RectangleF largest = screens[0];
+            foreach (RectangleF s in screens)
             {
-                if (screens.Length == 0) g.FillRectangle(br, ox, oy, w, h);
-                foreach (Screen s in screens)
-                    g.FillRectangle(br, ox + (s.Bounds.Left - vs.Left) * scale, oy + (s.Bounds.Top - vs.Top) * scale, s.Bounds.Width * scale, s.Bounds.Height * scale);
+                if (s.Width * s.Height > largest.Width * largest.Height) largest = s;
+                UI.FillRound(g, s.X, s.Y, s.Width, s.Height, 8, Theme.Surface1);
+            }
+            if (Heat.Count == 0)
+            {
+                // in one screen, not across the gap between two
+                Rectangle room = Rectangle.Inflate(Rectangle.Round(largest), -Theme.Px(8), 0);
+                const TextFormatFlags flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix;
+                int th = TextRenderer.MeasureText(g, InputDialog.Nothing, Theme.Base, room.Size, flags).Height;
+                TextRenderer.DrawText(g, InputDialog.Nothing, Theme.Base, new Rectangle(room.X, room.Y + (room.Height - th) / 2, room.Width, th), Theme.Muted, flags);
+                return;
             }
             double max = 0;
             foreach (var kv in Heat) max = Math.Max(max, kv.Value);
             float cw = w / InputAggregator.GridW, ch = h / InputAggregator.GridH;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;   // or the cells have seams between them
             foreach (var kv in Heat)
             {
                 int cx = kv.Key % InputAggregator.GridW, cy = kv.Key / InputAggregator.GridW;
                 using (var br = new SolidBrush(Ui3.Heat(Math.Sqrt(kv.Value / max)))) g.FillRectangle(br, ox + cx * cw, oy + cy * ch, cw + 0.5f, ch + 0.5f);
             }
-            using (var pen = new Pen(Theme.Border))
-                foreach (Screen s in screens)
-                {
-                    Rectangle b = s.Bounds;
-                    g.DrawRectangle(pen, ox + (b.Left - vs.Left) * scale, oy + (b.Top - vs.Top) * scale, b.Width * scale - 1, b.Height * scale - 1);
-                }
-            if (Heat.Count == 0)
-                TextRenderer.DrawText(g, "No clicks recorded yet", Theme.Small, Rectangle.Round(new RectangleF(ox, oy, w, h)), Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            // what lies outside the screens' round corners is the page again
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            using (var outside = new System.Drawing.Drawing2D.GraphicsPath(System.Drawing.Drawing2D.FillMode.Alternate))
+            using (var br = new SolidBrush(BackColor))
+            {
+                outside.AddRectangle(new RectangleF(-1, -1, Width + 2, Height + 2));
+                foreach (RectangleF s in screens) using (System.Drawing.Drawing2D.GraphicsPath p = HeroPanel.Rounded(s, 8 * Theme.S)) outside.AddPath(p, false);
+                g.FillPath(br, outside);
+            }
         }
     }
 
@@ -367,6 +395,7 @@ namespace TimeTracker
         readonly ClickHeatmap _clicks;
         readonly SimpleList _apps;
         readonly Label _note;
+        internal const string Nothing = "Nothing counted in this period.";   // the click map and the list beside it
 
         public InputDialog(MainForm app) : base(app, "Keyboard & mouse")
         {
@@ -403,7 +432,7 @@ namespace TimeTracker
             g.Controls.Add(Ui3.Head("Where you click"), 0, row);
             g.Controls.Add(Ui3.Head("By app"), 1, row); row++;
             _clicks = new ClickHeatmap { Dock = DockStyle.Fill, Margin = new Padding(0, 0, Theme.Px(12), 0) };
-            _apps = new SimpleList(new[] { "App", "Keys", "Clicks" }, new[] { 80, 70 }) { EmptyText = "Nothing counted in this period.", Dock = DockStyle.Fill, Margin = new Padding(0) };
+            _apps = new SimpleList(new[] { "App", "Keys", "Clicks" }, new[] { 80, 70 }) { EmptyText = Nothing, Dock = DockStyle.Fill, Margin = new Padding(0) };
             _apps.Align(HorizontalAlignment.Right, 1);
             g.Controls.Add(_clicks, 0, row); g.Controls.Add(_apps, 1, row); row++;
             var bt = DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false));
@@ -411,6 +440,8 @@ namespace TimeTracker
             // note, range, stats, "Keyboard", the keyboard, heads, click map + apps, buttons
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Absolute, Theme.Px(200)));
+            RowStyle keys = g.RowStyles[4];
+            g.SizeChanged += delegate { int h = KeyboardHeatmap.HeightFor(g.ClientSize.Width); if ((int)keys.Height != h) keys.Height = h; };
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(g);
             Reload();
@@ -436,7 +467,9 @@ namespace TimeTracker
             {
                 double ka, kb2, ca, cb;
                 keys.TryGetValue(a, out ka); keys.TryGetValue(b, out kb2); clicks.TryGetValue(a, out ca); clicks.TryGetValue(b, out cb);
-                return (kb2 + cb).CompareTo(ka + ca);
+                int by = kb2.CompareTo(ka);   // the first number shown, or the list looks unsorted
+                if (by == 0) by = cb.CompareTo(ca);
+                return by != 0 ? by : string.Compare(a, b, StringComparison.CurrentCultureIgnoreCase);
             });
             var rows = new List<string[]>();
             foreach (string n in names)

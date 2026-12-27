@@ -249,6 +249,7 @@ static class Shots
                     }
                 if (Want("dlg-phone-on") || Want("dlg-phone-code")) saved += Phone(f, svc);
                 saved += InUse(f, svc, data + "-copy");
+                if (Want("dlg-input-used")) saved += Input(f, store, d);   // last: the counts stay
                 f.AllowClose = true;
             }
             if (Want("setup") || (_only != null && Array.IndexOf(_only, "motion-setup") >= 0))
@@ -338,6 +339,32 @@ static class Shots
             shot("dlg-backups-on", new BackupsDialog(f));
             svc.SetBackupCopy("");
         }
+        return saved;
+    }
+
+    /// <summary>Insights > Keyboard & mouse on a day with counts: letters by how common they are in English, clicks in two clouds.</summary>
+    static int Input(MainForm f, UsageStore store, string d)
+    {
+        const string common = "ETAOINSHRDLCUMWFGYPBVKJXQZ";
+        for (int i = 0; i < common.Length; i++) store.AddStat(d, StatKeys.Of(StatKeys.KeyCode, ((int)common[i]).ToString()), 30 * (26 - i));
+        foreach (int vk in new[] { 0x20, 0x08, 0x0D, 0xA2, 0xA0 }) store.AddStat(d, StatKeys.Of(StatKeys.KeyCode, vk.ToString()), vk == 0x20 ? 1500 : 400);
+        store.AddStat(d, StatKeys.Keys, 13000); store.AddStat(d, StatKeys.LeftClicks, 1900); store.AddStat(d, StatKeys.Scrolls, 5200); store.AddStat(d, StatKeys.MouseMm, 412000);
+        for (int y = 0; y < InputAggregator.GridH; y++)
+            for (int x = 0; x < InputAggregator.GridW; x++)
+            {
+                double fx = x / (double)InputAggregator.GridW, fy = y / (double)InputAggregator.GridH;
+                double n = 60 * Math.Exp(-60 * ((fx - 0.6) * (fx - 0.6) + (fy - 0.45) * (fy - 0.45))) + 30 * Math.Exp(-90 * ((fx - 0.05) * (fx - 0.05) + (fy - 0.1) * (fy - 0.1)));
+                if (n >= 1) store.AddStat(d, StatKeys.Of(StatKeys.Heat, (y * InputAggregator.GridW + x).ToString()), Math.Round(n));
+            }
+        object[] apps = { "code.exe", 6100, 420, "slack.exe", 2907, 210, "discord.exe", 2591, 640, "chrome.exe", 1300, 560, "explorer.exe", 0, 70 };
+        for (int i = 0; i < apps.Length; i += 3)
+        {
+            if ((int)apps[i + 1] > 0) store.AddStat(d, StatKeys.Of(StatKeys.AppKeys, (string)apps[i]), (int)apps[i + 1]);
+            store.AddStat(d, StatKeys.Of(StatKeys.AppClicks, (string)apps[i]), (int)apps[i + 2]);
+        }
+        f.Open("input"); Application.DoEvents();
+        int saved = Save("dlg-input-used", f);
+        f.ClosePages(); Application.DoEvents();
         return saved;
     }
 
