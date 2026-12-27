@@ -249,6 +249,17 @@ static class Shots
                         saved += Save("dlg-trends-apps", f); td.Close(); Application.DoEvents();
                     }
                 if (Want("dlg-phone-on") || Want("dlg-phone-code")) saved += Phone(f, svc);
+                if (Want("msg-delete") || Want("msg-info"))
+                {
+                    // the message card, with the darkened window behind it
+                    PageFade.Under = (w, r) => { using (Bitmap b = Client(w)) return b.Clone(r, b.PixelFormat); };
+                    try
+                    {
+                        saved += Ask(f, "msg-delete", "Delete ALL recorded time for VS Code?\n\n" + UsageNote, "Delete data", MessageBoxButtons.YesNo, "Delete", "Cancel");
+                        saved += Ask(f, "msg-info", "Today's backup is saved.", "Time Tracker", MessageBoxButtons.OK, null, null);
+                    }
+                    finally { PageFade.Under = PageFade.FromWindow; }
+                }
                 saved += InUse(f, svc, data + "-copy");
                 if (Want("dlg-input-used")) saved += Input(f, store, d);   // last: the counts stay
                 f.AllowClose = true;
@@ -367,6 +378,25 @@ static class Shots
         int saved = Save("dlg-input-used", f);
         f.ClosePages(); Application.DoEvents();
         return saved;
+    }
+
+    const string UsageNote = "A \"before delete\" copy is saved first: Settings > Data > Backups can bring it back.";
+
+    static int Ask(MainForm f, string name, string text, string title, MessageBoxButtons buttons, string yes, string no)
+    {
+        if (!Want(name)) return 0;
+        using (MsgCard c = MsgCard.Over(f, text, title, buttons, MessageBoxIcon.None, MessageBoxDefaultButton.Button2, yes, no)) { c.Show(f); Application.DoEvents(); return Save(name, c); }
+    }
+
+    /// <summary>The inside of a window, without its frame.</summary>
+    static Bitmap Client(Form f)
+    {
+        Point o = f.PointToScreen(Point.Empty);
+        using (var b = new Bitmap(f.Width, f.Height))
+        {
+            f.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
+            return b.Clone(new Rectangle(o.X - f.Left, o.Y - f.Top, f.ClientSize.Width, f.ClientSize.Height), b.PixelFormat);
+        }
     }
 
     /// <summary>Tools > Phone while it is on, before and after "Show code": the vectors' key, token and code, so it is always the same one.</summary>

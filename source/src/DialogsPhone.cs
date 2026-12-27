@@ -34,7 +34,7 @@ namespace TimeTracker
             _setUp = UI.MakeButton("Set up", delegate { Do(App.Svc.PhonePair); }, true);
             _turnOff = UI.MakeButton("Turn off\u2026", delegate
             {
-                if (Sure("Turn off the phone view?\n\nThe online copy is deleted, and your phones get no more updates. Everything on this PC stays as it is.")) Do(App.Svc.PhoneUnpair);
+                if (Sure("Turn off the phone view?\n\nThe online copy is deleted, and your phones get no more updates. Everything on this PC stays as it is.", "Turn off", "Keep it on")) Do(App.Svc.PhoneUnpair);
             }, false);
             _show = UI.MakeButton("Show code", delegate { Do(App.Svc.PhoneNewCode); }, true);
             _hide = UI.MakeButton("Hide code", delegate { HideCode(); }, false);
@@ -42,7 +42,7 @@ namespace TimeTracker
             _copy = UI.MakeButton("Copy link", delegate { CopyLink(); }, false);
             _disconnect = UI.MakeButton("Disconnect phones\u2026", delegate
             {
-                if (Sure("Disconnect every phone?\n\nThe online copy is deleted and a new one is made, with a new key. Each phone has to scan a new code before it gets anything again.")) Do(App.Svc.PhoneDisconnect);
+                if (Sure("Disconnect every phone?\n\nThe online copy is deleted and a new one is made, with a new key. Each phone has to scan a new code before it gets anything again.", "Disconnect", "Cancel")) Do(App.Svc.PhoneDisconnect);
             }, false);
 
             _state = new PhoneBlock(true, _setUp, _turnOff) { TopLeft = true, TopRight = true };
@@ -65,9 +65,9 @@ namespace TimeTracker
             Place(620, 560);
         }
 
-        bool Sure(string question)
+        bool Sure(string question, string yes, string no)
         {
-            return Msg.Show(this, question, "Time Tracker", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+            return Msg.Show(this, question, "Time Tracker", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2, yes, no) == DialogResult.Yes;
         }
 
         /// <summary>One of the four: done on this PC at once, and the relay hears of it in a run of its own.</summary>

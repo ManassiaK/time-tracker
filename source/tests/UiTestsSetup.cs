@@ -616,4 +616,147 @@ static partial class UiTests
                 Eq("ready", w.Page, "once it is, the last page comes");
             });
     }
+
+    // ------------------------------------------------------------------ the message card (Msg.cs)
+    /// <summary>Has a real card asked over this control, does something with it once it is up, and gives the answer.</summary>
+    static DialogResult WithCard(Control owner, Func<Control, DialogResult> ask, Action<MsgCard> then)
+    {
+        bool seen = false;
+        int late = 0;
+        using (var t = new System.Windows.Forms.Timer { Interval = 15 })
+        {
+            t.Tick += delegate
+            {
+                MsgCard card = null;
+                foreach (Form f in Application.OpenForms) if (f is MsgCard) card = (MsgCard)f;
+                if (card == null || !card.Visible) return;
+                if (!seen) { seen = true; NoThrow(() => then(card), "with the card up"); }
+                else if (++late > 200) { Check(false, "the card is still there"); late = 0; card.Close(); }
+            };
+            t.Start();
+            var answer = Msg.Answer;
+            Msg.Answer = null;
+            try
+            {
+                DialogResult r = ask(owner);
+                Check(seen, "a card came");
+                foreach (Form f in Application.OpenForms) Check(!(f is MsgCard), "and went");
+                return r;
+            }
+            finally { Msg.Answer = answer; }
+        }
+    }
+
+    /// <summary>A key as the focused button gets it.</summary>
+    static void CardKey(MsgCard c, Keys k)
+    {
+        var m = new Message { HWnd = c.ActiveControl.Handle, Msg = 0x100, WParam = (IntPtr)(int)k };
+        c.ActiveControl.PreProcessMessage(ref m);
+    }
+
+    static bool Rings(Control c) { return (bool)typeof(Control).GetProperty("ShowFocusCues", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(c, null); }
+
+    static void CardIsWhole(MsgCard c, string what)
+    {
+        Check(c.ClientRectangle.Contains(c.Card), what + ": the card is inside the window " + c.Card + " in " + c.Size);
+        Check(c.BodyAt.Height == c.BodyNeeds, what + ": its text has the room it needs (" + c.BodyAt.Height + " of " + c.BodyNeeds + " px)");
+        Check(c.Card.Contains(c.BodyAt), what + ": and is on the card");
+        foreach (Button b in new[] { c.Primary, c.Other })
+            if (b != null) Check(c.Card.Contains(b.Bounds) && b.Top - c.BodyAt.Bottom == Theme.Px(24) && b.Width >= b.GetPreferredSize(Size.Empty).Width, what + ": " + b.Text + " is under it, whole");
+    }
+
+    static void TestMessageCard()
+    {
+        const string question = "Delete ALL recorded time for Code?\n\nA copy is saved first.";
+        Func<Control, DialogResult> delete = o => Msg.Show(o, question, "Delete data", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2, "Delete", "Cancel");
+        Func<Control, DialogResult> save = o => Msg.Show(o, "Save what you changed here?", "Time Tracker", MessageBoxButtons.YesNo, MessageBoxIcon.Question, yes: "Save", no: "Don't save");
+        Func<Control, DialogResult> tell = o => Msg.Show(o, "Something went wrong:\nThe disk is full.", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        Func<Form> window = () => new Form { FormBorderStyle = FormBorderStyle.Sizable, StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ShowInTaskbar = false, BackColor = Color.White, ClientSize = new Size(Theme.Px(700), Theme.Px(560)) };
+        using (Form w = window())
+        using (var page = new Form { TopLevel = false, FormBorderStyle = FormBorderStyle.None, Dock = DockStyle.Fill })   // as a dialog is a page of the main window
+        {
+            var box = new TextBox();
+            page.Controls.Add(new Button { Top = 60 }); page.Controls.Add(box);
+            w.Controls.Add(page); page.Show(); w.Show();
+            w.ActiveControl = page; page.ActiveControl = box;
+            Application.DoEvents();
+            Check(MsgCard.Over(null, "a", "b", MessageBoxButtons.OK, MessageBoxIcon.None, MessageBoxDefaultButton.Button1, null, null) == null, "without a window there is no card, but Windows' own box");
+
+            Eq(DialogResult.No, WithCard(page, delete, c =>
+            {
+                Check(c.Bounds == w.RectangleToScreen(w.ClientRectangle) && c.Owner == w, "a page's question lies over all of its window");
+                Eq("Delete data|" + question + "|Delete|Cancel", c.Heading + "|" + c.Body + "|" + c.Primary.Text + "|" + c.Other.Text, "with the title, the text and the verbs");
+                Check(c.AccessibleName == "Delete data\n\n" + question && c.AccessibleRole == AccessibleRole.Alert, "a screen reader gets all of it");
+                Check(c.Primary.BackColor == Theme.Accent && c.Other.BackColor.A == 0 && c.Primary.Left - c.Other.Right == Theme.Px(8) && c.Card.Right - c.Primary.Right == Theme.Px(24), "what it is about is the filled button, last");
+                CardIsWhole(c, "a question");
+                using (Bitmap b = Render(c, c.Width, c.Height)) Check(HasColour(b, Theme.Surface2) && HasColour(b, Theme.Accent) && b.GetPixel(2, c.Height / 2).R < 200, "it is painted: the card, on a darker window");
+                Check(c.ActiveControl == c.Other, "a deletion begins on the safe answer");
+                bool always = SystemInformation.MenuAccessKeysUnderlined;
+                Check(always || !Rings(c.Other), "without a ring");
+                CardKey(c, Keys.Tab);
+                Check(c.ActiveControl == c.Primary && Rings(c.Primary), "Tab goes on, with one");
+                CardKey(c, Keys.Tab);
+                Check(c.ActiveControl == c.Other, "and round");
+                CardKey(c, Keys.Enter);
+            }), "Enter keeps the data");
+            Check(w.ActiveControl == page && page.ActiveControl == box, "the keyboard is where it was");
+            Eq(DialogResult.Yes, WithCard(page, delete, c => { CardKey(c, Keys.Tab); CardKey(c, Keys.Enter); }), "Tab, then Enter deletes");
+            Eq(DialogResult.Yes, WithCard(page, delete, c => c.Primary.PerformClick()), "and so does a click");
+            Eq(DialogResult.No, WithCard(page, delete, c => CardKey(c, Keys.Escape)), "Esc doesn't");
+            Eq(DialogResult.No, WithCard(page, delete, c => c.Close()), "nor Alt+F4");
+            Eq(DialogResult.Yes, WithCard(w, save, c =>
+            {
+                Check(c.Heading == "Save what you changed here?" && c.Body == "" && c.Text == c.Heading, "a short question under the app's name is the heading itself: " + c.Heading);
+                CardIsWhole(c, "a short one");
+                CardKey(c, Keys.Enter);
+            }), "Enter saves");
+            Eq(DialogResult.OK, WithCard(w, tell, c =>
+            {
+                Check(c.Heading == "Something went wrong" && c.Body == "The disk is full." && c.Other == null, "a message with a first line of its own: " + c.Heading + " / " + c.Body);
+                CardKey(c, Keys.Escape);
+            }), "Esc takes note of a message");
+
+            // whatever it has to say fits, a path without a space in it too
+            string all = "Windows could not open it:\nC:\\" + new string('a', 160) + "\\TimeTracker\n\n" + string.Join(" ", new string[25]).Replace(" ", "Something the disk said. ");
+            foreach (Size size in new[] { new Size(700, 560), new Size(StepPage.WidthPx, StepPage.HeightPx) })
+            {
+                w.ClientSize = new Size(Theme.Px(size.Width), Theme.Px(size.Height));
+                Eq(DialogResult.OK, WithCard(w, o => Msg.Show(o, all, "Export failed", MessageBoxButtons.OK, MessageBoxIcon.Error), c =>
+                {
+                    CardIsWhole(c, "a long one, " + size);
+                    if (size.Width != 700) { CardKey(c, Keys.Enter); return; }
+                    w.Left += 40;
+                    Check(c.Bounds == w.RectangleToScreen(w.ClientRectangle), "it goes along when the window moves");
+                    w.ClientSize = new Size(Theme.Px(640), Theme.Px(600));
+                    Check(c.Bounds == w.RectangleToScreen(w.ClientRectangle), "and when it gets another size");
+                    CardIsWhole(c, "then");
+                    CardKey(c, Keys.Enter);
+                }), "a long one is answered");
+            }
+            Moving(() =>
+            {
+                using (MsgCard c = MsgCard.Over(w, question, "", MessageBoxButtons.YesNo, MessageBoxIcon.None, MessageBoxDefaultButton.Button2, null, null))
+                {
+                    c.Show(w); Application.DoEvents();
+                    Check(Motion.SolidOf(c) < 0.2, "it fades in");
+                    Steps(0.3);
+                    Check(Motion.SolidOf(c) == 1, "and is there");
+                    using (Bitmap b = Render(c, c.Width, c.Height)) Check(b.GetPixel(2, 2).G > 160 && b.GetPixel(2, 2).G < 185 && b.GetPixel(2, 2).R == 0, "over a picture of its window, a third darker: " + b.GetPixel(2, 2));
+                }
+            });
+            Eq(DialogResult.No, WithCard(page, delete, c => w.Hide()), "a window that is hidden takes its question along, unanswered");
+        }
+        // the tray's Quit closes the window with the question on it
+        Form gone = window();
+        gone.Show();
+        Eq(DialogResult.No, WithCard(gone, delete, c => { gone.Close(); gone.Dispose(); }), "and so does one that is closed");
+        Eq(DialogResult.OK, WithoutAnswer(() => tell(gone)), "one that is gone isn't told anything any more");
+    }
+
+    static DialogResult WithoutAnswer(Func<DialogResult> ask)
+    {
+        var answer = Msg.Answer;
+        Msg.Answer = null;
+        try { return ask(); } finally { Msg.Answer = answer; }
+    }
 }

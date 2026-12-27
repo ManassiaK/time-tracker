@@ -295,7 +295,7 @@ namespace TimeTracker
                 int now = Math.Max(0, Array.IndexOf(titleMonths, App.Svc.TitleMonths)), months = titleMonths[titles.SelectedIndex];
                 if (titles.SelectedIndex == now) return;
                 if (App.Svc.ForgetsTitles(months) && Msg.Show(this, "Forget the window titles older than " + titles.Text + "?\n\n" + DialogUi.BeforeDeleteNote, "Keep window titles",
-                        MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2, "Forget", "Cancel") != DialogResult.Yes)
                 {
                     titles.SelectedIndex = now;
                     return;
@@ -488,12 +488,12 @@ namespace TimeTracker
         void ClearAll()
         {
             if (Msg.Show(this, "Delete ALL recorded usage?\n\n" + DialogUi.BeforeDeleteNote, "Delete all data",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2, "Delete", "Cancel") != DialogResult.Yes) return;
             try
             {
                 App.Svc.ClearAll(); App.RefreshAll(true, false);
                 _size.Text = SizeNow();
-                Msg.Show(this, "All recorded usage is deleted.", "Delete all data", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Msg.Show(this, "All recorded usage is deleted.", "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex) { Fail(ex); }
         }

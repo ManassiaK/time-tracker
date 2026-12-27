@@ -419,7 +419,7 @@ namespace TimeTracker
             string name = (string)_list.SelectedItems[0].Tag;
             if (Msg.Show(this, "Replace ALL current data with this backup?\n\n" + Label(name) + "\n\n" +
                                       "Your current data will be saved as a \"before restore\" copy first.", "Restore backup",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2, "Restore", "Cancel") != DialogResult.Yes) return;
             try
             {
                 App.CloseOtherDialogs(this);

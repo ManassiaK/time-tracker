@@ -219,7 +219,7 @@ namespace TimeTracker
                 try { SaveTyped(); } catch (Exception ex) { Log.Error("what was typed couldn't be saved", ex); }
                 return;
             }
-            if (Msg.Show(this, "Save what you changed here?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (Msg.Show(this, "Save what you changed here?", "Time Tracker", MessageBoxButtons.YesNo, MessageBoxIcon.Question, yes: "Save", no: "Don't save") != DialogResult.Yes) return;
             try { SaveTyped(); }
             catch (Exception ex) { Fail(ex); e.Cancel = true; }
         }
@@ -780,7 +780,7 @@ namespace TimeTracker
                 return;
             }
             if (Msg.Show(this, "Delete " + _detail.Name + " time on " + Fmt.DayLabel(d, true) + "?", "Delete day",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2, "Delete", "Cancel") != DialogResult.Yes) return;
             try { App.Svc.DeleteUsage(_exe, day); _dur.Text = ""; Changed(); }
             catch (Exception ex) { Fail(ex); }
         }
@@ -794,7 +794,7 @@ namespace TimeTracker
         void DeleteAll()
         {
             if (Msg.Show(this, "Delete ALL recorded time for " + _detail.Name + "?\n\n" + DialogUi.BeforeDeleteNote, "Delete data",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2, "Delete", "Cancel") != DialogResult.Yes) return;
             try { App.Svc.DeleteUsage(_exe, null); _deleted = true; App.RefreshAll(true, false); Close(); }
             catch (Exception ex) { Fail(ex); }
         }

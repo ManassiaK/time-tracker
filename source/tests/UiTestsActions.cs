@@ -596,7 +596,7 @@ static partial class UiTests
         day.Text = "tomorrow";
         Check(Boxes(DialogResult.Yes, () => Press(ad, "Delete day")).StartsWith("Bad day"), "Delete day needs a day");
         day.Text = yesterday;
-        Check(Boxes(DialogResult.No, () => Press(ad, "Delete day")).StartsWith("Delete My editor time on") && ad.DaysList.Items.Count == 2, "it asks first, and No keeps the day");
+        Check(Boxes(DialogResult.No, () => Press(ad, "Delete day")).StartsWith("Delete My editor time on") && boxDefault == MessageBoxDefaultButton.Button2 && ad.DaysList.Items.Count == 2, "it asks first, and No keeps the day");
         Boxes(DialogResult.Yes, () => Press(ad, "Delete day"));
         Check(ad.DaysList.Items.Count == 1 && TimeOf(svc, "code.exe") == 3600, "Yes deletes that day only");
 
