@@ -3,6 +3,20 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.27.2
+- Movement: a click in the side bar fades the old page straight into the new one. Before, the window went dark for a
+  moment in between, and in a large window the steps were uneven. A second click on the way no longer makes it jump.
+- Pages: they open faster (Games and Settings in about half the time) and stand still once they show. Progress starts at
+  the same height as every other page.
+- Buttons: the ones in a group, such as Today, 7 days and 30 days, are round pills now, chosen or not. So is the
+  "more than the day before" note, on Home and in the tray's quick look.
+- App list: it is drawn faster, so changing the period is smoother.
+- Welcome and setup: a button no longer covers the last block, such as the "Start with Windows" switch of the welcome.
+- Progress: the rewards on the way to your next levels show again in a window of the usual size.
+- Lists: no stray scrollbar stays under them after you make the window narrower.
+- Small things line up: "Pause tracking" and the dot at the top, the words in the menus, the calendar's year, the text
+  in drop-down lists. Bars, switches and pills have clean edges, and the keyboard's focus ring shows on every button.
+
 ## 2026.12.27
 - Badges: six go one tier higher, for when you are through with them: Big Day (15 hours in a day), Keyboard Warrior
   (60,000 keys in a day), Juggler (3,072 app switches in a day), XP Olympian (12,500 XP in a week), App-habet (an app
