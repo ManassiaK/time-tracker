@@ -61,6 +61,7 @@ static class Shots
         Directory.CreateDirectory(_out);
         Theme.MakeDpiAware();
         Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);   // as Program.Main: labels are drawn another way without it
         string data = Path.Combine(Path.GetTempPath(), "tt-shots-" + Guid.NewGuid().ToString("N"));
         int saved = 0;
         try

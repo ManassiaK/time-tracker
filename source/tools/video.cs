@@ -39,6 +39,7 @@ static class Video
         Directory.CreateDirectory(outDir);
         Theme.MakeDpiAware();
         Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);   // as Program.Main: labels are drawn another way without it
         string data = Path.Combine(Path.GetTempPath(), "tt-video-" + Guid.NewGuid().ToString("N"));
         try
         {

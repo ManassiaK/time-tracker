@@ -158,6 +158,7 @@ static partial class UiTests
         exeRelay = PhoneLink.Relay; PhoneLink.Relay = "";   // no test ever knows the real one
         if (part == "start") { StartApp(); Finish(); }   // before any window: the app's Main sets this process up itself
         Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);   // as Program.Main: labels are drawn another way without it
         Theme.Init(false, 120);   // the size the app starts with
         Run(TestWin32);
         Run(TestListTail);
