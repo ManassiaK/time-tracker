@@ -309,6 +309,8 @@ static partial class UiTests
             Check(steps > 50 && steps < 1000, "confetti ends by itself");
         }
 
+        // a medal's rim is shaded: its colour, give or take
+        Func<Bitmap, int, bool> medal = (b, tier) => { Color c = GamePaint.TierColor(tier); return Array.Exists(Pixels(b), p => Math.Abs(((p >> 16) & 255) - c.R) + Math.Abs(((p >> 8) & 255) - c.G) + Math.Abs((p & 255) - c.B) < 12); };
         // the burst names what you earned, in a card that stays a little longer than the pieces
         var news = new List<GameEvent>
         {
@@ -330,7 +332,7 @@ static partial class UiTests
             using (Bitmap b = new Bitmap(cf.Width, cf.Height))
             {
                 cf.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
-                Check(HasColour(b, GamePaint.TierColor(3)), "the card is edged in the badge's tier colour");
+                Check(medal(b, 3), "the card has the badge's medal in its tier colour");
             }
             cf.SetNews(null);
             Eq(0, cf.NewsLines.Count, "no news, no card");
@@ -346,7 +348,7 @@ static partial class UiTests
             using (Bitmap b = new Bitmap(cf.Width, cf.Height))
             {
                 cf.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));
-                Check(HasColour(b, GamePaint.TierColor(2)) && HasColour(b, GamePaint.Xp), "with the badge's medal and the level's pill");
+                Check(medal(b, 2) && HasColour(b, GamePaint.Xp), "with the badge's medal and the level's pill");
             }
         }
         using (var cf = new ConfettiForm(new Rectangle(-30000, -30000, Theme.Px(700), Theme.Px(150)), 2))

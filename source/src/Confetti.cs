@@ -30,7 +30,6 @@ namespace TimeTracker
         sealed class NewsBlock { public GameEvent Event; public List<string> Lines = new List<string>(); public bool Lead; }
         readonly List<NewsBlock> _news = new List<NewsBlock>();
         string _more;                    // "+2 more", or null
-        Color _newsColor = Theme.Accent;
         bool _falling = true;            // a piece was still in the window at the last step
 
         public int Pieces { get { return _pieces.Count; } }
@@ -79,8 +78,6 @@ namespace TimeTracker
                 }
                 else break;
             }
-            _newsColor = lead.Kind == "badge" && lead.Tier > 0 ? GamePaint.TierColor(lead.Tier) : GamePaint.Xp;
-            if (_newsColor.ToArgb() == Key.ToArgb()) _newsColor = Color.FromArgb(254, 0, 254);
             Invalidate();
         }
 
@@ -127,12 +124,9 @@ namespace TimeTracker
         void PaintNews(Graphics g)
         {
             Rectangle r = CardRect();
-            Color bg = Theme.Dark ? Theme.Blend(Color.White, Theme.Bg, 0.08) : Color.FromArgb(254, 254, 254);
-            using (var path = HeroPanel.Rounded(r, Theme.Px(8)))
-            {
-                using (var b = new SolidBrush(bg)) g.FillPath(b, path);
-                using (var p = new Pen(_newsColor, Math.Max(1, Theme.Px(2)))) g.DrawPath(p, path);
-            }
+            Color bg = Theme.Surface2;
+            using (var path = HeroPanel.Rounded(r, Theme.Px(16)))
+            using (var b = new SolidBrush(bg)) g.FillPath(b, path);
             int pad = CardPad(), icon = IconWidth(), x = r.Left + pad + icon + Theme.Px(12), tw = r.Right - pad - x, y = r.Top + pad;
             foreach (NewsBlock b in _news)
             {
