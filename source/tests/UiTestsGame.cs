@@ -175,7 +175,7 @@ static partial class UiTests
             Badge b = bg.Families[bg.Recent[i]].Best;
             Check(b != null && !b.NoDate && (i == 0 || string.CompareOrdinal(bg.Families[bg.Recent[i - 1]].Best.EarnedDay, b.EarnedDay) >= 0), "recently earned: newest first (" + i + ")");
         }
-        Eq(bg.Recent[0], bg.CardAt(new Point(Theme.Px(30), bg.SectionTop(BadgeGrid.ClosestSection) - bg.ScrollOffset - Theme.Px(14) - (bg.RecentRows - 1) * Theme.Px(62) - Theme.Px(20))), "its cards answer the mouse");
+        Eq(bg.Recent[0], bg.CardAt(new Point(Theme.Px(30), bg.SectionTop(BadgeGrid.ClosestSection) - bg.ScrollOffset - Theme.Px(26) - (bg.RecentRows - 1) * Theme.Px(62) - Theme.Px(20))), "its cards answer the mouse");
         int unfolded = bg.HeightFor(bg.Width);
         bg.ToggleSection(BadgeGrid.RecentSection);
         Check(bg.HeightFor(bg.Width) < unfolded, "the row folds away");

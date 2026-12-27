@@ -152,6 +152,9 @@ namespace TimeTracker
         static int CardH() { return Theme.Px(90); }
         static int RecentH() { return Theme.Px(52); }
         static int Gap() { return Theme.Px(10); }
+        /// <summary>The space over a section's heading, but for the first: it alone parts the sections.</summary>
+        static int SectionGap() { return Theme.Px(26); }
+        const int Corner = 16;   // of a card, as of the app's other blocks
         static int HeadH() { return TextRenderer.MeasureText("Ag", Theme.BaseBold, Size.Empty, GamePaint.Flags).Height + Theme.Px(14); }
         /// <summary>The least height worth showing: the "Recently earned" heading and one full line of its cards.</summary>
         public static int LeastHeight() { return HeadH() + RecentH() + Theme.Px(6); }
@@ -197,7 +200,7 @@ namespace TimeTracker
                     for (int k = 0; k < sec.Value.Count; k++)
                         items.Add(new Item { Section = sec.Key, Family = sec.Value[k], Rect = new Rectangle(k % cols * (cw + Gap()), y + k / cols * (ch + Gap()), cw, ch) });
                     int rows = (sec.Value.Count + cols - 1) / cols;
-                    y += rows * ch + Math.Max(0, rows - 1) * Gap() + Theme.Px(14);
+                    y += rows * ch + Math.Max(0, rows - 1) * Gap() + SectionGap();
                 }
                 else y += Theme.Px(4);
             }
@@ -292,12 +295,6 @@ namespace TimeTracker
             TextRenderer.DrawText(g, it.Section, Theme.BaseBold, new Point(x, cy - bh / 2), Theme.Fg, GamePaint.Flags);
             string count = it.Section == ClosestSection ? "almost there" : it.Section == RecentSection ? _thisWeek + " in the last 7 days" : earned + " of " + total;
             TextRenderer.DrawText(g, count, Theme.Small, new Point(x + ns.Width + Theme.Px(8), cy - sh / 2 + Theme.Px(1)), Theme.Muted, GamePaint.Flags);
-            using (var pen = new Pen(Theme.Grid, Math.Max(1f, Theme.S)))
-            {
-                Size cs = TextRenderer.MeasureText(g, count, Theme.Small, Size.Empty, GamePaint.Flags);
-                int lx = x + ns.Width + Theme.Px(8) + cs.Width + Theme.Px(10);
-                if (lx < r.Right) g.DrawLine(pen, lx, cy, r.Right, cy);
-            }
         }
 
         /// <summary>A badge's name, with its tier's name after it only where that ends before the limit (a narrow card goes without).</summary>
@@ -310,19 +307,15 @@ namespace TimeTracker
                 TextRenderer.DrawText(g, best.TierName, Theme.Small, new Point(x + ns.Width + Theme.Px(6), y + (bh - sh) / 2 + Theme.Px(1)), GamePaint.TierText(best.Tier, back), GamePaint.Flags);
         }
 
-        static Color CardBack { get { return Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.06 : 0.04); } }
-        /// <summary>A recently earned badge's card: tinted in its tier's colour.</summary>
-        public static Color RecentBack(int tier) { return Theme.Blend(GamePaint.TierColor(tier), Theme.Bg, Theme.Dark ? 0.16 : 0.10); }
+        /// <summary>A recently earned badge's card: tinted in its tier's colour. In light on white: the blocks' blue would make pink and
+        /// bronze muddy.</summary>
+        public static Color RecentBack(int tier) { return Theme.Blend(GamePaint.TierColor(tier), Theme.Dark ? Theme.Surface1 : Theme.Bg, Theme.Dark ? 0.16 : 0.12); }
 
         /// <summary>A badge you earned: its medal, when, and what it was for, on a card tinted in its tier's colour.</summary>
         void PaintRecent(Graphics g, Rectangle r, FamilyView f, int bh, int sh)
         {
             Badge b = f.Best;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var fill = new SolidBrush(RecentBack(b.Tier)))
-            using (GraphicsPath p = HeroPanel.Rounded(r, Theme.Px(8)))
-                g.FillPath(fill, p);
-            g.SmoothingMode = SmoothingMode.None;
+            UI.FillRound(g, r.X, r.Y, r.Width, r.Height, Corner, RecentBack(b.Tier));
             int ms = Theme.Px(32);
             GamePaint.DrawMedal(g, new RectangleF(r.Left + Theme.Px(10), r.Top + (r.Height - ms) / 2f, ms, ms), f.Glyph, b.Tier, false, b.Art);
             int x = r.Left + Theme.Px(10) + ms + Theme.Px(10), right = r.Right - Theme.Px(10), y = r.Top + (r.Height - bh - Theme.Px(2) - sh) / 2;
@@ -337,16 +330,14 @@ namespace TimeTracker
         {
             Badge best = f.Best, next = f.Next;
             bool hidden = f.Hidden;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var b = new SolidBrush(CardBack))
-            using (GraphicsPath p = HeroPanel.Rounded(r, Theme.Px(8)))
-                g.FillPath(b, p);
-            g.SmoothingMode = SmoothingMode.None;
+            UI.FillRound(g, r.X, r.Y, r.Width, r.Height, Corner, Theme.Surface1);
             int ms = Theme.Px(46);
             GamePaint.DrawMedal(g, new RectangleF(r.Left + Theme.Px(12), r.Top + (r.Height - ms) / 2f, ms, ms), hidden ? "question" : f.Glyph, best == null ? 0 : best.Tier, true, hidden ? "question" : f.Art);
 
             int x = r.Left + Theme.Px(12) + ms + Theme.Px(12), right = r.Right - Theme.Px(12);
-            int y = r.Top + Theme.Px(10);
+            // two lines (a secret, a yes/no one-off with no bar to fill) sit in the middle, beside the medal
+            bool two = hidden || (next != null && next.Tier == Game.SpecialTier && next.Target <= 1);
+            int y = two ? r.Top + (r.Height - bh - Theme.Px(3) - sh) / 2 : r.Top + Theme.Px(10);
             // tier pips on the right of the name line
             int pip = Theme.Px(8), pg = Theme.Px(4);
             int pipsW = f.Tiers.Count * pip + (f.Tiers.Count - 1) * pg;
@@ -355,20 +346,19 @@ namespace TimeTracker
             {
                 var pr = new RectangleF(right - pipsW + t * (pip + pg), y + (bh - pip) / 2f, pip, pip);
                 if (f.Tiers[t].Earned) using (var b = new SolidBrush(GamePaint.TierColor(f.Tiers[t].Tier))) g.FillEllipse(b, pr);
-                else using (var p = new Pen(Theme.Border, Math.Max(1f, Theme.S))) g.DrawEllipse(p, pr.X + 0.5f, pr.Y + 0.5f, pr.Width - 1, pr.Height - 1);
+                else using (var p = new Pen(Theme.Outline, Math.Max(1f, Theme.S))) g.DrawEllipse(p, pr.X + 0.5f, pr.Y + 0.5f, pr.Width - 1, pr.Height - 1);
             }
             g.SmoothingMode = SmoothingMode.None;
-            PaintName(g, hidden ? "???" : f.Name, best, x, y, right - pipsW - Theme.Px(8), bh, sh, CardBack);
+            PaintName(g, hidden ? "???" : f.Name, best, x, y, right - pipsW - Theme.Px(8), bh, sh, Theme.Surface1);
 
             y += bh + Theme.Px(3);
             Badge shown = next ?? best;
             string text = hidden ? "A secret badge. Keep going to find it" : shown.Text;
             TextRenderer.DrawText(g, text, Theme.Small, new Rectangle(x, y, Math.Max(0, right - x), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             y += sh + Theme.Px(6);
-            if (hidden) return;
+            if (two) return;
             if (next != null)
             {
-                if (next.Tier == Game.SpecialTier && next.Target <= 1) return;   // a yes/no one-off: no bar to fill
                 string prog = next.ProgressText;
                 Size ps = TextRenderer.MeasureText(g, prog, Theme.Small, Size.Empty, GamePaint.Flags);
                 GamePaint.Bar(g, new RectangleF(x, y + (sh - Theme.Px(5)) / 2, Math.Max(Theme.Px(16), right - ps.Width - Theme.Px(8) - x), Theme.Px(5)),
@@ -379,7 +369,7 @@ namespace TimeTracker
             {
                 string when = f.NoDate || best.EarnedDay == null ? "" : " \u00b7 " + Fmt.ShortDay(Fmt.ParseDay(best.EarnedDay), _today);
                 string done = (best.Tier == Game.SpecialTier ? "Unlocked" : "All tiers earned") + when;
-                TextRenderer.DrawText(g, done, Theme.Small, new Point(x, y), GamePaint.TierText(best.Tier, CardBack), GamePaint.Flags);
+                TextRenderer.DrawText(g, done, Theme.Small, new Point(x, y), GamePaint.TierText(best.Tier, Theme.Surface1), GamePaint.Flags);
             }
         }
 
