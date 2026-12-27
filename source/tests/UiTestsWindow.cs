@@ -1158,14 +1158,27 @@ static partial class UiTests
         CheckSeeThrough(host, name);
         Check(host.GetNextControl(null, true) != null && host.GetNextControl(host, true).Contains(((DialogPage)host).BackButton), name + ": Tab comes to the bar with Back before the page");
         Check(!Find<Label>(host).Exists(l => l.AutoEllipsis && !(l is ClipLabel)) && !Find<ListView>(host).Exists(l => l.ShowItemToolTips), name + ": no Windows tooltip on a label or a list");
+        // the whole way round with Tab: a page keeps it to itself otherwise
+        Button back = ((DialogPage)host).BackButton;
+        p.SelectNextControl(null, true, true, true, false);
+        int tabs = 0;
+        for (Control at = Leaf(form); at != back && tabs < 150; at = Leaf(form)) { var tab = new Message { HWnd = at.Handle, Msg = 0x100, WParam = (IntPtr)9 }; at.PreProcessMessage(ref tab); tabs++; }
+        Check(Leaf(form) == back, name + ": Tab reaches Back");
         Size was = form.Size;
         form.Size = form.MinimumSize; Application.DoEvents();
         Eq("", CutOff(p), name + ": nothing is cut off in the smallest window");
         form.Size = was; Application.DoEvents();
     }
 
-    /// <summary>Whether a list is just as tall as its rows (give or take 2 px: a page is laid out before Windows says how high the headings are).</summary>
-    static bool AsTall(SimpleList l) { return Math.Abs(l.Height - l.HeightFor(l.Items.Count)) <= 2; }
+    /// <summary>The control the keyboard is in, inside any page.</summary>
+    static Control Leaf(ContainerControl c)
+    {
+        while (c.ActiveControl is ContainerControl && ((ContainerControl)c.ActiveControl).ActiveControl != null) c = (ContainerControl)c.ActiveControl;
+        return c.ActiveControl ?? c;
+    }
+
+    /// <summary>Whether a list is just as tall as its rows.</summary>
+    static bool AsTall(SimpleList l) { return l.Height == l.HeightFor(l.Items.Count); }
 
     /// <summary>What reaches past the right edge of the control it is in, "" when all of it shows.</summary>
     static string CutOff(Control root)

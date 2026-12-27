@@ -202,6 +202,14 @@ namespace TimeTracker
             KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Escape && !UI.DropDownOpen(this)) Close(); };
         }
 
+        /// <summary>A form in a page would keep Tab to itself: after its last control comes the page's bar with Back.</summary>
+        protected override bool ProcessTabKey(bool forward)
+        {
+            DialogPage page = DialogPage.Of(this);
+            if (page == null) return base.ProcessTabKey(forward);
+            return SelectNextControl(ActiveControl, forward, true, true, false) || page.SelectNextControl(this, forward, true, true, true);
+        }
+
         /// <summary>The page is on top again after one opened from it closed: refill what that one may have changed.</summary>
         public virtual void Again() { }
 
