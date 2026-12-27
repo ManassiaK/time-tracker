@@ -43,6 +43,9 @@ For Claude. Read this before writing or changing a test. How to run them is in `
   (`CannedRelay`), and Tools > Phone with every button of it (`PhonePage`, run by `TestPages` on its window, against `PageRelay`).
   Everything else asks a fake through `PhoneLink.Send`: a test never reaches a relay. Pictures: `dlg-phone` (off), `dlg-phone-on`,
   `dlg-phone-code` (always the same code, from the vectors' key).
+- Pictures of pages in use: `dlg-limits-set`, `dlg-rules-set`, `dlg-input-used`; `dlg-focus-on` and `dlg-backups-on` only come from `shots` (they show the
+  clock and a path). `empty-<id>`: ten pages with no data at all. `msg-delete`, `msg-info`: the message card. It is asked for real in
+  `TestMessageCard` (`UiTestsSetup.cs`).
 - `UiTestsGame.cs`: the game's strip, Progress, badges, rewards, confetti. `UiTestsStart.cs`: `Program.Main` itself on a throwaway folder (`--data`), in a process
   of its own: welcome, tray menu, the window freed and built again, a new size, each notification's click, Quit. It prints where
   the app is when it hangs.

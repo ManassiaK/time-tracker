@@ -30,8 +30,8 @@ For Claude. What each file in `source/src` does and what to watch out for, excep
   signature checked against `Updates.PublicKey`, version compare) and the `Service` side (`UpdateCheckDue` once a day,
   `TakeManifest`, the `update` notice); `Updater` does the network part on a worker thread (fetch, download to temp,
   verify the hash, run the setup; `CleanUp` deletes used setup files from temp at a later start). Tests never go online.
-- **`Msg.cs`**: Every message box (`Msg.Show`, never `MessageBox.Show`): the tests put `Msg.Answer` in its place, read
-  what it says and answer it.
+- **`Msg.cs`**: Every message and question (`Msg.Show`, never `MessageBox.Show`): the tests put `Msg.Answer` in its place, read
+  what it says and answer it. `MsgCard` is the card it shows over the app's window (rules: `docs/UI.md`).
 
 ## Tracking and Windows
 - **`Tracker.cs`, `CoreCollectors.cs`**: `Tick` (credits the previous sample, drops gaps over 5 s), idle, pause, title

@@ -16,7 +16,15 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
 - Check every UI change in dark and light at 90% (the `screenshots` skill; the user dropped the checks at 200%, a size
   the app still offers). **Dark is the look the user prefers**: design it first, and show it first. It has to
   work on a 4K monitor at ~160% and on a 1440×2560 portrait one.
-- `ContextMenuStrip`s and submenu `DropDown`s need `Font = Theme.Base`. Combo boxes are `ThemedCombo` (or
+- **A wide window is one column**: the header, cards and pages are at most `MainForm.MostWide` (1240) wide, centred beside the rail, and
+  a page that is a form at most `DialogCatalog.FormWidth` (760; its row goes through `Form(…)`), as in Google's own settings. Pages with
+  charts and lists use the whole card. What has to follow the width before the layout belongs in `CardTable.Fitting`, not in `OnResize`:
+  there it lays the window out twice a step (a test counts).
+- Text is measured with the Graphics it is drawn on, or with `UI.Measure` where there is none: without one `TextRenderer.MeasureText`
+  ignores `NoPadding` and says some 14 px too much, and centred labels stand too far left.
+- Menus come from `UI.MakeMenu`, filled with `UI.MenuItem`, `MenuHead`, `MenuLine` and `Submenu`, never `new ContextMenuStrip`: Windows works out
+  a menu's size from its texts alone, so `ThemedMenu` says how much room there is, and its renderer draws the highlight, the tick
+  (`ticks: true` keeps room for it) and the arrow. A name that isn't ours goes through `UI.MenuName` (its &). Combo boxes are `ThemedCombo` (or
   `Ui3.Combo`): a plain `ComboBox` draws a white border and button in dark mode, and a UI test fails for one. Windows
   hides `ShortcutKeyDisplayString` on items with submenus: put that text in `Text`. In button or menu text, `&&` shows
   `&`.
@@ -28,6 +36,12 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   `Surface1` (blocks), `Surface2` (boxes, unchosen buttons), `Surface3` (a text box on a block). In dark these are
   Google's own values: #131314, #1E1F20, #282A2C, #333537, #444746. `Accent` with `AccentText` (dark: #A8C7FA with navy
   text) is for what is chosen and for the main button, `AccentSoft` for softer choices.
+- **What is chosen stands out by fading the rest** (`Theme.Blend(colour, Theme.Bg, 0.40)`): the category bar, its legend, the chart's bars. No line
+  under it. In an open drop-down list the row under the mouse is only lighter, the chosen one has `AccentSoft` and a tick.
+- **What can be clicked as a whole shows it**: the hand, and `Theme.Over` under the mouse. A list: `Clickable`; a switch's block:
+  `BlockRow.FlipAnywhere`; a fact with a day behind it: `BlockGrid.Opens`, instead of `DialogUi.Link` on its label.
+- **What fills up has a see-through track** (`GamePaint.Track`), so it shows on any ground. The level ring, the XP bars and the milestone bar
+  have a gap between the two (`Bar(…, apart: true)`), as Google's; no stop dots, and no gap on the small bars of badge cards.
 - **`Segmented`** is Google's standard button group: every piece a full pill, chosen or not, 6 px apart as buttons are, and only
   `Accent` tells which is chosen. Not the connected group: beside round buttons its nearly square inner corners look like a mistake.
 - **A pill is one all the way**: a radius of half its height, on whole pixels and with `PixelOffsetMode.Half` (`UI.FillRound`
@@ -38,11 +52,24 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   `UI.FillBlock`. `SimpleList`, `ThemedCheckList` and `TrendList` do it themselves; a setting is a `BlockRow` (title, one
   line, its control), a label with its value a `DialogUi.Fact` in a `BlockGrid`. `UI.ScrollRoom` keeps room for the
   scrollbar only when the rows don't all fit. The app list on Home stays compact, without blocks.
+- **An empty list says why** (`SimpleList.EmptyText`) and has no headings meanwhile; one that is the page also has an `EmptyIcon`, in the
+  middle. Say it once: Breaks hides its upper list when the line above already says there were no breaks.
+- **A list is as tall as its rows** (`HeightFor`): with a form the form is at the top and the button for the rows right under them
+  (`ListWithButtons`); of lists one above the other the shorter gets at most 45% when not all fit (`ListFit.Rows`). What is left over
+  stays at the bottom of the page. A page of blocks that may be taller than the window goes through `DialogScroll.Of(grid)`; never
+  `AutoScroll` on a `TableLayoutPanel` itself, which counts far too much.
+- A page's key numbers are a `KeyNumbers`: the number over a small caption, each as wide as its text.
 - **Text boxes, drop-downs, button groups and buttons are all `Theme.FieldHeight` tall**, filled, with no outline until
-  the keyboard is in them. Text boxes come from `UI.MakeTextBox` (`RoundTextBox` makes the room around its text a
+  the keyboard is in them. What goes into a box is its hint (`UI.MakeTextBox(width, hint)`), not a line under it. Text boxes come from `UI.MakeTextBox` (`RoundTextBox` makes the room around its text a
   non-client area: Windows can't centre a line itself). A label beside one is a `UI.FieldLabel`. A drop-down that changes
   something at once is `Tonal` (Settings, the filters of Calendar and Rhythm); one that is part of a form is not.
-- **One filled button a page** (`UI.MakeButton(…, true)`): the thing the page is for. The rest are outlined.
+- **One filled button a page** (`UI.MakeButton(…, true)`): the thing the page is for. The rest are outlined. One that is turned off is grey;
+  one that is off because it is at work is `Busy` and keeps a readable text.
+- **A message or a question is a card in the middle of the window** (`MsgCard` in `Msg.cs`), which goes dark behind it. Always through `Msg.Show`;
+  a question passes its two verbs ("Delete", "Cancel"), never Yes and No. One that deletes or replaces data has
+  `MessageBoxDefaultButton.Button2`: Enter is the safe answer, as Esc and closing always are. The card is one window exactly over the
+  inside of the app's: it paints a darkened picture of it with the card on top, so no see-through window. With no window on the
+  screen it is still Windows' own box.
 - **An explaining text is one short line**: the test fails for a setting's line that wraps.
 - The rail's icons are outlined, and filled for the page you are on: a new one needs an `<icon>_outline` twin in `Icons.cs`.
 - Different from Google on purpose: a chart colour per category, streaks and levels.
@@ -103,8 +130,8 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   change refills in `DialogBase.Again()`, called when it is on top again. One with typed fields says so in `Unsaved` and saves
   in `SaveTyped`: closing asks first. Esc belongs to an open drop-down first (`UI.DropDownOpen`), then to the page, then to
   Home's filters. Pages stack: `Open(id)` replaces what is up,
-  `Open(id, true)` and the other `Open*` go on top, Back/Esc pops one. Only the welcome, the tray pop-up, confetti and
-  the setup are windows of their own. `DrawToBitmap` (pictures, tests) draws overlapping siblings wrongly, so never
+  `Open(id, true)` and the other `Open*` go on top, Back/Esc pops one. Only the welcome, the tray pop-up, confetti,
+  the message card and the setup are windows of their own. `DrawToBitmap` (pictures, tests) draws overlapping siblings wrongly, so never
   lay a page over `_root`.
 - Rail (`NavRail.cs`, the main window's left edge; no footer): Home, the `Insights` and `Tools` menus, Progress, and
   Settings at the bottom (Quit is the last Tools item, added in `MainForm.Build`). Insights pages come in groups
@@ -130,10 +157,17 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   and today's hour in progress widens as it passes. It is made from the day's whole summary, so a category filter doesn't
   move the hours. With `fit_hours` off, or an empty day, only the night hours (default 0–8) are narrower. A chart with room
   labels its quarters ("9:15"). Pictures: `main-early` (a day two hours old), `main`, `main-pastday`.
+- **A refresh keeps what is under a resting mouse** (it comes every two seconds): only another period clears a chart's hover.
+- The contents of the three cards start and end 20 px from the card's edge (`CardPad`, `HeroPanel.PadX`); the hours begin at
+  `ChartControl.PlotLeft`, which the timeline shares. Within a week the bars are called Mon to Today.
+- A bar split into parts is laid out by `SplitPart.Lay` (Home, the tray pop-up): a part too short to be round is a dot. A legend shows whole
+  entries only and ends in "+2 more", whose hover card lists the rest; the hero's entries do what the parts of its bar do.
+- Beside Apps / Categories stands a `ListNote`: `Hint` for a how-to, `Say` for a filter or an undo, with a chip to click. It never wraps.
 - Category colours are fixed (`MainForm.CategorySlot`: Work blue, Games orange, Browsing green, Entertainment amber,
   Social pink, System blue-grey (`Theme.SystemSlot`), Other grey). In the Apps view an app takes its category's
   colour: its slot is the category slot plus `Theme.ShadeStep` × 0–2 (the 2nd and 3rd app of a category are fainter);
-  always go through `Theme.SlotColor(slot)`. `Categories.Tone` (Work +1; Social, Entertainment −1; Games neutral, the
+  always go through `Theme.SlotColor(slot)`. A page about one app or
+  category paints its calendar and rhythm in that colour (`Tint`). `Categories.Tone` (Work +1; Social, Entertainment −1; Games neutral, the
   user's choice) makes arrows and the chip green for good news, red for bad.
 - `AppList`: 44 px rows (the icon, or the first letter, on a round avatar in the app's colour; name line + share bar);
   columns App, Time, Share, Change (`Comparison.PreviousOf`, null for All time; blank for an app with nothing
@@ -172,15 +206,17 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   taken from the content, use it instead of `SystemInformation.VerticalScrollBarWidth`), `SlimBar` (a control, for
   hand-painted lists), `SlimScroll.Attach(control)` (replaces the native vertical scrollbar of a ListView or an
   `AutoScroll` panel; horizontal ones stay native).
-- **`Calendar.cs`**: Insights > Calendar: `CalendarStrip` (a column per week, a year always fits), `CalendarDialog`.
+- **`Calendar.cs`**: Insights > Calendar: `CalendarStrip` (a column per week, a year always fits), `CalendarDialog`; `Shades`, what it and the
+  Rhythm grid share (the ring under the mouse, the Less to More scale).
 - **`Glance.cs`**: The tray pop-up. Its `Game` field hides the `Game` class: write `TimeTracker.Game.X` there.
 - **Dialogs**, by topic:
   - `Dialogs.cs`: `DialogBase`, `ListDialog` (note, period switch, list: the small Insights lists), `DialogPage`, `DialogUi`,
     `RangePicker`, `Ui3`; `AppDialog` (the app hub: Overview / Time per day / Window titles), `CategoryDialog` (a category's
     hub, from the Categories view) and `OverviewPanel`, the Overview both share.
-  - `DialogsSettings.cs`: Settings.
-  - `DialogsRecords.cs`: Limits, Records, Backups, What's new.
-  - `DialogsInsights.cs`: Games, Sites, Input and heatmaps, Search.
+  - `DialogsSettings.cs`: Settings (a long tab is split into runs, each under a heading: `SettingRow.Run`); `DialogScroll`; `EdgeLabel`, a text
+    without the room WinForms leaves around it.
+  - `DialogsRecords.cs`: `ListWithButtons`, Limits, Records, Backups, What's new.
+  - `DialogsInsights.cs`: Games, Sites, Input and heatmaps, Search; `ListFit`, the heights of lists one above the other.
   - `DialogsTools.cs`: Focus, Rules, `ReportDialog` (Day/Week/Month/Year with ‹ ›, opened by `MainForm.OpenReport` from the
     summary and recap notices).
   - `DialogsTrends.cs`: `TrendChart`, `TrendList`, `TrendNotesView`; `RhythmGrid`, `RhythmDialog`.

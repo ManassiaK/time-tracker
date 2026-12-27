@@ -150,7 +150,9 @@ gives the steps for a new badge, and `release` for shipping a build.
   several at once, `question` for a secret not found yet), on a medal with a rim in the tier colour; `docs/BADGE-ART.md`.
   A family with no picture yet shows its glyph on the face instead.
 - Glyphs: a Segoe MDL2 codepoint by name in `GamePaint.Glyphs` (a test checks every family has one); `tools.bat glyphs` shows
-  the sheet (`used`, a range like `E700-E7FF`, or a list).
+  the sheet (`used`, a range like `E700-E7FF`, or a list). Rewards and the lock use `Icons.cs` (`GamePaint.RewardIcon`).
+- A tier's colour (`TierColor`) is for medals, dots and bars; its name goes through `GamePaint.TierText(tier, back)`, which changes it only until
+  it can be read on what is behind it (4.5:1, tested for every tier in both themes).
 
 ## In the window
 - Header: 3 columns (title + `_status`, `GameStrip`, pause). `FitHeader` (on resize and in `RenderGame`) switches the strip to
