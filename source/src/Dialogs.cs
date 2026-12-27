@@ -227,9 +227,14 @@ namespace TimeTracker
                 try { SaveTyped(); } catch (Exception ex) { Log.Error("what was typed couldn't be saved", ex); }
                 return;
             }
-            if (Msg.Show(this, "Save what you changed here?", "Time Tracker", MessageBoxButtons.YesNo, MessageBoxIcon.Question, yes: "Save", no: "Don't save") != DialogResult.Yes) return;
+            bool save = Msg.Show(this, "Save what you changed here?", "Time Tracker", MessageBoxButtons.YesNo, MessageBoxIcon.Question, yes: "Save", no: "Don't save") == DialogResult.Yes;
+            if (IsDisposed || !save) return;   // disposed: the window went under the question and has saved it. Its boxes are empty now: never save those
             try { SaveTyped(); }
-            catch (Exception ex) { Fail(ex); e.Cancel = true; }
+            catch (Exception ex)
+            {
+                if (!App.Visible) { Log.Error("what was typed couldn't be saved", ex); return; }   // hidden under the question: nobody is looking
+                Fail(ex); e.Cancel = true;
+            }
         }
 
         protected void Place(int w, int h)
@@ -463,7 +468,7 @@ namespace TimeTracker
             // its daily limit (all its apps together), the same box the app hub has
             g.Controls.Add(UI.FieldLabel("Daily limit", Theme.Px(8)), 0, 1);
             var limBox = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(Theme.Px(8), Theme.Px(8), 0, 0), Anchor = AnchorStyles.Left });
-            _limit = UI.MakeTextBox(Theme.Px(84), "2h 30m");
+            _limit = UI.MakeTextBox(Theme.Px(84), "e.g. 2h");
             _limit.AccessibleName = "Daily limit";
             _limit.Margin = new Padding(0, 0, Theme.Px(8), 0);
             _limit.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveLimit(); } };
@@ -580,7 +585,7 @@ namespace TimeTracker
             // daily limit row
             g.Controls.Add(UI.FieldLabel("Daily limit", Theme.Px(8)), 0, 3);   // label, box and Save share one centre line
             var limBox = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(Theme.Px(8), Theme.Px(8), 0, 0), Anchor = AnchorStyles.Left });
-            _limit = UI.MakeTextBox(Theme.Px(84), "2h 30m");
+            _limit = UI.MakeTextBox(Theme.Px(84), "e.g. 2h");
             _limit.AccessibleName = "Daily limit";
             _limit.Margin = new Padding(0, 0, Theme.Px(8), 0);
             _limit.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveAll(); } };

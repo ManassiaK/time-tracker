@@ -430,7 +430,7 @@ namespace TimeTracker
             pl.Cursor = Cursors.Hand;
             _pause.AccessibleName = PauseWords;
             pl.MinimumSize = new Size(0, _pause.Height); pl.TextAlign = ContentAlignment.MiddleLeft;   // level with the switch
-            pl.Click += delegate { _pause.Flip(); };
+            pl.Click += (o, e) => { if (UI.LeftClick(e)) _pause.Flip(); };
             pauseBox.Controls.Add(_pause); pauseBox.Controls.Add(pl);
             _pauseBox = pauseBox;
             hdr.Controls.Add(hl, 0, 0); hdr.Controls.Add(_game, 1, 0); hdr.Controls.Add(pauseBox, 2, 0);

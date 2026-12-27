@@ -682,6 +682,23 @@ static partial class UiTests
             form.ClosePages();
         }
 
+        // the window goes (Quit, a light/dark switch) with "Save what you changed here?" on it: what was typed is saved, once
+        foreach (bool category in new[] { false, true })
+            using (var window = new SampleWindow())
+            {
+                MainForm form = window.Form; Service svc = window.Svc;
+                svc.Rename("code.exe", "My editor"); svc.SetCategory("code.exe", "Work"); svc.SetLimit("code.exe", "2h"); svc.SetLimit("cat:Work", "1h");
+                if (category) form.OpenCategory("cat:Work"); else form.OpenApp("code.exe");
+                Form page = form.TopDialog;
+                TextBox limit = Find<TextBox>(page).Find(x => x.Text == (category ? "1h" : "2h") || x.Text == (category ? "1h 00m" : "2h 00m"));
+                Check(limit != null, "the page has its limit in a box");
+                if (limit == null) continue;
+                limit.Text = "3h";
+                WithCard(form, o => { page.Close(); return DialogResult.None; }, c => { form.CloseDialogs(); form.AllowClose = true; form.Close(); form.Dispose(); });
+                double app, cat; svc.Store.GetLimits().TryGetValue("code.exe", out app); svc.Store.GetLimits().TryGetValue("cat:Work", out cat);
+                Eq("My editor, Work, " + (category ? "7200, 10800" : "10800, 3600"), App(svc, "code.exe").DisplayName + ", " + App(svc, "code.exe").Category + ", " + app + ", " + cat, "quitting under the question keeps the name, the category and the limits");
+            }
+
         // a page that scrolls when it has to, and only then: made lower step by step it never shows a scrollbar for nothing
         using (var f = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ClientSize = new Size(500, 500) })
         {
