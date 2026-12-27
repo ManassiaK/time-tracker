@@ -158,7 +158,13 @@ namespace TimeTracker
         static int HeadH() { return TextRenderer.MeasureText("Ag", Theme.BaseBold, Size.Empty, GamePaint.Flags).Height + Theme.Px(14); }
         /// <summary>The least height worth showing: the "Recently earned" heading and one full line of its cards.</summary>
         public static int LeastHeight() { return HeadH() + RecentH() + Theme.Px(6); }
-        static int Columns(int width) { return Math.Max(1, (width + Gap()) / (Theme.Px(250) + Gap())); }
+        /// <summary>How many cards fit side by side: two as soon as they can be read, a third and more only when each has room for
+        /// its whole sentence.</summary>
+        public static int Columns(int width)
+        {
+            int narrow = (width + Gap()) / (Theme.Px(250) + Gap()), roomy = (width + Gap()) / (Theme.Px(330) + Gap());
+            return Math.Max(1, Math.Max(Math.Min(2, narrow), roomy));
+        }
 
         public bool IsFolded(string section) { return Folded.Contains(section); }
 
