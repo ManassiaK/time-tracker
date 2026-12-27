@@ -84,6 +84,7 @@ static class Shots
             {
                 f.ShowInTaskbar = false; f.Location = new Point(-30000, -30000); f.Show(); Application.DoEvents();
                 if (Environment.GetEnvironmentVariable("TIMETRACKER_SHOTS") == "narrow") f.Width = f.MinimumSize.Width;
+                if (Environment.GetEnvironmentVariable("TIMETRACKER_SHOTS") == "wide") f.Size = Screen.PrimaryScreen.WorkingArea.Size;   // as large as a maximised window
                 f.RefreshAll(true, false); Application.DoEvents();
                 saved += Save("main", f);
                 if (Want("main-hover"))
@@ -610,6 +611,7 @@ static class Shots
         {
             f.ShowInTaskbar = false; f.Location = new Point(-30000, -30000); f.Show(); Application.DoEvents();
             if (Environment.GetEnvironmentVariable("TIMETRACKER_SHOTS") == "narrow") f.Width = f.MinimumSize.Width;
+            if (Environment.GetEnvironmentVariable("TIMETRACKER_SHOTS") == "wide") f.Size = Screen.PrimaryScreen.WorkingArea.Size;   // as large as a maximised window
             f.RefreshAll(true, false); Application.DoEvents();
             int n = Save("main-early", f);
             f.AllowClose = true;
