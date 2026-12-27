@@ -796,6 +796,13 @@ static partial class UiTests
         block.AutoSize = false; block.Size = new Size(Theme.Px(320), Theme.Px(90)); block.PerformLayout();
         Check(block.Controls[1].Right <= block.Controls[2].Left && block.Controls[2].Right <= block.Width, "the line ends where its control begins");
 
+        // what a screen reader is told
+        var named = new Toggle();
+        AccessibleStates off0 = named.AccessibilityObject.State;
+        named.AccessibilityObject.DoDefaultAction();
+        Check(named.Checked && named.AccessibilityObject.Role == AccessibleRole.CheckButton && (off0 & AccessibleStates.Checked) == 0 && (named.AccessibilityObject.State & AccessibleStates.Checked) != 0, "a switch says that it is one, and whether it is on");
+        Check(UI.MakeNavButton(true, null).AccessibleName == "Next" && UI.MakeNavButton(false, null).AccessibleName == "Previous", "arrows have names");
+
         // clicked as a whole: once per click, lit from its first pixel to its last, and neither while its switch is turned off
         Color rest = Theme.Surface1, lit = Theme.Over(Theme.Surface1);
         var knob = (Toggle)block.Widget;

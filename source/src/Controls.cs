@@ -27,7 +27,19 @@ namespace TimeTracker
             Size = new Size(Theme.Px(46), Theme.Px(26));
             Cursor = Cursors.Hand;
             TabStop = true;
+            AccessibleRole = AccessibleRole.CheckButton;
         }
+
+        // screen readers: whether it is on, too
+        sealed class Access : ControlAccessibleObject
+        {
+            readonly Toggle _t;
+            public Access(Toggle t) : base(t) { _t = t; }
+            public override AccessibleStates State { get { return base.State | (_t._checked ? AccessibleStates.Checked : 0); } }
+            public override string DefaultAction { get { return _t._checked ? "Turn off" : "Turn on"; } }
+            public override void DoDefaultAction() { if (_t.Enabled) _t.Flip(); }
+        }
+        protected override AccessibleObject CreateAccessibilityInstance() { return new Access(this); }
 
         public bool Checked
         {
@@ -42,7 +54,12 @@ namespace TimeTracker
         }
 
         /// <summary>Set without raising CheckedChanged.</summary>
-        public void SetSilently(bool v) { _checked = v; _at.To(v); _tint.To(v); Invalidate(); }
+        public void SetSilently(bool v)
+        {
+            bool other = v != _checked;
+            _checked = v; _at.To(v); _tint.To(v); Invalidate();
+            if (other && IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.StateChange, -1);
+        }
 
         /// <summary>When set, turning the switch on calls this instead (for a menu of choices); turning it off stays a click.</summary>
         public Action AskOn;
@@ -553,6 +570,7 @@ namespace TimeTracker
             b.Padding = new Padding(0);
             b.Margin = new Padding(0);
             b.ForeColor = Theme.Muted;   // Material's standard icon button: the icon in the quiet text colour
+            b.AccessibleName = forward ? "Next" : "Previous";
             b.Size = new Size(Theme.Px(34), Theme.Px(32));
             return b;
         }
