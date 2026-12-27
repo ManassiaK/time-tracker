@@ -255,12 +255,13 @@ namespace TimeTracker
         internal int HeightAt(int width)
         {
             int pad = Theme.Px(16), gap = Theme.Px(8), y = Theme.Px(12), x = pad, room = width - 2 * pad, bottom = 0;
+            int ink = Theme.Px(4);   // a label's letters start this far inside it: the code and the buttons stand level with them
             bool code = Code.Text.Length > 0;
             Code.Visible = code;
             if (code)
             {
-                Code.Location = new Point(pad, pad);
-                if (width >= Code.Width + Theme.Px(280)) { x += Code.Width + Theme.Px(18); room = width - pad - x; y = pad; bottom = Code.Bottom + pad; }
+                Code.Location = new Point(pad + ink, pad);
+                if (width >= Code.Width + Theme.Px(280)) { x += ink + Code.Width + Theme.Px(14); room = width - pad - x; y = pad; bottom = Code.Bottom + pad; }
                 else y = Code.Bottom + Theme.Px(12);
             }
             int asideWidth = 0;
@@ -295,13 +296,13 @@ namespace TimeTracker
                 return bottom;
             }
             // under the text, on as many lines as they take
-            int at = x, line = 0;
+            int at = x + ink, line = 0;
             foreach (Button b in _buttons)
             {
                 if (!_offered.Contains(b)) continue;
                 Size s = b.PreferredSize;
                 if (line == 0) y += Theme.Px(12);
-                else if (at + s.Width > x + room) { at = x; y += line + gap; line = 0; }
+                else if (at + s.Width > x + room) { at = x + ink; y += line + gap; line = 0; }
                 b.Location = new Point(at, y);
                 at += s.Width + gap;
                 line = Math.Max(line, s.Height);
@@ -317,10 +318,10 @@ namespace TimeTracker
             Func<bool, float> r = round => (round ? 16 : 4) * Theme.S;
             using (GraphicsPath p = UI.Corners(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), r(TopLeft), r(TopRight), r(BottomRight), r(BottomLeft)))
             using (var br = new SolidBrush(BackColor)) g.FillPath(br, p);
-            // a dot before each line of a list
-            float d = 4 * Theme.S;
+            // a dot before each line of a list, in the middle of its first line's small letters
+            int d = Theme.Px(5), first = TextRenderer.MeasureText("x", Theme.Small).Height / 2 + Theme.Px(1);
             using (var br = new SolidBrush(Theme.Muted))
-                foreach (Label l in _lines) g.FillEllipse(br, l.Left - Theme.Px(12) + Theme.Px(3), l.Top + Theme.Small.Height / 2f - d / 2, d, d);
+                foreach (Label l in _lines) g.FillEllipse(br, l.Left - Theme.Px(12) + Theme.Px(4), l.Top + first - d / 2, d, d);
         }
     }
 
