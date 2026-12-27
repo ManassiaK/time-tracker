@@ -14,6 +14,8 @@ namespace TimeTracker
     {
         public readonly Form Dialog;
         readonly Panel _body;
+        readonly int _most;             // the widest the dialog gets, 0 for the whole page (DialogCatalog.FormWidth)
+        readonly TableLayoutPanel _top;
         Size _min;
         public Button BackButton { get; private set; }
         /// <summary>The switch to the other pages of its group (DialogCatalog.Groups), in place of the title; null for none.</summary>
@@ -44,7 +46,8 @@ namespace TimeTracker
             Controls.Add(_body);
 
             // Material's top app bar: the back arrow as an icon button, the title beside it
-            var top = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, Theme.Px(8), 0, Theme.Px(4)), BackColor = Theme.Bg };
+            _most = Theme.Px(DialogCatalog.MaxWidthOf(f.GetType()));
+            var top = _top = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, Theme.Px(8), 0, Theme.Px(4)), BackColor = Theme.Bg };
             top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             BackButton = UI.MakeIconButton("arrow_back", "Back", delegate { app.ClosePage(this); });
@@ -163,9 +166,15 @@ namespace TimeTracker
                 bool down = _body.Height < _min.Height, across = _body.Width - (down ? bar : 0) < _min.Width;
                 if (across && !down) down = _body.Height - hbar < _min.Height;
                 var want = new Size(Math.Max(_min.Width, _body.Width - (down ? bar : 0)), Math.Max(_min.Height, _body.Height - (across ? hbar : 0)));
-                if (Dialog.Size != want)
+                // a form is a column in the middle, its title with it. Only the dialog is narrower, not the panel it scrolls in:
+                // the scrollbar stays at the card's edge
+                int side = _most > 0 && !across ? Math.Max(0, (want.Width - _most) / 2) : 0;
+                want.Width -= 2 * side;
+                if (_top.Padding.Left != side) _top.Padding = new Padding(side, _top.Padding.Top, side, _top.Padding.Bottom);
+                int left = side + _body.AutoScrollPosition.X;
+                if (Dialog.Size != want || Dialog.Left != left)
                 {
-                    Dialog.Size = want;
+                    Dialog.SetBounds(left, Dialog.Top, want.Width, want.Height);
                     // a window made narrower: the scrollbars came for the old size, and would keep their room over the page's edge
                     if (IsHandleCreated) BeginInvoke((Action)delegate { if (!IsDisposed && !_body.IsDisposed) _body.PerformLayout(); });
                 }

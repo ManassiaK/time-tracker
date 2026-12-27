@@ -17,6 +17,7 @@ namespace TimeTracker
         public string Tab;                 // its label in that switch (a pill: & shows &)
         public bool Separator;             // a line above the item in its menu
         public bool Shot = true;           // shots/look takes a picture of it (off where a view of its own covers it)
+        public int MaxWidth;               // the page gets no wider than this (96-DPI px; 0: as wide as its card), see FormWidth
         public Func<bool> Hidden;          // its menu leaves it out while this is true (asked when the window is built); null: never
     }
 
@@ -43,7 +44,20 @@ namespace TimeTracker
         static CatalogEntry Sep(CatalogEntry e) { e.Separator = true; return e; }
         static CatalogEntry NoShot(CatalogEntry e) { e.Shot = false; return e; }
         static CatalogEntry HiddenWhile(Func<bool> hidden, CatalogEntry e) { e.Hidden = hidden; return e; }
+        static CatalogEntry Form(CatalogEntry e) { e.MaxWidth = FormWidth; return e; }
         static CatalogEntry In(string group, string tab, CatalogEntry e) { e.Group = group; e.Tab = tab; return e; }
+
+        /// <summary>The widest a page of settings or fields gets, in 96-DPI pixels: a switch or a value stays near the words it belongs
+        /// to, as on Google's own settings pages. Charts, lists and the calendar use the whole card.</summary>
+        public const int FormWidth = 760;
+
+        /// <summary>The widest a dialog of this class gets as a page (96-DPI px), 0 for as wide as its card.</summary>
+        public static int MaxWidthOf(Type t)
+        {
+            if (t == typeof(SettingsDialog)) return FormWidth;   // not in the catalog: the rail has it
+            CatalogEntry e = ForType(t);
+            return e != null ? e.MaxWidth : 0;
+        }
 
         /// <summary>The Insights groups, in menu order: one item each, opening the page last used in it.</summary>
         public static readonly CatalogGroup[] Groups =
@@ -68,14 +82,14 @@ namespace TimeTracker
             Sep(D("search", "Insights", "Search titles", f => new SearchDialog(f))),
             D("reports", "Insights", "Reports", f => new ReportDialog(f)),   // a day, week, month or year; print; the year in review
 
-            D("focus", "Tools", "Focus session", f => new FocusDialog(f)),
-            D("limits", "Tools", "Daily limits", f => new LimitsDialog(f)),
-            D("rules", "Tools", "Title rules", f => new RulesDialog(f)),
-            HiddenWhile(() => PhoneLink.Relay.Length == 0, D("phone", "Tools", "Phone", f => new PhoneDialog(f))),   // nothing to set up while the exe knows no relay
-            Sep(D("whatsnew", "Tools", "What's new", f => new WhatsNewDialog(f))),
+            Form(D("focus", "Tools", "Focus session", f => new FocusDialog(f))),
+            Form(D("limits", "Tools", "Daily limits", f => new LimitsDialog(f))),
+            Form(D("rules", "Tools", "Title rules", f => new RulesDialog(f))),
+            HiddenWhile(() => PhoneLink.Relay.Length == 0, Form(D("phone", "Tools", "Phone", f => new PhoneDialog(f)))),   // nothing to set up while the exe knows no relay
+            Sep(Form(D("whatsnew", "Tools", "What's new", f => new WhatsNewDialog(f)))),
 
             D("rewards", null, "Rewards", f => new RewardsDialog(f)),   // from Progress
-            D("backups", null, "Backups", f => new BackupsDialog(f)),   // from Settings > Data, with export, the data folder and delete all
+            Form(D("backups", null, "Backups", f => new BackupsDialog(f))),   // from Settings > Data, with export, the data folder and delete all
         };
 
         /// <summary>The dialog with this id, or null.</summary>

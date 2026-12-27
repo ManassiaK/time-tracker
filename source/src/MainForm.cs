@@ -306,7 +306,6 @@ namespace TimeTracker
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            FitHeader();
             bool back = _wasMinimized && WindowState != FormWindowState.Minimized;
             _wasMinimized = WindowState == FormWindowState.Minimized;
             if (back && Unminimized != null) { Action a = Unminimized; Unminimized = null; a(); }
@@ -337,6 +336,43 @@ namespace TimeTracker
         // hint under them) and the list. CardTable paints the last two behind their rows.
         const int CardPad = 20;   // a card's inside margin, left and right, in 96-DPI pixels
 
+        /// <summary>How wide the header, the cards and the pages get, in 96-DPI pixels. In a wider window they are a column in the
+        /// middle: across a whole 4K screen a value is a hand's width from its name, and a bar is a thin line.</summary>
+        public const int MostWide = 1240;
+
+        /// <summary>The room beside that column. All of it is the table's padding, so what lies on it needs to know nothing.</summary>
+        void FitSides(Padding edge)
+        {
+            int spare = Math.Max(0, (_root.Width - edge.Horizontal - Theme.Px(MostWide)) / 2);
+            var p = new Padding(edge.Left + spare, edge.Top, edge.Right + spare, edge.Bottom);
+            if (_root.Padding != p) _root.Padding = p;
+        }
+
+        bool _besides;
+
+        /// <summary>The mouse wheel beside the column scrolls what is in it at that height, as if the mouse were there. (Windows
+        /// hands the wheel up from whatever has no use for it, so everything beside the column ends up here.)</summary>
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            var h = e as HandledMouseEventArgs;
+            if (h == null || h.Handled || _besides) return;
+            Rectangle column = RectangleToClient(_root.RectangleToScreen(new Rectangle(_root.Padding.Left, 0, _root.Width - _root.Padding.Horizontal, _root.Height)));
+            var page = TopPage as DialogPage;
+            if (page != null) column = RectangleToClient(page.Dialog.Parent.RectangleToScreen(page.Dialog.Bounds));   // a form's is narrower
+            if (e.X < _root.Left || e.Y < _hdr.Bottom || e.X >= column.Left && e.X < column.Right) return;
+            Point at = PointToScreen(new Point(column.Left + column.Width / 2, e.Y));
+            Control c = this, k;
+            while ((k = c.GetChildAtPoint(c.PointToClient(at), GetChildAtPointSkip.Invisible | GetChildAtPointSkip.Disabled)) != null) c = k;
+            if (c == this || !c.IsHandleCreated) return;
+            _besides = true;   // it comes back here when nothing there scrolls either
+            try { SendMessage(c.Handle, 0x020A, (IntPtr)(e.Delta << 16), (IntPtr)((at.Y & 0xFFFF) << 16 | at.X & 0xFFFF)); }   // WM_MOUSEWHEEL
+            finally { _besides = false; }
+            h.Handled = true;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
+
         void Build()
         {
             BackColor = Theme.Window;
@@ -351,6 +387,8 @@ namespace TimeTracker
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             Action<SizeType, float> row = (t, v) => root.RowStyles.Add(new RowStyle(t, v));
             int pad = Theme.Px(CardPad);
+            Padding edge = root.Padding;
+            root.Fitting = delegate { FitSides(edge); FitHeader(); };
 
             // header: title and status on the left, the pause switch on the right
             var hdr = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(Theme.Px(4), 0, 0, 0) };

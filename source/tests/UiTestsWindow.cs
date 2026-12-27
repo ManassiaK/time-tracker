@@ -267,7 +267,66 @@ static partial class UiTests
             form.Width = Theme.Px(980); Application.DoEvents(); form.RefreshAll(false, false); Application.DoEvents();
             if (form.Width < Theme.Px(980)) Skip("a wide window has the XP bar", "the screen is too narrow");
             else Eq(gs.WidthFor(gs.State, false), gs.Width, "a wide window has the XP bar");
+            CheckWide(form);
         }
+    }
+
+    /// <summary>A maximised window: everything under and in the header is a column in the middle, a form a narrower one in its card,
+    /// the wheel works beside both, and a step of dragging the edge lays the window out once.</summary>
+    static void CheckWide(MainForm form)
+    {
+        var root = (CardTable)form.Hero.Parent;
+        Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+        form.Size = new Size(Theme.Px(840), Theme.Px(840)); Application.DoEvents();
+        Eq(root.Width - Theme.Px(4) - Theme.Px(20), form.Hero.Width, "the usual window is filled from the rail to the edge");
+        form.Width = Math.Min(wa.Width, Theme.Px(1700)); Application.DoEvents();
+        int spare = root.Width - Theme.Px(MainForm.MostWide) - Theme.Px(24);
+        if (spare < Theme.Px(80)) { Skip("a wide window is a column in the middle", "the screen is too narrow"); return; }
+        Func<Control, string> centred = c => Math.Abs((c.Left - c.Margin.Left - Theme.Px(4)) - (root.Width - Theme.Px(20) - c.Right)) <= 1 && Math.Abs(c.Width + c.Margin.Horizontal - Theme.Px(MainForm.MostWide)) <= 1 ? "" : c.Bounds + " in " + root.Width;
+        Eq("", centred(form.Hero), "in a wide window the cards are a column in the middle");
+        Eq("", centred(form.GameStrip.Parent), "and the header over them");
+        int laid = 0;
+        LayoutEventHandler count = delegate { laid++; };
+        root.Layout += count;
+        form.Width -= Theme.Px(10); Application.DoEvents();
+        Eq(1, laid, "a step of dragging its edge lays it out once");
+        root.Layout -= count;
+        Eq("", centred(form.Hero), "and keeps it in the middle");
+
+        Action<Control, int, int> wheel = (over, x, y) =>
+        {
+            Point p = over.PointToScreen(new Point(x, y));
+            SendTo(over.Handle, 0x020A, new IntPtr(-120 << 16), new IntPtr((p.Y << 16) | (p.X & 0xffff))); Application.DoEvents();
+        };
+        form.ToggleExpand("chrome.exe"); Application.DoEvents();
+        AppList l = form.ListControl;
+        l.EnsureVisible(0);
+        wheel(root, root.Width - 3, l.Top - Theme.Px(80));
+        Eq(0, l.TopItem.Index, "the wheel beside the chart scrolls nothing");
+        wheel(root, root.Width - 3, l.Top + l.Height / 2);
+        Check(l.TopItem.Index > 0, "beside the list it scrolls the list");
+        l.EnsureVisible(0); form.ToggleExpand("chrome.exe");
+
+        // a page of settings or fields: a narrower column, its title with it; the others use the card
+        form.Height = form.MinimumSize.Height; form.OpenSettings(); Application.DoEvents();
+        var page = (DialogPage)form.TopPage; Control body = page.Dialog.Parent;
+        Check(Math.Abs(page.Dialog.Width - Theme.Px(DialogCatalog.FormWidth)) <= 1 && Math.Abs(page.Dialog.Left - (body.ClientSize.Width - page.Dialog.Right)) <= 1, "Settings is a column in the middle of its card: " + page.Dialog.Bounds + " in " + body.ClientSize);
+        Eq(page.Dialog.Left, page.PointToClient(page.BackButton.PointToScreen(Point.Empty)).X, "with Back on its edge");
+        ((SettingsDialog)page.Dialog).ShowTab(0); Application.DoEvents();
+        ScrollableControl inner = Find<Panel>(page.Dialog).Find(p => p.Visible && p.AutoScroll && p.VerticalScroll.Visible);
+        if (inner == null) Skip("the wheel beside Settings", "all of it fits");
+        else
+        {
+            wheel(body, 3, body.Height / 2);
+            Check(inner.AutoScrollPosition.Y < 0, "the wheel beside Settings scrolls it");
+        }
+        form.Open("calendar"); Application.DoEvents();
+        page = (DialogPage)form.TopPage;
+        Check(page.Dialog.Left == 0 && page.Dialog.Width == page.Dialog.Parent.ClientSize.Width, "the calendar has all of its card");
+        form.OpenSettings(); form.Width = form.MinimumSize.Width; Application.DoEvents();
+        page = (DialogPage)form.TopPage;
+        Check(page.Dialog.Left == 0 && page.BackButton.Left == 0, "and in the narrowest window Settings does too");
+        form.ClosePages(); Application.DoEvents();
     }
 
     /// <summary>Every row of the window keeps its place in every period, view and fold, and the list its room.</summary>

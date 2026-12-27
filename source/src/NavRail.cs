@@ -171,6 +171,19 @@ namespace TimeTracker
 
         public CardTable() { SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true); }
 
+        /// <summary>Called with every new size, before anything is laid out for it: what it changes costs no second layout.</summary>
+        public Action Fitting;
+
+        protected override void OnResize(EventArgs e)
+        {
+            if (Fitting != null)
+            {
+                SuspendLayout();
+                try { Fitting(); } finally { ResumeLayout(false); }
+            }
+            base.OnResize(e);
+        }
+
         /// <summary>A card behind rows <paramref name="first"/> to <paramref name="last"/>.</summary>
         public void AddCard(int first, int last) { _cards.Add(new[] { first, last }); Invalidate(); }
 
