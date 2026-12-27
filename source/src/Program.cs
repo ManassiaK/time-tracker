@@ -14,7 +14,7 @@ namespace TimeTracker
         static System.Threading.SynchronizationContext _ui;   // the UI thread, for other threads: there may be no window to go through
         static Tracker _tracker;
         static NotifyIcon _tray;
-        static ToolStripMenuItem _trayPause, _trayResume;
+
         static bool _quitting;
         static string _lastTrayTitle;
         static string _balloonKind;      // what clicking the current tray notification should open
@@ -360,6 +360,7 @@ namespace TimeTracker
             {
                 if (old != null) FreeWindow();
                 Theme.Init(dark, scale);
+                NewTrayMenu();
                 Log.Info("new look for the next window: size " + scale + "%, " + (dark ? "dark" : "light"));
                 return;
             }
@@ -382,6 +383,7 @@ namespace TimeTracker
             try
             {
                 Theme.Init(dark, scale);
+                NewTrayMenu();
                 MainForm f = NewForm();
                 var _ = f.Handle;
                 // keep the window's centre where it was
@@ -409,34 +411,44 @@ namespace TimeTracker
         }
 
         // ------------------------------------------------------------ tray
-        static void BuildTray()
+        /// <summary>The tray icon's menu. It needs no window: what it does goes to the tracker, or builds one.</summary>
+        public static ContextMenuStrip TrayMenu(Tracker tracker)
         {
-            var menu = new ContextMenuStrip();
-            var open = new ToolStripMenuItem("Open Time Tracker") { Font = new Font(Theme.Base, FontStyle.Bold) };
-            open.Click += delegate { Window().ShowWindow(); };
+            ContextMenuStrip menu = UI.MakeMenu();
+            ToolStripMenuItem open = UI.MenuItem("Open Time Tracker", () => Window().ShowWindow());
+            open.Font = Theme.BaseBold;   // what a double-click on the icon does
             // "Pause tracking" opens the choices (15 minutes, 1 hour, until tomorrow, until I resume); while paused it's "Resume"
-            _trayPause = new ToolStripMenuItem("Pause tracking");
-            _trayPause.DropDown.Font = Theme.Base;
-            UI.AddPauseChoices(_trayPause.DropDownItems, _tracker, () => RefreshNow(false));
-            _trayResume = new ToolStripMenuItem("Resume tracking");
-            _trayResume.Click += delegate { _tracker.Paused = false; RefreshNow(false); };
-            var quit = new ToolStripMenuItem("Quit");
-            quit.Click += delegate { Quit(); };
-            menu.Items.Add(open); menu.Items.Add(_trayPause); menu.Items.Add(_trayResume); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add(quit);
+            ToolStripMenuItem pause = UI.MenuItem("Pause tracking", null);
+            UI.AddPauseChoices(UI.Submenu(pause), tracker, () => RefreshNow(false));
+            ToolStripMenuItem resume = UI.MenuItem("Resume tracking", delegate { tracker.Paused = false; RefreshNow(false); });
+            menu.Items.AddRange(new ToolStripItem[] { open, pause, resume, UI.MenuLine(), UI.MenuItem("Quit", () => Quit()) });
             menu.Opening += delegate
             {
-                _trayPause.Visible = !_tracker.Paused;
-                _trayResume.Visible = _tracker.Paused;
-                string p = _tracker.PausedText(DateTime.Now);   // "Paused" or "Paused until 3:40 PM"
-                _trayResume.Text = p == "Paused" ? "Resume tracking" : "Resume tracking (" + p.Substring("Paused ".Length) + ")";
+                pause.Visible = !tracker.Paused;
+                resume.Visible = tracker.Paused;
+                string p = tracker.PausedText(DateTime.Now);   // "Paused" or "Paused until 3:40 PM"
+                resume.Text = p == "Paused" ? "Resume tracking" : "Resume tracking (" + p.Substring("Paused ".Length) + ")";
             };
+            return menu;
+        }
 
+        /// <summary>Another size or theme: the fonts and the room in the tray's menu are of the old one.</summary>
+        static void NewTrayMenu()
+        {
+            if (_tray == null) return;
+            ContextMenuStrip old = _tray.ContextMenuStrip;
+            _tray.ContextMenuStrip = TrayMenu(_tracker);
+            if (old != null) old.Dispose();
+        }
+
+        static void BuildTray()
+        {
             Size sm = SystemInformation.SmallIconSize;
             _tray = new NotifyIcon
             {
                 Icon = AppIcon.Make(Math.Max(16, sm.Width)),
                 Text = "Time Tracker",
-                ContextMenuStrip = menu,
+                ContextMenuStrip = TrayMenu(_tracker),
                 Visible = true
             };
             // one click: the quick glance; double-click: the full window

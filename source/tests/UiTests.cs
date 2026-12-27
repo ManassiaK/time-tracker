@@ -710,6 +710,35 @@ static partial class UiTests
             Check(word.Height > 0 && word.Left >= Theme.Px(8) && Math.Abs(word.Top + word.Bottom - b.Height) <= Theme.Px(5), "a menu's words in the middle of their item: " + word + " in " + b.Size);
         }
 
+        // a menu: the highlight a little inside its edges, a tick with room of its own, headings that can be read, and nothing of
+        // Windows' own white when it is too long for the screen
+        using (ContextMenuStrip m = UI.MakeMenu())
+        {
+            ToolStripMenuItem ticked = UI.MenuItem("HHH", null, true), more = UI.MenuItem("HHH", null);
+            m.Items.AddRange(new ToolStripItem[] { UI.MenuHead("HHH"), UI.MenuLine(), ticked, more });
+            UI.Submenu(more).Add(UI.MenuItem("HHH", null));
+            for (int i = 0; i < 40; i++) m.Items.Add(UI.MenuItem("HHH", null));
+            m.MaximumSize = new Size(0, Theme.Px(400));
+            m.Show(new Point(-30000, -30000)); Application.DoEvents();
+            Func<ToolStripItem, Func<int, bool>, Rectangle> where = (it, mine) => { using (var b = new Bitmap(m.Width, m.Height)) { m.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); return Around(b, new Rectangle(0, it.Bounds.Y, b.Width, it.Bounds.Height), mine); } };
+            Func<ToolStripItem, Color, Rectangle> found = (it, c) => where(it, p => p == c.ToArgb());
+            Check(!found(m.Items[0], Theme.Muted).IsEmpty, "a menu's heading is in the quiet colour");
+            int end = m.Width - where(more, p => p != ThemedMenuRenderer.Back.ToArgb()).Right;
+            Check(end >= Theme.Px(12) && end <= Theme.Px(20), "the app's own arrow at the right end of an item with a menu: " + end);
+            ticked.Select(); Application.DoEvents();
+            Rectangle glow = found(ticked, ThemedMenuRenderer.Pick);
+            Check(Math.Abs(glow.X - Theme.Px(4)) <= 1 && Math.Abs(m.Width - glow.Right - Theme.Px(4)) <= 1 && glow.Height == ticked.Height, "the highlight lies inside the menu: " + glow + " of " + m.Width);
+            Rectangle without = found(ticked, Theme.Fg);
+            ticked.Checked = true; Application.DoEvents();
+            Rectangle with = found(ticked, Theme.Fg);
+            Check(with.Right > without.Right + Theme.Px(10) && with.Right < glow.Right, "the tick beside the words, inside the highlight: " + without + ", " + with);
+            Rectangle top = Rectangle.Empty;
+            using (var b = new Bitmap(m.Width, m.Height)) { m.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); top = Around(b, new Rectangle(Theme.Px(4), 1, m.Width / 4, Theme.Px(8)), p => p != ThemedMenuRenderer.Back.ToArgb()); }
+            Check(m.Items[43].Bounds.Top > m.Height && top.IsEmpty, "a menu too long for the screen scrolls, its strip in the menu's colour: " + top);
+            Check(more.DropDown.Font == Theme.Base && ((ContextMenuStrip)more.DropDown).ShowImageMargin == false, "an item's own menu looks like the rest");
+            m.Close();
+        }
+
         // text boxes, drop-downs and buttons: one height, a tone of their own, the text in the middle
         TextBox box = UI.MakeTextBox(Theme.Px(120)); box.Text = "HHH";
         var pick = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.Base, BackColor = Theme.Input, ForeColor = Theme.Fg, Width = Theme.Px(120) };

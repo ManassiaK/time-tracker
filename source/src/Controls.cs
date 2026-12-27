@@ -122,14 +122,58 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>Menus in Theme colours (Windows draws them white, also in dark mode). Theme.Init installs it for every menu.</summary>
+    /// <summary>A menu with the room Google's have. Windows works out a menu's size from its texts alone and puts its own padding back
+    /// at every layout, so both are said here (<see cref="ThemedMenuRenderer"/> places the texts).</summary>
+    sealed class ThemedMenu : ContextMenuStrip
+    {
+        /// <summary>One item. Wider than its menu whatever the menu's room, or its highlight would end before the edge.</summary>
+        public sealed class Entry : ToolStripMenuItem
+        {
+            public readonly bool Ticks;
+            public Entry(string text, bool ticks) : base(text) { Ticks = ticks; Padding = new Padding(Theme.Px(4), Theme.Px(6), Theme.Px(60), Theme.Px(6)); }
+        }
+
+        public ThemedMenu() { Font = Theme.Base; ShowImageMargin = false; BackColor = ThemedMenuRenderer.Back; }
+
+        // the strips that scroll a menu too long for the screen are labels of Windows' own, with a black arrow
+        protected override void OnControlAdded(ControlEventArgs e)
+        {
+            base.OnControlAdded(e);
+            Control c = e.Control;
+            var strip = c as Label;
+            if (strip != null) strip.Image = new Bitmap(1, Theme.Px(10));   // as high as its picture and a little: theirs is 5 px at any size
+            c.Paint += (o, p) =>
+            {
+                p.Graphics.Clear(ThemedMenuRenderer.Back);
+                p.Graphics.TranslateTransform(c.Width / 2f, c.Height / 2f);
+                if (c.Top < Height / 2) p.Graphics.RotateTransform(180);
+                UI.DrawChevron(p.Graphics, 0, 0, Theme.Px(4), Arrow.Down, c.Enabled ? Theme.Fg : Theme.Blend(Theme.Fg, ThemedMenuRenderer.Back, 0.38));
+            };
+        }
+
+        protected override Padding DefaultPadding { get { Padding p = base.DefaultPadding; return new Padding(p.Left, Theme.Px(4), p.Right, Theme.Px(4)); } }
+
+        public override Size GetPreferredSize(Size proposed)
+        {
+            Size s = base.GetPreferredSize(proposed);
+            bool ticks = false;
+            foreach (ToolStripItem it in Items) { var one = it as Entry; if (one != null && one.Ticks && one.Available) ticks = true; }
+            return new Size(s.Width + Theme.Px(ticks ? 34 : 12), s.Height);
+        }
+    }
+
+    /// <summary>Menus as Google draws them, in Theme colours (Windows draws them white, also in dark mode): a rounded highlight a
+    /// little inside the menu's edge, the app's own arrow, a tick at the right end. Theme.Init installs it for every menu;
+    /// <see cref="UI.MakeMenu"/> and the calls beside it make them.</summary>
     public sealed class ThemedMenuRenderer : ToolStripProfessionalRenderer
     {
+        /// <summary>Material's menu surface.</summary>
+        public static Color Back { get { return Theme.Dark ? Theme.Surface1 : Color.White; } }
+        /// <summary>The item under the mouse or the keyboard, or whose own menu is open.</summary>
+        public static Color Pick { get { return Theme.Blend(Theme.Fg, Back, Theme.Dark ? 0.12 : 0.08); } }
+
         sealed class Table : ProfessionalColorTable
         {
-            // Material's menu surface (surface container) with the usual 8% state layer for the item under the mouse
-            static Color Back { get { return Theme.Dark ? ColorTranslator.FromHtml("#282a2c") : Color.White; } }
-            static Color Pick { get { return Theme.Dark ? Theme.Blend(Theme.Fg, Back, 0.12) : Theme.Blend(Theme.Fg, Color.White, 0.08); } }
             public override Color ToolStripDropDownBackground { get { return Back; } }
             public override Color ImageMarginGradientBegin { get { return Back; } }
             public override Color ImageMarginGradientMiddle { get { return Back; } }
@@ -163,18 +207,42 @@ namespace TimeTracker
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
-            // an item with its own colour keeps it; the rest follow the theme
-            e.TextColor = !e.Item.Enabled ? Theme.Muted : e.Item.ForeColor == SystemColors.ControlText ? Theme.Fg : e.Item.ForeColor;
+            // an item with its own colour keeps it; the rest follow the theme. Drawn here: Windows' way has a grey of its own for a
+            // heading, too dark to read on a dark menu
+            Color c = !e.Item.Enabled ? Theme.Muted : e.Item.ForeColor == SystemColors.ControlText ? Theme.Fg : e.Item.ForeColor;
             // in the middle of the item: Windows leaves out its padding above the text, so in a tall item the words sat too high
-            e.TextRectangle = new Rectangle(e.TextRectangle.X, 0, e.TextRectangle.Width, e.Item.Height);
-            e.TextFormat |= TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
-            base.OnRenderItemText(e);
+            var r = new Rectangle(Theme.Px(TextAt), 0, e.TextRectangle.Width, e.Item.Height);
+            TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, r, c, e.TextFormat | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            var mi = e.Item as ToolStripMenuItem;
+            if (mi != null && mi.Checked) Icons.DrawCentred(e.Graphics, "check", Right(mi) - Theme.Px(20), mi.Height / 2f, Theme.Px(18), c);
+        }
+
+        const int TextAt = 14;   // 10 px inside the highlight
+
+        /// <summary>The menu's right edge as seen from an item: Windows makes items wider than their menu.</summary>
+        static int Right(ToolStripItem it) { return it.Owner == null ? it.Width : it.Owner.ClientSize.Width - it.Bounds.X; }
+
+        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e) { }   // at the right end, with the text
+
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            if (!e.Item.Enabled || !(e.Item.Selected || e.Item.Pressed)) return;
+            int side = Theme.Px(4), left = side - e.Item.Bounds.X;
+            UI.FillRound(e.Graphics, left, 0, Right(e.Item) - side - left, e.Item.Height, 8, Pick);
+        }
+
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
+        {
+            int side = Theme.Px(TextAt), left = side - e.Item.Bounds.X;
+            using (var b = new SolidBrush(Theme.Border)) e.Graphics.FillRectangle(b, left, e.Item.Height / 2, Right(e.Item) - side - left, 1);
         }
 
         protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
         {
-            e.ArrowColor = e.Item != null && !e.Item.Enabled ? Theme.Muted : Theme.Fg;
-            base.OnRenderArrow(e);
+            Rectangle r = e.ArrowRectangle;
+            bool aside = e.Item is ToolStripMenuItem && e.Direction == ArrowDirection.Right;   // an item's own menu
+            UI.DrawChevron(e.Graphics, aside ? Right(e.Item) - Theme.Px(18) : r.X + r.Width / 2f, aside ? e.Item.Height / 2f : r.Y + r.Height / 2f, Theme.Px(4),
+                           e.Direction == ArrowDirection.Down ? Arrow.Down : e.Direction == ArrowDirection.Left ? Arrow.Left : Arrow.Right, Theme.Muted);
         }
     }
 
@@ -484,9 +552,42 @@ namespace TimeTracker
         /// <summary>A menu of the pause choices (Tracker.PauseChoices); <paramref name="after"/> runs once one is picked.</summary>
         public static ContextMenuStrip PauseMenu(Tracker tracker, Action after)
         {
-            var menu = new ContextMenuStrip { Font = Theme.Base };
+            ContextMenuStrip menu = MakeMenu();
             AddPauseChoices(menu.Items, tracker, after);
             return menu;
+        }
+
+        /// <summary>An empty menu; every menu of the app is one of these, filled with <see cref="MenuItem"/>, <see cref="MenuHead"/> and
+        /// <see cref="MenuLine"/>.</summary>
+        public static ContextMenuStrip MakeMenu() { return new ThemedMenu(); }
+
+        /// <summary>One item: every menu has the same tall rows (Google's are 48 dp, here a little less for a desktop window).
+        /// <paramref name="ticks"/>: it can be Checked, so its menu has room for the tick.</summary>
+        public static ToolStripMenuItem MenuItem(string text, Action click, bool ticks = false)
+        {
+            var mi = new ThemedMenu.Entry(text, ticks);
+            if (click != null) mi.Click += delegate { click(); };
+            return mi;
+        }
+
+        /// <summary>A line of text in a menu that can't be picked; as a heading in the medium weight.</summary>
+        public static ToolStripMenuItem MenuHead(string text, bool heading = true)
+        {
+            ToolStripMenuItem mi = MenuItem(text, null);
+            mi.Enabled = false;
+            if (heading) mi.Font = Theme.BaseBold;
+            return mi;
+        }
+
+        public static ToolStripSeparator MenuLine() { return new ToolStripSeparator { Margin = new Padding(0, Theme.Px(3), 0, Theme.Px(3)) }; }
+
+        /// <summary>The items of this item's own menu, which looks like the rest.</summary>
+        public static ToolStripItemCollection Submenu(ToolStripMenuItem item)
+        {
+            var menu = new ThemedMenu();
+            item.DropDown = menu;
+            item.Disposed += delegate { menu.Dispose(); };   // Windows only does that for one it made itself
+            return menu.Items;
         }
 
         /// <summary>The size of a text where there is no Graphics to paint on: TextRenderer.MeasureText without one ignores NoPadding
@@ -526,9 +627,7 @@ namespace TimeTracker
             foreach (var c in Tracker.PauseChoices)
             {
                 int minutes = c.Value;
-                var mi = new ToolStripMenuItem(c.Key);
-                mi.Click += delegate { tracker.PauseFor(minutes, DateTime.Now); after(); };
-                items.Add(mi);
+                items.Add(MenuItem(c.Key, () => { tracker.PauseFor(minutes, DateTime.Now); after(); }));
             }
         }
 

@@ -190,6 +190,8 @@ static partial class UiTests
             MainForm third = Now<MainForm>("_form");
             Check(third != second && second.IsDisposed && third.Visible && Theme.ScalePercent == 100, "another size builds the window again");
             Check(third.TopDialog is SettingsDialog, "with Settings open, where the size was changed");
+            ContextMenuStrip tray = Now<NotifyIcon>("_tray").ContextMenuStrip;
+            Check(tray.Font == Theme.Base && tray.Items[1].Padding.Top == Theme.Px(6), "and the tray's menu is in the new size too");
             // each notification opens what it is about
             var opens = new Dictionary<string, Type> { { "limit", typeof(LimitsDialog) }, { "focus", typeof(FocusDialog) }, { "break", typeof(BreaksDialog) }, { "summary", typeof(ReportDialog) }, { "whatsnew", typeof(WhatsNewDialog) }, { "update", typeof(SettingsDialog) } };
             MethodInfo click = typeof(NotifyIcon).GetMethod("OnBalloonTipClicked", BindingFlags.Instance | BindingFlags.NonPublic);

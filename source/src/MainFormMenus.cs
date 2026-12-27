@@ -80,37 +80,21 @@ namespace TimeTracker
             var exes = new List<string>();
             bool anyTracked = false, anyIgnored = false;
             foreach (AppRow a in apps) { exes.Add(a.Exe); if (a.Ignored) anyIgnored = true; else anyTracked = true; }
-            var menu = new ContextMenuStrip { ShowImageMargin = false, Font = Theme.Base };
-            menu.Items.Add(new ToolStripMenuItem(apps.Count + " apps selected") { Enabled = false, Font = new Font(Theme.Base, FontStyle.Bold) });
-            menu.Items.Add(new ToolStripSeparator());
-            var cat = new ToolStripMenuItem("Set category");
-            var sub = (ToolStripDropDownMenu)cat.DropDown;
-            sub.ShowImageMargin = false;
-            sub.Font = Theme.Base;
+            ContextMenuStrip menu = UI.MakeMenu();
+            menu.Items.Add(UI.MenuHead(apps.Count + " apps selected"));
+            menu.Items.Add(UI.MenuLine());
+            ToolStripMenuItem cat = UI.MenuItem("Set category", null);
+            ToolStripItemCollection sub = UI.Submenu(cat);
             foreach (string c in _svc.AllCategories())
             {
                 string target = c;
-                var mi = new ToolStripMenuItem(c);
-                mi.Click += delegate { Guard(delegate { _svc.SetCategory(exes, target); RefreshAll(true, false); }); };
-                cat.DropDownItems.Add(mi);
+                sub.Add(UI.MenuItem(c, () => Guard(delegate { _svc.SetCategory(exes, target); RefreshAll(true, false); })));
             }
-            cat.DropDownItems.Add(new ToolStripSeparator());
-            var auto = new ToolStripMenuItem("Automatic");
-            auto.Click += delegate { Guard(delegate { _svc.SetCategory(exes, ""); RefreshAll(true, false); }); };
-            cat.DropDownItems.Add(auto);
+            sub.Add(UI.MenuLine());
+            sub.Add(UI.MenuItem("Automatic", () => Guard(delegate { _svc.SetCategory(exes, ""); RefreshAll(true, false); })));
             menu.Items.Add(cat);
-            if (anyTracked)
-            {
-                var stop = new ToolStripMenuItem("Stop tracking them");
-                stop.Click += delegate { Guard(delegate { _svc.SetIgnored(exes, true); RefreshAll(false, false); }); };
-                menu.Items.Add(stop);
-            }
-            if (anyIgnored)
-            {
-                var again = new ToolStripMenuItem("Track them again");
-                again.Click += delegate { Guard(delegate { _svc.SetIgnored(exes, false); RefreshAll(false, false); }); };
-                menu.Items.Add(again);
-            }
+            if (anyTracked) menu.Items.Add(UI.MenuItem("Stop tracking them", () => Guard(delegate { _svc.SetIgnored(exes, true); RefreshAll(false, false); })));
+            if (anyIgnored) menu.Items.Add(UI.MenuItem("Track them again", () => Guard(delegate { _svc.SetIgnored(exes, false); RefreshAll(false, false); })));
             return menu;
         }
 
@@ -132,56 +116,41 @@ namespace TimeTracker
             List<CategoryApp> apps = _svc.AppsInCategory(cat, start, end);
             List<string> all = _svc.AllCategories();
 
-            var menu = new ContextMenuStrip { ShowImageMargin = false, Font = Theme.Base };
-            var head = new ToolStripMenuItem("Apps in " + cat + (DayMode ? "" : " (" + _period.Text + ")")) { Enabled = false, Font = new Font(Theme.Base, FontStyle.Bold) };
-            menu.Items.Add(head);
-            menu.Items.Add(new ToolStripSeparator());
-            if (apps.Count == 0) menu.Items.Add(new ToolStripMenuItem("No apps in this period") { Enabled = false });
+            ContextMenuStrip menu = UI.MakeMenu();
+            menu.Items.Add(UI.MenuHead("Apps in " + cat + (DayMode ? "" : " (" + _period.Text + ")")));
+            menu.Items.Add(UI.MenuLine());
+            if (apps.Count == 0) menu.Items.Add(UI.MenuHead("No apps in this period", false));
             foreach (CategoryApp a in apps)
             {
                 CategoryApp app = a;
                 // (Windows hides shortcut-style right-aligned text on items with a submenu, so the time goes in the text)
-                var mi = new ToolStripMenuItem(Fmt.Clip(app.Name, 32) + "  ·  " + Fmt.Dur(app.Seconds));
-                var sub = (ToolStripDropDownMenu)mi.DropDown;
-                sub.ShowImageMargin = false;
-                sub.Font = Theme.Base;
+                ToolStripMenuItem mi = UI.MenuItem(Fmt.Clip(app.Name, 32) + "  ·  " + Fmt.Dur(app.Seconds), null);
+                ToolStripItemCollection sub = UI.Submenu(mi);
                 if (app.OnlyByRule)
                 {
                     mi.Text += "  (title rule)";
-                    mi.DropDownItems.Add(new ToolStripMenuItem("Counted here by a title rule (" + app.Category + " otherwise)") { Enabled = false });
-                    var rules = new ToolStripMenuItem("Title rules");
-                    rules.Click += delegate { OpenRules(); };
-                    mi.DropDownItems.Add(rules);
+                    sub.Add(UI.MenuHead("Counted here by a title rule (" + app.Category + " otherwise)", false));
+                    sub.Add(UI.MenuItem("Title rules", () => OpenRules()));
                 }
                 else
                 {
-                    var head2 = new ToolStripMenuItem("Move to") { Enabled = false };
-                    mi.DropDownItems.Add(head2);
+                    sub.Add(UI.MenuHead("Move to"));
                     foreach (string c in all)
                     {
                         if (string.Equals(c, app.Category, StringComparison.OrdinalIgnoreCase)) continue;
                         string target = c;
-                        var mv = new ToolStripMenuItem(c);
-                        mv.Click += delegate { Guard(delegate { _svc.SetCategory(app.Exe, target); RefreshAll(true, false); }); };
-                        mi.DropDownItems.Add(mv);
+                        sub.Add(UI.MenuItem(c, () => Guard(delegate { _svc.SetCategory(app.Exe, target); RefreshAll(true, false); })));
                     }
-                    mi.DropDownItems.Add(new ToolStripSeparator());
+                    sub.Add(UI.MenuLine());
                     AppInfo info;
                     bool has = _meta.TryGetValue(app.Exe, out info);
                     string guess = Categories.Guess(app.Exe, has ? info.Path : null, has ? info.Name : null);
-                    var auto = new ToolStripMenuItem("Automatic (" + guess + ")");
-                    auto.Click += delegate { Guard(delegate { _svc.SetCategory(app.Exe, ""); RefreshAll(true, false); }); };
-                    mi.DropDownItems.Add(auto);
-                    var other = new ToolStripMenuItem("New category…");
-                    other.Click += delegate { OpenApp(app.Exe); };   // its details window has a category box you can type into
-                    mi.DropDownItems.Add(other);
-                    if (app.RuleSeconds > 0.5)
-                        mi.DropDownItems.Add(new ToolStripMenuItem(Fmt.Dur(app.RuleSeconds) + " of this is from a title rule and stays") { Enabled = false });
+                    sub.Add(UI.MenuItem("Automatic (" + guess + ")", () => Guard(delegate { _svc.SetCategory(app.Exe, ""); RefreshAll(true, false); })));
+                    sub.Add(UI.MenuItem("New category…", () => OpenApp(app.Exe)));   // its details window has a category box you can type into
+                    if (app.RuleSeconds > 0.5) sub.Add(UI.MenuHead(Fmt.Dur(app.RuleSeconds) + " of this is from a title rule and stays", false));
                 }
-                var details = new ToolStripMenuItem("Details");
-                details.Click += delegate { OpenApp(app.Exe); };
-                mi.DropDownItems.Add(new ToolStripSeparator());
-                mi.DropDownItems.Add(details);
+                sub.Add(UI.MenuLine());
+                sub.Add(UI.MenuItem("Details", () => OpenApp(app.Exe)));
                 menu.Items.Add(mi);
             }
             // the category's own page, where it has one
@@ -189,15 +158,11 @@ namespace TimeTracker
                                                  : string.Equals(cat, "Browsing", StringComparison.OrdinalIgnoreCase) ? "sites" : "");
             if (page != null)
             {
-                menu.Items.Add(new ToolStripSeparator());
-                var open = new ToolStripMenuItem("Open " + page.Text);
-                open.Click += delegate { Open(page.Id); };
-                menu.Items.Add(open);
+                menu.Items.Add(UI.MenuLine());
+                menu.Items.Add(UI.MenuItem("Open " + page.Text, () => Open(page.Id)));
             }
-            menu.Items.Add(new ToolStripSeparator());
-            var hub = new ToolStripMenuItem("Details");   // the category's hub (its double-click too)
-            hub.Click += delegate { OpenCategory(catKey); };
-            menu.Items.Add(hub);
+            menu.Items.Add(UI.MenuLine());
+            menu.Items.Add(UI.MenuItem("Details", () => OpenCategory(catKey)));   // the category's hub (its double-click too)
             return menu;
         }
 

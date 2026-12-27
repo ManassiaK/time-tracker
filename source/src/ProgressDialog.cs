@@ -288,7 +288,7 @@ namespace TimeTracker
         readonly QuestList _quests;
         readonly BadgeGrid _badges;
         readonly Label _questHead, _questNote, _badgeHead, _rewardHead;
-        readonly ContextMenuStrip _questMenu = new ContextMenuStrip { ShowImageMargin = false, Font = Theme.Base };
+        readonly ContextMenuStrip _questMenu = UI.MakeMenu();
         GameState _state;                    // the last Fill's, for the quest menu
         readonly RewardTrack _track;
         readonly RowStyle _trackRow;
@@ -608,9 +608,7 @@ namespace TimeTracker
             foreach (ToolStripItem old in olds) old.Dispose();
             if (!q.Done && q.Swappable && !s.SwapUsed)
             {
-                var swap = new ToolStripMenuItem("Swap for another quest (one swap a day)");
-                swap.Click += delegate { App.Guard(delegate { App.Svc.SwapQuest(index); App.RefreshAll(false, true); Fill(); }); };
-                _questMenu.Items.Add(swap);
+                _questMenu.Items.Add(UI.MenuItem("Swap for another quest (one swap a day)", () => App.Guard(delegate { App.Svc.SwapQuest(index); App.RefreshAll(false, true); Fill(); })));
             }
             return _questMenu.Items.Count > 0;
         }

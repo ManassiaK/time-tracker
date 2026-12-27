@@ -140,6 +140,7 @@ static class Shots
                     }
                     f.InsightsMenu.Close();
                     f.ToolsMenu.Show(new Point(-30000, -30000)); Application.DoEvents(); saved += Save("menu-tools", f.ToolsMenu); f.ToolsMenu.Close();
+                    saved += Menus(f, tracker);
                 }
                 if (Want("glance")) using (var gl = new GlanceForm(svc, tracker, f, null)) { gl.Location = new Point(-30000, -30000); gl.Show(); Application.DoEvents(); saved += Save("glance", gl); gl.Close(); }
                 if (Want("card") || Want("progress"))
@@ -201,6 +202,8 @@ static class Shots
                     using (ContextMenuStrip m = f.BuildCategoryMenu("cat:Work"))
                     {
                         m.Show(new Point(-30000, -30000)); Application.DoEvents(); saved += Save("menu-category", m);
+                        var app = (ToolStripMenuItem)m.Items[2];
+                        app.ShowDropDown(); Application.DoEvents(); saved += Save("menu-category-app", app.DropDown); app.HideDropDown();
                         m.Close();
                     }
                     f.SetGrouping(false); Application.DoEvents();
@@ -261,6 +264,43 @@ static class Shots
             try { Directory.Delete(data, true); } catch { }
             try { Directory.Delete(data + "-early", true); } catch { }
         }
+    }
+
+    /// <summary>The menus that come up at the mouse, everything a menu can hold (menu-states), and an open drop-down list, which is a window
+    /// of Windows' own: its rows as they are painted into it.</summary>
+    static int Menus(MainForm f, Tracker tracker)
+    {
+        int saved = 0;
+        Func<string, ContextMenuStrip, int, int> shot = (name, m, pick) =>
+        {
+            m.Show(new Point(-30000, -30000)); Application.DoEvents();
+            if (pick >= 0) { m.Items[pick].Select(); Application.DoEvents(); }
+            int n = Save(name, m);
+            m.Close();
+            return n;
+        };
+        foreach (ToolStripItem it in f.RowMenu.Items) if (it.Text == "Spicy") it.Visible = false;   // off, as it is by default
+        saved += shot("menu-row", f.RowMenu, 0);
+        using (ContextMenuStrip m = UI.PauseMenu(tracker, delegate { })) saved += shot("menu-pause", m, -1);
+        var tray = typeof(MainForm).Assembly.GetType("TimeTracker.Program").GetMethod("TrayMenu");
+        using (var m = (ContextMenuStrip)tray.Invoke(null, new object[] { tracker })) saved += shot("menu-tray", m, -1);
+        using (ContextMenuStrip m = UI.MakeMenu())
+        {
+            ToolStripMenuItem more = UI.MenuItem("One with a menu", null), ticked = UI.MenuItem("One that is ticked", null, true);
+            UI.Submenu(more).Add(UI.MenuItem("In it", null));
+            ticked.Checked = true;
+            m.Items.AddRange(new ToolStripItem[] { UI.MenuHead("A heading"), UI.MenuLine(), UI.MenuItem("An item", null), UI.MenuItem("Under the mouse", null), more, ticked, UI.MenuLine(), UI.MenuHead("A line to read", false) });
+            saved += shot("menu-states", m, 3);
+        }
+        using (var c = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList })
+        using (var list = new Panel { Size = new Size(Theme.Px(180), 4 * c.ItemHeight) })
+        {
+            c.Items.AddRange(new object[] { "15 minutes", "25 minutes", "45 minutes", "An hour" });
+            c.SelectedIndex = 1;
+            list.Paint += (o, e) => { for (int i = 0; i < c.Items.Count; i++) c.PaintRow(e.Graphics, new Rectangle(0, i * c.ItemHeight, list.Width, c.ItemHeight), i, i == 2); };
+            saved += Save("menu-list", list);
+        }
+        return saved;
     }
 
     /// <summary>Tools > Phone while it is on, before and after "Show code": the vectors' key, token and code, so it is always the same one.</summary>

@@ -479,8 +479,8 @@ namespace TimeTracker
 
             // the side rail: Home, the two menus (things to look at, things to do), Progress; Update and Settings at the bottom
             // the menus' items come from DialogCatalog, in its order
-            _insights = MakeMenu();
-            _tools = MakeMenu();
+            _insights = UI.MakeMenu();
+            _tools = UI.MakeMenu();
             foreach (CatalogEntry e in DialogCatalog.All)
             {
                 ContextMenuStrip m = e.Menu == "Insights" ? _insights : e.Menu == "Tools" ? _tools : null;
@@ -493,17 +493,19 @@ namespace TimeTracker
                     bool made = false;
                     foreach (ToolStripItem it in m.Items) if (it.Tag as string == grp.Id) made = true;
                     if (made) continue;
-                    if (grp.Separator) m.Items.Add(new ToolStripSeparator());
+                    if (grp.Separator) m.Items.Add(UI.MenuLine());
                     string gid = grp.Id;
-                    AddItem(m, grp.Text, () => Open(DialogCatalog.LastOf(gid))).Tag = gid;
+                    ToolStripMenuItem pages = UI.MenuItem(grp.Text, () => Open(DialogCatalog.LastOf(gid)));
+                    pages.Tag = gid;
+                    m.Items.Add(pages);
                     continue;
                 }
-                if (e.Separator) m.Items.Add(new ToolStripSeparator());
-                AddItem(m, e.Text, () => Open(ce));
+                if (e.Separator) m.Items.Add(UI.MenuLine());
+                m.Items.Add(UI.MenuItem(e.Text, () => Open(ce)));
             }
             // Quit is the last item of Tools (and in the tray menu): as a button of its own it was one stray click from stopping the tracker
-            _tools.Items.Add(new ToolStripSeparator());
-            AddItem(_tools, QuitText, delegate { var q = QuitRequested; if (q != null) q(); });
+            _tools.Items.Add(UI.MenuLine());
+            _tools.Items.Add(UI.MenuItem(QuitText, delegate { var q = QuitRequested; if (q != null) q(); }));
             var rail = new NavRail();
             _rail = rail;
             _railHome = rail.Add("home", "Home", delegate { ClosePages(); });
@@ -526,33 +528,14 @@ namespace TimeTracker
             for (int i = 0; i < root.Controls.Count; i++) root.SetCellPosition(root.Controls[i], new TableLayoutPanelCellPosition(0, i));
 
             // right-click menu for the list
-            _menu = new ContextMenuStrip { Font = Theme.Base };
-            var open = new ToolStripMenuItem("Edit time / details");
-            open.Click += delegate { OpenSelected(); };
-            var limit = new ToolStripMenuItem("Set daily limit…");
-            limit.Click += delegate { SetLimitSelected(); };
-            _menuIgnore = new ToolStripMenuItem("Stop tracking");
-            _menuIgnore.Click += delegate { ToggleIgnoreSelected(); };
-            var del = new ToolStripMenuItem("Delete all its data…");
-            del.Click += delegate { DeleteSelected(); };
-            _menuSpicy = new ToolStripMenuItem("Spicy");   // ticked while it is (CoreSpicy.cs): a click marks it the other way
-            _menuSpicy.Click += delegate { ToggleSpicySelected(); };
-            _menu.Items.Add(open); _menu.Items.Add(limit); _menu.Items.Add(_menuIgnore); _menu.Items.Add(_menuSpicy); _menu.Items.Add(new ToolStripSeparator()); _menu.Items.Add(del);
-            _detailMenu = new ContextMenuStrip { Font = Theme.Base };
-            _detailSpicy = new ToolStripMenuItem("Spicy");
-            _detailSpicy.Click += delegate { ToggleSpicySelected(); };
+            _menu = UI.MakeMenu();
+            _menuIgnore = UI.MenuItem("Stop tracking", ToggleIgnoreSelected);
+            _menuSpicy = UI.MenuItem("Spicy", ToggleSpicySelected, true);   // ticked while it is (CoreSpicy.cs): a click marks it the other way
+            _menu.Items.AddRange(new ToolStripItem[] { UI.MenuItem("Edit time / details", OpenSelected), UI.MenuItem("Set daily limit…", SetLimitSelected), _menuIgnore, _menuSpicy,
+                                                       UI.MenuLine(), UI.MenuItem("Delete all its data…", DeleteSelected) });
+            _detailMenu = UI.MakeMenu();
+            _detailSpicy = UI.MenuItem("Spicy", ToggleSpicySelected, true);
             _detailMenu.Items.Add(_detailSpicy);
-        }
-
-        static ContextMenuStrip MakeMenu() { return new ContextMenuStrip { Font = Theme.Base, ShowImageMargin = false }; }
-
-        static ToolStripMenuItem AddItem(ContextMenuStrip menu, string text, Action a)
-        {
-            // Material's menu items are tall: 48 dp, here a little less for a desktop window
-            var mi = new ToolStripMenuItem(text) { Padding = new Padding(Theme.Px(4), Theme.Px(6), Theme.Px(12), Theme.Px(6)) };
-            mi.Click += delegate { a(); };
-            menu.Items.Add(mi);
-            return mi;
         }
 
         /// <summary>A rail item that opens its menu beside itself, its top level with the item's.</summary>
@@ -725,15 +708,15 @@ namespace TimeTracker
         public ContextMenuStrip RangeMenu(double a, double b)
         {
             string day = Fmt.Iso(_day);
-            var menu = new ContextMenuStrip { Font = Theme.Base };
-            menu.Items.Add("Remove " + RangeText(a, b), null, delegate
+            ContextMenuStrip menu = UI.MakeMenu();
+            menu.Items.Add(UI.MenuItem("Remove " + RangeText(a, b), delegate
             {
                 Guard(delegate { _svc.RemoveTime(day, a, b); });
                 _timeline.ClearSelection();
                 RefreshAll(true, false);
-            });
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Cancel", null, delegate { _timeline.ClearSelection(); });
+            }));
+            menu.Items.Add(UI.MenuLine());
+            menu.Items.Add(UI.MenuItem("Cancel", _timeline.ClearSelection));
             menu.Closed += delegate
             {
                 BeginInvoke((Action)delegate { _timeline.ClearSelection(); menu.Dispose(); });
