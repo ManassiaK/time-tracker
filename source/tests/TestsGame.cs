@@ -561,6 +561,49 @@ static partial class T
         }
     }
 
+    /// <summary>The top tiers added on 2026-12-27: the day that reaches one earns it, a day that just misses doesn't.</summary>
+    static void TestTopTiers()
+    {
+        var st = new UsageStore(NewDir());
+        st.EditSettings(x => x.InputStats = true);
+        var svc = Svc(st, new DateTime(2026, 11, 20));
+        GameState g = null;
+        Func<string, Badge> top = family => g.Badges.FindLast(b => b.Family == family);
+        Action<string, string, int> just = (day, exe, secs) => { for (int h = 0; h * 3600 < secs; h++) st.AddUsage(day, 5 + h, exe, "", Math.Min(3600, secs - h * 3600)); };
+        just("2026-11-09", "a.exe", 15 * 3600 - 60);
+        just("2026-11-10", "a.exe", 15 * 3600);
+        st.AddStat("2026-11-09", "in.keys", 59999);
+        st.AddStat("2026-11-10", "in.keys", 60000);
+        for (int day = 9; day <= 10; day++)   // one switch short of the goal, then exactly it
+            for (int i = 0; i < 3072 + day - 9; i++) st.AddSegment("2026-11-" + day.ToString("00"), i % 2 == 0 ? "a.exe" : "b.exe", 5 * 3600 + i * 10, 5 * 3600 + i * 10 + 10);
+        for (char c = 'a'; c < 'z'; c++) st.AddUsage("2026-11-11", 9, c + ".exe", "", 300);
+        st.AddUsage("2026-11-12", 9, "z.exe", "", 300);
+        g = svc.GetGame();
+        Eq("2026-11-10", top("bigday").EarnedDay, "Big Day: 15 hours, not a minute less");
+        Eq("2026-11-10", top("kbwarrior").EarnedDay, "Keyboard Warrior: 60,000 keys in a day, not 59,999");
+        Eq("2026-11-10", top("juggler").EarnedDay, "Juggler: 3,072 switches in a day, not 3,071");
+        Eq("2026-11-12", top("apphabet").EarnedDay, "App-habet: all 26 letters, the last one a day later");
+        Check(top("apphabet").Text.Contains("A to Z"), "App-habet's last tier says A to Z: " + top("apphabet").Text);
+        foreach (string family in new[] { "bigday", "kbwarrior", "juggler", "apphabet", "olympian" })
+            Eq("Master", top(family).TierName, family + " goes up to master");
+
+        // XP Olympian: a week of long Work days gets there, a week of ordinary ones doesn't
+        Func<double, Badge> olympian = hours =>
+        {
+            var s = new UsageStore(NewDir());
+            for (int i = 0; i < 7; i++) WorkDay(s, Fmt.Iso(new DateTime(2026, 11, 9).AddDays(i)), hours);
+            return Svc(s, new DateTime(2026, 11, 16)).GetGame().Badges.FindLast(b => b.Family == "olympian");
+        };
+        Check(olympian(14).Earned, "XP Olympian: 12,500 XP in a week of 14-hour Work days");
+        Check(!olympian(5).Earned, "XP Olympian: not in a week of 5-hour days");
+
+        // Quest Tourist's last tier is every kind of quest there is: a quest taken out of the book would leave it out of reach
+        var kinds = new HashSet<string>();
+        for (int i = 0; i < 400; i++)
+            foreach (Quest q in Game.QuestsFor(new DayFacts { NewQuests = true, Day = Fmt.Iso(new DateTime(2026, 12, 21).AddDays(i)) }, true, true, true, true, null)) kinds.Add(q.Id);
+        Eq(kinds.Count, (int)top("questtourist").Target, "Quest Tourist's last tier: every kind of quest");
+    }
+
     // ------------------------------------------------------------------ level rewards (CoreRewards.cs)
     static Badge MadeBadge(string family, int index, int tier, string section, string earned)
     {

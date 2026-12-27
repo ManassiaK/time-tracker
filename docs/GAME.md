@@ -74,7 +74,7 @@ gives the steps for a new badge, and `release` for shipping a build.
 - The quest badges count by `Quest.Kind` (work, play, habit), a day each, never the bonus. `workq` (Work Quest Master) is
   `RetireWhen` the second book starts (`GameRun.NewQuestBook`): not listed unless earned, its earned tiers kept and counted
   like any other (Gold Rush...), the rest marked `Badge.Retired` (out of the closest row, its hover text says it stops).
-  Quest Tourist's tiers (3/5/6/7 kinds) fit the second book's 8 kinds (lowered from 4/7/9/11: lowering is safe, raising
+  Quest Tourist's tiers (3/5/6/7/8 kinds) end at the second book's 8 kinds (lowered from 4/7/9/11: lowering is safe, raising
   takes badges away).
 - Deadlines: `QuestDef.Closes` (early at its goal; the first book's morning at noon and early at 10 AM). `Service.QuestClock`
   marks today's closed, undone ones `Missed` and fills `GameState.QuestSecondsLeft` ("New quests in 6h"), from
@@ -90,7 +90,7 @@ gives the steps for a new badge, and `release` for shipping a build.
   a longer name gets cut. A new kind counts toward Quest Tourist: check its pace (`tools.bat sim`).
 
 ## Badges
-- Badges live in `CoreBadges.cs` (287 families, 887 badges, 43 secret, 12 `Sections`). `TestDocs` fails until that line and
+- Badges live in `CoreBadges.cs` (287 families, 893 badges, 43 secret, 12 `Sections`). `TestDocs` fails until that line and
   the README match the code (`tools.bat counts` prints the numbers). Adding one: see the `add-badge` skill.
 - Ids are `family|index` (1-based). Tiers 1-7 = bronze, silver, gold, platinum, diamond, master (emerald), legend
   (crimson, gold inner ring; `Game.TopTier`); `Special` families are one-offs at `Game.SpecialTier` = 8 (pink). Rank tiers
@@ -107,11 +107,16 @@ gives the steps for a new badge, and `release` for shipping a build.
   - 2026-12-03 (later): Badge Hunter got a 7th tier, 500 badges (Regular ~680 days, Heavy ~395). Run the sim with 4+ seeds
     before acting on "fast"/"slow": with 2, Personal Best looked fast but takes ~3.8 years. Left alone on purpose:
     Sysadmin (the sim's persona uses File Explorer between apps, far more than a real user), XP Olympian (set by the
-    badge flood of the first weeks, not by pace), early tiers below a top that is on pace (raising a number could take back
+    badge flood of the first weeks, not by pace; a tier on top since), early tiers below a top that is on pace (raising a number could take back
     a badge already earned), and app-specific families (Spreadsheet Sage, Wordsmith: they depend on one app's use).
   - 2026-12-04: Dual Wielder, On Air and Background Music (`scr`, `call`, `aud` stats, summed over apps and capped at the
     day's total: `DayFacts.OtherScreen/Calls/BackSound`) are paced by estimate, the sim writes none of these stats. Same for Screensaver (`DayFacts.IdleOn`: the `on` stat minus the
     day's total). A fact capped by `f.Total` must be set after the usage loop in `Service.Facts`, where the total is added up.
+  - 2026-12-27: one more tier on top of six families whose old top a heavy user can reach within weeks. Most are records of a
+    day or a week, which one unusual day can finish: Big Day 15h (14h is YOLO), Keyboard Warrior 60,000, Juggler 3,072, XP
+    Olympian 12,500 (no persona ever gets 15,000). App-habet (26 letters) and Quest Tourist (8 kinds, a test compares) now
+    end at all there is. No higher tier is possible for Round the Clock (24 hours) and Minute Collector (1,440 minutes). For
+    a record, look at what an hour of use gives, not at its share of the top: no persona gets to Desk Commute's 5 km in 5 years.
 - Spicy badges (Scoville Scale, Spice Rack, Some Like It Hot, Fan Service, Three-Alarm Chili; `Game.Spice`, glyph `pepper`,
   drawn in `DrawMedal` from the pepper picture's mask, `PepperIcon.DrawMask`) are `Hidden` until there is spicy content (`CoreSpicy.cs`), so they never count toward
   sections and nobody without any sees them; `Game.SpicyBadgeCount`. They exist only while Settings > General > Spicy content

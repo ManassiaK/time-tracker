@@ -170,6 +170,7 @@ static partial class T
         Run(TestQuests);
         Run(TestBadges);
         Run(TestBadges2);
+        Run(TestTopTiers);
         Run(TestGameResume);
         Run(TestSpicy);
         Run(TestDocs);
