@@ -60,8 +60,8 @@ namespace TimeTracker
         public GamesDialog(MainForm app) : base(app, "Games")
         {
             var g = Grid(2);
-            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 44));   // a session on one line needs more than a game's name
-            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 56));
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));   // a session on one line needs more than a game's name
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
             var note = DialogUi.Note("Your games, all time, without launchers like Steam. One is missing? Set its category to Games.", DialogUi.PageWidth);
             g.Controls.Add(note, 0, 0); g.SetColumnSpan(note, 2);
             _games = new SimpleList(new[] { "Game", "Played" }, new[] { 78 }) { EmptyText = "No games yet.", EmptyIcon = "gamepad", Clickable = true, Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), Theme.Px(12), 0) };
@@ -88,7 +88,7 @@ namespace TimeTracker
             facts.Opens(0, delegate { App.ShowDay(Fmt.ParseDay(_shown.FirstDay)); });
             facts.Opens(1, delegate { App.ShowDay(Fmt.ParseDay(_shown.LastDay)); });
             right.Controls.Add(facts, 0, 1);
-            _sessions = new SimpleList(new[] { "Day", "Time", "Length" }, new[] { 124, 66 }) { EmptyText = "No sessions recorded.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            _sessions = new SimpleList(new[] { "Day", "Time", "Length" }, new[] { 148, 66 }) { EmptyText = "No sessions recorded.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             right.Controls.Add(_sessions, 0, 2);
             right.RowStyles.Add(new RowStyle(SizeType.AutoSize)); right.RowStyles.Add(new RowStyle(SizeType.AutoSize)); right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             var bt = DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false));
@@ -123,7 +123,7 @@ namespace TimeTracker
             foreach (PlaySession p in s)
             {
                 DateTime day = Tracker.LogicalDay(p.Start, App.Svc.DayStartHour);   // a game after midnight is on the day before, as everywhere
-                rows.Add(new[] { Fmt.DayLabel(day, day.Year != App.Svc.Today.Year), Hours(p.Start, p.End, cul), Fmt.Dur(p.Length) });
+                rows.Add(new[] { day.Year != App.Svc.Today.Year ? Fmt.ShortDay(day, App.Svc.Today) : Fmt.DayLabel(day, false), Hours(p.Start, p.End, cul), Fmt.Dur(p.Length) });
             }
             _sessions.SetRows(rows, null);
         }

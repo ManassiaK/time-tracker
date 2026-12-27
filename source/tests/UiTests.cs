@@ -126,7 +126,7 @@ static partial class UiTests
     /// only the start of the app itself (UiTestsStart.cs), "setup" = the setup (UiTestsSetup.cs) and the phone view's requests (UiTestsPhone.cs: Windows takes 4 s to say that nobody is there), "rest" = all the others: test.bat runs them side by side, each
     /// about as long as the others. "" = everything.</summary>
     static string part = "";
-    static readonly string[] Actions = { "TestListActions", "TestSettingsPage", "TestPageActions", "TestMouse" };
+    static readonly string[] Actions = { "TestListActions", "TestSettingsPage", "TestPageActions", "TestMouse", "TestPagesFit" };
     static string PartOf(string test) { return test == "TestPages" ? "pages" : test == "TestSetup" || test == "TestPhoneHttp" || test == "TestPhonePictures" ? "setup" : Array.IndexOf(Actions, test) >= 0 ? "actions" : "rest"; }
 
     static void Run(Action test)
@@ -174,6 +174,7 @@ static partial class UiTests
         Run(TestSettingsPage);
         Run(TestPageActions);
         Run(TestMouse);
+        Run(TestPagesFit);
         Run(TestReadOnlyWindow);
         Run(TestAllTimeFirstDay);
         Run(TestUpdateButton);
@@ -931,10 +932,10 @@ static partial class UiTests
         Raise(knob, "MouseEnter", EventArgs.Empty); Raise(block.Controls[0], "MouseLeave", EventArgs.Empty);
         Eq(lit, block.BackColor, "and on its switch, though leaving the title is told last");
         foreach (Control c in new Control[] { block, block.Controls[0], block.Controls[1], knob }) { flips = 0; Raise(c, "Click", EventArgs.Empty); Eq(1, flips, "a click on it turns the switch once: " + c.GetType().Name); }
-        knob.Enabled = false; flips = 0;
         flips = 0;
         foreach (Control c in new Control[] { block, block.Controls[0], block.Controls[1], knob }) Raise(c, "Click", new MouseEventArgs(MouseButtons.Right, 1, 5, 5, 0));
         Eq(0, flips, "a right-click turns nothing");
+        knob.Enabled = false; flips = 0;
         Raise(block, "Click", EventArgs.Empty); Raise(block.Controls[0], "Click", EventArgs.Empty);
         Check(flips == 0 && block.BackColor == rest && block.Cursor == Cursors.Default, "a switch that is turned off stays as it is, without light and hand");
         knob.Enabled = true;
@@ -959,13 +960,13 @@ static partial class UiTests
             Eq(2, opened, "a click beside its words and one on them");
             Raise(facts, "MouseMove", above); Raise(facts, "MouseClick", above); Raise(one, "Click", EventArgs.Empty);
             Check(facts.HotRow == -1 && opened == 2 && facts.Cursor == Cursors.Default, "a fact that opens nothing does nothing");
-            facts.Controls.Clear(); facts.Blocks.Clear();
             facts.Opens(0, () => { });
             Raise(one, "MouseEnter", EventArgs.Empty); Raise(two, "MouseEnter", EventArgs.Empty); Raise(one, "MouseLeave", EventArgs.Empty);
             Eq(1, facts.HotRow, "from one row straight to the next: that one is lit, whichever Windows tells first");
             Raise(two, "MouseLeave", EventArgs.Empty);
             Raise(two, "Click", new MouseEventArgs(MouseButtons.Right, 1, 5, 5, 0));
             Eq(2, opened, "a right-click opens nothing");
+            facts.Controls.Clear(); facts.Blocks.Clear();
             Raise(facts, "MouseClick", beside);
             Eq(2, opened, "an emptied grid opens nothing");
         }

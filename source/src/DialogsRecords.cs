@@ -298,7 +298,7 @@ namespace TimeTracker
             _copyText = UI.MakeLabel("", Theme.Small, Theme.Muted);
             _copyText.Margin = new Padding(0, Theme.Px(2), 0, 0);
             box.Controls.Add(_copyText, 0, 2); box.SetColumnSpan(_copyText, 2);
-            var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(Theme.Px(4), Theme.Px(10), 0, 0) };   // level with the letters above
             buttons.Controls.Add(UI.MakeButton("Change folder…", delegate { ChooseCopy(); }, false));
             buttons.Controls.Add(UI.MakeButton("Open it", delegate { OpenFolder(App.Svc.BackupCopyRoot); }, false));
             buttons.Controls.Add(UI.MakeButton("Turn off", delegate

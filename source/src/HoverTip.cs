@@ -409,6 +409,13 @@ namespace TimeTracker
         /// <summary>Whether the text doesn't fit.</summary>
         public bool Cut { get { return UI.Measure(Text, Font, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width > ClientSize.Width; } }
 
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            // Label wraps a text that is too long, centres both lines and shows only the first: too high beside a button
+            if (TextAlign != ContentAlignment.MiddleRight) { base.OnPaint(e); return; }
+            TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, ForeColor, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+        }
+
         protected override void OnMouseEnter(EventArgs e) { }   // not the base's: it is what shows Windows' tooltip
         protected override void OnMouseMove(MouseEventArgs e)
         {

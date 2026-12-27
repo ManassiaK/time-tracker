@@ -643,6 +643,79 @@ static partial class UiTests
     }
 
     // ------------------------------------------------------------------ the mouse and keyboard on the hand-drawn controls
+    /// <summary>Texts and lists at their longest, in the smallest window.</summary>
+    static void TestPagesFit()
+    {
+        using (var window = new SampleWindow())
+        {
+            MainForm form = window.Form; Service svc = window.Svc;
+            form.Size = form.MinimumSize;
+            string own = "A category with thirty letters";
+            svc.Store.SetCategory("code.exe", own);
+            for (int i = 0; i < 40; i++)
+            {
+                DateTime day = new DateTime(window.Today.Year - 1, 12, 20).AddDays(-i); string d = Fmt.Iso(day);
+                double from = (i % 2 == 0 ? 11.5 : 10 + 1 / 3.0) * 3600, to = (i % 2 == 0 ? 12.75 : 22) * 3600;   // over noon: AM and PM both
+                svc.Store.AddUsage(d, 11, "eldenring.exe", "", 3600); svc.Store.AddSegment(d, "eldenring.exe", from, to);
+            }
+            form.Open("games"); var games = (GamesDialog)form.TopDialog; Application.DoEvents();
+            SimpleList l = games.SessionsList;
+            Check(l.Items.Count > 40, "a long list of sessions: " + l.Items.Count);
+            var cut = new List<string>();
+            foreach (ListViewItem it in l.Items)
+                for (int c = 0; c < 2; c++)
+                {
+                    string text = it.SubItems[c].Text;
+                    int room = l.Columns[c].Width - (c == 0 ? Theme.Px(12) + Theme.Px(8) : 2 * Theme.Px(8));
+                    int needs = UI.Measure(text, Theme.Base, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width;
+                    if (needs > room && cut.Count < 3) cut.Add(text + " needs " + needs + " of " + room);
+                }
+            Eq("", string.Join(", ", cut.ToArray()), "games: a session's day and time are whole, over noon and in another year");
+            form.ClosePages();
+
+            form.Open("calendar"); Form cal = form.TopDialog; Application.DoEvents();
+            var pick = Find<ComboBox>(cal)[0];
+            for (int i = 0; i < pick.Items.Count; i++) if (pick.Items[i].ToString().Contains(own)) pick.SelectedIndex = i;
+            KeyNumbers facts = Find<KeyNumbers>(cal)[0];
+            Check(facts.Words.Contains(own), "calendar: a category of your own: " + facts.Words);
+            foreach (Control c in facts.Controls) Check(c.Right <= facts.ClientSize.Width, "calendar: '" + c.Text + "' is on the page, long name or not");
+            form.ClosePages();
+        }
+
+        // a page that scrolls when it has to, and only then: made lower step by step it never shows a scrollbar for nothing
+        using (var f = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ClientSize = new Size(500, 500) })
+        {
+            var g = new TableLayoutPanel { ColumnCount = 1 };
+            g.RowStyles.Add(new RowStyle(SizeType.Absolute, 200)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            g.Controls.Add(new Label { Dock = DockStyle.Fill }, 0, 0); g.Controls.Add(new Label { AutoSize = true, Text = "last" }, 0, 1);
+            Panel page = DialogScroll.Of(g);
+            f.Controls.Add(page); f.Show(); Application.DoEvents();
+            int bars = 0;
+            for (int h = 500; h > 260; h -= 13) { f.ClientSize = new Size(500, h); if (page.VerticalScroll.Visible || g.Width != page.ClientSize.Width) bars++; }
+            Eq(0, bars, "no scrollbar while the rows fit");
+            f.ClientSize = new Size(500, 120);
+            Check(page.VerticalScroll.Visible, "one when they don't");
+            f.ClientSize = new Size(500, 400);
+            Check(!page.VerticalScroll.Visible, "and none again after that");
+        }
+
+        // the note beside Apps / Categories stands level with its chip, cut or not
+        using (var note = new ListNote { Size = new Size(Theme.Px(600), Theme.Px(49)), BackColor = Theme.Bg })
+        {
+            note.CreateControl();
+            Func<int> top = () =>
+            {
+                note.PerformLayout();
+                using (Bitmap b = Render(note, note.Width, note.Height))
+                    for (int y = 0; y < b.Height; y++) for (int x = 0; x < note.Chip.Left - Theme.Px(8); x++) if (b.GetPixel(x, y).ToArgb() != Theme.Bg.ToArgb()) return y;
+                return -1;
+            };
+            note.Say("Moved Code to Social", "Undo", false, null); int whole = top();
+            note.Say("Moved Code and one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve other apps to Entertainment", "Undo", false, null);
+            Check(whole > 0 && Math.Abs(top() - whole) <= 1, "a sentence that is cut is as high as one that fits: " + top() + " and " + whole);
+        }
+    }
+
     static void TestMouse()
     {
         using (var window = new SampleWindow())
@@ -698,6 +771,14 @@ static partial class UiTests
             Mouse(hero, "Click", part.X, part.Y, MouseButtons.Left);
             form.PickRange("30"); Application.DoEvents();
             Check(hero.PartHover == -1 && HoverTip.CardOn(hero) == null, "another period: its bar has moved on");
+            form.PickRange("today"); Application.DoEvents();
+            using (draw(hero)) { }
+            // yesterday had one category: the mouse can move over today's bar before yesterday's is painted
+            Check(hero.Parts.Count > 1, "today has several");
+            form.ShowDay(window.Today.AddDays(-1));
+            Eq(1, hero.Parts.Count, "yesterday had one");
+            Mouse(hero, "Move", hero.Width - Theme.Px(24), part.Y);
+            Check(hero.PartHover == -1 && HoverTip.CardOn(hero) == null, "a part that is gone is nobody's");
             form.PickRange("today"); Application.DoEvents();
             using (draw(hero)) { }
             // the legend under it does the same: the last thing in the card
@@ -773,14 +854,6 @@ static partial class UiTests
             SimpleList apps = Find<SimpleList>(p)[0];
             Check(apps.Items.Count == 2 && apps.Items[0].Text == "Code" && apps.Items[0].SubItems[1].Text == "5" && apps.Items[1].SubItems[2].Text == "9", "and the apps list their keys and clicks, by keys first");
             Check(!kb.CanSelect && !Find<ClickHeatmap>(p)[0].CanSelect, "Tab passes by the pictures, which do nothing with keys");
-            // yesterday had one category: the mouse can move over today's bar before yesterday's is painted
-            Check(hero.Parts.Count > 1, "today has several");
-            form.ShowDay(window.Today.AddDays(-1));
-            Eq(1, hero.Parts.Count, "yesterday had one");
-            Mouse(hero, "Move", hero.Width - Theme.Px(24), part.Y);
-            Check(hero.PartHover == -1 && HoverTip.CardOn(hero) == null, "a part that is gone is nobody's");
-            form.PickRange("today"); Application.DoEvents();
-            using (draw(hero)) { }
             form.ClosePages();
 
             // Rhythm: another number of weeks, and an hour's own numbers under the grid

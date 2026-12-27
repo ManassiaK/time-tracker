@@ -386,8 +386,8 @@ namespace TimeTracker
             int used, run; double total, best; string bestDay;
             _data.Facts(m, out used, out total, out bestDay, out best, out run);
             string cat = _data.CategoryOf(m);
-            _facts.Set(0, used == 1 ? "1 day" : used.ToString("#,0", CultureInfo.CurrentCulture) + " days", cat == null ? "with the PC on" : "with " + cat);
-            _facts.Set(1, Fmt.Dur(total), cat == null ? "in all" : "of " + cat);
+            _facts.Set(0, used == 1 ? "1 day" : used.ToString("#,0", CultureInfo.CurrentCulture) + " days", cat == null ? "with the PC on" : "with " + cat, cat == null ? null : "with it");
+            _facts.Set(1, Fmt.Dur(total), cat == null ? "in all" : "of " + cat, "in all");
             _facts.Set(2, bestDay == null ? "–" : Fmt.Dur(best), bestDay == null ? "busiest day" : "busiest day, " + Fmt.ShortDay(Fmt.ParseDay(bestDay)), "busiest day");
             _facts.Set(3, run == 1 ? "1 day" : run.ToString("#,0", CultureInfo.CurrentCulture) + " days", "longest run in a row");
         }

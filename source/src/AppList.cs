@@ -407,7 +407,7 @@ namespace TimeTracker
                 int right = Math.Min(b.Right, b.Left + Columns[0].Width);
                 if (!row.MoreRow && row.DetailKind == StatKeys.Site && SiteIconFor != null)
                     DrawSiteIcon(g, row, new Rectangle(x - Theme.Px(22), b.Top + (b.Height - BarSpace - Theme.Px(16)) / 2, Theme.Px(16), Theme.Px(16)), back);
-                var tr = new Rectangle(x, b.Top, Math.Max(0, right - x - Theme.Px(6) - PepperRoom(row)), b.Height - (row.MoreRow ? 0 : BarSpace));
+                var tr = new Rectangle(x, b.Top, Math.Max(0, right - x - Theme.Px(16) - PepperRoom(row)), b.Height - (row.MoreRow ? 0 : BarSpace));
                 TextRenderer.DrawText(g, e.SubItem.Text, Theme.Base, tr, row.MoreRow ? Theme.Accent : fore, flags | TextFormatFlags.Left);
                 DrawPepperAfter(g, row, e.SubItem.Text, tr);
                 if (!row.MoreRow)
@@ -437,7 +437,7 @@ namespace TimeTracker
                 }
                 x = b.Left + NameAt;
                 int right = Math.Min(b.Right, b.Left + Columns[0].Width);   // never paint over the Time column
-                int nameRight = right;
+                int nameRight = right - Theme.Px(10);   // a cut name ends with its bar
                 if (row.HasLimit || row.MilestoneClose)   // a limit takes the milestone's place: today matters more than the all-time total
                 {
                     int w = row.HasLimit ? LimitWidth(g, row) : MilestoneWidth(g, row);

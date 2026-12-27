@@ -875,7 +875,7 @@ namespace TimeTracker
     }
 
     /// <summary>A page's key numbers in a row, each over a small caption and as wide as its text needs. With little room they
-    /// stand closer; then captions lose their date, the last one first.</summary>
+    /// stand closer; then captions take their brief form (no date, no category), the last one first.</summary>
     public sealed class KeyNumbers : Panel
     {
         readonly Label[] _number, _caption;
