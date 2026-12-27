@@ -231,6 +231,125 @@ namespace TimeTracker
         }
     }
 
+    /// <summary>What stands beside the Apps / Categories switch, at the right end and on one line: a how-to in grey, or what was done
+    /// and a chip that undoes it, or the chip alone that says what the list is narrowed to. It never makes the row higher: too
+    /// little room, and its text ends in an ellipsis.</summary>
+    public sealed class ListNote : Panel
+    {
+        readonly ClipLabel _text = new ClipLabel { AutoSize = false, Font = Theme.Small, ForeColor = Theme.Muted, BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleRight };
+        public readonly NoteChip Chip = new NoteChip { Visible = false };
+        bool _chip;
+
+        public ListNote()
+        {
+            Height = Theme.FieldHeight;
+            Controls.Add(_text); Controls.Add(Chip);
+        }
+
+        /// <summary>Only a how-to ("": nothing).</summary>
+        public void Hint(string text) { Show(text, false); }
+
+        /// <summary>A sentence (or "") and the chip after it; <paramref name="closes"/>: the chip has a cross, a click takes it away.</summary>
+        public void Say(string text, string chip, bool closes, string tip)
+        {
+            Chip.Tip = tip;
+            if (Chip.Text != chip || Chip.Closes != closes) { Chip.Closes = closes; Chip.Text = chip; Chip.Invalidate(); PerformLayout(); }
+            Show(text, true);
+        }
+
+        void Show(string text, bool chip)
+        {
+            if (_text.Text == text && _chip == chip) return;
+            _text.Text = text;
+            _chip = chip;
+            Chip.Visible = chip;
+            PerformLayout();
+        }
+
+        /// <summary>All of it in words, for tests.</summary>
+        public string Said { get { return _text.Text + (_chip ? (_text.Text.Length > 0 ? "  " : "") + Chip.Text : ""); } }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            int w = _chip ? Math.Min(Chip.WideAs, ClientSize.Width) : 0, h = Theme.Px(32);
+            Chip.SetBounds(ClientSize.Width - w, (ClientSize.Height - h) / 2, w, h);
+            int gap = _chip ? Theme.Px(12) : 0;
+            _text.SetBounds(0, 0, Math.Max(0, ClientSize.Width - w - gap), ClientSize.Height);
+        }
+    }
+
+    /// <summary>Google's small chip in the secondary container colour: a word or two and, where a click takes it away, a cross.</summary>
+    public sealed class NoteChip : Button
+    {
+        const TextFormatFlags Flags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis;
+        public string Tip;
+        public bool Closes;
+        bool _over;
+        readonly Press _press;
+
+        public NoteChip()
+        {
+            _press = new Press(this);
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            UseMnemonic = false;
+            Font = Theme.BaseBold;
+            Cursor = Cursors.Hand;
+            HoverTip.Attach(this, () => Tip);
+        }
+
+        static int Side { get { return Theme.Px(14); } }
+        static int Cross { get { return Theme.Px(10); } }
+        static int CrossRoom { get { return Theme.Px(8) + Cross; } }
+
+        /// <summary>The width all of its text takes.</summary>
+        public int WideAs
+        {
+            get
+            {
+                using (Graphics g = CreateGraphics())   // without one the measured width has a margin in it
+                    return 2 * Side + TextRenderer.MeasureText(g, Text, Font, Size.Empty, Flags & ~TextFormatFlags.EndEllipsis).Width + (Closes ? CrossRoom : 0);
+            }
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { _over = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _over = false; _press.Leave(); Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) _press.Down(e.Location); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { _press.Up(); base.OnMouseUp(e); }
+        protected override void OnClick(EventArgs e) { _press.Clicked(); base.OnClick(e); }
+        protected override void OnVisibleChanged(EventArgs e) { if (!Visible) _over = false; base.OnVisibleChanged(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Theme.BackOf(this));
+            Color ink = Theme.AccentSoftText, fill = _over ? Theme.Blend(ink, Theme.AccentSoft, 0.08) : Theme.AccentSoft;
+            var box = new RectangleF(0, 0, Width, Height);
+            float round = _press.Corner(Height / 2f, Theme.Px(8));
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (GraphicsPath p = HeroPanel.Rounded(box, round))
+            {
+                using (var br = new SolidBrush(fill)) g.FillPath(br, p);
+                _press.Paint(g, p, box, ink);
+            }
+            if (Focused && ShowFocusCues) UI.FocusRing(g, box, round, ink);
+            if (Closes)
+            {
+                // Google's cross, as light as the chevrons
+                float r = Cross / 2f, cx = Width - Side - r, cy = Height / 2f;
+                using (var pen = new Pen(ink, Math.Max(1.5f, 1.6f * Theme.S)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                {
+                    g.DrawLine(pen, cx - r, cy - r, cx + r, cy + r);
+                    g.DrawLine(pen, cx - r, cy + r, cx + r, cy - r);
+                }
+            }
+            g.SmoothingMode = SmoothingMode.Default; g.PixelOffsetMode = PixelOffsetMode.Default;
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(Side, 0, Math.Max(0, Width - 2 * Side - (Closes ? CrossRoom : 0)), Height), ink, Flags);
+        }
+    }
+
     /// <summary>A flow of controls on a rounded, tinted pill (the day stepper: previous, the date, next), as tall as the button
     /// group beside it.</summary>
     public sealed class PillRow : FlowLayoutPanel

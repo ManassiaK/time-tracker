@@ -52,7 +52,7 @@ namespace TimeTracker
         public HeroPanel Hero { get { return _hero; } }   // for tests
         public ChartControl Chart { get { return _chart; } }   // for tests
         Comparison _cmp;                                   // this period vs the one before (null for All time)
-        Label _listHint;
+        ListNote _listHint;
         TimelineControl _timeline;
         TableLayoutPanel _root;
         int _timelineRow, _chartRow, _infoRow;
@@ -167,7 +167,8 @@ namespace TimeTracker
         public string StatusText { get { return _status.Text; } }   // for tests
         public void FlipPause() { _pause.Checked = !_pause.Checked; }   // for pictures: without asking for how long
         public string PeriodText { get { return _period.Text; } }        // for tests
-        public string ListHintText { get { return _listHint.Text; } }   // for tests
+        public string ListHintText { get { return _listHint.Said; } }   // for tests
+        public ListNote ListHint { get { return _listHint; } }
         public TimelineControl TimelineStrip { get { return _timeline; } }   // for tests
 
         /// <summary>For tests: null when every row of _root holds its own visible control, else what's wrong. A hidden
@@ -336,7 +337,7 @@ namespace TimeTracker
             if (string.IsNullOrEmpty(saved)) return;
             string[] p = saved.Split(',');
             if (p.Length > 0 && Period.IndexOf(p[0]) >= 0 && p[0] != "today") { _mode = p[0]; PaintRange(); }
-            if (p.Length > 1 && p[1] == "categories") { _byCategory = true; _group.Selected = 1; _listHint.Text = CategoriesHint; }
+            if (p.Length > 1 && p[1] == "categories") { _byCategory = true; _group.Selected = 1; }
         }
 
         void SaveView()
@@ -510,15 +511,15 @@ namespace TimeTracker
             // the list card
             // list header
             cardTop = root.RowStyles.Count;
-            var lh = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(pad, Theme.Px(12), pad, 0), BackColor = Theme.Bg };
+            var lh = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 1, Margin = new Padding(pad, Theme.Px(12), pad, 0), BackColor = Theme.Bg };
             lh.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             lh.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             _group = new Segmented("Apps", "Categories") { Margin = new Padding(0) };
             _group.Picked += i => SetGrouping(i == 1);
             lh.Controls.Add(_group, 0, 0);
-            _listHint = UI.MakeLabel(AppsHint, Theme.Small, Theme.Muted);
-            _listHint.Anchor = AnchorStyles.Right;
-            _listHint.Click += delegate { if (Filtering) ClearFilters(); else if (UndoShowing) Undo(); };
+            _listHint = new ListNote { Dock = DockStyle.Fill, Margin = new Padding(Theme.Px(12), 0, 0, 0) };
+            _listHint.Hint(AppsHint);
+            _listHint.Chip.Click += delegate { if (Filtering) ClearFilters(); else if (UndoShowing) Undo(); _list.Select(); };   // the chip goes: the keys go on in the list
             lh.Controls.Add(_listHint, 1, 0);
             root.Controls.Add(lh); row(SizeType.AutoSize, 0);
 
@@ -697,7 +698,7 @@ namespace TimeTracker
             if (i < 0 || i >= parts.Count) return;
             string key = Categories.KeyOf(parts[i].Name);
             bool same = string.Equals(_filterCat, key, StringComparison.OrdinalIgnoreCase);
-            if (_byCategory) { _byCategory = false; _group.Selected = 0; _listHint.Text = AppsHint; SaveView(); _filterBucket = null; same = false; }
+            if (_byCategory) { _byCategory = false; _group.Selected = 0; SaveView(); _filterBucket = null; same = false; }
             _filterCat = same ? null : key;
             RefreshAll(true, false);
         }
@@ -717,23 +718,18 @@ namespace TimeTracker
                 if (_svc.UndoSerial != _undoSeen) { _undoSeen = _svc.UndoSerial; _undoUntil = DateTime.Now.AddSeconds(60); }
                 if (UndoShowing)
                 {
-                    _listHint.Text = _svc.UndoText + "     ↶ Undo";
-                    _listHint.ForeColor = Theme.Accent;
-                    _listHint.Cursor = Cursors.Hand;
+                    _listHint.Say(_svc.UndoText, "Undo", false, "Undo\tCtrl+Z");
                     return;
                 }
                 _undoUntil = DateTime.MinValue;
-                _listHint.Text = _byCategory ? CategoriesHint : AppsHint;
-                _listHint.ForeColor = Theme.Muted;
-                _listHint.Cursor = Cursors.Default;
+                _listHint.Hint(_byCategory ? CategoriesHint : AppsHint);
                 return;
             }
             var what = new List<string>();
             if (_filterCat != null) what.Add(Categories.NameOf(_filterCat));
             if (_filterBucket != null && _view != null) what.Add(ChartControl.BucketLabel(_view.Kind, _filterBucket, false, _svc.Today));
-            _listHint.Text = "Only " + string.Join(" at ", what.ToArray()) + "     ✕ Show all";
-            _listHint.ForeColor = Theme.Accent;
-            _listHint.Cursor = Cursors.Hand;
+            string only = "Only " + string.Join(" at ", what.ToArray());
+            _listHint.Say("", only, true, only + "\nShow all\tEsc");
         }
         // ---- undo: the list hint offers it for a minute after an edit (here or in a dialog); Ctrl+Z works all session
         int _undoSeen;
@@ -791,7 +787,6 @@ namespace TimeTracker
             _byCategory = byCategory;
             _group.Selected = byCategory ? 1 : 0;
             _filterBucket = null; _filterCat = null;   // bucket keys and categories mean something else in the other view
-            _listHint.Text = byCategory ? CategoriesHint : AppsHint;
             SaveView();
             RefreshAll(true, false);
         }

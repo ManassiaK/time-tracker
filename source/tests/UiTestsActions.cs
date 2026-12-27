@@ -213,9 +213,18 @@ static partial class UiTests
             Raise(fold, "Click", EventArgs.Empty);
             Check(!svc.ChartFolded, "and brings it back");
             form.ShowCategory("cat:Work");
-            Label hint = Find<Label>(form).Find(x => x.Text == form.ListHintText);
-            Raise(hint, "Click", EventArgs.Empty);
-            Eq(null, form.FilterCategory, "a click on the list's hint shows everything again");
+            NoteChip chip = form.ListHint.Chip;
+            Check(chip.Visible && form.ListHintText == "Only Work", "a chip says what the list is narrowed to: " + form.ListHintText);
+            // however long that is, on one line in the smallest window: the list stays where it is
+            Size size = form.Size;
+            form.Size = form.MinimumSize; Application.DoEvents();
+            int listTop = form.ListControl.Top;
+            form.ListHint.Say("", "Only Three-dimensional modelling and drawing, and all that goes with it, at 6 AM", true, ""); Application.DoEvents();
+            Check(form.ListControl.Top == listTop && chip.Left >= 0 && chip.Right <= form.ListHint.Width && chip.WideAs > chip.Width, "a long one is cut off, and the list stays put: " + chip.Bounds + " in " + form.ListHint.Width);
+            form.Size = size; form.RefreshAll(false, false); Application.DoEvents();
+            Raise(chip, "Click", EventArgs.Empty);
+            Eq(null, form.FilterCategory, "a click on it shows everything again");
+            Check(!form.ListHintText.Contains("Only"), "and it is gone: " + form.ListHintText);
 
             // Left and Right with the list focused: a row that opens takes Right, any other goes to the day beside it
             form.PickRange("today"); Application.DoEvents();
