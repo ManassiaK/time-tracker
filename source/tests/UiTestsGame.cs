@@ -404,6 +404,12 @@ static partial class UiTests
             pd.CardPanel.Frame = "plain";
         }
         Check(gs.TipAt(new Point(gs.LevelZone.Left + 2, 5)).Contains("\nNext reward: "), "the level's hover text names the next reward");
+        using (Bitmap b = new Bitmap(200, 20))
+        using (Graphics g = Graphics.FromImage(b))
+        {
+            Func<double, string> bar = f => { g.Clear(Theme.Bg); GamePaint.BarXp(g, new RectangleF(0, 0, 200, 20), f); return string.Join(" ", Array.ConvertAll(new[] { 20, 100 + GamePaint.TrackGap / 2, 180 }, x => b.GetPixel(x, 10).ToArgb() == Theme.Bg.ToArgb() ? "none" : b.GetPixel(x, 10).ToArgb() == Theme.Accent.ToArgb() ? "full" : "track")); };
+            Eq("track track track | full none track | full full full", bar(0) + " | " + bar(0.5) + " | " + bar(1), "an XP bar: filled, a gap, then the track");
+        }
         foreach (Reward r in Game.Rewards) if (!Icons.Has(GamePaint.RewardIcon(r.Kind))) Check(false, "no icon for a reward of the kind " + r.Kind);
         foreach (Reward r in Game.RewardsOf("color")) Check(GamePaint.HasColor(r.Key), "a palette entry for " + r.Key);
         foreach (Reward r in Game.RewardsOf("frame")) Check(r.Key == "plain" || GamePaint.FrameTier(r.Key) > 0, "a frame drawing for " + r.Key);

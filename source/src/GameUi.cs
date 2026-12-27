@@ -214,21 +214,34 @@ namespace TimeTracker
             }
         }
 
-        public static void Bar(Graphics g, RectangleF r, double fraction, Color fill)
+        /// <summary>What is still to fill of a bar or a ring: see-through, so it can be told from whatever is behind it (a card, a
+        /// tinted block, the player card's gradient).</summary>
+        public static Color Track { get { return Color.FromArgb(Theme.Dark ? 46 : 28, Theme.Fg); } }
+
+        /// <summary>The space between the filled part and the track on the level ring, the XP bars and the milestone bar, as on
+        /// Google's progress bars.</summary>
+        public static int TrackGap { get { return Theme.Px(4); } }
+
+        /// <summary>A progress bar; apart: with TrackGap between the filled part and the track.</summary>
+        public static void Bar(Graphics g, RectangleF r, double fraction, Color fill, bool apart = false)
+        {
+            using (var b = new SolidBrush(fill)) Bar(g, r, fraction, b, apart ? TrackGap : 0);
+        }
+
+        static void Bar(Graphics g, RectangleF r, double fraction, Brush fill, float gap)
         {
             SmoothingMode old = g.SmoothingMode; PixelOffsetMode offset = g.PixelOffsetMode;
             g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
-            float rad = r.Height / 2;
-            using (var track = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.14 : 0.09)))
-            using (GraphicsPath p = HeroPanel.Rounded(r, rad))
-                g.FillPath(track, p);
             float w = (float)(r.Width * Math.Max(0, Math.Min(1, fraction)));
-            if (w > 0.5f)
-            {
-                using (var b = new SolidBrush(fill))
-                using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(r.X, r.Y, Math.Max(w, Math.Min(r.Width, r.Height)), r.Height), rad))
-                    g.FillPath(b, p);
-            }
+            w = w > 0.5f ? Math.Max(w, Math.Min(r.Width, r.Height)) : 0;
+            float from = w > 0 && gap > 0 ? w + gap : 0;   // without a gap the track goes on under the filled part's round end
+            if (r.Width - from > 0.5f)
+                using (var track = new SolidBrush(Track))
+                using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(r.X + from, r.Y, r.Width - from, r.Height), Math.Min(r.Width - from, r.Height) / 2))
+                    g.FillPath(track, p);
+            if (w > 0)
+                using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(r.X, r.Y, w, r.Height), r.Height / 2))
+                    g.FillPath(fill, p);
             g.SmoothingMode = old; g.PixelOffsetMode = offset;
         }
 

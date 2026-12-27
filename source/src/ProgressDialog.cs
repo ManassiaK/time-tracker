@@ -169,14 +169,7 @@ namespace TimeTracker
             // level ring
             int D = Theme.Px(88), th = Theme.Px(8);
             var ring = new RectangleF(box.Left + pad + th / 2f, box.Top + VPad + th / 2f, D - th, D - th);
-            using (var track = new Pen(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.16 : 0.10), th)) g.DrawEllipse(track, ring);
-            float sweep = (float)(360 * full);
-            if (sweep > 0.5f)
-                using (Pen arc = GamePaint.XpPen(ring, th))
-                {
-                    arc.StartCap = arc.EndCap = LineCap.Round;
-                    g.DrawArc(arc, ring, -90, sweep);
-                }
+            GamePaint.RingXp(g, ring, th, full);
             g.SmoothingMode = SmoothingMode.None;
             string lv = _state.Level.ToString();
             Size ls = TextRenderer.MeasureText(g, lv, Theme.Big, Size.Empty, GamePaint.Flags);
@@ -664,7 +657,7 @@ namespace TimeTracker
             int W = ClientSize.Width;
             TextRenderer.DrawText(g, Caption, Theme.Small, new Rectangle(0, 0, Math.Max(0, W - ds.Width - Theme.Px(8)), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             TextRenderer.DrawText(g, Detail, Theme.Small, new Point(W - ds.Width, 0), Theme.Muted, GamePaint.Flags);
-            GamePaint.Bar(g, new RectangleF(0, sh + Theme.Px(5), Math.Max(1, W - 1), Theme.Px(5)), _full.Part, _next > 0 ? Theme.Accent : GamePaint.TierColor(3));
+            GamePaint.Bar(g, new RectangleF(0, sh + Theme.Px(5), Math.Max(1, W - 1), Theme.Px(5)), _full.Part, _next > 0 ? Theme.Accent : GamePaint.TierColor(3), true);
         }
     }
 }

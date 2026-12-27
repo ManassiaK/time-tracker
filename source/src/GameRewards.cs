@@ -87,20 +87,26 @@ namespace TimeTracker
         /// <summary>Like Bar, filled with the game colour (a gradient across the whole bar, so it doesn't squash).</summary>
         public static void BarXp(Graphics g, RectangleF r, double fraction)
         {
-            SmoothingMode old = g.SmoothingMode; PixelOffsetMode offset = g.PixelOffsetMode;
-            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
-            float rad = r.Height / 2;
-            using (var track = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.14 : 0.09)))
-            using (GraphicsPath p = HeroPanel.Rounded(r, rad))
-                g.FillPath(track, p);
-            float w = (float)(r.Width * Math.Max(0, Math.Min(1, fraction)));
-            if (w > 0.5f)
+            using (Brush b = XpBrush(r)) Bar(g, r, fraction, b, TrackGap);
+        }
+
+        /// <summary>The level ring, th thick: filled clockwise from the top in the game colour, with the bars' gap at both ends of
+        /// the rest.</summary>
+        public static void RingXp(Graphics g, RectangleF ring, float th, double fraction)
+        {
+            float sweep = (float)(360 * Math.Max(0, Math.Min(1, fraction)));
+            float gap = (float)((TrackGap + th) / (ring.Width / 2) * 180 / Math.PI);   // the round ends reach half the ring's thickness into it, each
+            using (var track = new Pen(Track, th) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             {
-                using (Brush b = XpBrush(r))
-                using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(r.X, r.Y, Math.Max(w, Math.Min(r.Width, r.Height)), r.Height), rad))
-                    g.FillPath(b, p);
+                if (sweep <= 0.5f) g.DrawEllipse(track, ring);
+                else if (360 - sweep - 2 * gap > 0) g.DrawArc(track, ring, -90 + sweep + gap, 360 - sweep - 2 * gap);
             }
-            g.SmoothingMode = old; g.PixelOffsetMode = offset;
+            if (sweep <= 0.5f) return;
+            using (Pen arc = XpPen(ring, th))
+            {
+                arc.StartCap = arc.EndCap = LineCap.Round;
+                g.DrawArc(arc, ring, -90, sweep);
+            }
         }
 
         /// <summary>The tier colour behind a frame key (bronze 1 ... diamond 5, master 6, legend 7), 0 for the plain frame.</summary>
