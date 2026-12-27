@@ -610,6 +610,24 @@ static partial class UiTests
                 }
         }
 
+        // in the narrowest window the tiles take the room a day's first and last time need, whatever they are, and leave the chip its
+        {
+            Func<string, int> tiles = times =>
+            {
+                var h = new HeroPanel { Total = "7h", Chip = "\u25B2 5h 07m more than yesterday at this time", ChipTone = 1 };
+                h.Facts.Add(new KeyValuePair<string, string>("First \u2013 last", times));
+                h.Facts.Add(new KeyValuePair<string, string>("Apps", "15"));
+                using (Bitmap b = Render(h, Theme.Px(585), HeroPanel.PreferredHeightNow()))
+                {
+                    int right = Around(b, new Rectangle(Point.Empty, b.Size), p => p == Theme.GoodSoft.ToArgb()).Right, left = Around(b, new Rectangle(Point.Empty, b.Size), p => p == Theme.Surface1.ToArgb()).Left;
+                    Check(left - right >= Theme.Px(15), "the chip ends before the tiles: " + right + ", " + left);
+                    return left;
+                }
+            };
+            int plain = tiles("6h"), early = tiles("6:10 AM \u2013 1:39 AM"), late = tiles("10:10 AM \u2013 11:39 PM");
+            Check(early < plain && Math.Abs(early - late) <= 2, "the times get more room, as much for short ones as for long ones: " + plain + ", " + early + ", " + late);
+        }
+
         // a chart bar: one flat colour (Material has no gradients), a round top only when asked for
         using (var b = new Bitmap(60, 80))
         using (Graphics g = Graphics.FromImage(b))

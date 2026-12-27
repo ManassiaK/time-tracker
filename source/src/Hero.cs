@@ -157,6 +157,31 @@ namespace TimeTracker
         }
 
         const string ThisTime = " at this time";   // the end of today's chip
+        static string Shorter(string chip) { return chip.EndsWith(ThisTime, StringComparison.Ordinal) ? chip.Substring(0, chip.Length - ThisTime.Length) : chip; }
+        static int ChipSides(int dir) { return Theme.Px(dir != 0 ? 16 : 0) + Theme.Px(dir != 0 ? 4 : 0) + Theme.Px(dir != 0 ? 18 : 24); }
+
+        const int GridGap = 16;   // at least this much between the total or the chip and the tiles
+        static int TileSides() { return Theme.Px(24); }
+        static Font SmallestFact { get { return Theme.SmallBold; } }
+
+        /// <summary>How wide the tiles are together: half the card. In a narrow window the first and last time of a day are too long for that,
+        /// also in its smallest letters: then they take more, as far as the total and the chip (<paramref name="left"/>) leave it. Counted
+        /// with the longest time there is, or they would move when a minute gets longer.</summary>
+        int GridWidth(Graphics g, int room, int left)
+        {
+            int usual = Math.Min(Theme.Px(460), Math.Max(Theme.Px(240), room / 2)), want = 0;
+            foreach (var f in Facts)
+                if (System.Text.RegularExpressions.Regex.IsMatch(f.Value, @"\d:\d\d.*\d:\d\d"))
+                    want = 2 * (TextRenderer.MeasureText(g, System.Text.RegularExpressions.Regex.Replace(f.Value, @"\d+:\d\d", "00:00"), SmallestFact, Size.Empty, Flags).Width + TileSides()) + TileGap();
+            if (want <= usual) return usual;
+            if (!string.IsNullOrEmpty(Chip))
+            {
+                int dir;
+                string text = Shorter(ChipText(Chip, out dir));
+                left = Math.Max(left, TextRenderer.MeasureText(g, text, Theme.SmallBold, Size.Empty, Flags).Width + ChipSides(dir));
+            }
+            return Math.Max(usual, Math.Min(want, Math.Min(room * 57 / 100, room - left - Theme.Px(GridGap))));
+        }
 
         public void Changed()
         {
@@ -203,7 +228,7 @@ namespace TimeTracker
             if (Facts.Count > 0)
             {
                 int cols = 2, rows = (Facts.Count + 1) / 2;
-                gridW = Math.Min(Theme.Px(460), Math.Max(Theme.Px(240), (W - L) / 2));
+                gridW = GridWidth(g, W - L, Math.Max(cap.Width, big.Width));
                 int tileW = (gridW - gap) / cols, gx = W - gridW;
                 for (int i = 0; i < Facts.Count; i++)
                 {
@@ -211,17 +236,17 @@ namespace TimeTracker
                     var r = new Rectangle(gx + (i % cols) * (tileW + gap), T + (i / cols) * (tileH + gap), tileW, tileH);
                     bool hot = i == _hoverFact;
                     UI.FillRound(g, r.X, r.Y, r.Width, r.Height, 14, hot ? Theme.Blend(Theme.Fg, Theme.Surface1, 0.08) : Theme.Surface1);
-                    int ix = r.X + Theme.Px(14), iw = r.Width - Theme.Px(24);
+                    int ix = r.X + Theme.Px(14), iw = r.Width - TileSides();
                     int kh = TextRenderer.MeasureText(g, "Ag", Theme.Small, Size.Empty, Flags).Height;
                     TextRenderer.DrawText(g, f.Key, Theme.Small, new Rectangle(ix, r.Y + Theme.Px(6), iw, kh), quiet, Flags | TextFormatFlags.EndEllipsis);
                     // a long one ("10:10 AM – 11:39 PM") in a narrow window gets smaller letters before it loses its end
-                    Font vf = UI.FitFont(g, f.Value, iw, Theme.Head, Theme.BaseBold, Theme.SmallBold);
+                    Font vf = UI.FitFont(g, f.Value, iw, Theme.Head, Theme.BaseBold, SmallestFact);
                     int vh = TextRenderer.MeasureText(g, "Ag", Theme.Head, Size.Empty, Flags).Height - TextRenderer.MeasureText(g, "Ag", vf, Size.Empty, Flags).Height;
                     TextRenderer.DrawText(g, f.Value, vf, new Rectangle(ix, r.Y + Theme.Px(6) + kh + vh / 2, iw, r.Height - kh - Theme.Px(6)),
                                           hot ? Theme.Accent : Theme.Fg, Flags | TextFormatFlags.EndEllipsis);
                     _factRects.Add(r);
                 }
-                gridW += Theme.Px(20);
+                gridW += Theme.Px(GridGap);
                 leftBottom = Math.Max(leftBottom, T);
             }
             int rightBottom = Facts.Count > 0 ? T + ((Facts.Count + 1) / 2) * (tileH + gap) - gap : T;
@@ -230,12 +255,12 @@ namespace TimeTracker
             {
                 int dir;
                 string text = ChipText(Chip, out dir);
-                int ph = ChipH(), icon = dir != 0 ? Theme.Px(16) + Theme.Px(4) : 0, sides = icon + Theme.Px(dir != 0 ? 18 : 24);
+                int ph = ChipH(), icon = dir != 0 ? Theme.Px(16) + Theme.Px(4) : 0, sides = ChipSides(dir);
                 int px = L, py = leftBottom + ChipGap(), room = W - gridW - px;
                 Size cs = TextRenderer.MeasureText(g, text, Theme.SmallBold, Size.Empty, Flags);
-                if (cs.Width + sides > room && text.EndsWith(ThisTime, StringComparison.Ordinal))   // "5h 16m more than yesterday" says it too
+                if (cs.Width + sides > room && Shorter(text) != text)   // "5h 16m more than yesterday" says it too
                 {
-                    text = text.Substring(0, text.Length - ThisTime.Length);
+                    text = Shorter(text);
                     cs = TextRenderer.MeasureText(g, text, Theme.SmallBold, Size.Empty, Flags);
                 }
                 int pw = cs.Width + sides;
