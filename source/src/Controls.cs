@@ -1434,7 +1434,7 @@ namespace TimeTracker
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hot(-1); }
 
         /// <summary>The height of the column header row. Windows makes it a line of the system font (HeaderFiller) and 4 px at 100%:
-        /// before the list has a window that is worked out, at most 2 px too much.</summary>
+        /// before the list has a window that is worked out: up to 2 px too much, or 3 px too little on a screen at 100%.</summary>
         public int HeaderHeight { get { int h = _filler != null ? _filler.Height : 0; return h > 0 ? h : (int)Math.Ceiling((Font.SizeInPoints * 96 / 72 * 1.33f + 4) * Theme.S / Theme.Zoom) + 1; } }
 
         protected override void WndProc(ref Message m)

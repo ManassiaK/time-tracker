@@ -182,6 +182,9 @@ namespace TimeTracker
             Place(760, 640);
         }
 
+        /// <summary>The lists have their windows now, and so the real height of their headings.</summary>
+        protected override void OnLoad(EventArgs e) { base.OnLoad(e); FitLists(); }
+
         void FitLists() { ListFit.Rows(_grid, 5, 3, 6); }
 
         void Reload()

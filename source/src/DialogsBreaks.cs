@@ -47,6 +47,9 @@ namespace TimeTracker
             Place(600, 660);
         }
 
+        /// <summary>The lists have their windows now, and so the real height of their headings.</summary>
+        protected override void OnLoad(EventArgs e) { base.OnLoad(e); FitLists(); }
+
         void FitLists() { ListFit.Rows(_grid, 2, 3, 4); }
 
         /// <summary>Clock time of a timeline position (seconds since the day's midnight; past 24 h is after midnight).</summary>

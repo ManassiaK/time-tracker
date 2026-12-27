@@ -39,7 +39,7 @@ namespace TimeTracker
         }
     }
 
-    static class DialogScroll
+    public static class DialogScroll
     {
         /// <summary>The page's grid in a panel that scrolls when the window is shorter than its rows (a scrolling TableLayoutPanel
         /// squeezes its rows over each other instead). The grid is at least as tall as the panel, so the spare height goes to its
@@ -51,7 +51,8 @@ namespace TimeTracker
             g.Dock = DockStyle.Top;
             g.AutoSize = true;
             g.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            scroller.Resize += delegate { g.MinimumSize = new Size(0, Math.Max(0, scroller.ClientSize.Height - scroller.Padding.Vertical)); };
+            // before the panel lays out: in Resize it is a step late, and a scrollbar comes for nothing while the window gets lower
+            scroller.Layout += delegate { g.MinimumSize = new Size(0, Math.Max(0, scroller.ClientSize.Height - scroller.Padding.Vertical)); };
             scroller.Controls.Add(g);
             return scroller;
         }
