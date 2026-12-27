@@ -415,7 +415,7 @@ namespace TimeTracker
             bool titles = app.Svc.Store.GetSettings().TrackTitles;
             _note.Text = (titles ? "Searches websites, documents and window titles" : "Searches websites and documents") + ". Double-click a result to see that day." +
                          (titles ? "" : " Window titles are off in Settings.");
-            Shown += delegate { _query.Focus(); };
+            ActiveControl = _query;   // the keyboard starts there (not in Shown: that comes after the first paint, and its outline would jump in)
             _noteText = _note.Text;
             Place(760, 500);
             if (_last.Length > 0) SearchFor(_last);

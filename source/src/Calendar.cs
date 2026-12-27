@@ -154,13 +154,14 @@ namespace TimeTracker
             g.Clear(Theme.Bg);
             if (_year == null) return;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            int c = Cell;
+            int c = Cell, unit = c + Gap, left = LeftPad, top = TopPad;   // once: asked for every day (CellRect), measuring took most of the paint
             float radius = Math.Max(1.5f, c / 4.5f);
             int labelRight = -1;
             Color future = Theme.Blend(Theme.Fg, Theme.Bg, 0.10);
             for (DateTime d = new DateTime(_year.Year, 1, 1); d.Year == _year.Year; d = d.AddDays(1))
             {
-                Rectangle r = CellRect(d);
+                int row, col = Column(d, out row);
+                var r = new Rectangle(left + col * unit, top + row * unit, c, c);   // CellRect
                 if (d.Day == 1)
                 {
                     // the month's name over the week its first day is in, unless the last one is still in the way
@@ -307,9 +308,10 @@ namespace TimeTracker
             base.OnLayout(e);
         }
 
-        protected override void OnShown(EventArgs e)
+        // before the first paint, not in OnShown: that comes after it, and the page would be drawn twice
+        protected override void OnLoad(EventArgs e)
         {
-            base.OnShown(e);
+            base.OnLoad(e);
             FitHeight();
         }
 

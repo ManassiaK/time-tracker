@@ -141,6 +141,7 @@ namespace TimeTracker
         {
             Records r = app.Svc.GetRecords(app.Svc.Today);
             var g = Grid(2);
+            g.SuspendLayout();   // lay out once, when every row is in
             g.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             int row = 0;
@@ -201,6 +202,7 @@ namespace TimeTracker
             var b = DialogUi.Buttons(recap, UI.MakeButton("Close", delegate { Close(); }, false));
             g.Controls.Add(b, 0, row); g.SetColumnSpan(b, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
             g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            g.ResumeLayout(false);
             Controls.Add(g);
             // as tall as its rows in the narrowest window, where the note and the long facts wrap: in a shorter one the page
             // scrolls (not this grid too: two scrollbars side by side, and the rows under them)

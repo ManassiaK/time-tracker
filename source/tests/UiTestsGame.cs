@@ -27,6 +27,7 @@ static partial class UiTests
                 }
             }, "what Progress shows");
             NoThrow(() => CheckProgressScroll(form), "Progress scrolls");
+            NoThrow(() => CheckPagesStill(form), "pages stand still once they show");
             NoThrow(() => CheckConfetti(svc), "confetti");
             NoThrow(() => CheckNews(form, svc), "news waits for the window");
             NoThrow(() => CheckRewards(form), "rewards");
@@ -416,6 +417,19 @@ static partial class UiTests
                 while (cf.Step() && steps < 1000) steps++;
                 Check(steps > 50 && steps < 1000, style + " confetti ends by itself");
             }
+    }
+
+    /// <summary>A page has its size, and the keyboard its place, before the page is painted: what comes later (Shown is a posted
+    /// message) is seen as a jump.</summary>
+    static void CheckPagesStill(MainForm form)
+    {
+        form.Open("calendar");
+        int tall = form.TopDialog.Height;
+        Application.DoEvents();
+        Eq(tall, form.TopDialog.Height, "the calendar page has its height at once");
+        form.Open("search");
+        Check(form.TopDialog.ActiveControl is TextBox, "search opens with the keyboard in its box");
+        form.ClosePages(); Application.DoEvents();
     }
 
     /// <summary>The main window with its Progress page up, for as long as the using block lasts.</summary>

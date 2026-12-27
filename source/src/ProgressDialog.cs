@@ -316,6 +316,7 @@ namespace TimeTracker
             ForeColor = Theme.Fg;
             var g = new TableLayoutPanel { Location = Point.Empty, ColumnCount = 1, Padding = new Padding(0, Theme.Px(12), 0, 0), BackColor = Theme.Bg };
             _grid = g;
+            g.SuspendLayout();   // laid out once, when every row is in and the page has its size
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             int row = 0;
             Action<Control, SizeType, float> add = (c, t, v) => { g.Controls.Add(c, 0, row++); g.RowStyles.Add(new RowStyle(t, v)); };
@@ -347,6 +348,7 @@ namespace TimeTracker
             // the rewards and quests have a panel of their own, which the badges push out of the way as you scroll down
             _fold = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), BackColor = Theme.Bg };
             _foldIn = new TableLayoutPanel { Location = Point.Empty, ColumnCount = 1, BackColor = Theme.Bg };
+            _foldIn.SuspendLayout();
             _foldIn.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             _fold.Controls.Add(_foldIn);
             _foldRow = row;
@@ -409,6 +411,8 @@ namespace TimeTracker
             HoverTip.Attach(note, () => XpDetails);
             note.Margin = new Padding(0, Theme.Px(10), 0, 0);
             add(note, SizeType.AutoSize, 0);
+            _foldIn.ResumeLayout(false);
+            g.ResumeLayout(false);
             Controls.Add(g);
             AutoScroll = true;
             HandleCreated += delegate { Theme.DarkControl(this); }; SlimScroll.Attach(this);
@@ -416,7 +420,7 @@ namespace TimeTracker
 
             // fresh numbers while the page is up, nothing while it isn't
             _timer.Tick += delegate { Fill(); };
-            VisibleChanged += delegate { _timer.Enabled = Visible; };
+            VisibleChanged += delegate { _timer.Enabled = Visible; if (Visible) FitPage(); };
         }
 
         /// <summary>The reward track folds away (its row goes to 0; the heading stays) when the badges would get
@@ -431,7 +435,7 @@ namespace TimeTracker
         /// badges (a small window at a big window size) it keeps that height and scrolls as a whole instead.</summary>
         void FitPage()
         {
-            if (_fitting || Width <= 0 || Height <= 0) return;
+            if (_fitting || !Visible || Width <= 0 || Height <= 0) return;   // hidden: when it is shown, with the size it has then
             _fitting = true;
             try
             {
