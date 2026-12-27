@@ -413,14 +413,16 @@ namespace TimeTracker
         readonly List<RewardPicker> _pickers = new List<RewardPicker>();
         readonly Label _freezes, _bonus, _head;
         readonly TableLayoutPanel _grid;
+        readonly Panel _scroller;
 
         public List<RewardPicker> Pickers { get { return _pickers; } }
+        /// <summary>What scrolls when the page is taller than its place (for tests).</summary>
+        public Panel Scroller { get { return _scroller; } }
 
         public RewardsDialog(MainForm app) : base(app, "Customise")
         {
             _grid = Grid(1);
             _grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            _grid.AutoScroll = true;
             int row = 0;
             Action<Control> add = c => { _grid.Controls.Add(c, 0, row++); _grid.RowStyles.Add(new RowStyle(SizeType.AutoSize)); };
 
@@ -449,8 +451,16 @@ namespace TimeTracker
             _bonus.Margin = new Padding(0, Theme.Px(2), 0, Theme.Px(2));
             add(_bonus);
             add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)));
-            Controls.Add(_grid);
-            _grid.Layout += delegate { FitPickers(); };
+            // it scrolls in a panel, as Settings does: a scrolling TableLayoutPanel whose rows get their height while it is laid out
+            // counts far too much, and the page went on below its last line
+            _scroller = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = _grid.Padding, BackColor = Theme.Bg };
+            _grid.Padding = new Padding(0);
+            _grid.Dock = DockStyle.Top;
+            _grid.AutoSize = true;
+            _grid.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            _scroller.Controls.Add(_grid);
+            Controls.Add(_scroller);
+            _scroller.Layout += delegate { FitPickers(); };   // before the panel lays the grid out, so it counts with these heights
 
             Fill();
             Rectangle wa = Screen.FromControl(app).WorkingArea;
@@ -461,12 +471,12 @@ namespace TimeTracker
         {
             base.OnShown(e);
             ActiveControl = null;                       // don't let the Close button's focus scroll the list down
-            _grid.AutoScrollPosition = new Point(0, 0);
+            _scroller.AutoScrollPosition = new Point(0, 0);
         }
 
         void FitPickers()
         {
-            int w = _grid.ClientSize.Width - _grid.Padding.Horizontal - (_grid.VerticalScroll.Visible ? SlimLook.Gutter : 0);
+            int w = _scroller.ClientSize.Width - _scroller.Padding.Horizontal;
             if (w <= 0) return;
             foreach (RewardPicker p in _pickers)
             {

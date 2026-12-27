@@ -1332,6 +1332,7 @@ static partial class UiTests
                         Rectangle lastTile = p.TileRect(p.Tiles - 1);
                         Check(lastTile.Right <= p.Width && lastTile.Bottom <= p.Height, p.Kind + ": every tile has room");
                     }
+                    CheckRewardsScroll(rd);
                     RewardPicker colors = rd.Pickers[0];
                     int locked = -1;
                     for (int i = 0; i < colors.Tiles; i++) if (colors.RewardAt(i).Level > level) { locked = i; break; }

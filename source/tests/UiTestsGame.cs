@@ -433,6 +433,20 @@ static partial class UiTests
             }
     }
 
+    /// <summary>Customise scrolls to its last line and no further.</summary>
+    static void CheckRewardsScroll(RewardsDialog rd)
+    {
+        Panel page = rd.Scroller;
+        Control grid = page.Controls[0], last = null;
+        foreach (Control c in grid.Controls) if (c.Visible && (last == null || c.Bottom > last.Bottom)) last = c;
+        int spare = page.DisplayRectangle.Height - grid.Height;
+        Check(page.VerticalScroll.Visible ? spare >= 0 && spare <= page.Padding.Vertical : grid.Height <= page.ClientSize.Height, "Customise is as tall as what is on it (" + spare + " px more)");
+        page.AutoScrollPosition = new Point(0, int.MaxValue / 2);
+        int end = page.PointToClient(grid.PointToScreen(new Point(0, last.Bottom))).Y;
+        Check(end <= page.ClientSize.Height && end > page.ClientSize.Height / 2, "scrolled to its end, its last line is there: " + end + " of " + page.ClientSize.Height);
+        page.AutoScrollPosition = Point.Empty;
+    }
+
     /// <summary>A page has its size, and the keyboard its place, before the page is painted: what comes later (Shown is a posted
     /// message) is seen as a jump.</summary>
     static void CheckPagesStill(MainForm form)
