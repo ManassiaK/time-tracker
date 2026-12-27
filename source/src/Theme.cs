@@ -240,12 +240,20 @@ namespace TimeTracker
             try { SetProcessDPIAware(); } catch { }
         }
 
-        /// <summary>Dark caption bar on Windows 10 (1809+) and 11.</summary>
         /// <summary>Rounded window corners on Windows 11 (ignored elsewhere), for borderless pop-ups.</summary>
         public static bool RoundCorners(IntPtr hwnd)
         {
             try { int round = 2; return DwmSetWindowAttribute(hwnd, 33, ref round, 4) == 0; } catch { return false; }
         }
+
+        /// <summary>The window is there for everyone but the eye (DWMWA_CLOAK), until it is painted. False: Windows can't do that.</summary>
+        public static bool Cloak(IntPtr hwnd, bool on)
+        {
+            try { int v = on ? 1 : 0; return DwmSetWindowAttribute(hwnd, 13, ref v, 4) == 0; } catch { return false; }
+        }
+
+        /// <summary>WM_SETREDRAW: off, a control doesn't work out or paint what changes, until it is on again.</summary>
+        public static void Redraw(Control c, bool on) { if (c.IsHandleCreated) SendMessage(c.Handle, 0x000B, (IntPtr)(on ? 1 : 0), IntPtr.Zero); }
 
         /// <summary>The colour of the hairline Windows 11 draws around a window with rounded corners.</summary>
         public static void EdgeColor(IntPtr hwnd, Color c)

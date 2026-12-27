@@ -1101,6 +1101,7 @@ static partial class UiTests
     /// <summary>That many seconds of motion, in steps of a screen's picture.</summary>
     static void Steps(double seconds)
     {
+        Application.DoEvents();   // a new page comes once everything posted before it is done
         Motion.Tick();   // the first step of a new one only starts it
         for (double end = _t + seconds; _t < end - 1e-9 && Motion.Count > 0; ) { _t = Math.Min(end, _t + 1 / 60.0); Motion.Tick(); }
     }

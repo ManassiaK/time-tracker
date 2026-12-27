@@ -1499,7 +1499,10 @@ namespace TimeTracker
 
         protected override void OnHandleCreated(EventArgs e)
         {
-            base.OnHandleCreated(e);
+            // Windows gets the rows here, one by one, and works out its scrollbar after each: a long list of sessions took a fifth of a second
+            Theme.Redraw(this, false);
+            try { base.OnHandleCreated(e); }
+            finally { Theme.Redraw(this, true); }
             Theme.DarkControl(this);
             SlimScroll.Attach(this);
             _filler = HeaderFiller.Attach(this);

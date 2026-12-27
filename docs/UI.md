@@ -104,11 +104,19 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   `Way.Top`, another part of the app (the rail, its menus, a group's pills): the old page fades straight into the new one in 0.2 s.
   Not Google's "fade through" (the old one out, then the new one in): over the bare ground a dark window blinked black (the user saw it:
   "jarring and janky"). Only how solid the picture's window is changes, which is Windows' compositor's work: **never paint the whole
-  page at a step of a fade**, at 4K that alone takes longer than the step. `Way.Forward`, one step deeper (`ShowDialogPage`,
-  `Open(id, true)`), and `Way.Back` from there: the old page goes, then the new one comes, and both slide 30 px. What slides is a
+  page at a step of a fade**, at 4K that alone takes longer than the step. **The picture and how solid it is go to Windows in one
+  step** (`UpdateLayeredWindow`, before the window is shown): a layered window that waits for its first `WM_PAINT` is solid black until the
+  UI thread has made the new page (the user saw it: "it still flashes"). **The steps have a thread of their own**, one for each picture of
+  the screen (`DwmFlush`): the UI thread is still busy then, and its timer makes 64 steps a second, too few for a fast screen. The tests'
+  hidden desktop shows none of this, as Windows never puts that one together (`docs/TESTS.md`).
+  `Way.Forward`, one step deeper (`ShowDialogPage`, `Open(id, true)`), and `Way.Back` from there: the old page goes, then the new one comes, and both slide 30 px. What slides is a
   picture of the new page, taken once it is all in place, so its bars are full at once; it does paint, so in a window over half a 4K
   screen it only fades (`MostSlide`). Changes inside a change count as one, and one that comes while a fade runs goes on from what is
   on the screen.
+- **A main window that comes is cloaked until it is painted** (`MainForm.SetVisibleCore`, `Theme.Cloak`): Windows shows a window at once
+  and each part of it white until its turn comes, a white flash in dark mode.
+- **What moves on a page that is just coming paints only itself** (the level card: its ring and its bar, not the card), and a `SimpleList`
+  gets its rows with drawing off: with it on, a long list alone held the page up for a fifth of a second.
 
 ## The window and its pages
 - **The window may not exist** (the user asked: heavy while open, minimal in the background). Closing it hides it and

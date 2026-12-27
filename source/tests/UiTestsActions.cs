@@ -661,6 +661,12 @@ static partial class UiTests
             form.Open("games"); var games = (GamesDialog)form.TopDialog; Application.DoEvents();
             SimpleList l = games.SessionsList;
             Check(l.Items.Count > 40, "a long list of sessions: " + l.Items.Count);
+            Check(l.GetItemRect(1).Top - l.GetItemRect(0).Top == l.GetItemRect(0).Height && l.GetItemRect(0).Top == l.HeaderHeight, "its rows went in with drawing off, and are in their place");
+            using (var out_ = new SimpleList("a", "b") { Visible = false, Parent = games })
+            {
+                out_.Items.Add("x"); var h = out_.Handle;
+                Check(!IsWindowVisible(h), "a list that is not shown yet doesn't appear with its rows");
+            }
             var cut = new List<string>();
             foreach (ListViewItem it in l.Items)
                 for (int c = 0; c < 2; c++)

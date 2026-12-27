@@ -211,6 +211,7 @@ namespace TimeTracker
             if (!Theme.Animate) c.Still();   // the card says what you earned, nothing flies
             c.FormClosed += delegate { c.Dispose(); };
             c.Show(this);
+            c.Update();   // see-through at once: until it is painted it lies over the window as a dark sheet
             _game.Pop(false, true);
         }
 

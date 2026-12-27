@@ -319,6 +319,21 @@ namespace TimeTracker
             SavePlacement();
         }
 
+        /// <summary>It comes with everything in it. Windows shows a window at once, and each part white until it is painted: in dark
+        /// mode a white flash. (An error meanwhile: Program.OnUiError uncloaks it, or its box would be invisible with it.)</summary>
+        protected override void SetVisibleCore(bool value)
+        {
+            if (!value || Visible || IsDisposed) { base.SetVisibleCore(value); return; }
+            IntPtr h = Handle;
+            bool cloaked = Theme.Cloak(h, true);
+            try
+            {
+                base.SetVisibleCore(true);
+                if (cloaked && !IsDisposed) PageFade.PaintNow(this);
+            }
+            finally { if (cloaked) Theme.Cloak(h, false); }
+        }
+
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
@@ -1053,6 +1068,7 @@ namespace TimeTracker
                 SavePlacement();
                 HideProgress();   // opened again from the tray, the window shows the tracked time
                 Hide();
+                if (PageFade.Current != null) PageFade.Current.Dispose();   // Windows hides no window with its owner, and closing raises no VisibleChanged
                 Action closed = ClosedToTray;
                 if (closed != null) closed();
                 return;

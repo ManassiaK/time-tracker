@@ -37,6 +37,10 @@ For Claude. Read this before writing or changing a test. How to run them is in `
   the event (real mouse messages don't reach a hidden desktop). `TestSettingsPage` has a table of every switch and drop-down on
   Settings: a new row fails until it is in there. A message box (`Msg.Show`) fails the test unless it is pressed inside
   `Boxes(answer, () => ...)`, which returns its text; `boxDefault` is the button Enter presses (a question that deletes: No).
+- **What the hidden desktop can't show**: Windows never puts its picture together, so a window that is black, white or empty for a moment
+  looks right in every test and picture (the page fade was black at first, and the user saw it). Such things are asked about instead: does
+  a see-through window still wait to be painted (`GetUpdateRect`; for any other window off the screen the answer is always no), was the window cloaked while it came, how solid is it (`PageFade.Solid`), who takes the steps
+  (`CheckPageMotion`). Don't put a window on the user's own desktop to look, not even far off the screen: it comes up and takes the focus.
 - Motion is off in the tests and pictures. `Moving(() => ...)` turns it on with a clock of its own, `Steps(seconds)` moves it on
   (`TestMotion`, `CheckPageMotion`). `tools.bat shots dark 90 motion` writes every movement picture by picture (`motion-setup`: an install).
 - `UiTestsPhone.cs`: the phone view's requests (`PhoneLink.Http`), the real thing against a listener on 127.0.0.1

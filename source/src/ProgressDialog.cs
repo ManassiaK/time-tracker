@@ -20,10 +20,11 @@ namespace TimeTracker
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             TabStop = false;
             Height = PreferredHeight();
-            _xp = new Motion(this, Spring.Progress);
+            _xp = new Motion(this, Spring.Progress, 0, delegate { foreach (Rectangle r in _fills) Invalidate(r); });   // not the whole card, 60 times while the page comes
         }
 
         readonly Motion _xp;   // how full the ring and the bar are
+        readonly Rectangle[] _fills = new Rectangle[2];   // where those two were last painted
         /// <summary>The page opens: the ring and the bar fill up from nothing.</summary>
         public void GrowIn() { if (_state != null) _xp.Run(0, _state.LevelFraction); }
 
@@ -175,6 +176,7 @@ namespace TimeTracker
             int D = Theme.Px(88), th = Theme.Px(8);
             var ring = new RectangleF(box.Left + pad + th / 2f, box.Top + TopPad + th / 2f, D - th, D - th);
             GamePaint.RingXp(g, ring, th, full);
+            if (zones != null) _fills[0] = new Rectangle(box.Left + pad - 1, box.Top + TopPad - 1, D + 2, D + 2);
             g.SmoothingMode = SmoothingMode.None;
             string lv = _state.Level.ToString();
             Size ls = TextRenderer.MeasureText(g, lv, Theme.Big, Size.Empty, GamePaint.Flags);
@@ -199,6 +201,7 @@ namespace TimeTracker
             TextRenderer.DrawText(g, today, Theme.Small, new Point(right - tsz.Width, y), Theme.Good, GamePaint.Flags);
             y += sh + Theme.Px(5);
             GamePaint.BarXp(g, new RectangleF(x0, y, right - x0, BarH), full);
+            if (zones != null) _fills[1] = new Rectangle(x0 - 1, y - 1, right - x0 + 2, BarH + 2);
             y += BarH + Gap;
 
             // stats: streak, hours, top app, badges

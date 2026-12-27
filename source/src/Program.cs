@@ -707,6 +707,8 @@ namespace TimeTracker
             DateTime now = DateTime.UtcNow;
             if ((now - _lastErrorBox).TotalSeconds < 60) return;
             _lastErrorBox = now;
+            MainForm f = Live();
+            if (f != null && f.IsHandleCreated) Theme.Cloak(f.Handle, false);   // it may be on its way: a box over a cloaked window can't be seen either
             try { Msg.Show(null, "Something went wrong:\n" + ex.Message, "Time Tracker", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             catch { }
         }

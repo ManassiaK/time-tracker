@@ -4,7 +4,9 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
+using Timer = System.Windows.Forms.Timer;
 
 namespace TimeTracker
 {
@@ -245,6 +247,7 @@ namespace TimeTracker
         /// <summary>How solid it is now, for tests and pictures.</summary>
         public static double SolidOf(Form f)
         {
+            if (f is PageFade) return ((PageFade)f).Solid;
             int key, flags; byte alpha;
             return GetLayeredWindowAttributes(f.Handle, out key, out alpha, out flags) ? alpha / 255.0 : 0;
         }
@@ -259,7 +262,11 @@ namespace TimeTracker
     /// the new page is all there, straight from the one to the other. Windows' compositor does that, nothing is painted again, so it is
     /// as smooth in a window as large as a 4K screen. (Google's own "fade through" goes over the bare ground: in a dark window the page
     /// blinked black, and each step painted all of it.) Between a page and what it opens both slide a little to one side
-    /// meanwhile, as Google's do ("forward and backward"): then a picture of the new page comes, too.</summary>
+    /// meanwhile, as Google's do ("forward and backward"): then a picture of the new page comes, too.
+    /// Two things no test on a hidden desktop can see, as Windows never puts the picture of that one together. The window's picture and how
+    /// solid it is are given to Windows in one step (UpdateLayeredWindow): one that waits to be painted lies there black until this
+    /// thread has made the new page (the user saw it: "it still flashes"). And a thread of its own takes the steps, one for each
+    /// picture of the screen: this one still paints and counts, and its timer can't keep the screen's time.</summary>
     public sealed class PageFade : Form
     {
         const double Fade = 0.2;                 // seconds from the one page to the other
@@ -272,7 +279,11 @@ namespace TimeTracker
         readonly Rectangle _area;
         Layer _old, _new, _frame;  // the two pages, and what a slide paints; the last two only when it slides
         readonly Way _where;
-        readonly Motion _way;
+        readonly Motion _way;      // the steps when the tests or the pictures keep the time
+        readonly object _gate = new object();   // the pictures and the steps: two threads have them
+        bool _held, _stopped;
+        double _seconds = Fade;
+        IntPtr _window, _under;
         Rectangle _card;
         double _part, _solid = 1;  // the way done, and how solid the window is, 0 to 1
         readonly Rectangle _place; // where the window's part was on the screen
@@ -291,12 +302,12 @@ namespace TimeTracker
             {
                 if (!Motion.Possible(over) || over.WindowState == FormWindowState.Minimized || area.Width < 1 || area.Height < 1) return null;
                 Layer old = before != null ? before.Seen(over, area) : null;
-                if (old == null) using (Bitmap b = Picture(over, area)) if (b != null) old = new Layer(b);
+                if (old == null) old = Layer.Of(over, area);
                 if (old == null) return null;
                 now = new PageFade(over, area, old, where);
+                now._window = now.Handle;
+                now.Put(true, 1);   // first the picture, then the window: it is never there without one
                 now.Show(over);
-                now.Update();
-                Motion.Solid(now, 1);
                 return _now = now;
             }
             catch (Exception ex)
@@ -312,7 +323,8 @@ namespace TimeTracker
         /// screen has a see-through window in it is up to Windows.</summary>
         Layer Seen(Form over, Rectangle area)
         {
-            if (over != _over || area != _area) return null;
+            lock (_gate) _held = true;   // it waits where it is, or the picture is behind what you see
+            if (over != _over || area != _area || _old == null) return null;
             Layer all;
             if (_solid < 1) using (Bitmap b = Under(over, area)) { if (b == null) return null; all = new Layer(b); }
             else all = new Layer(area.Size);
@@ -330,6 +342,7 @@ namespace TimeTracker
             BackColor = Theme.Window;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);   // no double buffer: it paints one finished picture
             Bounds = _place = over.RectangleToScreen(area);
+            over.LocationChanged += Moved; over.SizeChanged += Moved; over.VisibleChanged += Moved;
             _way = new Motion(this, Fade, 0, Step);
             _late = new Timer { Interval = 700 };
             _late.Tick += delegate { Dispose(); };
@@ -348,6 +361,9 @@ namespace TimeTracker
             }
         }
 
+        /// <summary>The window went or moved: its picture can't lie where it was.</summary>
+        void Moved(object s, EventArgs e) { if (!IsDisposed && (!_over.Visible || _over.RectangleToScreen(_area) != _place)) Dispose(); }
+
         /// <summary>The new page is in place: paint it and let it come. <paramref name="card"/>: the card both pages lie on
         /// (in the window's coordinates), which then stays; empty when the whole window under the header changes.
         /// <paramref name="page"/>: what holds the new page.</summary>
@@ -355,23 +371,58 @@ namespace TimeTracker
         {
             _card = card;
             _late.Stop();
-            RedrawWindow(_over.Handle, IntPtr.Zero, IntPtr.Zero, 0x180);   // RDW_UPDATENOW | RDW_ALLCHILDREN
-            if (IsDisposed) return;
-            if (!Slides) { _way.To(1); return; }
-            // its picture once it is all in place: some of it is only put right after the page has opened (a box's text, a scrollbar)
-            BeginInvoke((Action)delegate
+            PaintNow(_over);
+            // once it is all in place: some of it is only put right after the page has opened (a box's text, a scrollbar)
+            if (!IsDisposed) BeginInvoke((Action)delegate { Come(page); });
+        }
+
+        /// <summary>Paint what waits to be painted in this window and all it holds, before going on.</summary>
+        public static void PaintNow(Form f) { RedrawWindow(f.Handle, IntPtr.Zero, IntPtr.Zero, 0x180); }   // RDW_UPDATENOW | RDW_ALLCHILDREN
+
+        void Come(Control page)
+        {
+            if (IsDisposed || _over.IsDisposed) return;
+            if (!_over.Visible) { Dispose(); return; }
+            try
             {
-                if (IsDisposed || _over.IsDisposed) return;
-                try
-                {
-                    Motion.Settle(page);   // a picture doesn't grow: what fills up on it is full
-                    RedrawWindow(_over.Handle, IntPtr.Zero, IntPtr.Zero, 0x180);
+                if (Slides) Motion.Settle(page);   // a picture doesn't grow: what fills up on it is full
+                PaintNow(_over);
+                if (IsDisposed) return;
+                if (Slides)
                     using (Bitmap b = Under(_over, _area))
-                        if (b != null) { _frame = new Layer(_area.Size); _frame.Lay(_old, new Rectangle(Point.Empty, _area.Size), 0, 255); _new = new Layer(b); _way.Seconds = Seconds; }
+                        if (b != null) { _frame = new Layer(_area.Size); _frame.Lay(_old, new Rectangle(Point.Empty, _area.Size), 0, 255); _new = new Layer(b); _seconds = Seconds; }
+            }
+            catch (Exception ex) { Log.Error("page slide failed", ex); }   // then it only fades
+            if (IsDisposed) return;
+            if (!Equals(Motion.Clock, (Func<double>)Motion.Real)) { _way.Seconds = _seconds; _way.To(1); return; }
+            _late.Interval = 2000; _late.Start();   // whatever happens to the thread, the old page doesn't stay
+            _under = _over.Handle;
+            try { new Thread(Run) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "page fade" }.Start(); }
+            catch (Exception ex) { Log.Error("page fade failed", ex); Dispose(); }
+        }
+
+        /// <summary>The steps, in step with the screen, on a thread of their own.</summary>
+        void Run()
+        {
+            try
+            {
+                for (double start = -1; ; )
+                {
+                    if (DwmFlush() != 0) Thread.Sleep(10);   // until the screen has the last one
+                    lock (_gate)
+                    {
+                        if (_stopped) return;
+                        if (!IsWindowVisible(_under)) break;   // closed meanwhile: Windows leaves this one where it is, over whatever is there now
+                        if (_held) continue;
+                        double now = Motion.Real();
+                        if (start < 0) start = now;
+                        if (!Reach(Math.Min(1, (now - start) / _seconds))) break;
+                    }
                 }
-                catch (Exception ex) { Log.Error("page slide failed", ex); }   // then it only fades
-                if (!IsDisposed) _way.To(1);
-            });
+            }
+            catch (Exception ex) { Log.Error("page fade failed", ex); }
+            try { BeginInvoke((Action)Dispose); }
+            catch (InvalidOperationException) { }   // it has gone meanwhile
         }
 
         /// <summary>The pages slide, for tests.</summary>
@@ -380,12 +431,33 @@ namespace TimeTracker
         void Step()
         {
             if (IsDisposed) return;
-            if (!_way.Moving || !_over.Visible || _over.RectangleToScreen(_area) != _place) { Dispose(); return; }   // done, or the window went or moved
-            if (_new == null) { _solid = 1 - _way.Part; Motion.Solid(this, _solid); return; }
-            _part = Easing.Emphasized(_way.Part);
-            if (_part > Out && Slide * (1 - _part) < 0.5) { Dispose(); return; }   // it is where the page is: let that be seen, and answer the mouse
+            bool on = _way.Moving;
+            if (on) lock (_gate) on = Reach(_way.Part);
+            if (!on) Dispose();
+        }
+
+        /// <summary>What there is to see that part of the way, 0 to 1. False: it is where the page is, so let that be seen.</summary>
+        bool Reach(double way)
+        {
+            if (_new == null) { _solid = 1 - way; Put(false, _solid); return way < 1; }
+            _part = Easing.Emphasized(way);
+            if (_part > Out && Slide * (1 - _part) < 0.5) return false;
             PaintSlide();
-            Update();
+            Put(true, 1);
+            return true;
+        }
+
+        /// <summary>How solid the window is now, 0 to 1 (tests and pictures).</summary>
+        public double Solid { get { return _solid; } }
+
+        /// <summary>Gives Windows the picture and how solid it is, or only that: both are on the screen together.</summary>
+        void Put(bool picture, double solid)
+        {
+            var blend = new Blend { Solid = (byte)Math.Round(255 * Math.Max(0, Math.Min(1, solid))) };
+            if (!picture) { UpdateLayeredWindow(_window, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0, ref blend, 2); return; }   // ULW_ALPHA
+            Size size = _area.Size; Point from = Point.Empty;
+            if (!UpdateLayeredWindow(_window, IntPtr.Zero, IntPtr.Zero, ref size, (_frame ?? _old).Dc, ref from, 0, ref blend, 2))
+                throw new System.ComponentModel.Win32Exception();
         }
 
         /// <summary>Both pages are beside their place, the old one going, the new one coming.</summary>
@@ -399,12 +471,12 @@ namespace TimeTracker
             int x = (int)Math.Round(way * Slide * (leaving ? -_part : 1 - _part));
             _frame.Fill(r, _card.Width > 0 ? Theme.Bg : Theme.Window);
             _frame.Lay(leaving ? _old : _new, r, x, (byte)Math.Round(255 * Math.Max(0, Math.Min(1, solid))));
-            Invalidate(r);
         }
 
         protected override void OnPaintBackground(PaintEventArgs e) { }
 
-        protected override void OnPaint(PaintEventArgs e) { (_frame ?? _old).To(e.Graphics, e.ClipRectangle); }
+        /// <summary>Only for a picture of it (DrawToBitmap): on the screen Windows has it already.</summary>
+        protected override void OnPaint(PaintEventArgs e) { if (_old != null) (_frame ?? _old).To(e.Graphics, e.ClipRectangle); }
 
         /// <summary>A picture as Windows wants it, ready to be copied and blended. GDI+ takes several times as long for one of
         /// this size.</summary>
@@ -414,9 +486,32 @@ namespace TimeTracker
 
             public Layer(Bitmap b) : this(b.GetHbitmap()) { }
             public Layer(Size s) : this(Empty(s)) { }
+            public IntPtr Dc { get { return _dc; } }
+
+            /// <summary>What you see of this part of the window (<see cref="Picture"/>), or null.</summary>
+            public static Layer Of(Form f, Rectangle r)
+            {
+                if (!Equals(Picture, (Func<Form, Rectangle, Bitmap>)FromScreen)) using (Bitmap b = Picture(f, r)) return b != null ? new Layer(b) : null;
+                // straight from the screen: by way of a Bitmap it is copied three times, which takes a moment for a 4K window
+                var l = new Layer(r.Size);
+                Point at = f.PointToScreen(r.Location);
+                IntPtr screen = GetDC(IntPtr.Zero);
+                bool ok;
+                DwmFlush();   // the menu this was picked from has closed, but may still be on the screen for one picture
+                try { ok = BitBlt(l._dc, 0, 0, r.Width, r.Height, screen, at.X, at.Y, 0xCC0020); }   // SRCCOPY
+                finally { ReleaseDC(IntPtr.Zero, screen); }
+                if (!ok) { l.Dispose(); return null; }   // a locked screen
+                return l;
+            }
             Layer(IntPtr picture) { _picture = picture; _dc = CreateCompatibleDC(IntPtr.Zero); _before = SelectObject(_dc, picture); }
 
-            static IntPtr Empty(Size s) { using (var b = new Bitmap(s.Width, s.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb)) return b.GetHbitmap(); }
+            static IntPtr Empty(Size s)
+            {
+                var head = new Head { Bytes = 40, Width = s.Width, Height = -s.Height, Planes = 1, Bits = 32 };
+                IntPtr bits, b = CreateDIBSection(IntPtr.Zero, ref head, 0, out bits, IntPtr.Zero, 0);
+                if (b == IntPtr.Zero) throw new OutOfMemoryException("no room for a picture of " + s);
+                return b;
+            }
 
             public void To(Graphics g, Rectangle r)
             {
@@ -450,14 +545,27 @@ namespace TimeTracker
             {
                 if (_now == this) _now = null;
                 _late.Dispose();
-                foreach (Layer l in new[] { _old, _new, _frame }) if (l != null) l.Dispose();
-                _old = _new = _frame = null;
+                _over.LocationChanged -= Moved; _over.SizeChanged -= Moved; _over.VisibleChanged -= Moved;
+                lock (_gate)
+                {
+                    _stopped = true;
+                    foreach (Layer l in new[] { _old, _new, _frame }) if (l != null) l.Dispose();
+                    _old = _new = _frame = null;
+                }
             }
             base.Dispose(disposing);
         }
 
         [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr hwnd, IntPtr rect, IntPtr region, int flags);
         [DllImport("dwmapi.dll")] static extern int DwmFlush();
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+        [DllImport("user32.dll", SetLastError = true)] static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr screen, IntPtr at, ref Size size, IntPtr dc, ref Point from, int key, ref Blend blend, int flags);
+        [DllImport("user32.dll")] static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr screen, IntPtr at, IntPtr size, IntPtr dc, IntPtr from, int key, ref Blend blend, int flags);
+        [StructLayout(LayoutKind.Sequential)] struct Blend { public byte Op, Flags, Solid, Format; }
+        [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr dc, ref Head head, int usage, out IntPtr bits, IntPtr section, int offset);
+        [StructLayout(LayoutKind.Sequential)] struct Head { public int Bytes, Width, Height; public short Planes, Bits; public int Compression, Size, Across, Down, Used, Important; }
         [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, int flags);
         [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
         [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);

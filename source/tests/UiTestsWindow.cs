@@ -1036,6 +1036,13 @@ static partial class UiTests
     }
 
     /// <summary>The same checks for a page that is up already (opened from a menu, say).</summary>
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd, int how);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetUpdateRect(IntPtr hwnd, IntPtr rect, bool erase);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr hwnd, out int key, out byte alpha, out int flags);
+
     /// <summary>One page fades into the other, the chart folds in steps; and with Windows' animations off nothing of it happens.</summary>
     static void CheckPageMotion(MainForm form)
     {
@@ -1144,6 +1151,85 @@ static partial class UiTests
             form.SetChartFolded(false); Steps(1);
         });
         Check(form.ChartRowHeight == open && form.Chart.Full == 0, "the chart is as it was");
+
+        // the level card fills up while its page comes: only the ring and the bar are painted on the way
+        double at = 0;
+        form.ShowProgress(); Application.DoEvents();
+        PlayerCardPanel card = Find<PlayerCardPanel>(form)[0];
+        using (var b = new Bitmap(card.Width, card.Height)) card.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height));   // this window lies off the screen, where Windows has nothing painted
+        Theme.Animate = true; Motion.Clock = () => at;
+        try
+        {
+            int steps = 0, most = 0;
+            card.Invalidated += (s, e) => { steps++; most = Math.Max(most, e.InvalidRect.Height); };
+            card.GrowIn();
+            for (int i = 0; i < 5; i++) { at += 0.05; Motion.Tick(); }
+            Check(steps > 4 && most > 0 && most < card.Height * 2 / 3, "the level card isn't painted whole at every step: " + most + " of " + card.Height + ", " + steps + " times");
+        }
+        finally { Theme.Animate = false; Motion.Clock = Motion.Real; Motion.Tick(); }
+        form.ClosePages();
+
+        // the window's first time on the screen: there, and nothing of it still white
+        using (var first = new MainForm(form.Svc, new Tracker(form.Svc.Store, () => null, null, 1.0)) { ShowInTaskbar = false, Location = new Point(-30000, -30000) })
+        {
+            int during = -1, cloaked = -1;
+            first.VisibleChanged += delegate { if (first.Visible) DwmGetWindowAttribute(first.Handle, 14, out during, 4); };
+            for (int i = 0; i < 2; i++)
+            {
+                first.Show();
+                DwmGetWindowAttribute(first.Handle, 14, out cloaked, 4);
+                Check(during == 1 && cloaked == 0, (i == 0 ? "a new window" : "one opened again") + " is not to be seen until it is painted: " + during + ", then " + cloaked);
+                first.Hide(); during = -1;
+            }
+            first.AllowClose = true;
+        }
+
+        // in real time, on the fade's own thread. On the screen it was black until this thread had made the page, and went in jumps
+        // whenever it was busy (the user saw both); a desktop that is never shown can only be asked how it is done
+        Func<Form, Rectangle, Bitmap> picture = PageFade.Picture;
+        PageFade.Picture = (w, r) => new Bitmap(r.Width, r.Height);
+        Theme.Animate = true;
+        try
+        {
+            using (PageFade f = PageFade.Begin(form, new Rectangle(0, 0, 200, 200)))
+            {
+                Check(f != null && f.Visible && !GetUpdateRect(f.Handle, IntPtr.Zero, false), "Windows has the old page's picture from the first moment: nothing waits to be painted");
+                int key, flags; byte alpha;
+                Check(!GetLayeredWindowAttributes(f.Handle, out key, out alpha, out flags), "it came with the picture and how solid it is in one step");
+                f.Go(Rectangle.Empty, form); Application.DoEvents();
+                System.Threading.Thread.Sleep(60);
+                double part = f.Solid;
+                Check(part < 1, "it goes on while the window is busy: " + part);
+                System.Threading.Thread.Sleep(400);
+                Check(f.Solid == 0 && !f.IsDisposed, "all the way: " + f.Solid);
+                Application.DoEvents();
+                Check(f.IsDisposed && PageFade.Current == null, "and it goes when the window has time");
+            }
+            PageFade early = PageFade.Begin(form, new Rectangle(0, 0, 200, 200));
+            early.Go(Rectangle.Empty, form); Application.DoEvents();
+            form.Left += 10;
+            Check(early.IsDisposed && PageFade.Current == null, "a window that is moved takes it away");
+            form.Left -= 10;
+
+            // a step that fails: Windows takes no picture for a window that isn't there
+            PageFade broken = PageFade.Begin(form, new Rectangle(0, 0, 200, 200), Way.Forward);
+            broken.Go(Rectangle.Empty, form);
+            typeof(PageFade).GetField("_window", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(broken, IntPtr.Zero);
+            for (int i = 0; i < 40 && !broken.IsDisposed; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(5); }
+            Check(broken.IsDisposed && PageFade.Current == null, "a slide that fails on the way doesn't leave the old page lying there");
+
+            form.ShowProgress(); Application.DoEvents();
+            SendMessage(form.Handle, 0x0112, (IntPtr)0xF060, IntPtr.Zero);   // SC_CLOSE: a click on the X
+            Check(!form.Visible && !form.IsDisposed && PageFade.Current == null, "the X on a page: no picture of it stays behind on the desktop");
+            form.Show();
+            PageFade left = PageFade.Begin(form, new Rectangle(0, 0, 200, 200));
+            left.Go(Rectangle.Empty, form); Application.DoEvents();
+            ShowWindow(form.Handle, 0);   // hidden without WinForms knowing
+            for (int i = 0; i < 20 && !left.IsDisposed; i++) { System.Threading.Thread.Sleep(5); Application.DoEvents(); }
+            Check(left.IsDisposed, "nor when the window is hidden some other way");
+            ShowWindow(form.Handle, 8);
+        }
+        finally { Theme.Animate = false; PageFade.Picture = picture; if (PageFade.Current != null) PageFade.Current.Dispose(); }
     }
 
     static void CheckPage(MainForm form, Form p)
