@@ -108,7 +108,8 @@ ON YOUR PHONE (OPTIONAL)
 
 WHAT IT RECORDS, AND YOUR PRIVACY
   - Which program is in front, once a second. Background programs are not counted.
-  - Window titles, used for time per document. Turn this off in Settings.
+  - The names of the documents and projects you work on, from the window's title. Turn this off in Settings.
+  - Whole window titles only if you turn that on in Settings.
   - The website in front. Chrome, Edge and similar browsers tell the app what is in their address bar, and
     only the site's name is kept, never the full address. In other browsers it is a guess from the tab
     title. No browser extension is needed. Turn this off in Settings.
@@ -116,7 +117,7 @@ WHAT IT RECORDS, AND YOUR PRIVACY
     and title rules don't look at it.
   - Counts of keys, clicks and mouse distance. Never what you type, and nothing while
     you have paused. Turn this off in Settings.
-  - Nothing is uploaded unless you set up Tools > Phone. Once a day it reads one small file from its downloads page
+  - Nothing is uploaded unless you set up Tools > Phone. Once a day it reads two small files from its downloads page
     to see whether a newer version exists, and sends nothing about you. Turn this off in Settings > General.
 
   While the phone view is on, an encrypted copy of your totals goes online every few minutes. Only a phone you pair

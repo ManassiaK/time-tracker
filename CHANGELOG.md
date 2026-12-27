@@ -21,7 +21,7 @@ of Settings. Newest first.
 - Lists are as tall as their rows, with their buttons right under them, and an empty page says why it is empty.
 - Settings: a click anywhere on a row turns its switch. The long tabs have headings.
 - Daily limits and Title rules: the boxes to fill in are at the top, with an example in each empty one.
-- Records, Reports and Games: a click anywhere on a day's row opens that day.
+- Records: a click anywhere on a day's row opens that day. So does one on the busiest day in Reports, and on the first and last day of a game.
 - Progress: a bar shows how much is left as well as how far you are, a badge's tier can be read on every card, and the pictures
   under Customise are tidier.
 - Insights: the numbers on Trends show when you hover over a month, an app's year and week are in its category's colour, and a game's
