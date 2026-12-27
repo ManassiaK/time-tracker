@@ -314,7 +314,7 @@ namespace TimeTracker
             Font = Theme.Base;
             BackColor = Theme.Bg;
             ForeColor = Theme.Fg;
-            var g = new TableLayoutPanel { Location = Point.Empty, ColumnCount = 1, Padding = new Padding(0, Theme.Px(12), 0, 0), BackColor = Theme.Bg };
+            var g = new TableLayoutPanel { Location = Point.Empty, ColumnCount = 1, Padding = new Padding(0, Theme.Px(8), 0, 0), BackColor = Theme.Bg };
             _grid = g;
             g.SuspendLayout();   // laid out once, when every row is in and the page has its size
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -322,8 +322,9 @@ namespace TimeTracker
             Action<Control, SizeType, float> add = (c, t, v) => { g.Controls.Add(c, 0, row++); g.RowStyles.Add(new RowStyle(t, v)); };
 
             // the way back on the left, the page's one action on the right
-            // Material's top app bar: the back arrow, the title, the page's action
-            var top = new TableLayoutPanel { ColumnCount = 3, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Margin = new Padding(0, 0, 0, Theme.Px(12)), BackColor = Theme.Bg };
+            // Material's top app bar: the back arrow, the title, the page's action. It and what is under it start where they do on
+            // every other page (DialogPage: 8 over it, 4 under it, 10 over the content), so nothing jumps from page to page
+            var top = new TableLayoutPanel { ColumnCount = 3, RowCount = 1, AutoSize = true, Dock = DockStyle.Top, Margin = new Padding(0, 0, 0, Theme.Px(4) + Theme.Px(10)), BackColor = Theme.Bg };
             top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));

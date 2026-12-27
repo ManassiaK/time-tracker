@@ -192,11 +192,11 @@ namespace TimeTracker
             }
             int arrowW = ArrowWidth, y = 0;
             int pad = (LineHeight - TextRenderer.MeasureText("Ag", Theme.Base, Size.Empty, Flags).Height) / 2;
+            float middle = TextRenderer.MeasureText("Ag", Theme.Base, Size.Empty, Wrap).Height / 2f;   // of the first line (with VerticalCenter in the flags Windows measures half a line)
             foreach (TrendNote n in _notes)
             {
                 int h = NoteHeight(n, Width);
-                Icons.DrawCentred(g, n.Direction > 0 ? "arrow_upward" : "arrow_downward", Theme.Px(8), y + pad + TextRenderer.MeasureText("Ag", Theme.Base, Size.Empty, Flags).Height * 0.74f,
-                                  Theme.Px(16), ToneColor(n.Direction, n.Tone));   // Material's arrow for the way it went
+                Icons.DrawCentred(g, n.Direction > 0 ? "arrow_upward" : "arrow_downward", Theme.Px(8), y + pad + middle, Theme.Px(16), ToneColor(n.Direction, n.Tone));   // Material's arrow for the way it went
                 TextRenderer.DrawText(g, n.Text, Theme.Base, new Rectangle(arrowW, y + pad, Width - arrowW, h - pad), Theme.Fg, Wrap);
                 y += h;
             }

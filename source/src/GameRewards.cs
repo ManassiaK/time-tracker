@@ -87,8 +87,8 @@ namespace TimeTracker
         /// <summary>Like Bar, filled with the game colour (a gradient across the whole bar, so it doesn't squash).</summary>
         public static void BarXp(Graphics g, RectangleF r, double fraction)
         {
-            SmoothingMode old = g.SmoothingMode;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            SmoothingMode old = g.SmoothingMode; PixelOffsetMode offset = g.PixelOffsetMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
             float rad = r.Height / 2;
             using (var track = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.14 : 0.09)))
             using (GraphicsPath p = HeroPanel.Rounded(r, rad))
@@ -100,7 +100,7 @@ namespace TimeTracker
                 using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(r.X, r.Y, Math.Max(w, Math.Min(r.Width, r.Height)), r.Height), rad))
                     g.FillPath(b, p);
             }
-            g.SmoothingMode = old;
+            g.SmoothingMode = old; g.PixelOffsetMode = offset;
         }
 
         /// <summary>The tier colour behind a frame key (bronze 1 ... diamond 5, master 6, legend 7), 0 for the plain frame.</summary>
@@ -330,13 +330,13 @@ namespace TimeTracker
                 if (locked)
                 {
                     // fade the tile toward the background, then say what level it needs
-                    using (var fade = new SolidBrush(Color.FromArgb(Theme.Dark ? 170 : 160, Theme.Bg))) g.FillRectangle(fade, preview);
+                    using (var fade = new SolidBrush(Color.FromArgb(Theme.Dark ? 170 : 160, Theme.Bg))) g.FillRectangle(fade, Rectangle.Inflate(t, -Theme.Px(4), -Theme.Px(4)));   // all of the preview: the colour's bar reaches further down
                     string need = "Lv " + r.Level;
                     Size ns = TextRenderer.MeasureText(g, need, Theme.Small, Size.Empty, GamePaint.Flags);
-                    float gw = sh;
-                    using (var f = new Font("Segoe MDL2 Assets", Math.Max(6f, sh * 0.8f), GraphicsUnit.Pixel))
+                    float gw = sh * 0.8f, lh = Math.Max(6f, sh * 0.65f);   // the lock on one line with the level, clear of the preview
+                    using (var f = new Font("Segoe MDL2 Assets", lh, GraphicsUnit.Pixel))
                     using (var b = new SolidBrush(Theme.Muted))
-                        g.DrawString("", f, b, t.X + (t.Width - ns.Width - gw) / 2f - Theme.Px(1), t.Bottom - Theme.Px(6) - sh + Theme.Px(1));   // lock
+                        g.DrawString("", f, b, t.X + (t.Width - ns.Width - gw) / 2f - Theme.Px(1), t.Bottom - Theme.Px(6) - sh + (sh - lh) / 2f);   // lock
                     TextRenderer.DrawText(g, need, Theme.Small, new Point(t.X + (t.Width - ns.Width + (int)gw) / 2, t.Bottom - Theme.Px(6) - sh), Theme.Muted, GamePaint.Flags);
                 }
                 else
@@ -364,7 +364,7 @@ namespace TimeTracker
                         Size ps = GamePaint.PillSize(g, 7);
                         var pill = new Rectangle(r.X + (r.Width - ps.Width) / 2, r.Y + Theme.Px(1), ps.Width, ps.Height);
                         GamePaint.Pill(g, pill, 7, 0);
-                        GamePaint.BarXp(g, new RectangleF(r.X + Theme.Px(6), pill.Bottom + Theme.Px(5), r.Width - Theme.Px(12), Theme.Px(5)), 0.65);
+                        GamePaint.BarXp(g, new RectangleF(r.X + Theme.Px(6), pill.Bottom + Theme.Px(3), r.Width - Theme.Px(12), Theme.Px(5)), 0.65);
                     }
                     finally { GamePaint.ColorKey = keep; }
                     break;
@@ -633,7 +633,7 @@ namespace TimeTracker
             for (int i = 0; i + 1 < _levels.Count; i++)
             {
                 Rectangle a = NodeRect(i), b = NodeRect(i + 1);
-                var line = new RectangleF(a.Right + Theme.Px(4), a.Top + a.Height / 2f - lh / 2f, Math.Max(1, b.Left - a.Right - Theme.Px(8)), lh);
+                var line = new RectangleF(a.Right + Theme.Px(4), a.Top + (a.Height - lh + 1) / 2, Math.Max(1, b.Left - a.Right - Theme.Px(8)), lh);
                 GamePaint.BarXp(g, line, SegmentFill(i));
             }
             for (int i = 0; i < _levels.Count; i++)

@@ -244,10 +244,10 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
             // the year to show, then the metric: all time or one of the real categories (as many as there are), then the strip
-            var yr = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, Theme.Px(10)) };
+            var yr = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, Theme.Px(10)) });
             _prev = UI.MakeNavButton(false, delegate { ShowYear(_year - 1); });
             _yearLabel = UI.MakeLabel("", Theme.Mid, Theme.Fg);
-            _yearLabel.Margin = new Padding(Theme.Px(14), Theme.Px(2), Theme.Px(14), 0);
+            _yearLabel.Margin = new Padding(Theme.Px(14), 0, Theme.Px(14), 0);
             _next = UI.MakeNavButton(true, delegate { ShowYear(_year + 1); });
             yr.Controls.Add(_prev); yr.Controls.Add(_yearLabel); yr.Controls.Add(_next);
             g.Controls.Add(yr, 0, 0);

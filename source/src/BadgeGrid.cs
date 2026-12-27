@@ -367,7 +367,7 @@ namespace TimeTracker
                 if (next.Tier == Game.SpecialTier && next.Target <= 1) return;   // a yes/no one-off: no bar to fill
                 string prog = next.ProgressText;
                 Size ps = TextRenderer.MeasureText(g, prog, Theme.Small, Size.Empty, GamePaint.Flags);
-                GamePaint.Bar(g, new RectangleF(x, y + (sh - Theme.Px(5)) / 2f, Math.Max(Theme.Px(16), right - ps.Width - Theme.Px(8) - x), Theme.Px(5)),
+                GamePaint.Bar(g, new RectangleF(x, y + (sh - Theme.Px(5)) / 2, Math.Max(Theme.Px(16), right - ps.Width - Theme.Px(8) - x), Theme.Px(5)),
                               next.Fraction, GamePaint.TierColor(next.Tier));
                 TextRenderer.DrawText(g, prog, Theme.Small, new Point(right - ps.Width, y), Theme.Muted, GamePaint.Flags);
             }

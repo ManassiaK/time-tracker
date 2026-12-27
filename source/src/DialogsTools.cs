@@ -29,7 +29,7 @@ namespace TimeTracker
             lenRow.Controls.Add(ll); lenRow.Controls.Add(_length);
             g.Controls.Add(lenRow, 0, 1);
             g.Controls.Add(Ui3.Head("Count as distractions"), 0, 2);
-            _cats = new ThemedCheckList { Dock = DockStyle.Fill };
+            _cats = new ThemedCheckList { Dock = DockStyle.Fill, Margin = new Padding(0) };
             foreach (string c in app.Svc.AllCategories())
                 _cats.Items.Add(c, Array.IndexOf(Service.DefaultDistractions, c) >= 0);
             g.Controls.Add(_cats, 0, 3);

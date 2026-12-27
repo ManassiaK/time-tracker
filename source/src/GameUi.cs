@@ -216,8 +216,8 @@ namespace TimeTracker
 
         public static void Bar(Graphics g, RectangleF r, double fraction, Color fill)
         {
-            SmoothingMode old = g.SmoothingMode;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            SmoothingMode old = g.SmoothingMode; PixelOffsetMode offset = g.PixelOffsetMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
             float rad = r.Height / 2;
             using (var track = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.14 : 0.09)))
             using (GraphicsPath p = HeroPanel.Rounded(r, rad))
@@ -229,7 +229,7 @@ namespace TimeTracker
                 using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(r.X, r.Y, Math.Max(w, Math.Min(r.Width, r.Height)), r.Height), rad))
                     g.FillPath(b, p);
             }
-            g.SmoothingMode = old;
+            g.SmoothingMode = old; g.PixelOffsetMode = offset;
         }
 
         public static Size PillSize(Graphics g, int level)
@@ -240,20 +240,20 @@ namespace TimeTracker
 
         public static void Pill(Graphics g, Rectangle r, int level, float glow)
         {
-            SmoothingMode old = g.SmoothingMode;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            SmoothingMode old = g.SmoothingMode; PixelOffsetMode offset = g.PixelOffsetMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
             using (Brush b = BrushFor(Stops(ColorKey), r, glow))   // the game colour (GameRewards.cs)
             using (GraphicsPath p = HeroPanel.Rounded(r, r.Height / 2f))
                 g.FillPath(b, p);
-            g.SmoothingMode = old;
+            g.SmoothingMode = old; g.PixelOffsetMode = offset;
             TextRenderer.DrawText(g, "Lv " + level, Theme.BaseBold, r, XpText, Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
 
         /// <summary>A round check: filled green with a tick when done, an empty ring otherwise.</summary>
         public static void Check(Graphics g, RectangleF r, bool done)
         {
-            SmoothingMode old = g.SmoothingMode;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            SmoothingMode old = g.SmoothingMode; PixelOffsetMode offset = g.PixelOffsetMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
             if (done)
             {
                 using (var b = new SolidBrush(Theme.Good)) g.FillEllipse(b, r);
@@ -274,7 +274,7 @@ namespace TimeTracker
                 using (var p = new Pen(Theme.Border, Math.Max(1.5f, r.Width * 0.09f)))
                     g.DrawEllipse(p, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
             }
-            g.SmoothingMode = old;
+            g.SmoothingMode = old; g.PixelOffsetMode = offset;
         }
 
         public static string Days(int n) { return n + (n == 1 ? " day" : " days"); }
@@ -333,7 +333,10 @@ namespace TimeTracker
                 // a tick on the corner, cut out of the background so it reads at any size
                 float d = r.Width * 0.42f, edge = Math.Max(1.5f, r.Width * 0.05f);
                 var tick = new RectangleF(r.Right - d + edge, r.Bottom - d + edge, d, d);
+                PixelOffsetMode offset = g.PixelOffsetMode;
+                g.PixelOffsetMode = PixelOffsetMode.Half;   // as Check draws the tick, so the cut-out stays even around it
                 using (var b = new SolidBrush(back)) g.FillEllipse(b, RectangleF.Inflate(tick, edge, edge));
+                g.PixelOffsetMode = offset;
                 Check(g, tick, true);
             }
             g.SmoothingMode = old;
@@ -344,8 +347,8 @@ namespace TimeTracker
         public static void QuestDot(Graphics g, RectangleF r, Quest q)
         {
             if (q.Done) { Check(g, r, true); return; }
-            SmoothingMode old = g.SmoothingMode;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            SmoothingMode old = g.SmoothingMode; PixelOffsetMode offset = g.PixelOffsetMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
             if (q.Missed)
                 using (var b = new SolidBrush(Theme.Border)) g.FillEllipse(b, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
             else
@@ -356,7 +359,7 @@ namespace TimeTracker
                 if (q.Fraction > 0)
                     using (var p = new Pen(Theme.Accent, pw)) g.DrawArc(p, rc, -90, (float)(q.Fraction * 360));
             }
-            g.SmoothingMode = old;
+            g.SmoothingMode = old; g.PixelOffsetMode = offset;
         }
 
         /// <summary>The evening reminder in the tray pop-up, or null.</summary>

@@ -429,7 +429,11 @@ static partial class UiTests
         Eq(tall, form.TopDialog.Height, "the calendar page has its height at once");
         form.Open("search");
         Check(form.TopDialog.ActiveControl is TextBox, "search opens with the keyboard in its box");
+        Application.DoEvents();
+        Func<Point> arrow = () => { Button b = Find<Button>(form).Find(x => x.AccessibleName == "Back" && x.Visible); return b == null ? Point.Empty : form.PointToClient(b.PointToScreen(Point.Empty)); };
+        Point page = arrow();
         form.ClosePages(); Application.DoEvents();
+        using (new ProgressUp(form)) Check(page != Point.Empty && arrow() == page, "the back arrow is where it was from page to page (" + page + ", on Progress " + arrow() + ")");
     }
 
     /// <summary>The main window with its Progress page up, for as long as the using block lasts.</summary>
