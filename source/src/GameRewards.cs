@@ -157,47 +157,32 @@ namespace TimeTracker
             g.SmoothingMode = old;
         }
 
-        /// <summary>The icon for a kind of reward.</summary>
-        public static string RewardGlyph(string kind)
+        /// <summary>The icon for a kind of reward (Icons.cs).</summary>
+        public static string RewardIcon(string kind)
         {
             switch (kind)
             {
                 case "color": return "palette";
-                case "confetti": return "sparkle";
-                case "frame": return "ribbon";
-                case "title": return "tag";
+                case "confetti": return "celebration";
+                case "frame": return "filter_frames";
+                case "title": return "sell";
             }
             return "bolt";   // perk
         }
 
-        /// <summary>A reward-track node: a circle in the game colour with the kind's icon, or grey while locked.</summary>
+        /// <summary>A reward-track node: a disc in the game colour with the kind's icon, or a tonal one while locked.</summary>
         public static void DrawRewardNode(Graphics g, RectangleF r, string kind, bool unlocked)
         {
             SmoothingMode old = g.SmoothingMode;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            if (unlocked) using (Brush b = XpBrush(r)) g.FillEllipse(b, r);
-            else
-            {
-                using (var b = new SolidBrush(Theme.Bg)) g.FillEllipse(b, r);
-                using (var b = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.12 : 0.07))) g.FillEllipse(b, r);
-                using (var p = new Pen(Theme.Border, Math.Max(1f, Theme.S))) g.DrawEllipse(p, r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1);
-            }
-            Color fg = unlocked ? XpText : Theme.Blend(Theme.Fg, Theme.Bg, 0.45);
-            using (var f = new Font(IconFont, Math.Max(6f, r.Height * 0.44f), GraphicsUnit.Pixel))
-            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-            using (var b = new SolidBrush(fg))
-            {
-                System.Drawing.Text.TextRenderingHint th = g.TextRenderingHint;
-                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
-                g.DrawString(GlyphChar(RewardGlyph(kind)), f, b, new RectangleF(r.X, r.Y + r.Height * 0.03f, r.Width, r.Height), sf);
-                g.TextRenderingHint = th;
-            }
+            using (Brush b = unlocked ? XpBrush(r) : new SolidBrush(Theme.Surface2)) g.FillEllipse(b, r);
+            Icons.DrawCentred(g, RewardIcon(kind), r.X + r.Width / 2, r.Y + r.Height / 2, r.Height * 0.55f, unlocked ? XpText : Theme.Blend(Theme.Fg, Theme.Surface2, 0.60));
             g.SmoothingMode = old;
         }
     }
 
     /// <summary>One row of reward tiles for a kind (colour, confetti, frame, title): a preview and a name, the one in
-    /// use outlined, locked ones faded with the level they need. Clicking an unlocked tile raises Picked.</summary>
+    /// use in the colour of a choice, locked ones faded with the level they need. Clicking an unlocked tile raises Picked.</summary>
     public sealed class RewardPicker : Control
     {
         readonly string _kind;
@@ -314,41 +299,35 @@ namespace TimeTracker
                 Rectangle t = TileRect(i);
                 bool locked = r.Level > _level, sel = r.Key == _selected;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                var box = new RectangleF(t.X + 1, t.Y + 1, t.Width - 2, t.Height - 2);
-                using (GraphicsPath p = HeroPanel.Rounded(box, Theme.Px(8)))
-                {
-                    using (var b = new SolidBrush(sel || (i == _hover && !locked) ? Theme.Hover : Theme.Bg)) g.FillPath(b, p);
-                    using (var pen = new Pen(sel ? Theme.Fg : Theme.Border, sel ? Math.Max(2f, Theme.Px(2)) : Math.Max(1f, Theme.S))) g.DrawPath(pen, p);
-                }
+                Color tile = sel ? Theme.AccentSoft : i == _hover && !locked ? Theme.Surface2 : Theme.Surface1;
+                UI.FillRound(g, t.X, t.Y, t.Width, t.Height, 16, tile);
                 // a title tile is just its word (centred in the whole tile) unless it needs a second line
                 bool wordOnly = r.Kind == "title" && r.Key != "auto" && !locked;
                 var preview = wordOnly ? new Rectangle(t.X + Theme.Px(6), t.Y + Theme.Px(4), t.Width - Theme.Px(12), t.Height - Theme.Px(8))
                                        : new Rectangle(t.X + Theme.Px(8), t.Y + Theme.Px(8), t.Width - Theme.Px(16), t.Height - Theme.Px(14) - sh - Theme.Px(4));
-                PaintPreview(g, preview, r);
+                PaintPreview(g, preview, r, sel ? Theme.AccentSoftText : Theme.Fg);
                 if (wordOnly) { g.SmoothingMode = SmoothingMode.None; continue; }
                 g.SmoothingMode = SmoothingMode.None;
                 if (locked)
                 {
-                    // fade the tile toward the background, then say what level it needs
-                    using (var fade = new SolidBrush(Color.FromArgb(Theme.Dark ? 170 : 160, Theme.Bg))) g.FillRectangle(fade, Rectangle.Inflate(t, -Theme.Px(4), -Theme.Px(4)));   // all of the preview: the colour's bar reaches further down
+                    // fade the preview toward the tile, then say what level it needs
+                    using (var fade = new SolidBrush(Color.FromArgb(Theme.Dark ? 170 : 160, tile))) g.FillRectangle(fade, Rectangle.Inflate(t, -Theme.Px(6), -Theme.Px(6)));   // all of it (the colour's bar reaches further down), and inside the round corners
                     string need = "Lv " + r.Level;
                     Size ns = TextRenderer.MeasureText(g, need, Theme.Small, Size.Empty, GamePaint.Flags);
-                    float gw = sh * 0.8f, lh = Math.Max(6f, sh * 0.65f);   // the lock on one line with the level, clear of the preview
-                    using (var f = new Font("Segoe MDL2 Assets", lh, GraphicsUnit.Pixel))
-                    using (var b = new SolidBrush(Theme.Muted))
-                        g.DrawString("", f, b, t.X + (t.Width - ns.Width - gw) / 2f - Theme.Px(1), t.Bottom - Theme.Px(6) - sh + (sh - lh) / 2f);   // lock
-                    TextRenderer.DrawText(g, need, Theme.Small, new Point(t.X + (t.Width - ns.Width + (int)gw) / 2, t.Bottom - Theme.Px(6) - sh), Theme.Muted, GamePaint.Flags);
+                    int lk = Theme.Px(14), x = t.X + (t.Width - ns.Width - lk - Theme.Px(3)) / 2, y = t.Bottom - Theme.Px(6) - sh;
+                    Icons.DrawCentred(g, "lock", x + lk / 2f, y + sh / 2f, lk, Theme.Muted);
+                    TextRenderer.DrawText(g, need, Theme.Small, new Point(x + lk + Theme.Px(3), y), Theme.Muted, GamePaint.Flags);
                 }
                 else
                 {
                     string name = ShortName(r);
                     TextRenderer.DrawText(g, name, Theme.Small, new Rectangle(t.X + Theme.Px(4), t.Bottom - Theme.Px(6) - sh, t.Width - Theme.Px(8), sh),
-                                          sel ? Theme.Fg : Theme.Muted, GamePaint.Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis);
+                                          sel ? Theme.AccentSoftText : Theme.Muted, GamePaint.Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis);
                 }
             }
         }
 
-        void PaintPreview(Graphics g, Rectangle r, Reward rw)
+        void PaintPreview(Graphics g, Rectangle r, Reward rw, Color ink)
         {
             if (r.Width <= 2 || r.Height <= 2) return;
             float s = Theme.S;
@@ -419,7 +398,7 @@ namespace TimeTracker
                 case "title":
                 {
                     string word = rw.Key == "auto" ? (_habit ?? "Auto") : Game.TitleWord(rw.Key);
-                    TextRenderer.DrawText(g, word, Theme.BaseBold, r, Theme.Fg,
+                    TextRenderer.DrawText(g, word, Theme.BaseBold, r, ink,
                         GamePaint.Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
                     break;
                 }

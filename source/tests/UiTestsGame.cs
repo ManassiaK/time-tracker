@@ -404,6 +404,7 @@ static partial class UiTests
             pd.CardPanel.Frame = "plain";
         }
         Check(gs.TipAt(new Point(gs.LevelZone.Left + 2, 5)).Contains("\nNext reward: "), "the level's hover text names the next reward");
+        foreach (Reward r in Game.Rewards) if (!Icons.Has(GamePaint.RewardIcon(r.Kind))) Check(false, "no icon for a reward of the kind " + r.Kind);
         foreach (Reward r in Game.RewardsOf("color")) Check(GamePaint.HasColor(r.Key), "a palette entry for " + r.Key);
         foreach (Reward r in Game.RewardsOf("frame")) Check(r.Key == "plain" || GamePaint.FrameTier(r.Key) > 0, "a frame drawing for " + r.Key);
         foreach (Reward r in Game.RewardsOf("confetti")) Check(Array.IndexOf(ConfettiForm.Styles, r.Key) >= 0, "a confetti style for " + r.Key);
