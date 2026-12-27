@@ -9,7 +9,52 @@ namespace TimeTracker
     public sealed class SettingRow
     {
         public string Group, Title, Text;
+        /// <summary>The heading of the run of blocks it is in; "": a run of its own without one, null: the tab's one run.</summary>
+        public string Run;
         public Control Control;
+    }
+
+    /// <summary>A line of text that begins and ends at the label's own edges. WinForms leaves room at both ends, more the larger the
+    /// letters are, so a large text or one at the right edge stands out of line with what is above and below it.</summary>
+    public sealed class EdgeLabel : Label
+    {
+        /// <summary>The room a usual label leaves in front of a text in this font.</summary>
+        public static int Inset(Font f) { return (int)Math.Round(f.Height / 6f); }
+
+        /// <summary>A path that doesn't fit is cut in the middle, and the hover card has all of it.</summary>
+        public bool IsPath;
+
+        public EdgeLabel() { AutoSize = true; UseMnemonic = false; BackColor = Color.Transparent; Margin = new Padding(0); }
+
+        const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
+
+        public override Size GetPreferredSize(Size proposed) { return UI.Measure(Text, Font, Flags); }
+
+        protected override void OnPaint(PaintEventArgs e) { TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, ForeColor, IsPath ? Flags | TextFormatFlags.PathEllipsis : Flags); }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (IsPath) HoverTip.Set(this, PreferredSize.Width > Width ? Text : null);
+        }
+    }
+
+    static class DialogScroll
+    {
+        /// <summary>The page's grid in a panel that scrolls when the window is shorter than its rows (a scrolling TableLayoutPanel
+        /// squeezes its rows over each other instead). The grid is at least as tall as the panel, so the spare height goes to its
+        /// 100% row and the rows under that stay at the bottom.</summary>
+        public static Panel Of(TableLayoutPanel g)
+        {
+            var scroller = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = g.Padding, BackColor = Theme.Bg };
+            g.Padding = new Padding(0);
+            g.Dock = DockStyle.Top;
+            g.AutoSize = true;
+            g.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            scroller.Resize += delegate { g.MinimumSize = new Size(0, Math.Max(0, scroller.ClientSize.Height - scroller.Padding.Vertical)); };
+            scroller.Controls.Add(g);
+            return scroller;
+        }
     }
 
     public sealed class SettingsDialog : DialogBase
@@ -30,7 +75,7 @@ namespace TimeTracker
         // The download outlives the page: leaving Settings (or closing the window) while it runs must not lose it, and
         // coming back must not start a second one. So its state is the program's, and each page shows it.
         static string _updateState = UpdateNow;
-        const string UpdateNow = "Update now", Downloading = "Downloading...", SetupOpen = "Setup is open";
+        const string UpdateNow = "Update now", Downloading = "Downloading…", SetupOpen = "Setup is open";
         static SettingsDialog _latest;   // the page to show it on, if it is still there
         /// <summary>What asks for the newest version once more, what fetches the setup and what opens it (the tests put their own here).</summary>
         public static Action<Service> CheckAgain = Updater.Check;
@@ -108,8 +153,12 @@ namespace TimeTracker
             int row = 0;
             // a choice that acts at once: a tonal pill
             Func<int, ThemedCombo> pick = w => new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.Base, Width = Theme.Px(w), Margin = new Padding(0), Tonal = true };
-            // one add() per row, in any order; each tab shows its group's rows (the Rows list is the data)
-            Action<string, string, string, Control> add = (grp, title, desc, w) => Rows.Add(new SettingRow { Group = grp, Title = title, Text = desc, Control = w });
+            // one add() per row; each tab shows its group's rows in this order (the Rows list is the data)
+            string run = null;
+            Action<string, string, string, Control> add = (grp, title, desc, w) => Rows.Add(new SettingRow { Group = grp, Title = title, Text = desc, Control = w, Run = run });
+            Settings s2 = app.Svc.Store.GetSettings();
+
+            run = "When time counts";
 
             _idle = UI.MakeTextBox(Theme.Px(56));
             _idle.Text = s.IdleMinutes.ToString(Fmt.Inv);
@@ -119,15 +168,38 @@ namespace TimeTracker
             add("Tracking", "Pause when away (minutes)",
                 "Stops counting when you aren't at the PC. 0 = never.", _idle);
 
+            var media = new Toggle { Checked = s2.MediaActive };
+            media.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, media.Checked, null, null, null, null); }); };
+            add("Tracking", "Media keeps me active", "Doesn't pause during videos and full-screen games.", media);
+
+            var dayStart = pick(96);
+            for (int h = 0; h <= 6; h++) dayStart.Items.Add(Fmt.HourLabel(h, false));
+            dayStart.SelectedIndex = Math.Max(0, Math.Min(6, s2.DayStartHour));
+            dayStart.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(dayStart.SelectedIndex, null, null, null, null, null); }); };
+            add("Tracking", "New day starts at", "Late nights count toward the day before, from now on.", dayStart);
+
+            run = "What is recorded";
             _titles = new Toggle { Checked = s.TrackTitles };
             _titles.CheckedChanged += delegate { Save(null, _titles.Checked, null); };
             add("Tracking", "Track window titles", "Also saves the names of tabs and documents, from now on.", _titles);
 
+            var sites = new Toggle { Checked = s2.TrackSites };
+            sites.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, sites.Checked, null, null, null); }); };
+            add("Tracking", "Track websites", "Time per site, like YouTube. Full addresses are not kept.", sites);
+
+            var docs = new Toggle { Checked = s2.TrackDocs };
+            docs.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, null, docs.Checked, null, null); }); };
+            add("Tracking", "Track documents", "Files you work on in Word, Excel, VS Code and similar.", docs);
+
+            var input = new Toggle { Checked = s2.InputStats };
+            input.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, null, null, input.Checked, null); }); };
+            add("Tracking", "Keyboard & mouse stats", "Counts keys, clicks and mouse distance, never what you type.", input);
+
+            run = null;
             _auto = new Toggle { Checked = s.Autostart };
             _auto.CheckedChanged += delegate { Save(null, null, _auto.Checked); };
             add("General", "Start with Windows", "Starts quietly in the tray when you sign in.", _auto);
 
-            Settings s2 = app.Svc.Store.GetSettings();
             var size = pick(96);
             int[] scales = Service.UiScales;
             int cur = Array.IndexOf(scales, s2.UiScale);
@@ -139,12 +211,6 @@ namespace TimeTracker
                 if (size.SelectedIndex < scales.Length) Save2(delegate { App.Svc.SetUiScale(scales[size.SelectedIndex]); });
             };
             add("Display", "Window size", "Makes text and controls bigger or smaller.", size);
-
-            var dayStart = pick(96);
-            for (int h = 0; h <= 6; h++) dayStart.Items.Add(Fmt.HourLabel(h, false));
-            dayStart.SelectedIndex = Math.Max(0, Math.Min(6, s2.DayStartHour));
-            dayStart.SelectedIndexChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(dayStart.SelectedIndex, null, null, null, null, null); }); };
-            add("Tracking", "New day starts at", "Late nights count toward the day before, from now on.", dayStart);
 
             // night hours: [Off | 12 AM..11 PM] to [12 AM..11 PM]
             ComboBox nFrom = pick(92), nTo = pick(92);
@@ -183,22 +249,6 @@ namespace TimeTracker
             fit.CheckedChanged += delegate { Save2(delegate { App.Svc.SetFitHours(fit.Checked); }); night.Enabled = !App.Svc.Store.GetSettings().FitHours; };
             add("Display", "Fit the chart to your hours", "Gives the room to the hours you used and folds up the rest.", fit);
             add("Display", "Night hours on the chart", "Shown narrower while the chart isn't fitted.", night);
-
-            var media = new Toggle { Checked = s2.MediaActive };
-            media.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, media.Checked, null, null, null, null); }); };
-            Rows.Insert(1, new SettingRow { Group = "Tracking", Title = "Media keeps me active", Text = "Doesn't pause during videos and full-screen games.", Control = media });   // right under "Pause when away"
-
-            var sites = new Toggle { Checked = s2.TrackSites };
-            sites.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, sites.Checked, null, null, null); }); };
-            add("Tracking", "Track websites", "Time per site, like YouTube. Full addresses are not kept.", sites);
-
-            var docs = new Toggle { Checked = s2.TrackDocs };
-            docs.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, null, docs.Checked, null, null); }); };
-            add("Tracking", "Track documents", "Files you work on in Word, Excel, VS Code and similar.", docs);
-
-            var input = new Toggle { Checked = s2.InputStats };
-            input.CheckedChanged += delegate { Save2(delegate { App.Svc.UpdateSettings2(null, null, null, null, input.Checked, null); }); };
-            add("Tracking", "Keyboard & mouse stats", "Counts keys, clicks and mouse distance, never what you type.", input);
 
             var summary = pick(96);
             int[] hours = { -1, 18, 19, 20, 21, 22, 23 };
@@ -257,10 +307,12 @@ namespace TimeTracker
             var share = new Toggle { Checked = App.Svc.ShareSummary };
             share.CheckedChanged += delegate { Save2(delegate { App.Svc.SetShareSummary(share.Checked); }); };
             add("Data", "Summary for other apps", "Saves your totals to summary.tsv on this PC. Nothing is sent.", share);
-            _size = UI.MakeLabel(SizeNow(), Theme.Base, Theme.Fg);
+            _size = new EdgeLabel { Text = SizeNow(), Font = Theme.Base, ForeColor = Theme.Fg };   // ends where the other rows' controls do
             add("Data", "Data size", "What your time, settings and backups take on this PC.", _size);
+            run = "";   // apart from the rest
             var wipe = UI.MakeButton("Delete all data…", delegate { ClearAll(); }, false);
             add("Data", "Delete all data", "Every recorded minute. It asks first and keeps a backup.", wipe);
+            run = null;
 
             var upd = new Toggle { Checked = App.Svc.UpdateCheck };
             upd.CheckedChanged += delegate { Save2(delegate { App.Svc.SetUpdateCheck(upd.Checked); }); };
@@ -309,13 +361,24 @@ namespace TimeTracker
             put(Tabs);
             var perGroup = new List<Control>[Groups.Length];
             int mostRows = 0, trackRows = 0;
+            Func<string, bool, Label> heading = (text, first) =>
+            {
+                Label h = Ui3.Head(text);
+                h.Margin = new Padding(0, first ? 0 : Theme.Px(16), 0, Theme.Px(8));   // under the tabs their own margin is enough
+                put(h);
+                return h;
+            };
             for (int gi = 0; gi < Groups.Length; gi++)
             {
                 perGroup[gi] = new List<Control>();
                 List<SettingRow> mine = Rows.FindAll(x => x.Group == Groups[gi]);
                 for (int i = 0; i < mine.Count; i++)
                 {
-                    var block = new BlockRow(mine[i].Title, mine[i].Text, mine[i].Control, i == 0, i == mine.Count - 1);
+                    bool first = i == 0 || mine[i].Run != mine[i - 1].Run, last = i == mine.Count - 1 || mine[i].Run != mine[i + 1].Run;
+                    if (first && !string.IsNullOrEmpty(mine[i].Run)) perGroup[gi].Add(heading(mine[i].Run, i == 0));
+                    var block = new BlockRow(mine[i].Title, mine[i].Text, mine[i].Control, first, last);
+                    if (first && i > 0 && mine[i].Run == "") block.Margin = new Padding(0, Theme.Px(16), 0, block.Margin.Bottom);
+                    if (mine[i].Control is Toggle) block.FlipAnywhere();
                     put(block);
                     perGroup[gi].Add(block);
                 }
@@ -329,10 +392,7 @@ namespace TimeTracker
                 if (a.Exe != "lockapp.exe" && a.Exe != "logonui.exe") ignored.Add(a);
             if (ignored.Count > 0)
             {
-                Label nt = Ui3.Head("Not tracked");
-                nt.Margin = new Padding(0, Theme.Px(16), 0, Theme.Px(8));
-                put(nt);
-                tracking.Add(nt);
+                tracking.Add(heading("Not tracked", false));
                 for (int i = 0; i < ignored.Count; i++)
                 {
                     string exe = ignored[i].Exe;
@@ -369,20 +429,10 @@ namespace TimeTracker
             Tabs.Picked += show;
             Tabs.Selected = Math.Max(0, Math.Min(_lastTab, Groups.Length - 1));
             show(Tabs.Selected);
-            // the rows scroll in a panel when the window is shorter than the tab (a scrolling TableLayoutPanel squeezes its
-            // rows over each other instead); at least as tall as the panel, so the spare height goes to the 100% row and the
-            // bottom rows stay at the bottom
-            var scroller = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = g.Padding, BackColor = Theme.Bg };
-            g.Padding = new Padding(0);
-            g.Dock = DockStyle.Top;
-            g.AutoSize = true;
-            g.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            scroller.Resize += delegate { g.MinimumSize = new Size(0, Math.Max(0, scroller.ClientSize.Height - scroller.Padding.Vertical)); };
-            scroller.Controls.Add(g);
-            Controls.Add(scroller);
+            Controls.Add(DialogScroll.Of(g));
             Rectangle wa = Screen.FromControl(app).WorkingArea;
             Shown += delegate { ActiveControl = null; };   // not the first box with its text selected
-            Place(620, Math.Min((int)(wa.Height / Theme.S) - 40, 180 + Math.Max(58 * mostRows, 58 * (trackRows + ignored.Count) + (ignored.Count > 0 ? 50 : 0))));
+            Place(620, Math.Min((int)(wa.Height / Theme.S) - 40, 180 + Math.Max(58 * mostRows, 58 * (trackRows + ignored.Count) + (ignored.Count > 0 ? 150 : 100))));
         }
 
         void Save2(Action a)

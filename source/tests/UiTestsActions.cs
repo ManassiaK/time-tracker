@@ -281,6 +281,16 @@ static partial class UiTests
                 Raise(t, "Click", EventArgs.Empty);
                 Check(s.Value() == !was && t.Checked == !was, s.Key + ": a click changes the setting");
             }
+            // a click anywhere on a switch's block turns it, once, and not while the switch is off limits
+            var docs = (Toggle)row(sd, "Track documents");
+            BlockRow line = Find<BlockRow>(sd).Find(b => b.Widget == docs);
+            bool on = docs.Checked;
+            Raise(line.Controls[0], "Click", EventArgs.Empty);
+            Check(docs.Checked == !on && now().TrackDocs == !on, "a click on a setting's title turns its switch");
+            docs.Enabled = false; Raise(line, "Click", EventArgs.Empty); docs.Enabled = true;
+            Check(docs.Checked == !on, "not while it can't be changed");
+            Raise(line, "Click", EventArgs.Empty);
+            Check(docs.Checked == on && now().TrackDocs == on, "and one beside the title turns it back");
             string asked = Boxes(DialogResult.No, () => ((ComboBox)row(sd, "Keep window titles")).SelectedIndex = 4);
             Check(asked.StartsWith("Forget the window titles older than") && now().TitleMonths == 0 && ((ComboBox)row(sd, "Keep window titles")).SelectedIndex == 0, "forgetting titles asks first, and No keeps them: " + asked);
             foreach (var c in choices)
