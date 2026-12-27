@@ -464,6 +464,7 @@ static partial class UiTests
         form.Open("search"); Application.DoEvents();
         Form p = form.TopDialog;
         TextBox q = Find<TextBox>(p)[0]; SimpleList list = Find<SimpleList>(p)[0];
+        Check(((RoundTextBox)q).Hint == "Website or document", "the box says what is searched, without window titles while they are off");
         q.Text = "site 7"; Key(q, Keys.Enter);
         Check(list.Items.Count == 1 && list.Items[0].Text == "Site 7", "Enter searches");
         q.Text = "no such thing"; Press(p, "Search");

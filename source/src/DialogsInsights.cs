@@ -436,18 +436,22 @@ namespace TimeTracker
         {
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            var bar = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) });
-            _query = UI.MakeTextBox(Theme.Px(360));
-            _query.Margin = new Padding(0, Theme.Px(2), Theme.Px(8), 0);
+            bool titles = app.Svc.Store.GetSettings().TrackTitles;
+            var bar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _query = UI.MakeTextBox(Theme.Px(360), titles ? "Website, document or window title" : "Website or document");
+            _query.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            _query.Margin = new Padding(0, 0, Theme.Px(8), 0);
             _query.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Run(); } };
-            bar.Controls.Add(_query);
-            bar.Controls.Add(UI.MakeButton("Search", delegate { Run(); }, true));
-            bar.Margin = new Padding(0, Theme.Px(10), 0, 0);
+            Button go = UI.MakeButton("Search", delegate { Run(); }, true);
+            go.Margin = new Padding(0);
+            bar.Controls.Add(_query, 0, 0); bar.Controls.Add(go, 1, 0);
             // note first, as on every page; the search box is this page's "period switch"
             _note = DialogUi.Note("", DialogUi.PageWidth);
             g.Controls.Add(_note, 0, 0);
             g.Controls.Add(bar, 0, 1);
-            _list = new SimpleList(new[] { "Found", "App", "Type", "Day", "Time" }, new[] { 120, 80, 100, 70 }) { EmptyText = "Type a word above, then Search.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            _list = new SimpleList(new[] { "Found", "App", "Type", "Day", "Time" }, new[] { 120, 80, 100, 70 }) { EmptyText = "Type a word above, then Search.", EmptyIcon = "search", Clickable = true, Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _list.ItemActivate += delegate
             {
                 if (_list.SelectedItems.Count > 0) { App.ShowDay(Fmt.ParseDay((string)_list.SelectedItems[0].Tag)); }
@@ -457,9 +461,7 @@ namespace TimeTracker
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             g.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(g);
-            bool titles = app.Svc.Store.GetSettings().TrackTitles;
-            _note.Text = (titles ? "Searches websites, documents and window titles" : "Searches websites and documents") + ". Double-click a result to see that day." +
-                         (titles ? "" : " Window titles are off in Settings.");
+            _note.Text = "Double-click a result to see that day." + (titles ? "" : " Window titles are off in Settings.");   // what it searches: the box's hint
             ActiveControl = _query;   // the keyboard starts there (not in Shown: that comes after the first paint, and its outline would jump in)
             _noteText = _note.Text;
             Place(760, 500);
@@ -489,7 +491,7 @@ namespace TimeTracker
                     keys.Add(h.Day);
                 }
                 _list.SetRows(rows, keys);
-                _list.EmptyText = "Nothing found for \"" + _query.Text.Trim() + "\"."; _list.Invalidate();
+                _list.EmptyText = "Nothing found for \"" + _query.Text.Trim() + "\".";
             }
             catch (Exception ex) { Fail(ex); }
         }
