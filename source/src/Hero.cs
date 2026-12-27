@@ -351,6 +351,7 @@ namespace TimeTracker
 
         void SetHover(int i)
         {
+            if (i >= Parts.Count) i = -1;   // the mouse can move before the new parts are painted
             if (i == _hover && !_overMore) return;
             _hover = i;
             _overMore = false;

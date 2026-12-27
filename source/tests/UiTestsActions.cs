@@ -773,6 +773,14 @@ static partial class UiTests
             SimpleList apps = Find<SimpleList>(p)[0];
             Check(apps.Items.Count == 2 && apps.Items[0].Text == "Code" && apps.Items[0].SubItems[1].Text == "5" && apps.Items[1].SubItems[2].Text == "9", "and the apps list their keys and clicks, by keys first");
             Check(!kb.CanSelect && !Find<ClickHeatmap>(p)[0].CanSelect, "Tab passes by the pictures, which do nothing with keys");
+            // yesterday had one category: the mouse can move over today's bar before yesterday's is painted
+            Check(hero.Parts.Count > 1, "today has several");
+            form.ShowDay(window.Today.AddDays(-1));
+            Eq(1, hero.Parts.Count, "yesterday had one");
+            Mouse(hero, "Move", hero.Width - Theme.Px(24), part.Y);
+            Check(hero.PartHover == -1 && HoverTip.CardOn(hero) == null, "a part that is gone is nobody's");
+            form.PickRange("today"); Application.DoEvents();
+            using (draw(hero)) { }
             form.ClosePages();
 
             // Rhythm: another number of weeks, and an hour's own numbers under the grid
