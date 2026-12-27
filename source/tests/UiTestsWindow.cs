@@ -30,6 +30,8 @@ static partial class UiTests
         {
             form.RefreshAll(false, true);
             Check(!form.StatusText.StartsWith("Read-only"), "a normal window doesn't: " + form.StatusText);
+            // nothing tracked yet: the pages say so once, without headings over nothing
+            using (var bd = new BreaksDialog(form)) Check(bd.DayList.Items.Count == 0 && bd.DayList.EmptyText == "Nothing tracked yet." && bd.DayList.Height > bd.Height / 2, "Breaks has only its empty list");
         }
     }
 
@@ -1504,7 +1506,7 @@ static partial class UiTests
                 {
                     OpenPage(form, sd);
                     Check(sd.Range.Mode == "day" && sd.Range.Index == -1 && sd.Range.Start == y && sd.Range.End == y, "a past day in the main window: the page shows that day");
-                    Eq(0, sd.Data.Count, "nothing on other screens that day");
+                    Check(sd.Data.Count == 0 && sd.EmptyText.StartsWith("Nothing yet for this period"), "nothing on other screens that day, and the list says so");
                     sd.Range.Switch.Pick(0); Application.DoEvents();
                     Check(form.Mode == "today" && sd.Data.Count == 1, "Today from the page: both show today");
                     ClosePage(form, sd);

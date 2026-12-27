@@ -892,12 +892,12 @@ namespace TimeTracker
     {
         readonly RangePicker _range;   // null: no period switch
         readonly SimpleList _list;
-        readonly Label _empty;
 
         public SimpleList List { get { return _list; } }
-        public string EmptyText { get { return _empty.Visible ? _empty.Text : ""; } }
+        /// <summary>What the page says while the list is empty, "" when it isn't.</summary>
+        public string EmptyText { get { return _list.Items.Count == 0 ? _list.EmptyText ?? "" : ""; } }
 
-        protected ListDialog(MainForm app, string title, string note, bool periods, string[] columns, int[] widths, string emptyText)
+        protected ListDialog(MainForm app, string title, string note, bool periods, string[] columns, int[] widths, string emptyText, string emptyIcon = null)
             : base(app, title)
         {
             var g = Grid(1);
@@ -909,14 +909,11 @@ namespace TimeTracker
                 _range.Changed += Refill;
             }
             g.Controls.Add(_range != null ? (Control)_range : new Label { AutoSize = true, Margin = new Padding(0) }, 0, 1);   // keeps the rows in place
-            _empty = UI.MakeLabel(emptyText, Theme.Base, Theme.Muted);
-            _empty.Margin = new Padding(0, Theme.Px(10), 0, 0);
-            g.Controls.Add(_empty, 0, 2);
-            _list = new SimpleList(columns, widths) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
-            g.Controls.Add(_list, 0, 3);
-            g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 4);
+            _list = new SimpleList(columns, widths) { EmptyText = emptyText, EmptyIcon = emptyIcon, Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            g.Controls.Add(_list, 0, 2);
+            g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 3);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(g);
         }
@@ -943,12 +940,8 @@ namespace TimeTracker
         /// <see cref="SetRows"/>.</summary>
         protected abstract void Fill(string start, string end);
 
-        /// <summary>The rows (keys: one per row, or null); none shows the empty line instead.</summary>
-        protected void SetRows(List<string[]> rows, List<string> keys)
-        {
-            _list.SetRows(rows, keys);
-            _empty.Visible = rows.Count == 0;
-        }
+        /// <summary>The rows (keys: one per row, or null); none shows the empty text instead.</summary>
+        protected void SetRows(List<string[]> rows, List<string> keys) { _list.SetRows(rows, keys); }
     }
 
     /// <summary>

@@ -256,6 +256,7 @@ static class Shots
                 saved += Setup(data + "-setup", today);
             }
             if (Want("main-early")) saved += Early(data + "-early", today);
+            if (Want("empty") || (_only != null && Array.Exists(_only, o => o.StartsWith("empty-")))) saved += Empty(data + "-empty", today);
             Console.WriteLine(theme + " " + scale + "%: " + saved + " PNGs in " + _out);
             return 0;
         }
@@ -265,6 +266,7 @@ static class Shots
             try { Directory.Delete(data, true); } catch { }
             try { Directory.Delete(data + "-early", true); } catch { }
             try { Directory.Delete(data + "-copy", true); } catch { }
+            try { Directory.Delete(data + "-empty", true); } catch { }
         }
     }
 
@@ -693,6 +695,31 @@ static class Shots
             f.AllowClose = true;
             return n;
         }
+    }
+
+    /// <summary>"empty-<id>": the pages that say what they are for while nothing is in them yet, on a data folder with nothing in it.</summary>
+    static int Empty(string data, DateTime today)
+    {
+        var store = new UsageStore(data);
+        var tracker = new Tracker(store, () => null, null, 1.0);
+        var svc = new Service(store, tracker, () => today);
+        svc.Clock = () => today.AddHours(16);
+        int saved = 0;
+        using (var f = new MainForm(svc, tracker))
+        {
+            f.ShowInTaskbar = false; f.Location = new Point(-30000, -30000); f.Show(); Application.DoEvents();
+            if (Environment.GetEnvironmentVariable("TIMETRACKER_SHOTS") == "narrow") f.Width = f.MinimumSize.Width;
+            if (Environment.GetEnvironmentVariable("TIMETRACKER_SHOTS") == "wide") f.Size = Screen.PrimaryScreen.WorkingArea.Size;
+            f.RefreshAll(true, false); Application.DoEvents();
+            foreach (string id in new[] { "games", "breaks", "screens", "calls", "sites", "input", "search", "limits", "rules", "backups" })
+            {
+                if (!Want("empty-" + id)) continue;
+                f.Open(id); Application.DoEvents(); saved += Save("empty-" + id, f);
+                f.ClosePages(); Application.DoEvents();
+            }
+            f.AllowClose = true;
+        }
+        return saved;
     }
 
     static void FakeData(UsageStore store, DateTime today)

@@ -31,7 +31,7 @@ namespace TimeTracker
             _facts.Margin = new Padding(0, Theme.Px(10), 0, 0);
             g.Controls.Add(_facts, 0, 1);
             _today = new SimpleList(new[] { "Today's breaks and time away", "Length" }, new[] { 130 }) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
-            _days = new SimpleList(new[] { "Day", "Breaks", "Longest stretch", "Break time" }, new[] { 60, 110, 90 }) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(14), 0, 0) };
+            _days = new SimpleList(new[] { "Day", "Breaks", "Longest stretch", "Break time" }, new[] { 60, 110, 90 }) { EmptyText = "Nothing tracked yet.", EmptyIcon = "coffee", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(14), 0, 0) };
             _days.Align(HorizontalAlignment.Right, 1, 2);
             g.RowCount = 6;   // said, or a page (which hides Close) has no row for what is left, and the last list gets it
             _grid = g;
@@ -61,6 +61,7 @@ namespace TimeTracker
             Data = b;
             BreakDay t = b.Today;
             _facts.Text = b.Facts();
+            _facts.Visible = b.Days.Count > 0;   // before the first day the list says it
             var rows = new List<string[]>();
             if (t != null) for (int i = t.Breaks.Count - 1; i >= 0; i--)
                 rows.Add(new[] { At(t.Breaks[i].Start) + " \u2013 " + At(t.Breaks[i].End) + (t.Breaks[i].Long ? " \u00b7 away" : ""), Fmt.Dur(t.Breaks[i].Length) });
@@ -83,7 +84,7 @@ namespace TimeTracker
         public ScreensDialog(MainForm app)
             : base(app, "Other screens",
                    "Apps that showed on the screens you weren't working on, while you used the PC. Not in any total.",
-                   true, new[] { "App", "Time" }, new[] { 90 }, "Nothing yet for this period: it needs a second screen.")
+                   true, new[] { "App", "Time" }, new[] { 90 }, "Nothing yet for this period: it needs a second screen.", "desktop_windows")
         {
             List.IconFor = app.IconFor;
             Refill();
@@ -112,7 +113,7 @@ namespace TimeTracker
         public CallsDialog(MainForm app)
             : base(app, "Calls & sound",
                    "Calls: apps with the microphone or camera on. Sound: apps playing while you used another. Not in any total.",
-                   true, new[] { "App", "Calls", "Sound" }, new[] { 80, 80 }, "Nothing yet for this period.")
+                   true, new[] { "App", "Calls", "Sound" }, new[] { 80, 80 }, "Nothing yet for this period.", "call")
         {
             List.IconFor = app.IconFor;
             List.Align(HorizontalAlignment.Right, 1);

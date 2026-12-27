@@ -38,7 +38,7 @@ namespace TimeTracker
             {
                 var l = c as SimpleList;
                 if (l == null || g.GetRow(l) != row || (l.Items.Count == 0 && l.EmptyText == null)) continue;
-                h = Math.Max(h, l.HeightFor(l.Items.Count) + l.Margin.Vertical);
+                h = Math.Max(h, l.Items.Count == 0 && l.EmptyIcon != null ? g.Height : l.HeightFor(l.Items.Count) + l.Margin.Vertical);   // the icon: in the middle of all the room there is
             }
             return h;
         }
