@@ -69,7 +69,14 @@ namespace TimeTracker
             return other;
         }
 
+        // always measured with the Graphics it is drawn on: without one Windows adds a margin, NoPadding or not
         const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+
+        /// <summary>Where the hours begin, here and in the timeline under it: the room for the scale's numbers, and for "When".
+        /// They end at the right edge.</summary>
+        public static float PlotLeft { get { return 42 * Theme.S; } }
+        /// <summary>From those words to the hours.</summary>
+        public static float PlotGap { get { return 8 * Theme.S; } }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -84,14 +91,14 @@ namespace TimeTracker
 
             if (d.Total <= 0)
             {
-                Size sz = TextRenderer.MeasureText("No usage recorded for this period yet.", Theme.Small, Size.Empty, Flags);
+                Size sz = TextRenderer.MeasureText(g, "No usage recorded for this period yet.", Theme.Small, Size.Empty, Flags);
                 TextRenderer.DrawText(g, "No usage recorded for this period yet.", Theme.Small,
                     new Point((W - sz.Width) / 2, (H - sz.Height) / 2), Theme.Muted, Flags);
                 return;
             }
 
-            float ml = 46 * S, mr = 4 * S, mt = 6 * S, mb = 20 * S;
-            float pw = W - ml - mr, ph = H - mt - mb;
+            float ml = PlotLeft, mt = 6 * S, mb = 20 * S;
+            float pw = W - ml, ph = H - mt - mb;
             if (pw < 10 || ph < 10) return;
             // a day with a timeline draws its quarter hours; the axis, labels and the selection stay by the hour
             List<Bucket> buckets = Bars(d);
@@ -130,11 +137,11 @@ namespace TimeTracker
                 foreach (double t in ticks)
                 {
                     float yy = y(t * unit);
-                    g.DrawLine(t == 0 ? baseline : grid, ml, yy, W - mr, yy);   // Google's charts: faint lines, a firmer base
+                    g.DrawLine(t == 0 ? baseline : grid, ml, yy, W, yy);   // Google's charts: faint lines, a firmer base
                     string label = Fmt.TickLabel(t, hours);
-                    Size ls = TextRenderer.MeasureText(label, Theme.Small, Size.Empty, Flags);
+                    Size ls = TextRenderer.MeasureText(g, label, Theme.Small, Size.Empty, Flags);
                     TextRenderer.DrawText(g, label, Theme.Small,
-                        new Point((int)(ml - 8 * S - ls.Width), (int)(yy - ls.Height / 2f)), Theme.Muted, Flags);
+                        new Point((int)(ml - PlotGap - ls.Width), (int)(yy - ls.Height / 2f)), Theme.Muted, Flags);
                 }
             }
 
@@ -198,7 +205,7 @@ namespace TimeTracker
             // 1) the first normal hour after a narrow block, 2) the start of each narrow block, 3) the regular every-N nh.
             // Inside a narrow block only its first hour is labelled; in-between labels would sit next to the wrong bar.
             // A day with few hours has room for its quarters' times too: then each label stands under its own bar.
-            int minuteW = TextRenderer.MeasureText("10:45", Theme.Small, Size.Empty, Flags).Width + (int)(8 * S);
+            int minuteW = TextRenderer.MeasureText(g, "10:45", Theme.Small, Size.Empty, Flags).Width + (int)(8 * S);
             bool quarters = ax != null && per == 4 && hourW / 4 >= minuteW;
             var taken = new List<float[]>();
             bool years = d.Kind != "hour" && nh > 1 && Fmt.ParseDay(d.Buckets[0].Key).Year != Fmt.ParseDay(d.Buckets[nh - 1].Key).Year;
@@ -212,11 +219,11 @@ namespace TimeTracker
                     string label = BucketLabel(d.Kind, d.Buckets[i].Key, true);
                     int labelYear = years ? Fmt.ParseDay(d.Buckets[i].Key).Year : 0;
                     if (labelYear != yearShown) label += ", " + labelYear.ToString(Fmt.Inv);
-                    Size ls = TextRenderer.MeasureText(label, Theme.Small, Size.Empty, Flags);
+                    Size ls = TextRenderer.MeasureText(g, label, Theme.Small, Size.Empty, Flags);
                     float hx = bx[i * per], hw = bwid[i * per] * (quarters ? 1 : per);
                     float lx = hx + hw / 2 - ls.Width / 2f;
-                    if (narrow[i]) lx = Math.Max(ml - 4 * S, hx);   // a narrow block: left-align at its edge
-                    else if (years) lx = Math.Max(0, Math.Min(lx, W - ls.Width));
+                    if (narrow[i]) lx = hx;   // a narrow block: left-align at its edge
+                    lx = Math.Max(0, Math.Min(lx, W - ls.Width));
                     float rx = lx + ls.Width, gap = 4 * S;
                     bool clash = false;
                     foreach (float[] t in taken) if (lx < t[1] + gap && rx + gap > t[0]) { clash = true; break; }
@@ -231,7 +238,7 @@ namespace TimeTracker
                 if (i % per == 0 || narrow[i / per] || bwid[i] < minuteW) continue;
                 int h12 = clock[i / per] % 12;
                 string label = (h12 == 0 ? 12 : h12).ToString(Fmt.Inv) + ":" + (i % per * 15).ToString("00", Fmt.Inv);
-                Size ls = TextRenderer.MeasureText(label, Theme.Small, Size.Empty, Flags);
+                Size ls = TextRenderer.MeasureText(g, label, Theme.Small, Size.Empty, Flags);
                 TextRenderer.DrawText(g, label, Theme.Small,
                     new Point((int)(bx[i] + bwid[i] / 2 - ls.Width / 2f), (int)(H - mb / 2 - ls.Height / 2f + 2 * S)), Theme.Muted, Flags);
             }
@@ -349,7 +356,7 @@ namespace TimeTracker
             const TextFormatFlags f = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
             foreach (var en in Entries)
             {
-                Size ts = TextRenderer.MeasureText(en.Value, Theme.Small, Size.Empty, f);
+                Size ts = TextRenderer.MeasureText(g, en.Value, Theme.Small, Size.Empty, f);
                 if (x + sw + 6 * S + ts.Width > Width)
                 {
                     TextRenderer.DrawText(g, "…", Theme.Small, new Point((int)x, (int)(mid - ts.Height / 2f)), Theme.Muted, f);

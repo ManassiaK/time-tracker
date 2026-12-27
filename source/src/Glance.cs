@@ -122,7 +122,7 @@ namespace TimeTracker
             // the total in large type
             int y = cap.Height - Theme.Px(2);
             Size big = TextRenderer.MeasureText(g, Total, Theme.Hero, Size.Empty, Flags);
-            TextRenderer.DrawText(g, Total, Theme.Hero, new Point(-Theme.Px(2), y), Theme.Fg, Flags);
+            TextRenderer.DrawText(g, Total, Theme.Hero, new Point(-Theme.Px(1), y), Theme.Fg, Flags);
             y += big.Height - Theme.Px(2);
 
             // "vs yesterday" chip

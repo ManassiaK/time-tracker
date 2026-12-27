@@ -437,6 +437,19 @@ static partial class UiTests
         sum.Quarters = null;
         chart.Axis = null;
 
+        // a week: each label stands under the middle of its bar, and the last bar ends inside the chart
+        var week = new Summary { Kind = "day", Start = "2026-12-01", End = "2026-12-07", Total = 7 * 3600 };
+        for (int i = 1; i <= 7; i++) { var one = new Bucket { Key = "2026-12-0" + i, Total = 3600 }; one.Apps["code.exe"] = 3600; week.Buckets.Add(one); }
+        chart.SetData(week, new Dictionary<string, int> { { "code.exe", 0 } });
+        using (Bitmap b = Render(chart, Theme.Px(700), Theme.Px(220)))
+        {
+            float left = ChartControl.PlotLeft, day = (b.Width - left) / 7;
+            var middle = new Rectangle((int)(left + 3 * day), b.Height - Theme.Px(16), (int)day, Theme.Px(14));
+            Rectangle word = Around(b, middle, p => p != Theme.Bg.ToArgb());
+            Rectangle bar = Around(b, new Rectangle(middle.X, b.Height / 2, middle.Width, 4), p => p == Theme.Series[0].ToArgb());
+            Check(Math.Abs(word.Left + word.Right - bar.Left - bar.Right) <= 2 * Theme.Px(2), "a label is centred under its bar: " + word + " under " + bar);
+        }
+
         var empty = new ChartControl();
         NoThrow(() => { using (Render(empty, 700, 220)) { } }, "chart with no data draws");
 

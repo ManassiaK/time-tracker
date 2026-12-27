@@ -55,9 +55,9 @@ namespace TimeTracker
             if (gh != null && gap) gh(null);
         }
 
-        // same horizontal margins as ChartControl, so 2 PM here sits under the 2 PM bar
-        float Left0 { get { return 46 * Theme.S; } }   // the chart's left margin: the two share an axis
-        float Width0 { get { return Math.Max(1, ClientSize.Width - 46 * Theme.S - 4 * Theme.S); } }
+        // the chart's margins, so 2 PM here sits under the 2 PM bar
+        float Left0 { get { return ChartControl.PlotLeft; } }
+        float Width0 { get { return Math.Max(1, ClientSize.Width - Left0); } }
         /// <summary>Seconds after midnight where the strip starts (the day-start hour).</summary>
         public double Origin;
         /// <summary>Hour positions (unused or night hours narrower). Null = evenly spaced. Must be the chart's axis.</summary>
@@ -171,7 +171,7 @@ namespace TimeTracker
                 using (var pen = new Pen(Theme.Accent, Math.Max(1, Theme.S))) g.DrawRectangle(pen, a, 0.5f, b - a, ClientSize.Height - 1.5f);
             }
             const TextFormatFlags f = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Right;
-            TextRenderer.DrawText(g, "When", Theme.Small, new Rectangle(0, 0, (int)(Left0 - 3 * Theme.S), ClientSize.Height), Theme.Muted, f);
+            TextRenderer.DrawText(g, "When", Theme.Small, new Rectangle(0, 0, (int)(Left0 - ChartControl.PlotGap), ClientSize.Height), Theme.Muted, f);
         }
 
         protected override void OnMouseMove(MouseEventArgs e)

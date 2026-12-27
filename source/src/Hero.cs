@@ -74,7 +74,7 @@ namespace TimeTracker
             return 2 * PadY() + Math.Max(left, tiles) + BarGap() + BarH() + Theme.Px(8) + small + Theme.Px(2);
         }
 
-        static int PadX() { return Theme.Px(24); }
+        static int PadX() { return Theme.Px(20); }   // as the cards under it (MainForm.CardPad)
         static int PadY() { return Theme.Px(16); }
         static int ChipGap() { return Theme.Px(6); }
         static int ChipH() { return TextRenderer.MeasureText("Ag", Theme.SmallBold, Size.Empty, Flags).Height + Theme.Px(10); }
@@ -130,7 +130,7 @@ namespace TimeTracker
             TextRenderer.DrawText(g, Caption, Theme.Base, new Point(L, T), quiet, Flags);
             Size big = TextRenderer.MeasureText(g, Total, Theme.Hero, Size.Empty, Flags);
             int ty = T + cap.Height;
-            TextRenderer.DrawText(g, Total, Theme.Hero, new Point(L - Theme.Px(3), ty), Theme.Fg, Flags);
+            TextRenderer.DrawText(g, Total, Theme.Hero, new Point(L - Theme.Px(1), ty), Theme.Fg, Flags);
             int leftBottom = ty + big.Height;
 
             // right: the facts as tiles, two to a row (Material's tonal cards); a clickable one lights up under the mouse
