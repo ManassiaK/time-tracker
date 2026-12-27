@@ -3,6 +3,28 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.27.3
+- Big windows: the app is one column in the middle of the window instead of stretching across the whole screen. Settings and other forms
+  are a narrower one. In a tall window the chart gets taller.
+- Messages and questions are a card in the middle of the app's window, in its own look, instead of a white box from Windows. Where
+  something would be deleted, both Enter and Esc keep it.
+- Home: the three cards line up, and the last seven days are called by their weekday. A list of names that doesn't fit ends in "+2 more"; hover
+  over it for the rest. Choosing an hour fades the others, and a small tag beside Apps / Categories says what the list shows: click it
+  to show everything again.
+- Home: what you hover over in the chart stays lit when the numbers count on. It went dark every two seconds.
+- Menus: all of them look the same now, the tray's too. The menu key or Shift+F10 opens the menu of the selected app.
+- Lists are as tall as their rows, with their buttons right under them, and an empty page says why it is empty.
+- Settings: a click anywhere on a row turns its switch. The long tabs have headings.
+- Daily limits and Title rules: the boxes to fill in are at the top, with an example in each empty one.
+- Records, Reports and Games: a click anywhere on a day's row opens that day.
+- Progress: a bar shows how much is left as well as how far you are, a badge's tier can be read on every card, and the pictures
+  under Customise are tidier.
+- Insights: the numbers on Trends show when you hover over a month, an app's year and week are in its category's colour, and a game's
+  sessions over noon or midnight are no longer cut off.
+- Keyboard: Tab goes round every page and reaches the Back arrow.
+- Fixed: a right-click no longer turns a switch, no scrollbar shows on a page that fits, and the first and last time of a day are
+  whole in a narrow window.
+
 ## 2026.12.27.2
 - Movement: a click in the side bar fades the old page straight into the new one. Before, the window went dark for a
   moment in between, and in a large window the steps were uneven. A second click on the way no longer makes it jump.

@@ -46,7 +46,8 @@ THE WINDOW
   nothing is known about. Change one in its details, or type your own category.
 
   Keys: 1 2 3 4 pick the period, Left / Right change the day, C switches Apps / Categories,
-  Ctrl+F searches, Ctrl+, opens Settings, Ctrl+Z undoes the last change.
+  Ctrl+F searches, Ctrl+, opens Settings, Ctrl+Z undoes the last change. The menu key
+  (or Shift+F10) opens the menu of the selected app.
 
   Undo: after you remove time, change an app's time, move apps to another category or stop tracking
   one, the line above the app list offers "Undo" for a minute (Ctrl+Z works all session).
