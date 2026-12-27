@@ -293,6 +293,21 @@ static partial class UiTests
         root.Layout -= count;
         Eq("", centred(form.Hero), "and keeps it in the middle");
 
+        float usual = form.ChartRowHeight;
+        form.Height = Math.Min(wa.Height, Theme.Px(1300)); Application.DoEvents();
+        if (form.Height < Theme.Px(1100)) Skip("a tall window has a taller chart", "the screen is too low");
+        else
+        {
+            float tall = form.ChartRowHeight;
+            Check(tall > Theme.Px(172) && tall <= Theme.Px(240), "a tall window gives the chart some of its height: " + usual + " then " + tall);
+            form.SetChartFolded(true); form.SetChartFolded(false);
+            Eq(tall, form.ChartRowHeight, "folded and opened again too");
+            laid = 0; root.Layout += count; form.Height -= Theme.Px(12); Application.DoEvents(); root.Layout -= count;
+            Eq(1, laid, "without laying the window out twice for it");
+        }
+        form.Height = Theme.Px(840); Application.DoEvents();
+        Eq(usual, form.ChartRowHeight, "and takes it back");
+
         Action<Control, int, int> wheel = (over, x, y) =>
         {
             Point p = over.PointToScreen(new Point(x, y));

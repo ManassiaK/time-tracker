@@ -56,6 +56,19 @@ namespace TimeTracker
         int _timelineRow, _chartRow, _infoRow;
         bool _fittingChart;
         const int ChartMax = 172, ChartMin = 90, ListMin = 170;   // 96-DPI px: the chart gives up height (down to ChartMin) so the list keeps ListMin
+        const int ChartMore = 68, ChartTall = 980;                      // in a window taller than ChartTall it gets a quarter of what is more, up to ChartMore
+
+        int ChartMost { get { return Theme.Px(ChartMax) + Math.Min(Theme.Px(ChartMore), Math.Max(0, (_root.Height - Theme.Px(ChartTall)) / 4)); } }
+        int _chartMost;   // for the height the window had last
+
+        /// <summary>A new height of the window: a chart that had all it may get has it again, before anything is laid out.</summary>
+        void FitChartMost()
+        {
+            int most = ChartMost;
+            RowStyle rs = _root.RowStyles[_chartRow];
+            if (!_chartFolded && _foldTo < 0 && rs.Height >= _chartMost && rs.Height != most) rs.Height = most;
+            _chartMost = most;
+        }
 
         /// <summary>On a short screen or a large size setting, shrink the chart before the app list disappears.</summary>
         void FitChart()
@@ -67,7 +80,7 @@ namespace TimeTracker
                 RowStyle rs = _root.RowStyles[_chartRow];
                 if (_chartFolded) { if (rs.Height != 0) rs.Height = 0; return; }
                 float want = rs.Height - (Theme.Px(ListMin) - _list.Height);
-                want = Math.Max(Theme.Px(ChartMin), Math.Min(Theme.Px(ChartMax), want));
+                want = Math.Max(Theme.Px(ChartMin), Math.Min(ChartMost, want));
                 if (Math.Abs(want - rs.Height) > 1) rs.Height = want;
             }
             finally { _fittingChart = false; }
@@ -134,7 +147,7 @@ namespace TimeTracker
             // Never hide _chart itself: a hidden control gives up its cell in _root and every row below shifts up one.
             _chart.Margin = new Padding(Theme.Px(CardPad), _chartFolded ? 0 : Theme.Px(4), Theme.Px(CardPad), 0);
             if (_chartFolded) _root.RowStyles[_chartRow].Height = 0;
-            else _root.RowStyles[_chartRow].Height = Theme.Px(ChartMax);
+            else _root.RowStyles[_chartRow].Height = ChartMost;
             _root.ResumeLayout(true);
             FitChart();
         }
@@ -388,7 +401,7 @@ namespace TimeTracker
             Action<SizeType, float> row = (t, v) => root.RowStyles.Add(new RowStyle(t, v));
             int pad = Theme.Px(CardPad);
             Padding edge = root.Padding;
-            root.Fitting = delegate { FitSides(edge); FitHeader(); };
+            root.Fitting = delegate { FitSides(edge); FitHeader(); FitChartMost(); };
 
             // header: title and status on the left, the pause switch on the right
             var hdr = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(Theme.Px(4), 0, 0, 0) };
