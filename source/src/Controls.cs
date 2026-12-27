@@ -957,6 +957,20 @@ namespace TimeTracker
         }
     }
 
+    /// <summary>Whether the mouse is over a block that is clicked as a whole: on it or on one of the controls in it. Going from one
+    /// to the other stays on it, in whichever order Windows tells of the leaving and the coming.</summary>
+    sealed class BlockHover
+    {
+        readonly Action<bool> _changed;
+        object _at;
+
+        public BlockHover(Action<bool> changed) { _changed = changed; }
+
+        public void Watch(Control c) { c.MouseEnter += delegate { Enter(c); }; c.MouseLeave += delegate { Leave(c); }; }
+        public void Enter(object at) { bool was = _at != null; _at = at; if (!was) _changed(true); }
+        public void Leave(object at) { if (_at != at) return; _at = null; _changed(false); }
+    }
+
     /// <summary>A setting as one block of a segmented list (<see cref="UI.FillBlock"/>): a title with a line under it on the
     /// left, its control on the right. It lays them out itself: the line wraps where the control begins, whatever the width.
     /// One that only tells something has no control, and may have an icon in front.</summary>
@@ -1006,11 +1020,34 @@ namespace TimeTracker
         public string Title { get { return _title.Text; } }
         public string Says { get { return _text.Text; } }
 
-        /// <summary>A click anywhere on the block turns its switch, as in Google's own settings.</summary>
-        public void FlipAnywhere()
+        /// <summary>A click anywhere on the block turns its switch, as in Google's own settings. Not while the switch is off limits.</summary>
+        public void FlipAnywhere() { Opens(((Toggle)_widget).Flip); }
+
+        Action _click;
+        bool _over;
+
+        /// <summary>A click anywhere on the block (but on its control, which has its own) does this: the hand, and a tone lighter under
+        /// the mouse.</summary>
+        public void Opens(Action click)
         {
-            EventHandler flip = delegate { ((Toggle)_widget).Flip(); };
-            Click += flip; _title.Click += flip; _text.Click += flip;
+            bool first = _click == null;
+            _click = click;
+            if (!first) return;
+            var hover = new BlockHover(on => { _over = on; Tone(); });
+            foreach (Control c in new Control[] { this, _title, _text }) { hover.Watch(c); c.Click += delegate { if (Able) _click(); }; }
+            if (_widget != null) { hover.Watch(_widget); _widget.EnabledChanged += delegate { Tone(); }; }
+            Tone();
+        }
+
+        /// <summary>A block whose control is turned off can't be clicked either. (The mouse over that control is the block's then.)</summary>
+        bool Able { get { return _widget == null || _widget.Enabled; } }
+
+        void Tone()
+        {
+            Cursor = Able ? Cursors.Hand : Cursors.Default;   // its labels take it over
+            BackColor = _over && Able ? Theme.Over(Theme.Surface1) : Theme.Surface1;
+            if (_widget is Toggle || _widget is FlowLayoutPanel) _widget.BackColor = BackColor;
+            Invalidate(true);   // the labels are see-through
         }
 
         /// <summary>The line's size when it wraps in a block this wide.</summary>
@@ -1055,6 +1092,66 @@ namespace TimeTracker
 
         public BlockGrid() { SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true); }
 
+        sealed class Way { public Action Click; public BlockHover Hover; }
+        readonly Dictionary<int, Way> _ways = new Dictionary<int, Way>();
+        int _over = -1;
+
+        /// <summary>The row under the mouse that a click opens, or -1.</summary>
+        public int HotRow { get { return _over; } }
+
+        /// <summary>A click anywhere on this row's block does this: the hand, and a tone lighter under the mouse. Call it once the row
+        /// has its controls (after DialogUi.Fact: row - 1), and instead of DialogUi.Link, or one click opens twice. A grid that is
+        /// emptied to be filled again forgets it.</summary>
+        public void Opens(int row, Action click)
+        {
+            var w = new Way { Click = click };
+            w.Hover = new BlockHover(on => { _over = on ? row : -1; Invalidate(RowBounds(row), true); });
+            _ways[row] = w;
+            foreach (Control c in Controls)
+            {
+                if (GetRow(c) != row) continue;
+                c.Cursor = Cursors.Hand;
+                w.Hover.Watch(c);
+                c.Click += delegate { click(); };
+            }
+        }
+
+        protected override void OnControlRemoved(ControlEventArgs e)
+        {
+            base.OnControlRemoved(e);
+            if (Controls.Count == 0 && _ways.Count > 0) { _ways.Clear(); _over = -1; Cursor = Cursors.Default; }
+        }
+
+        Rectangle RowBounds(int row)
+        {
+            int y = DisplayRectangle.Y;
+            int[] h = GetRowHeights();
+            for (int i = 0; i < row && i < h.Length; i++) y += h[i];
+            return new Rectangle(0, y, Width, row < h.Length ? h[row] : 0);
+        }
+
+        /// <summary>The mouse on the grid itself, beside a row's controls: null once it is somewhere else.</summary>
+        void At(Point? p)
+        {
+            Way on = null;
+            foreach (KeyValuePair<int, Way> w in _ways)
+                if (p != null && RowBounds(w.Key).Contains(p.Value)) on = w.Value;
+                else w.Value.Hover.Leave(this);
+            if (on != null) on.Hover.Enter(this);
+            if (_ways.Count > 0) Cursor = on != null ? Cursors.Hand : Cursors.Default;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); At(e.Location); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); At(null); }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            Way w;
+            if (e.Button != MouseButtons.Left) return;
+            foreach (int row in new List<int>(_ways.Keys)) if (RowBounds(row).Contains(e.Location) && _ways.TryGetValue(row, out w)) { w.Click(); return; }
+        }
+
         protected override void OnCellPaint(TableLayoutCellPaintEventArgs e)
         {
             base.OnCellPaint(e);
@@ -1063,7 +1160,7 @@ namespace TimeTracker
             int gap = Theme.Px(1);
             Region clip = e.Graphics.Clip;
             e.Graphics.SetClip(e.CellBounds, CombineMode.Intersect);
-            UI.FillBlock(e.Graphics, new RectangleF(all.X, e.CellBounds.Y + gap, all.Width, e.CellBounds.Height - 2 * gap), !Blocks.Contains(e.Row - 1), !Blocks.Contains(e.Row + 1), false, Theme.Surface1);
+            UI.FillBlock(e.Graphics, new RectangleF(all.X, e.CellBounds.Y + gap, all.Width, e.CellBounds.Height - 2 * gap), !Blocks.Contains(e.Row - 1), !Blocks.Contains(e.Row + 1), false, e.Row == _over ? Theme.Over(Theme.Surface1) : Theme.Surface1);
             e.Graphics.Clip = clip;
         }
     }

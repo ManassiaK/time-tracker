@@ -755,6 +755,52 @@ static partial class UiTests
         block.AutoSize = false; block.Size = new Size(Theme.Px(320), Theme.Px(90)); block.PerformLayout();
         Check(block.Controls[1].Right <= block.Controls[2].Left && block.Controls[2].Right <= block.Width, "the line ends where its control begins");
 
+        // clicked as a whole: once per click, lit from its first pixel to its last, and neither while its switch is turned off
+        Color rest = Theme.Surface1, lit = Theme.Over(Theme.Surface1);
+        var knob = (Toggle)block.Widget;
+        int flips = 0;
+        knob.CheckedChanged += delegate { flips++; };
+        Raise(block, "MouseEnter", EventArgs.Empty);
+        Eq(rest, block.BackColor, "a block that does nothing doesn't light up");
+        Raise(block, "MouseLeave", EventArgs.Empty);
+        block.FlipAnywhere();
+        Raise(block, "MouseEnter", EventArgs.Empty);
+        Check(block.BackColor == lit && knob.BackColor == lit && block.Controls[0].Cursor == Cursors.Hand, "a block to click lights up, its switch's ground too");
+        Raise(block, "MouseLeave", EventArgs.Empty); Raise(block.Controls[0], "MouseEnter", EventArgs.Empty);
+        Eq(lit, block.BackColor, "on its title it is still lit");
+        Raise(knob, "MouseEnter", EventArgs.Empty); Raise(block.Controls[0], "MouseLeave", EventArgs.Empty);
+        Eq(lit, block.BackColor, "and on its switch, though leaving the title is told last");
+        foreach (Control c in new Control[] { block, block.Controls[0], block.Controls[1], knob }) { flips = 0; Raise(c, "Click", EventArgs.Empty); Eq(1, flips, "a click on it turns the switch once: " + c.GetType().Name); }
+        knob.Enabled = false; flips = 0;
+        Raise(block, "Click", EventArgs.Empty); Raise(block.Controls[0], "Click", EventArgs.Empty);
+        Check(flips == 0 && block.BackColor == rest && block.Cursor == Cursors.Default, "a switch that is turned off stays as it is, without light and hand");
+        knob.Enabled = true;
+        Raise(knob, "MouseLeave", EventArgs.Empty);
+        Eq(rest, block.BackColor, "dark again without the mouse");
+
+        // a fact that opens something: its whole block does
+        using (var facts = new BlockGrid { ColumnCount = 2, Size = new Size(Theme.Px(400), Theme.Px(120)), BackColor = Theme.Bg })
+        {
+            int opened = 0;
+            for (int i = 0; i < 2; i++) { facts.Controls.Add(UI.MakeLabel("Fact", Theme.Base, Theme.Muted), 0, i); facts.Controls.Add(UI.MakeLabel("1h", Theme.Base, Theme.Fg), 1, i); facts.Blocks.Add(i); }
+            facts.Opens(1, () => opened++);
+            facts.CreateControl(); facts.PerformLayout();
+            Control two = facts.GetControlFromPosition(0, 1), one = facts.GetControlFromPosition(0, 0);
+            var beside = new MouseEventArgs(MouseButtons.Left, 1, Theme.Px(380), two.Top + two.Height / 2, 0);
+            var above = new MouseEventArgs(MouseButtons.Left, 1, Theme.Px(380), one.Top + one.Height / 2, 0);
+            Raise(facts, "MouseMove", beside);
+            Check(facts.HotRow == 1 && facts.Cursor == Cursors.Hand, "a fact that opens something lights up beside its words too");
+            using (Bitmap b = Render(facts, facts.Width, facts.Height))
+                Check(b.GetPixel(beside.X, beside.Y).ToArgb() == lit.ToArgb() && b.GetPixel(above.X, above.Y).ToArgb() == rest.ToArgb(), "only that one");
+            Raise(facts, "MouseClick", beside); Raise(two, "Click", EventArgs.Empty);
+            Eq(2, opened, "a click beside its words and one on them");
+            Raise(facts, "MouseMove", above); Raise(facts, "MouseClick", above); Raise(one, "Click", EventArgs.Empty);
+            Check(facts.HotRow == -1 && opened == 2 && facts.Cursor == Cursors.Default, "a fact that opens nothing does nothing");
+            facts.Controls.Clear(); facts.Blocks.Clear();
+            Raise(facts, "MouseClick", beside);
+            Eq(2, opened, "an emptied grid opens nothing");
+        }
+
         // the rail's icons: an outlined twin for each that has one, lighter than the filled icon and open inside
         foreach (string icon in new[] { "home", "build", "trophy", "settings" })
         {
