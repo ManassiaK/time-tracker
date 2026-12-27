@@ -281,6 +281,9 @@ namespace TimeTracker
             TextRenderer.DrawText(g, "Lv " + level, Theme.BaseBold, r, XpText, Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
 
+        /// <summary>The ring of a quest still open, on whatever is behind it: about 3:1, or it is lost between the green ones.</summary>
+        static Color OpenRing { get { return Color.FromArgb(Theme.Dark ? 102 : 128, Theme.Fg); } }
+
         /// <summary>A round check: filled green with a tick when done, an empty ring otherwise.</summary>
         public static void Check(Graphics g, RectangleF r, bool done)
         {
@@ -303,7 +306,7 @@ namespace TimeTracker
             }
             else
             {
-                using (var p = new Pen(Theme.Border, Math.Max(1.5f, r.Width * 0.09f)))
+                using (var p = new Pen(OpenRing, Math.Max(1.5f, r.Width * 0.09f)))
                     g.DrawEllipse(p, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
             }
             g.SmoothingMode = old; g.PixelOffsetMode = offset;
@@ -382,12 +385,12 @@ namespace TimeTracker
             SmoothingMode old = g.SmoothingMode; PixelOffsetMode offset = g.PixelOffsetMode;
             g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
             if (q.Missed)
-                using (var b = new SolidBrush(Theme.Border)) g.FillEllipse(b, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+                using (var b = new SolidBrush(Color.FromArgb(82, Theme.Fg))) g.FillEllipse(b, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
             else
             {
                 float pw = Math.Max(1.5f, r.Width * 0.13f);
                 var rc = new RectangleF(r.X + pw / 2, r.Y + pw / 2, r.Width - pw, r.Height - pw);
-                using (var p = new Pen(Theme.Border, pw)) g.DrawEllipse(p, rc);
+                using (var p = new Pen(OpenRing, pw)) g.DrawEllipse(p, rc);
                 if (q.Fraction > 0)
                     using (var p = new Pen(Theme.Accent, pw)) g.DrawArc(p, rc, -90, (float)(q.Fraction * 360));
             }
