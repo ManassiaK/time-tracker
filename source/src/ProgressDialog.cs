@@ -300,6 +300,7 @@ namespace TimeTracker
         public PlayerCardPanel CardPanel { get { return _card; } }
         public QuestList QuestControl { get { return _quests; } }
         public Label QuestNote { get { return _questNote; } }
+        public Label QuestHead { get { return _questHead; } }
         public ContextMenuStrip QuestMenuStrip { get { return _questMenu; } }
         public BadgeGrid BadgeControl { get { return _badges; } }
         public RewardTrack RewardControl { get { return _track; } }
@@ -381,6 +382,7 @@ namespace TimeTracker
             _questNote = UI.MakeLabel("", Theme.Small, Theme.Muted);
             _questNote.Anchor = AnchorStyles.Right;
             _questNote.Margin = new Padding(Theme.Px(8), 0, 0, 0);
+            HoverTip.Attach(_questNote, () => _questNote.Text == _left && _worth.Length > 0 ? _worth + "\n" + _left : null);
             qh.Controls.Add(_questHead, 0, 0);
             qh.Controls.Add(_questNote, 1, 0);
             addIn(qh, SizeType.AutoSize, 0);
@@ -429,6 +431,16 @@ namespace TimeTracker
         /// <summary>The window is too short for the page, so it scrolls as a whole (FitPage).</summary>
         public bool ScrollsWhole { get { return _grid.Height > Height; } }
 
+        string _worth = "", _left;   // the note beside the quests' heading: what they bring, and when new ones come
+        /// <summary>The whole note where it fits beside the heading on one line, else only when new quests come: its hover text has
+        /// the rest. By the page's width, before its rows are measured.</summary>
+        void FitQuestNote(int width)
+        {
+            string whole = _worth + (_left != null ? (_worth.Length > 0 ? " · " : "") + _left : "");
+            _questNote.Text = whole;
+            if (_left != null && _questHead.GetPreferredSize(Size.Empty).Width + _questNote.GetPreferredSize(Size.Empty).Width + _questNote.Margin.Horizontal > width) _questNote.Text = _left;
+        }
+
         bool _fitting;
         /// <summary>The page fills its place in the window. In a window too short for the card, the quests and a few
         /// badges (a small window at a big window size) it keeps that height and scrolls as a whole instead.</summary>
@@ -441,6 +453,7 @@ namespace TimeTracker
                 // measure the rows at the width they will have, not the one from before a resize
                 if (_grid.Width > Width || _grid.Width < Width - SlimLook.Gutter) _grid.Width = Width;
                 _quests.FitTo(_grid.Width);
+                FitQuestNote(_grid.Width);
                 _grid.PerformLayout();
                 int[] h = _grid.GetRowHeights();
                 int th = RewardTrack.PreferredHeight();
@@ -573,13 +586,12 @@ namespace TimeTracker
                 _questHead.Text = "Today's quests · " + s.QuestsDoneToday + " of " + s.MainQuestCount + " done"
                     + (s.BonusQuest != null && s.BonusQuest.Done ? " · bonus done" : "");
                 bool all = s.MainQuestCount > 0 && s.QuestsDoneToday == s.MainQuestCount;
-                string left = GamePaint.QuestsLeft(s);
+                _left = GamePaint.QuestsLeft(s);
                 // what they're worth, once for the row (the boxes don't repeat it; their hover text has it)
                 int lo = int.MaxValue, hi = 0;
                 foreach (Quest q in s.Quests) if (!q.Bonus) { lo = Math.Min(lo, q.Xp); hi = Math.Max(hi, q.Xp); }
-                string worth = hi == 0 ? "" : all ? "All three done: +" + Game.AllQuestsBonus + " XP"
+                _worth = hi == 0 ? "" : all ? "All three done: +" + Game.AllQuestsBonus + " XP"
                              : "+" + (lo == hi ? lo.ToString() : lo + "–" + hi) + " XP each · all three +" + Game.AllQuestsBonus;
-                _questNote.Text = worth + (left != null ? (worth.Length > 0 ? " · " : "") + left : "");
                 _questNote.ForeColor = all ? Theme.Good : Theme.Muted;
                 _badges.SetBadges(s.Badges, App.Svc.Today);
                 _badgeHead.Text = "Badges · " + s.BadgesEarned + " of " + s.Badges.Count;

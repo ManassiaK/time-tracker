@@ -106,6 +106,16 @@ static partial class UiTests
             four.Width = Theme.Px(900); four.FitTo(four.Width);
             Check(four.BoxRect(3).Top == 0 && four.Height == QuestList.PreferredHeight(), "a wide one has them in one row again");
         }
+        // in the narrowest window the note beside the heading is short, or the heading would go in two lines
+        Size size = form.Size;
+        string whole = pd.QuestNote.Text, head = pd.QuestHead.Text;
+        int line = pd.QuestHead.Height;
+        pd.QuestHead.Text = "Today's quests · 2 of 3 done · bonus done";   // the longest it gets
+        form.Width = form.MinimumSize.Width;   // no DoEvents here: the page's timer would write today's own heading
+        Check(whole.EndsWith(" · " + pd.QuestNote.Text) && pd.QuestHead.Height == line, "narrow: only when new quests come: " + pd.QuestNote.Text + ", heading " + pd.QuestHead.Height + " of " + line + " px");
+        pd.QuestHead.Text = head;
+        form.Size = size; Application.DoEvents();
+        Eq(whole, pd.QuestNote.Text, "wide again: what they bring, too");
         if (form.ClientSize.Height >= Theme.Px(870)) Check(pd.BadgeControl.Height >= Theme.Px(172), "the badges have room for a few lines (" + pd.BadgeControl.Height + ")");
         // a quest's box turns green once it is done; its picture's ring fills clockwise from the top as it gets done
         using (var lone = new QuestList { Width = Theme.Px(700) })
