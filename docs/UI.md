@@ -67,7 +67,8 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   one that is off because it is at work is `Busy` and keeps a readable text.
 - **A message or a question is a card in the middle of the window** (`MsgCard` in `Msg.cs`), which goes dark behind it. Always through `Msg.Show`;
   a question passes its two verbs ("Delete", "Cancel"), never Yes and No. One that deletes or replaces data has
-  `MessageBoxDefaultButton.Button2`: Enter is the safe answer, as Esc and closing always are. The card is one window exactly over the
+  `MessageBoxDefaultButton.Button2`: Enter is the safe answer. Esc and closing
+  always are: Cancel, but Save for the one question whose Enter saves. The card is one window exactly over the
   inside of the app's: it paints a darkened picture of it with the card on top, so no see-through window. With no window on the
   screen it is still Windows' own box.
 - **An explaining text is one short line**: the test fails for a setting's line that wraps.

@@ -80,7 +80,6 @@ namespace TimeTracker
         MsgCard(Form over, string text, string title, MessageBoxButtons buttons, MessageBoxIcon icon, MessageBoxDefaultButton standard, string yes, string no)
         {
             _over = over;
-            _quiet = Quiet(buttons);
             AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
@@ -94,7 +93,9 @@ namespace TimeTracker
             Primary = Choice(asks ? yes ?? "Yes" : "OK", asks ? DialogResult.Yes : DialogResult.OK, true);
             Button first = asks && standard == MessageBoxDefaultButton.Button2 ? Other : Primary;
             AcceptButton = first;
-            CancelButton = Other ?? Primary;
+            // Esc and closing it: the safe answer. That is Cancel, but for the one question where Enter is safe (saving what was typed)
+            _quiet = asks && first == Primary ? DialogResult.Yes : Quiet(buttons);
+            CancelButton = asks ? first : Primary;
             ActiveControl = first;
 
             Words(text.Replace("\r\n", "\n").Trim(), title);
@@ -207,7 +208,7 @@ namespace TimeTracker
             for (ContainerControl c = _over; c != null && c.ActiveControl != null; c = was as ContainerControl) was = c.ActiveControl;
             ShowDialog(_over);
             if (was != _over && !was.IsDisposed && !_over.IsDisposed && _over.ContainsFocus && !was.ContainsFocus && was.CanFocus) was.Focus();
-            return DialogResult == DialogResult.Yes ? DialogResult.Yes : _quiet;
+            return DialogResult == DialogResult.Yes || DialogResult == DialogResult.No ? DialogResult : _quiet;
         }
 
         // ---- the window under it: moved or another size (a screen was unplugged), hidden, or closed with the program

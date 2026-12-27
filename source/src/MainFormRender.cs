@@ -194,6 +194,7 @@ namespace TimeTracker
         {
             if (!Visible || WindowState == FormWindowState.Minimized) return false;
             Form a = Form.ActiveForm;
+            if (a is MsgCard) return false;   // a question first: the news waits until it is answered
             while (a != null && a != this) a = a.Owner;
             return a == this;
         }

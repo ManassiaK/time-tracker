@@ -710,6 +710,9 @@ static partial class UiTests
                 CardIsWhole(c, "a short one");
                 CardKey(c, Keys.Enter);
             }), "Enter saves");
+            Eq(DialogResult.Yes, WithCard(w, save, c => CardKey(c, Keys.Escape)), "Esc never drops what was typed");
+            Eq(DialogResult.Yes, WithCard(w, save, c => c.Close()), "nor does closing it");
+            Eq(DialogResult.No, WithCard(w, save, c => c.Other.PerformClick()), "only Don't save does");
             Eq(DialogResult.OK, WithCard(w, tell, c =>
             {
                 Check(c.Heading == "Something went wrong" && c.Body == "The disk is full." && c.Other == null, "a message with a first line of its own: " + c.Heading + " / " + c.Body);
