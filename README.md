@@ -3,7 +3,8 @@
 [![Tests](https://github.com/ManassiaK/time-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/ManassiaK/time-tracker/actions/workflows/tests.yml)
 
 A small Windows program that shows how long you use each program. It counts only the window you are
-actually using, runs quietly in the tray next to the clock, and keeps everything it records on your PC.
+actually using, runs quietly in the tray next to the clock, and keeps everything it records on your PC,
+unless you set up the phone view.
 
 **Website: https://manassiak.github.io/time-tracker/** (screenshots, a 20-second video, what it does, download)
 
@@ -25,6 +26,12 @@ When there is one, **Update** shows on the left of the window, above Settings; i
 it downloads the new version, checks it and opens again by itself. You can turn the check off there.
 After an update, one notification says in a sentence what changed; **Tools > What's new** keeps the last few.
 An update is only offered when it carries Time Tracker's signature, made with a key that is kept off this site.
+
+## On your phone
+
+If you want to: set it up in **Tools > Phone** and scan the code there, and your phone's browser shows today, your history and your progress.
+It is off until you set it up. From then on Time Tracker sends an encrypted copy of your totals every few minutes, which only a phone you
+paired can read; **Turn off** deletes that copy. [README.txt](README.txt) lists what is sent and what never leaves your PC.
 
 ## Removing it
 
