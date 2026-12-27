@@ -64,7 +64,7 @@ namespace TimeTracker
         {
             int c = slot % ShadeStep, shade = slot / ShadeStep;
             Color col = c < Slots ? Series[c] : c == SystemSlot ? SystemGrey : Other;
-            return shade == 0 ? col : Blend(col, Bg, 1 - 0.3 * Math.Min(2, shade));
+            return shade == 0 ? col : Blend(col, Bg, shade == 1 ? 0.7 : 0.5);   // fainter still, a bar is muddy on a dark ground
         }
         /// <summary>Orders slots by colour, then shade, so one category's apps sit together in a stacked bar.</summary>
         public static readonly Comparison<int> SlotOrder = (a, b) => a % ShadeStep != b % ShadeStep ? (a % ShadeStep).CompareTo(b % ShadeStep) : a.CompareTo(b);
@@ -159,7 +159,7 @@ namespace TimeTracker
                 AccentSoft = ColorTranslator.FromHtml("#d3e3fd"); AccentSoftText = ColorTranslator.FromHtml("#041e49");
                 Outline = ColorTranslator.FromHtml("#747775"); Border = ColorTranslator.FromHtml("#c4c7c5");
                 Good = ColorTranslator.FromHtml("#146c2e"); GoodSoft = ColorTranslator.FromHtml("#c4eed0");
-                Warn = ColorTranslator.FromHtml("#b36b00"); Bad = ColorTranslator.FromHtml("#b3261e");
+                Warn = ColorTranslator.FromHtml("#9a5b00"); Bad = ColorTranslator.FromHtml("#b3261e");
                 Other = ColorTranslator.FromHtml("#9aa0a6"); SystemGrey = ColorTranslator.FromHtml("#4f6577"); Series = SeriesLight;
             }
             Grid = Blend(Fg, Bg, 0.12);

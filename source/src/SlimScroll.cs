@@ -41,13 +41,13 @@ namespace TimeTracker
             using (var b = new SolidBrush(back)) g.FillRectangle(b, r);
             if (page <= 0 || range <= page || r.Height <= 0) return;
             int len = ThumbLength(r.Height, range, page), top = ThumbTop(r.Height, range, page, pos);
-            float w = (hot ? 6f : 4f) * Theme.S;
+            float w = (hot ? 8f : 4f) * Theme.S;   // under the mouse as wide as the gutter lets it be
             float x = r.Right - 2f * Theme.S - w / 2f;
             float y0 = r.Top + top + w / 2f + Theme.S, y1 = r.Top + top + len - w / 2f - Theme.S;
             if (y1 < y0) y1 = y0;
             SmoothingMode old = g.SmoothingMode;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var pen = new Pen(Theme.Blend(Theme.Muted, back, hot ? 0.9 : 0.55), w))
+            using (var pen = new Pen(Theme.Blend(Theme.Muted, back, hot ? 0.9 : Theme.Dark ? 0.55 : 0.65), w))
             {
                 pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round;
                 g.DrawLine(pen, x, y0, x, y1);

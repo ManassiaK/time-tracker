@@ -79,7 +79,7 @@ namespace TimeTracker
             bool cue = Focused && ShowFocusCues;
             using (GraphicsPath path = HeroPanel.Rounded(r, h / 2f))
             {
-                using (var br = new SolidBrush(Theme.Blend(Theme.Accent, Theme.Blend(Theme.Fg, behind, Theme.Dark ? 0.16 : 0.10), on))) g.FillPath(br, path);
+                using (var br = new SolidBrush(Theme.Blend(Theme.Accent, Theme.Dark ? Theme.Surface2 : Theme.Blend(Theme.Fg, behind, 0.10), on))) g.FillPath(br, path);
                 // on too: without it the switch got narrower. The keyboard's focus is its colour when off, a ring inside when on
                 using (var pen = new Pen(Theme.Blend(Theme.Accent, Theme.Outline, cue ? 1 : on), line)) g.DrawPath(pen, path);
             }
@@ -1491,10 +1491,10 @@ namespace TimeTracker
             BorderStyle = BorderStyle.None; BackColor = Theme.Bg; ForeColor = Theme.Fg; Font = Theme.Base;
             CheckOnClick = true; IntegralHeight = false;
             DrawMode = DrawMode.OwnerDrawFixed;
-            ItemHeight = Theme.Px(30);
+            ItemHeight = Theme.Px(36);
         }
 
-        public override int ItemHeight { get { return Theme.Px(30); } set { } }
+        public override int ItemHeight { get { return Theme.Px(36); } set { } }
 
         protected override void OnDrawItem(DrawItemEventArgs e)
         {
@@ -1511,10 +1511,10 @@ namespace TimeTracker
             int gap = Theme.Px(1);
             UI.FillBlock(g, new RectangleF(b.X, b.Y + gap, b.Width, b.Height - 2 * gap), e.Index == 0, e.Index == Items.Count - 1, false,
                          focus ? Theme.Blend(Theme.Fg, Theme.Surface1, 0.08) : Theme.Surface1);
-            int d = Theme.Px(16);
+            int d = Theme.Px(18);
             var box = new RectangleF(b.Left + Theme.Px(12), b.Top + (b.Height - d) / 2f, d, d);
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using (System.Drawing.Drawing2D.GraphicsPath p = HeroPanel.Rounded(box, Theme.Px(3)))
+            using (System.Drawing.Drawing2D.GraphicsPath p = HeroPanel.Rounded(box, Theme.Px(2)))
             {
                 if (on) using (var fill = new SolidBrush(Theme.Accent)) g.FillPath(fill, p);
                 else using (var pen = new Pen(Theme.Muted, Math.Max(1.5f, 1.6f * Theme.S))) g.DrawPath(pen, p);   // Material's: an outline, nothing in it
