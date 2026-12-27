@@ -218,6 +218,41 @@ static partial class UiTests
             using (Bitmap b = Render(l, 300, 200))
                 Check(b.GetPixel(250, 190).ToArgb() == Theme.Bg.ToArgb() && b.GetPixel(l.Columns[0].Width, 190).ToArgb() == Theme.Bg.ToArgb(), "no column line under the last row");
         }
+        // an empty list: no headings over its text, which starts where the rows' would; an icon in the middle where there is room
+        using (var l = new SimpleList("HHH", "HHH") { EmptyText = "HHH" })
+        {
+            int guess = l.HeightFor(3);
+            Func<int, Color, Rectangle> found = (high, c) => { using (Bitmap b = Render(l, Theme.Px(300), Theme.Px(high))) return Around(b, new Rectangle(Point.Empty, b.Size), p => p == c.ToArgb()); };
+            Rectangle text = found(150, Theme.Muted);
+            Check(text.Top >= l.HeaderHeight && Math.Abs(text.X - Theme.Px(12)) <= Theme.Px(2), "an empty list says why, without headings: " + text);
+            l.EmptyIcon = "timer";
+            Check(found(150, Theme.Surface1).IsEmpty, "a low list has no room for the icon");
+            Rectangle disc = found(300, Theme.Surface1);
+            text = found(300, Theme.Muted);
+            Check(Math.Abs(disc.Width - Theme.Px(56)) <= 2 && Math.Abs(disc.X + disc.Right - l.Width) <= 3 && Math.Abs(text.X + text.Right - l.Width) <= Theme.Px(4) && text.Bottom > disc.Bottom && disc.Top > Theme.Px(40) && text.Bottom < l.Height / 2 + Theme.Px(30),
+                  "a high one: a disc in the middle, a third of the way down, its text under it: " + disc + ", " + text);
+            var three = new List<string[]> { new[] { "a", "1" }, new[] { "b", "2" }, new[] { "c", "3" } };
+            l.SetRows(three, null);
+            Rectangle heads = found(150, Theme.Muted);
+            Check(!heads.IsEmpty && heads.Bottom <= l.HeaderHeight, "with rows it has its headings: " + heads);
+            Check(guess >= l.HeightFor(3) && guess <= l.HeightFor(3) + 2, "its height is known before it has a window: " + guess + " for " + l.HeightFor(3));
+            l.Height = l.HeightFor(3); Application.DoEvents();
+            Check(!SlimScroll.Attach(l).Shown && l.Items[2].Bounds.Bottom <= l.ClientSize.Height && l.Items[2].Bounds.Bottom > l.ClientSize.Height - Theme.Px(6), "as high as three rows need: " + l.Items[2].Bounds + " in " + l.ClientSize);
+
+            // rows that open something light up under the mouse, one at a time
+            Action<int> over = i => Raise(l, "MouseMove", new MouseEventArgs(MouseButtons.None, 0, Theme.Px(20), l.Items[i].Bounds.Top + Theme.Px(10), 0));
+            over(1);
+            Eq(-1, l.HotRow, "rows that open nothing don't react to the mouse");
+            l.Clickable = true;
+            over(0); over(1);
+            Check(l.HotRow == 1 && l.Cursor == Cursors.Hand, "the row under the mouse, and the hand");
+            Rectangle lit = found(150, Theme.Over(Theme.Surface1));
+            Check(lit.Top >= l.Items[1].Bounds.Top && lit.Bottom <= l.Items[1].Bounds.Bottom && lit.Width >= l.Items[1].Bounds.Width - 1, "only that row is lighter: " + lit);
+            Raise(l, "MouseLeave", EventArgs.Empty);
+            Check(l.HotRow == -1 && l.Cursor == Cursors.Default, "gone with the mouse");
+            over(2); l.SetRows(three.GetRange(0, 1), null);
+            Eq(-1, l.HotRow, "a row that is gone isn't under the mouse");
+        }
         Eq(Theme.Series[1].ToArgb(), Theme.SlotColor(1).ToArgb(), "a plain slot is its series colour");
         Eq(Theme.Other.ToArgb(), Theme.SlotColor(Theme.Slots).ToArgb(), "past the series: grey");
         Check(Theme.SlotColor(Theme.CategorySlot("System", new Dictionary<string, int>())).ToArgb() != Theme.Other.ToArgb(), "System doesn't look like Other");

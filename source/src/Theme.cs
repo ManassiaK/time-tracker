@@ -103,6 +103,9 @@ namespace TimeTracker
                 (int)Math.Round(b.B + (a.B - b.B) * t));
         }
 
+        /// <summary>A surface under the mouse, Material's state layer: the text colour at 8% over it.</summary>
+        public static Color Over(Color surface) { return Blend(Fg, surface, 0.08); }
+
         public static bool WindowsDark()
         {
             try

@@ -347,7 +347,7 @@ namespace TimeTracker
         void Fit()
         {
             int w = Theme.Px(14);
-            if (Text.Length > 0) w += Theme.Px(6) + TextRenderer.MeasureText(Text, Font, Size.Empty, Flags).Width;
+            if (Text.Length > 0) w += Theme.Px(6) + UI.Measure(Text, Font, Flags).Width;
             Size = new Size(w, Theme.Px(18));
         }
 
@@ -465,6 +465,13 @@ namespace TimeTracker
             var menu = new ContextMenuStrip { Font = Theme.Base };
             AddPauseChoices(menu.Items, tracker, after);
             return menu;
+        }
+
+        /// <summary>The size of a text where there is no Graphics to paint on: TextRenderer.MeasureText without one ignores NoPadding
+        /// and says a fixed bit too much (some 14 px).</summary>
+        public static Size Measure(string text, Font font, TextFormatFlags flags)
+        {
+            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) return TextRenderer.MeasureText(g, text, font, Size.Empty, flags);
         }
 
         /// <summary>The first of these fonts the text fits in <paramref name="room"/> px with; the last one when it fits with none.</summary>
@@ -1068,14 +1075,14 @@ namespace TimeTracker
         public const int WM_PAINT = 0x000F, WM_PRINT = 0x0317, WM_PRINTCLIENT = 0x0318;
 
         /// <summary>Call from the list's WndProc, after base.WndProc.</summary>
-        public static void After(ListView lv, ref Message m, int headerHeight, string emptyText)
+        public static void After(ListView lv, ref Message m, int headerHeight, string emptyText, string emptyIcon = null)
         {
             try
             {
                 if (m.Msg == WM_PAINT && lv.IsHandleCreated)
-                    using (Graphics g = Graphics.FromHwnd(lv.Handle)) Paint(lv, g, headerHeight, emptyText);
+                    using (Graphics g = Graphics.FromHwnd(lv.Handle)) Paint(lv, g, headerHeight, emptyText, emptyIcon);
                 else if ((m.Msg == WM_PRINT || m.Msg == WM_PRINTCLIENT) && m.WParam != IntPtr.Zero)   // DrawToBitmap: the pictures
-                    using (Graphics g = Graphics.FromHdc(m.WParam)) Paint(lv, g, headerHeight, emptyText);
+                    using (Graphics g = Graphics.FromHdc(m.WParam)) Paint(lv, g, headerHeight, emptyText, emptyIcon);
             }
             catch (Exception) { }   // painting must never take the window down
         }
@@ -1089,29 +1096,83 @@ namespace TimeTracker
             return top >= c.Height ? Rectangle.Empty : new Rectangle(0, top, c.Width, c.Height - top);
         }
 
-        static void Paint(ListView lv, Graphics g, int headerHeight, string emptyText)
+        static void Paint(ListView lv, Graphics g, int headerHeight, string emptyText, string emptyIcon)
         {
             Rectangle r = Area(lv, headerHeight);
             if (r.IsEmpty) return;
             using (var br = new SolidBrush(lv.BackColor)) g.FillRectangle(br, r);
-            if (lv.Items.Count == 0 && !string.IsNullOrEmpty(emptyText))
-                TextRenderer.DrawText(g, emptyText, Theme.Base, new Rectangle(r.Left + Theme.Px(8), r.Top + Theme.Px(8), r.Width - Theme.Px(16), r.Height - Theme.Px(8)),
-                                      Theme.Muted, lv.BackColor, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+            if (lv.Items.Count > 0 || string.IsNullOrEmpty(emptyText)) return;
+            const TextFormatFlags flags = TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+            var line = new Rectangle(r.Left + Theme.Px(12), r.Top, r.Width - Theme.Px(24), r.Height);   // where the rows' text would start
+            if (emptyIcon == null || lv.ClientSize.Height < Theme.Px(200))
+            {
+                TextRenderer.DrawText(g, emptyText, Theme.Base, line, Theme.Muted, lv.BackColor, flags | TextFormatFlags.Left);
+                return;
+            }
+            // an icon on a disc and the text under it, as one thing a third of the way down
+            int disc = Theme.Px(56), gap = Theme.Px(12), w = Math.Min(line.Width, Theme.Px(360));
+            int th = TextRenderer.MeasureText(g, emptyText, Theme.Base, new Size(w, int.MaxValue), flags).Height;
+            int cx = lv.ClientSize.Width / 2, y = Math.Max(r.Top, (lv.ClientSize.Height - disc - gap - th) / 3);
+            UI.FillRound(g, cx - disc / 2, y, disc, disc, 28, Theme.Surface1);
+            Icons.DrawCentred(g, emptyIcon, cx - disc / 2 + disc / 2f, y + disc / 2f, Theme.Px(28), Theme.Muted);
+            TextRenderer.DrawText(g, emptyText, Theme.Base, new Rectangle(cx - w / 2, y + disc + gap, w, th), Theme.Muted, lv.BackColor, flags | TextFormatFlags.HorizontalCenter);
         }
     }
 
     public sealed class SimpleList : ListView
     {
-        /// <summary>Shown in place of rows while the list is empty ("No limits yet").</summary>
-        public string EmptyText;
+        string _emptyText;
+        bool _bare;   // painted without its headings
 
-        /// <summary>The height of the column header row.</summary>
-        public int HeaderHeight { get { int h = _filler != null ? _filler.Height : 0; return h > 0 ? h : Font.Height + Theme.Px(10); } }
+        /// <summary>Shown in place of rows and column headings while the list is empty ("No limits yet.").</summary>
+        public string EmptyText { get { return _emptyText; } set { if (_emptyText == value) return; _emptyText = value; ShowEmpty(); } }
+
+        /// <summary>A Material icon (Icons) over the empty text, in the middle of the list: in one at least 200 px high.</summary>
+        public string EmptyIcon;
+
+        void ShowEmpty()
+        {
+            bool bare = Items.Count == 0 && !string.IsNullOrEmpty(_emptyText);
+            if (bare || bare != _bare) Invalidate(true);   // the headings are a window of their own
+            _bare = bare;
+        }
+
+        /// <summary>How high the list has to be to show this many rows under its headings without a scrollbar.</summary>
+        public int HeightFor(int rows) { return HeaderHeight + Math.Max(1, rows) * RowHeight; }
+        int RowHeight { get { return SmallImageList.ImageSize.Height + 1; } }   // Windows' own rule for a list with an image list
+
+        bool _clickable;
+        int _hot = -1;
+
+        /// <summary>For a list whose rows open something: the hand, and the row under the mouse a tone lighter.</summary>
+        public bool Clickable { get { return _clickable; } set { _clickable = value; Hot(-1); } }
+
+        /// <summary>The row under the mouse, -1 for none or in a list that is not <see cref="Clickable"/>.</summary>
+        public int HotRow { get { return _hot; } }
+
+        void Hot(int row)
+        {
+            if (row == _hot) return;
+            int was = _hot;
+            _hot = row;
+            Cursor = row >= 0 ? Cursors.Hand : Cursors.Default;
+            if (!IsHandleCreated) return;
+            foreach (int i in new[] { was, row }) if (i >= 0 && i < Items.Count) Invalidate(GetItemRect(i));   // only these two: a whole list would flicker
+        }
+
+        int RowAt(Point p) { ListViewItem it = GetItemAt(p.X, p.Y); return it == null ? -1 : it.Index; }
+
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hot(-1); }
+
+        /// <summary>The height of the column header row. Windows makes it a line of the system font (HeaderFiller) and 4 px at 100%:
+        /// before the list has a window that is worked out, at most 2 px too much.</summary>
+        public int HeaderHeight { get { int h = _filler != null ? _filler.Height : 0; return h > 0 ? h : (int)Math.Ceiling((Font.SizeInPoints * 96 / 72 * 1.33f + 4) * Theme.S / Theme.Zoom) + 1; } }
 
         protected override void WndProc(ref Message m)
         {
             base.WndProc(ref m);
-            if (m.Msg == 0x000F || m.Msg == 0x0317 || m.Msg == 0x0318) ListTail.After(this, ref m, HeaderHeight, EmptyText);
+            if (m.Msg == 0x000F || m.Msg == 0x0317 || m.Msg == 0x0318) ListTail.After(this, ref m, HeaderHeight, _emptyText, EmptyIcon);
+            else if (m.Msg == 0x020A && _hot >= 0) Hot(RowAt(PointToClient(Cursor.Position)));   // the wheel moved another row under the mouse
         }
 
         /// <summary>An icon before the first column: (row key, text) -> picture, or null for none (the space is kept, so names line
@@ -1181,6 +1242,7 @@ namespace TimeTracker
         {
             base.OnMouseMove(e);
             HoverTip.Set(this, TipAt(e.Location));
+            if (_clickable) Hot(RowAt(e.Location));
         }
 
         /// <summary>All of a text that is cut off in its cell, or null.</summary>
@@ -1193,7 +1255,7 @@ namespace TimeTracker
             if (c >= it.SubItems.Count) return null;
             string text = it.SubItems[c].Text;
             Rectangle room = TextRoom(new Rectangle(x, it.Bounds.Top, Columns[c].Width, it.Bounds.Height), c, it);
-            return TextRenderer.MeasureText(text, Theme.Base, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width > room.Width ? text : null;
+            return UI.Measure(text, Theme.Base, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width > room.Width ? text : null;
         }
 
         /// <summary>The part of a cell its text has: after the icon, before the pepper.</summary>
@@ -1224,6 +1286,7 @@ namespace TimeTracker
         protected override void OnDrawColumnHeader(DrawListViewColumnHeaderEventArgs e)
         {
             using (var br = new SolidBrush(Theme.Bg)) e.Graphics.FillRectangle(br, e.Bounds);
+            if (Items.Count == 0 && !string.IsNullOrEmpty(_emptyText)) return;   // headings over a line of text would head nothing
             var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding
                         | (e.Header.TextAlign == HorizontalAlignment.Right ? TextFormatFlags.Right : TextFormatFlags.Left);
             TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.SmallBold, TextArea(e.Bounds, e.ColumnIndex), Theme.Muted, flags);
@@ -1234,7 +1297,8 @@ namespace TimeTracker
         protected override void OnDrawSubItem(DrawListViewSubItemEventArgs e)
         {
             Rectangle b = e.Bounds;
-            UI.FillCell(e.Graphics, b, e.Item, e.Item.Selected ? Theme.AccentSoft : Theme.Surface1);
+            Color back = e.Item.Selected ? Theme.AccentSoft : Theme.Surface1;
+            UI.FillCell(e.Graphics, b, e.Item, e.ItemIndex == _hot ? Theme.Over(back) : back);
             var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine
                         | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding
                         | (Columns[e.ColumnIndex].TextAlign == HorizontalAlignment.Right ? TextFormatFlags.Right : TextFormatFlags.Left);
@@ -1271,6 +1335,8 @@ namespace TimeTracker
             }
             finally { EndUpdate(); }
             Fit();
+            if (_hot >= Items.Count) Hot(-1);
+            ShowEmpty();
             if (RowsSet != null) RowsSet();
         }
     }
