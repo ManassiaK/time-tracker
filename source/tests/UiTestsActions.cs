@@ -637,6 +637,18 @@ static partial class UiTests
             Eq("10", form.FilterBucket, "a click on it narrows the list to its hour");
             ClickAt(chart, at10, y);
             Eq(null, form.FilterBucket, "and another shows everything");
+            // the window counts on every 2 s: a mouse that rests keeps its bar
+            string says = HoverTip.TextOn(chart);
+            form.RefreshAll(false, false); Application.DoEvents();
+            Check(says.Length > 0 && HoverTip.TextOn(chart) == says && chart.Cursor == Cursors.Hand, "a refresh keeps the bar under the mouse, and its card: " + HoverTip.TextOn(chart));
+            Mouse(chart, "Click", at10, y, MouseButtons.Left);
+            Eq("10", form.FilterBucket, "and a click without another move still picks it");
+            Mouse(chart, "Click", at10, y, MouseButtons.Left);
+            form.PickRange("30"); Application.DoEvents();
+            Check(HoverTip.CardOn(chart) == null && chart.Cursor == Cursors.Default, "another period has other bars: nothing is lit");
+            form.PickRange("today"); Application.DoEvents();
+            using (draw(chart)) { }
+            Mouse(chart, "Move", at10, y);
             Leave(chart);
             Check(HoverTip.CardOn(chart) == null && chart.Cursor == Cursors.Default, "leaving it takes the card away");
             Check(form.InfoText.StartsWith("Hover "), "and the hint of the first week stays put: " + form.InfoText);
@@ -652,6 +664,15 @@ static partial class UiTests
             using (draw(hero)) { }
             ClickAt(hero, part.X, part.Y);
             Eq(null, form.FilterCategory, "and another shows everything");
+            form.RefreshAll(false, false); Application.DoEvents();
+            Check(hero.PartHover == 0 && HoverTip.TextOn(hero).Contains("% of the time"), "a refresh keeps the part under the mouse too");
+            Mouse(hero, "Click", part.X, part.Y, MouseButtons.Left);
+            Eq("cat:" + hero.Parts[0].Name, form.FilterCategory, "and a click without another move picks it");
+            Mouse(hero, "Click", part.X, part.Y, MouseButtons.Left);
+            form.PickRange("30"); Application.DoEvents();
+            Check(hero.PartHover == -1 && HoverTip.CardOn(hero) == null, "another period: its bar has moved on");
+            form.PickRange("today"); Application.DoEvents();
+            using (draw(hero)) { }
             for (int hy = 0; hy < hero.Height && fact.IsEmpty; hy += 3) for (int hx = 0; hx < hero.Width && fact.IsEmpty; hx += 5) if (hero.FactAt(new Point(hx, hy)) >= 0) fact = new Point(hx, hy);
             Mouse(hero, "Move", fact.X, fact.Y);
             Check(!fact.IsEmpty && hero.Cursor == Cursors.Hand && HoverTip.TextOn(hero).StartsWith("Click "), "a fact with a page behind it has the hand cursor, and says what a click does");

@@ -35,7 +35,6 @@ namespace TimeTracker
         /// <summary>The part of the category bar under the mouse, or -1.</summary>
         public int PartHover { get { return _hover; } }
 
-        /// <summary>Index into Parts under the mouse, or -1.</summary>
         /// <summary>The mouse is over another part or fact, or over none (PartHover, FactTip).</summary>
         public event Action HoverChanged;
         /// <summary>A part of the split bar was clicked (index into Parts).</summary>
@@ -43,6 +42,7 @@ namespace TimeTracker
         /// <summary>The part the app list is narrowed to (others drawn faded), or -1.</summary>
         public int Selected = -1;
         int _hover = -1, _hoverFact = -1;
+        string _hoverName;   // of the part under the mouse
         readonly List<RectangleF> _partRects = new List<RectangleF>();
         readonly List<Rectangle> _factRects = new List<Rectangle>();
 
@@ -61,7 +61,7 @@ namespace TimeTracker
         Dictionary<string, RectangleF> _was = new Dictionary<string, RectangleF>(), _is = new Dictionary<string, RectangleF>();
 
         /// <summary>The parts are another period's: move the bar there from what it shows now.</summary>
-        public void Slide() { _was = _is; _slide.Run(0, 1); }
+        public void Slide() { SetHover(-1); _was = _is; _slide.Run(0, 1); }
 
         /// <summary>The height this control needs at the current theme scale.</summary>
         public static int PreferredHeightNow()
@@ -97,7 +97,9 @@ namespace TimeTracker
 
         public void Changed()
         {
-            _hover = -1;
+            // the parts are redone every refresh too: the category under the mouse stays lit, and its card gets the new numbers
+            int same = _hover < 0 ? -1 : Parts.FindIndex(p => p.Name == _hoverName);
+            if (same < 0) SetHover(-1); else { _hover = same; Hovered(); }
             if (FactClick(_hoverFact) == null) SetFactHover(-1);   // the facts are redone every refresh: the one under the mouse stays lit
             Invalidate();
         }
@@ -259,16 +261,19 @@ namespace TimeTracker
         {
             if (i == _hover) return;
             _hover = i;
-            Cursor = _hover >= 0 || _hoverFact >= 0 ? Cursors.Hand : Cursors.Default;
-            Invalidate();
-            Action h = HoverChanged;
-            if (h != null) h();
+            _hoverName = i >= 0 ? Parts[i].Name : null;
+            Hovered();
         }
 
         void SetFactHover(int i)
         {
             if (i == _hoverFact) return;
             _hoverFact = i;
+            Hovered();
+        }
+
+        void Hovered()
+        {
             Cursor = _hover >= 0 || _hoverFact >= 0 ? Cursors.Hand : Cursors.Default;
             Invalidate();
             Action h = HoverChanged;

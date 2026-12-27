@@ -41,8 +41,10 @@ namespace TimeTracker
         public bool SetData(Summary data, Dictionary<string, int> slots)
         {
             Data = data; Slots = slots ?? new Dictionary<string, int>();
-            _hover = -1;
             bool other = Another();
+            // a refresh leaves the bar under the mouse lit, and its card gets the new numbers; another period has other bars
+            if (other || data == null || _hover >= Bars(data).Count) SetHover(-1);
+            else if (_hover >= 0) Hovered();
             if (other) _grow.Run(0, 1);
             Invalidate();
             return other;
@@ -282,8 +284,13 @@ namespace TimeTracker
             List<Bucket> bars = Data != null ? Bars(Data) : null;
             Cursor = i >= 0 && bars != null && i < bars.Count && (bars[i].Total > 0 || i / _per == Selected) ? Cursors.Hand : Cursors.Default;
             Invalidate();
+            Hovered();
+        }
+
+        void Hovered()
+        {
             Action<int> h = HoverChanged;
-            if (h != null) h(i);
+            if (h != null) h(_hover);
         }
 
         protected override void OnMouseClick(MouseEventArgs e)
@@ -306,9 +313,6 @@ namespace TimeTracker
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
-            // a refresh forgets the bar (SetData) without a word, and the line under the chart would keep naming it
-            Action<int> h = HoverChanged;
-            if (_hover < 0) { Cursor = Cursors.Default; if (h != null) h(-1); }
             SetHover(-1);
         }
     }
