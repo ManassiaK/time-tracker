@@ -1104,7 +1104,7 @@ namespace TimeTracker
             for (int i = 1; i < cols.Length; i++)
                 Columns.Add(cols[i], Theme.Px((i - 1 < widths.Length ? widths[i - 1] : 100) + (i == cols.Length - 1 ? 6 : 0)), i == cols.Length - 1 ? HorizontalAlignment.Right : HorizontalAlignment.Left);
             SmallImageList = new ImageList { ImageSize = new Size(1, Theme.Px(30)) };
-            SizeChanged += delegate { Fit(); };
+            SizeChanged += delegate { BeginUpdate(); try { Fit(); } finally { EndUpdate(); } };   // or a sideways scrollbar stays: see AppList
         }
 
         /// <summary>Numbers line up on the right, words on the left: for columns that aren't what the constructor assumes

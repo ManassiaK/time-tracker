@@ -377,6 +377,19 @@ static partial class UiTests
             ProgressPage pd = up.Page;
             RewardTrack rt = pd.RewardControl;
             Eq(RewardTrack.Shown, rt.Levels.Count, "the reward track shows 4 reward levels");
+            // a window so low that the page scrolls as a whole, made narrower and wider again
+            Size size = form.Size;
+            int down = 0, sideways = 0;
+            form.Height = form.MinimumSize.Height;
+            foreach (int step in new[] { -Theme.Px(30), Theme.Px(30) })
+                for (int i = 0; i < 6; i++)
+                {
+                    form.Width += step; Application.DoEvents();
+                    if (pd.VerticalScroll.Visible) down++;
+                    if (pd.HorizontalScroll.Visible) sideways++;
+                }
+            Check(down > 0 && sideways == 0, "Progress in a low window scrolls down (" + down + " of 12), never sideways (" + sideways + ")");
+            form.Size = size; Application.DoEvents();
             // on a short screen at a big size the track folds away so the badges keep some room
             Check(!pd.TrackShown || rt.Height >= RewardTrack.PreferredHeight() - 1, "the reward track has room, or is folded away");
             Check(pd.TrackShown || Theme.ScalePercent > 120, "the track is shown at normal sizes");

@@ -479,6 +479,7 @@ namespace TimeTracker
             _customize.TabStop = shown > 0;   // the keyboard doesn't go where nothing shows
             _grid.ResumeLayout(true);
             if (whole && !AutoScroll) AutoScroll = true;
+            if (HScroll) PerformLayout();   // a scrollbar that has just come is counted at Windows' own width, so a sideways one came with it: count again
         }
 
         /// <summary>How much of the rewards and quests has slid away under the card, and how much there is.</summary>

@@ -651,6 +651,17 @@ static partial class UiTests
                 }
                 Eq(0, bars, "no sideways scrollbar under the list at any width");
                 form.Size = size; Application.DoEvents();
+                foreach (int rows in new[] { 2, 30 })   // and under the pages' lists, with and without the other scrollbar
+                    using (var lf = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ShowInTaskbar = false, Size = new Size(Theme.Px(700), Theme.Px(300)) })
+                    {
+                        var list = new SimpleList("App", "Time") { Dock = DockStyle.Fill };
+                        for (int i = 0; i < rows; i++) list.Items.Add(new ListViewItem(new[] { "app " + i, "1h" }));
+                        lf.Controls.Add(list); lf.Show(form); Application.DoEvents();
+                        bars = 0;
+                        for (; lf.Width > Theme.Px(400); lf.Width -= Theme.Px(30)) { Application.DoEvents(); if (list.ClientSize.Height != list.Height) bars++; }
+                        Eq(0, bars, "nor under a list of " + rows + " rows on a page");
+                        lf.Close();
+                    }
             }, "narrow the window step by step");
 
             // drill down: an hour bar narrows the list, a category in the hero narrows it, a day bar opens that day
