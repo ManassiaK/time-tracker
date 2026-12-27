@@ -23,10 +23,10 @@ static partial class T
         Check(!AppNames.IsGeneric("Python"), "Python is not generic");
 
         // the folder names the game
-        Eq("Castlevania Anniversary Collection",
-            AppNames.Better("Game", @"D:\SteamLibrary\steamapps\common\Castlevania Anniversary Collection\game.exe"), "Steam library folder");
-        Eq("Castlevania Anniversary Collection",
-            AppNames.Better("Game", @"C:\Program Files (x86)\Steam\steamapps\common\Castlevania Anniversary Collection\bin\x64\game.exe"), "Steam, exe deeper inside");
+        Eq("Star Miner Anniversary Collection",
+            AppNames.Better("Game", @"D:\SteamLibrary\steamapps\common\Star Miner Anniversary Collection\game.exe"), "Steam library folder");
+        Eq("Star Miner Anniversary Collection",
+            AppNames.Better("Game", @"C:\Program Files (x86)\Steam\steamapps\common\Star Miner Anniversary Collection\bin\x64\game.exe"), "Steam, exe deeper inside");
         Eq("Some Quest", AppNames.Better("UE4Game-Win64-Shipping", @"C:\Program Files\Epic Games\Some Quest\Binaries\Win64\UE4Game-Win64-Shipping.exe"), "Epic library");
         Eq("Little Adventure", AppNames.Better("Game", @"E:\Games\Little Adventure\v1.2\Game.exe"), "nearest meaningful folder");
         Eq("Pixel Farm", AppNames.Better("Game", @"C:\Users\x\Downloads\pixel-farm\game.exe"), "folder in lower case with dashes");
@@ -34,22 +34,22 @@ static partial class T
         Eq("Game", AppNames.Better("Game", @"D:\Games\game.exe"), "a folder of many games names nothing");
         Eq("Game", AppNames.Better("Game", null), "no path, the name stays");
         Eq("Google Chrome", AppNames.Better("Google Chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe"), "good names stay");
-        Eq("Castlevania Anniversary Collection",
-            new AppInfo { Exe = "game.exe", Path = @"D:\steamapps\common\Castlevania Anniversary Collection\game.exe" }.DisplayName, "unnamed app shows its folder");
+        Eq("Star Miner Anniversary Collection",
+            new AppInfo { Exe = "game.exe", Path = @"D:\steamapps\common\Star Miner Anniversary Collection\game.exe" }.DisplayName, "unnamed app shows its folder");
 
         // the key time is stored under: two games shipped as game.exe must be two apps
-        Eq(@"castlevania anniversary collection\game.exe", AppNames.KeyFor("game.exe", @"D:\SteamLibrary\steamapps\common\Castlevania Anniversary Collection\game.exe"), "key: folder in front of a generic exe");
-        Eq(@"gal gun returns\game.exe", AppNames.KeyFor("game.exe", @"D:\SteamLibrary\steamapps\common\Gal Gun Returns\game.exe"), "key: another game.exe is another key");
+        Eq(@"star miner anniversary collection\game.exe", AppNames.KeyFor("game.exe", @"D:\SteamLibrary\steamapps\common\Star Miner Anniversary Collection\game.exe"), "key: folder in front of a generic exe");
+        Eq(@"moon farm returns\game.exe", AppNames.KeyFor("game.exe", @"D:\SteamLibrary\steamapps\common\Moon Farm Returns\game.exe"), "key: another game.exe is another key");
         Eq(@"some quest\ue4game-win64-shipping.exe", AppNames.KeyFor("ue4game-win64-shipping.exe", @"C:\Program Files\Epic Games\Some Quest\Binaries\Win64\UE4Game-Win64-Shipping.exe"), "key: Unreal's default exe");
         Eq("chrome.exe", AppNames.KeyFor("chrome.exe", @"C:\Program Files\Google\Chrome\Application\chrome.exe"), "key: a real name is the key");
         Eq("hades-win64-shipping.exe", AppNames.KeyFor("hades-win64-shipping.exe", @"C:\Games\Hades\Hades-Win64-Shipping.exe"), "key: an Unreal exe with a project name stays");
         Eq("game.exe", AppNames.KeyFor("game.exe", @"D:\Games\game.exe"), "key: no naming folder, the bare name stays");
         Eq("game.exe", AppNames.KeyFor("game.exe", null), "key: no path, the bare name stays");
-        Eq(@"gal gun returns\game.exe", AppNames.KeyFor(@"gal gun returns\game.exe", @"D:\Other\game.exe"), "key: a key stays a key");
-        Eq("game.exe", AppNames.FileOf(@"castlevania anniversary collection\game.exe"), "the file name out of a key");
+        Eq(@"moon farm returns\game.exe", AppNames.KeyFor(@"moon farm returns\game.exe", @"D:\Other\game.exe"), "key: a key stays a key");
+        Eq("game.exe", AppNames.FileOf(@"star miner anniversary collection\game.exe"), "the file name out of a key");
         Eq("chrome.exe", AppNames.FileOf("chrome.exe"), "a plain exe is its own file name");
-        Eq("Castlevania Anniversary Collection", new AppInfo { Exe = @"castlevania anniversary collection\game.exe" }.DisplayName, "a keyed app with no path shows its folder");
-        Check(AppNames.Alike("pixel-farm", "Pixel Farm") && AppNames.Alike("Some Game", "some_game") && !AppNames.Alike("Gal Gun Returns", "Castlevania Anniversary Collection"), "alike names");
+        Eq("Star Miner Anniversary Collection", new AppInfo { Exe = @"star miner anniversary collection\game.exe" }.DisplayName, "a keyed app with no path shows its folder");
+        Check(AppNames.Alike("pixel-farm", "Pixel Farm") && AppNames.Alike("Some Game", "some_game") && !AppNames.Alike("Moon Farm Returns", "Star Miner Anniversary Collection"), "alike names");
         CheckStoredNames();
         CheckNameFallbacks();
     }
@@ -59,14 +59,14 @@ static partial class T
     {
         Check(AppNames.IsCryptic("a7f3c9e2") && AppNames.IsCryptic("12345") && AppNames.IsCryptic("xqzt") && AppNames.IsCryptic("Publisher.Game_8wekyb3d8bbwe"),
             "cryptic: hashes, ids, no vowels, Store package folders");
-        Check(!AppNames.IsCryptic("Castlevania Anniversary Collection") && !AppNames.IsCryptic("Hades") && !AppNames.IsCryptic("Fallout4") && !AppNames.IsCryptic("pixel-farm"),
+        Check(!AppNames.IsCryptic("Star Miner Anniversary Collection") && !AppNames.IsCryptic("Hades") && !AppNames.IsCryptic("Fallout4") && !AppNames.IsCryptic("pixel-farm"),
             "cryptic: real names are not");
         Eq(null, AppNames.FromFolder(@"D:\SteamLibrary\steamapps\common\a7f3c9e2\game.exe"), "a cryptic folder names nothing");
         Eq("Game", AppNames.Better("Game", @"D:\SteamLibrary\steamapps\common\a7f3c9e2\game.exe"), "a cryptic folder leaves the generic name");
         Eq(@"a7f3c9e2\game.exe", AppNames.KeyFor("game.exe", @"D:\SteamLibrary\steamapps\common\a7f3c9e2\game.exe"), "but still tells the game's key apart");
 
         // the window title, cleaned
-        Eq("Gal*Gun Returns", AppNames.FromTitle("Gal*Gun Returns v1.02 (64-bit)"), "title: version and brackets go");
+        Eq("Moon*Farm Returns", AppNames.FromTitle("Moon*Farm Returns v1.02 (64-bit)"), "title: version and brackets go");
         Eq("Portal 2", AppNames.FromTitle("Portal 2"), "title: a number that is part of the name stays");
         Eq("Some Quest", AppNames.FromTitle("  Some Quest - 1.4.0 [DX12] "), "title: trailing separators go");
         Eq("Some Quest", AppNames.FromTitle("Some Quest Build 1234"), "title: build numbers go");
@@ -89,11 +89,11 @@ static partial class T
         string steamapps = Path.Combine(lib, "steamapps");
         Directory.CreateDirectory(Path.Combine(Path.Combine(steamapps, "common"), "xyz123"));
         File.WriteAllText(Path.Combine(steamapps, "appmanifest_1001.acf"),
-            "\"AppState\"\n{\n\t\"appid\"\t\t\"1001\"\n\t\"name\"\t\t\"Gal*Gun Returns\"\n\t\"installdir\"\t\t\"xyz123\"\n\t\"UserConfig\"\n\t{\n\t\t\"language\"\t\t\"english\"\n\t}\n}\n", Encoding.UTF8);
+            "\"AppState\"\n{\n\t\"appid\"\t\t\"1001\"\n\t\"name\"\t\t\"Moon*Farm Returns\"\n\t\"installdir\"\t\t\"xyz123\"\n\t\"UserConfig\"\n\t{\n\t\t\"language\"\t\t\"english\"\n\t}\n}\n", Encoding.UTF8);
         File.WriteAllText(Path.Combine(steamapps, "appmanifest_1002.acf"), "\"AppState\"\n{\n\t\"name\"\t\t\"Other Game\"\n\t\"installdir\"\t\t\"Other Game\"\n}\n", Encoding.UTF8);
         File.WriteAllText(Path.Combine(steamapps, "appmanifest_1003.acf"), "not a manifest at all", Encoding.UTF8);
-        Eq("Gal*Gun Returns", AppNames.FromSteam(Path.Combine(Path.Combine(Path.Combine(steamapps, "common"), "xyz123"), "game.exe")), "steam: the manifest's name for the install folder");
-        Eq("Gal*Gun Returns", AppNames.FromSteam(Path.Combine(Path.Combine(Path.Combine(Path.Combine(steamapps, "common"), "XYZ123"), "bin"), "game.exe")), "steam: deeper inside, any case");
+        Eq("Moon*Farm Returns", AppNames.FromSteam(Path.Combine(Path.Combine(Path.Combine(steamapps, "common"), "xyz123"), "game.exe")), "steam: the manifest's name for the install folder");
+        Eq("Moon*Farm Returns", AppNames.FromSteam(Path.Combine(Path.Combine(Path.Combine(Path.Combine(steamapps, "common"), "XYZ123"), "bin"), "game.exe")), "steam: deeper inside, any case");
         Eq(null, AppNames.FromSteam(Path.Combine(Path.Combine(Path.Combine(steamapps, "common"), "unknown"), "game.exe")), "steam: no manifest for that folder");
         Eq(null, AppNames.FromSteam(@"D:\Games\xyz123\game.exe"), "steam: not in a Steam library");
         Eq(null, AppNames.FromSteam(@"D:\Nowhere\steamapps\common\xyz123\game.exe"), "steam: a library that does not exist");
@@ -108,11 +108,11 @@ static partial class T
         Check(!AppNames.IsGeneric("Quest i686") && !AppNames.IsGeneric("VLC media player"), "rpg maker: other names stay names");
 
         // the title in Game.ini, from the game's own exe and from a player deeper inside
-        string game = Path.Combine(NewDir(), "Some Quest v1.10 ENG"), player = Path.Combine(Path.Combine(game, "mkxp-z"), "windows");
+        string game = Path.Combine(NewDir(), "Some Quest v1.10 PC"), player = Path.Combine(Path.Combine(game, "mkxp-z"), "windows");
         Directory.CreateDirectory(player);
         string exe = Path.Combine(game, "Game.exe"), mkxp = Path.Combine(player, "mkxp-z.i686.exe"), ini = Path.Combine(game, "Game.ini");
         Eq(null, AppNames.FromGameIni(exe), "game.ini: none there");
-        File.WriteAllText(ini, "[Other]\r\ntitle=Wrong\r\n[Game]\r\nlibrary = System\\RGSS301.dll\r\nTitle = Some Quest ver.1.10 // English translation ver.1.1.0\r\n", new UTF8Encoding(true));
+        File.WriteAllText(ini, "[Other]\r\ntitle=Wrong\r\n[Game]\r\nlibrary = System\\RGSS301.dll\r\nTitle = Some Quest ver.1.10 // second edition ver.1.1.0\r\n", new UTF8Encoding(true));
         Eq("Some Quest", AppNames.FromGameIni(exe), "game.ini: the title, without the version and the notes behind it");
         Eq("Some Quest", AppNames.FromGameIni(mkxp), "game.ini: found from the player's folder");
         Eq(null, AppNames.FromGameIni(Path.Combine(Path.Combine(game, "Tools"), "tool.exe")), "game.ini: not from any other folder inside");
@@ -185,9 +185,9 @@ static partial class T
     {
         string dir = NewDir();
         string sep = UsageStore.Sep.ToString();
-        // Castlevania was played under game.exe for days, then Gal Gun (also game.exe) ran on top and replaced the path
+        // one game was stored under game.exe, then another one (also game.exe) ran on top and replaced the path
         File.WriteAllText(Path.Combine(dir, "apps.tsv"),
-            "game.exe\tD:\\SteamLibrary\\steamapps\\common\\Gal Gun Returns\\game.exe\tCastlevania Anniversary Collection\t\t0\tGames\n" +
+            "game.exe\tD:\\SteamLibrary\\steamapps\\common\\Moon Farm Returns\\game.exe\tStar Miner Anniversary Collection\t\t0\tGames\n" +
             "launcher.exe\tC:\\Program Files\\Epic Games\\Some Quest\\launcher.exe\tSome Quest\t\t0\t\n" +
             "launcher64.exe\tD:\\Downloads\\pixel-farm\\launcher64.exe\tPixel Farm\tFarm\t0\t\n" +
             "game.exe\tD:\\Games\\game.exe\tSome Game\t\t0\t\n".Replace("game.exe\tD:\\Games", "other.exe\tD:\\Games") +     // not generic: stays
@@ -201,13 +201,13 @@ static partial class T
         File.WriteAllText(Path.Combine(dir, "rules.tsv"), "Level\tgame.exe\tGames\n", Encoding.UTF8);
         File.WriteAllText(Path.Combine(dir, "milestones.tsv"), "game.exe|10\nchrome.exe|50\nbadge|regular|1\n", Encoding.UTF8);
 
-        string cv = @"castlevania anniversary collection\game.exe", quest = @"some quest\launcher.exe", farm = @"pixel farm\launcher64.exe";
+        string cv = @"star miner anniversary collection\game.exe", quest = @"some quest\launcher.exe", farm = @"pixel farm\launcher64.exe";
         var st = new UsageStore(dir);
         Dictionary<string, AppInfo> apps = st.GetApps();
         Check(!apps.ContainsKey("game.exe") && !apps.ContainsKey("launcher.exe") && !apps.ContainsKey("launcher64.exe"), "rekey: no bare generic keys are left");
-        Check(apps.ContainsKey(cv) && apps[cv].Name == "Castlevania Anniversary Collection" && apps[cv].Path == null && apps[cv].Category == "Games",
+        Check(apps.ContainsKey(cv) && apps[cv].Name == "Star Miner Anniversary Collection" && apps[cv].Path == null && apps[cv].Category == "Games",
             "rekey: the named game keeps its name and category, the other game's path is dropped");
-        Eq("Castlevania Anniversary Collection", apps[cv].DisplayName, "rekey: still shown by its name");
+        Eq("Star Miner Anniversary Collection", apps[cv].DisplayName, "rekey: still shown by its name");
         Check(apps.ContainsKey(quest) && apps[quest].Path == @"C:\Program Files\Epic Games\Some Quest\launcher.exe", "rekey: name and folder agree, the path stays");
         Check(apps.ContainsKey(farm) && apps[farm].CustomName == "Farm", "rekey: a name alike the folder counts as the folder's");
         Check(apps.ContainsKey("other.exe") && apps.ContainsKey("chrome.exe"), "rekey: real names stay");
@@ -227,17 +227,17 @@ static partial class T
         // the move is saved, and loading the saved files changes nothing more
         st.Save();
         Check(File.ReadAllText(Path.Combine(dir, "usage-2026-12.tsv")).Contains(cv) && !File.ReadAllText(Path.Combine(dir, "limits.tsv")).Contains("\ngame.exe")
-              && File.ReadAllText(Path.Combine(dir, "apps.tsv")).Contains(cv + "\t\tCastlevania"), "rekey: written to the files");
+              && File.ReadAllText(Path.Combine(dir, "apps.tsv")).Contains(cv + "\t\tStar Miner"), "rekey: written to the files");
         var again = new UsageStore(dir);
         Check(again.GetApps().ContainsKey(cv) && again.GetApps().Count == apps.Count, "rekey: a second load keeps the keys");
         Near(5400, SecsOf(again, cv, "2026-12-01"), "rekey: usage read back under the new key");
 
         // from now on the two games are two apps
-        again.UpsertApp(AppNames.KeyFor("game.exe", @"D:\SteamLibrary\steamapps\common\Gal Gun Returns\game.exe"), @"D:\SteamLibrary\steamapps\common\Gal Gun Returns\game.exe", "Gal Gun Returns");
-        again.UpsertApp(AppNames.KeyFor("game.exe", @"D:\SteamLibrary\steamapps\common\Castlevania Anniversary Collection\game.exe"), @"D:\SteamLibrary\steamapps\common\Castlevania Anniversary Collection\game.exe", "Castlevania Anniversary Collection");
+        again.UpsertApp(AppNames.KeyFor("game.exe", @"D:\SteamLibrary\steamapps\common\Moon Farm Returns\game.exe"), @"D:\SteamLibrary\steamapps\common\Moon Farm Returns\game.exe", "Moon Farm Returns");
+        again.UpsertApp(AppNames.KeyFor("game.exe", @"D:\SteamLibrary\steamapps\common\Star Miner Anniversary Collection\game.exe"), @"D:\SteamLibrary\steamapps\common\Star Miner Anniversary Collection\game.exe", "Star Miner Anniversary Collection");
         apps = again.GetApps();
-        Check(apps[@"gal gun returns\game.exe"].Name == "Gal Gun Returns" && apps[cv].Name == "Castlevania Anniversary Collection"
-              && apps[cv].Path == @"D:\SteamLibrary\steamapps\common\Castlevania Anniversary Collection\game.exe", "rekey: each game under its own key, the path back when it runs");
+        Check(apps[@"moon farm returns\game.exe"].Name == "Moon Farm Returns" && apps[cv].Name == "Star Miner Anniversary Collection"
+              && apps[cv].Path == @"D:\SteamLibrary\steamapps\common\Star Miner Anniversary Collection\game.exe", "rekey: each game under its own key, the path back when it runs");
     }
 
     static double SecsOf(UsageStore st, string exe, string day)
@@ -252,12 +252,12 @@ static partial class T
     {
         // a "Game" stored by an older build gives way; a real name never does; a custom name always wins
         var st = new UsageStore(NewDir());
-        st.UpsertApp("game.exe", @"D:\steamapps\common\Castlevania Anniversary Collection\game.exe", "Game");
-        Eq("Castlevania Anniversary Collection", st.GetApps()["game.exe"].DisplayName, "stored generic name shows the folder");
-        st.UpsertApp("game.exe", null, "Castlevania Anniversary Collection");
-        Eq("Castlevania Anniversary Collection", st.GetApps()["game.exe"].Name, "generic stored name replaced");
+        st.UpsertApp("game.exe", @"D:\steamapps\common\Star Miner Anniversary Collection\game.exe", "Game");
+        Eq("Star Miner Anniversary Collection", st.GetApps()["game.exe"].DisplayName, "stored generic name shows the folder");
+        st.UpsertApp("game.exe", null, "Star Miner Anniversary Collection");
+        Eq("Star Miner Anniversary Collection", st.GetApps()["game.exe"].Name, "generic stored name replaced");
         st.UpsertApp("game.exe", null, "Other Thing");
-        Eq("Castlevania Anniversary Collection", st.GetApps()["game.exe"].Name, "a real name is kept");
+        Eq("Star Miner Anniversary Collection", st.GetApps()["game.exe"].Name, "a real name is kept");
         st.SetCustomName("game.exe", "CV");
         Eq("CV", st.GetApps()["game.exe"].DisplayName, "custom name wins");
     }

@@ -201,7 +201,7 @@ namespace TimeTracker
 
         static readonly Regex Brackets = new Regex(@"\s*[\(\[\{][^\)\]\}]*[\)\]\}]", RegexOptions.Compiled);
         static readonly Regex Versions = new Regex(@"(?<!\S)(v(er(sion)?)?\.?\s?\d+(\.\d+)*|build\s?\d+|\d+(\.\d+)+)(?!\S)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        // a "v1.10" after the name, and the notes on the release behind it ("Some Quest v1.10 // English translation v1.1")
+        // a "v1.10" after the name, and the notes on the release behind it ("Some Quest v1.10 // second edition, build 1.1")
         static readonly Regex FromVersion = new Regex(@"(?<=\S\s+)(v|ver\.?\s?|version\s?)\d+(\.\d+)*[a-z]?(?!\S).*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         static readonly char[] TitleEdges ={ ' ', '-', '–', '—', ':', '|', '·', '•', '_', ',', '.' };
 

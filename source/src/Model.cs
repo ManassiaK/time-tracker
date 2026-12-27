@@ -86,7 +86,7 @@ namespace TimeTracker
     /// <summary>
     /// Names for apps whose exe says nothing: many games ship as "game.exe", "launcher.exe" or "Win64-Shipping.exe",
     /// with no version info or a generic one. Then the folder they are installed in names them
-    /// (steamapps\common\Castlevania Anniversary Collection\game.exe -> "Castlevania Anniversary Collection").
+    /// (steamapps\common\Star Miner Anniversary Collection\game.exe -> "Star Miner Anniversary Collection").
     /// </summary>
     public static partial class AppNames   // the Steam manifest, the window title and cryptic folders: CoreAppNames.cs
     {
@@ -184,7 +184,7 @@ namespace TimeTracker
         static string Clean(string folder)
         {
             string s = folder.Replace('_', ' ').Trim();
-            // "castlevania-anniversary-collection" -> "Castlevania Anniversary Collection"; keep "Hollow Knight" as it is
+            // "star-miner-anniversary-collection" -> "Star Miner Anniversary Collection"; keep "Hollow Knight" as it is
             if (s.IndexOf(' ') < 0 && s.IndexOf('-') > 0) s = s.Replace('-', ' ');
             if (s == s.ToLowerInvariant()) s = Fmt.TitleCase(s);
             return s;
@@ -199,7 +199,7 @@ namespace TimeTracker
         }
 
         /// <summary>The key an app's time is stored under: the exe's file name in lower case ("chrome.exe"). For a generic
-        /// one ("game.exe") the folder that names the game goes in front ("castlevania anniversary collection\game.exe"),
+        /// one ("game.exe") the folder that names the game goes in front ("star miner anniversary collection\game.exe"),
         /// so two games shipped as game.exe stay two apps. A key given again, or one with no naming folder, comes back as it is.
         /// mkxp plays an RPG Maker game in place of the game's own game.exe: it gets that one's key, so both are one app.</summary>
         public static string KeyFor(string exe, string path)
@@ -210,7 +210,7 @@ namespace TimeTracker
             return folder.ToLowerInvariant() + "\\" + (Key(exe).StartsWith("mkxp", StringComparison.Ordinal) ? "game.exe" : exe);
         }
 
-        /// <summary>The folder a key carries, as a name ("Castlevania Anniversary Collection"), or null for a plain exe.</summary>
+        /// <summary>The folder a key carries, as a name ("Star Miner Anniversary Collection"), or null for a plain exe.</summary>
         public static string FolderOfKey(string key)
         {
             if (key == null) return null;
@@ -218,7 +218,7 @@ namespace TimeTracker
             return i <= 0 ? null : Clean(key.Substring(0, i));
         }
 
-        /// <summary>The exe's file name out of a key: "game.exe" from "castlevania anniversary collection\game.exe".</summary>
+        /// <summary>The exe's file name out of a key: "game.exe" from "star miner anniversary collection\game.exe".</summary>
         public static string FileOf(string key)
         {
             if (key == null) return null;
@@ -226,7 +226,7 @@ namespace TimeTracker
             return i < 0 ? key : key.Substring(i + 1);
         }
 
-        /// <summary>True when two names are the same but for case, spaces, dots and dashes ("Gal*Gun Returns" ~ "GalGun Returns" is not,
+        /// <summary>True when two names are the same but for case, spaces, dots and dashes ("Moon*Farm Returns" ~ "MoonFarm Returns" is not,
         /// "pixel-farm" ~ "Pixel Farm" is).</summary>
         public static bool Alike(string a, string b) { return Key(a) == Key(b); }
     }

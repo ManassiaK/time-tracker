@@ -20,8 +20,8 @@ the UI test that builds and paints it, and the `dlg-<id>` picture. Nothing else 
    - **Anything else**: subclass `DialogBase`. Use `Grid(cols)`, `DialogUi.Note`, `Ui3.Head`, `SimpleList` (set
      `EmptyText`), `Segmented`, `RangePicker` (the period pill with `Start`/`End`), `ThemedCheckList`, then `DialogUi.Buttons(...)` with Close, and `Place(w, h)` last.
    - Add public read-only accessors for what the UI test checks: `Data`, `List`, `EmptyText`.
-   - Follow the UI rules in `docs/UI.md`: `Theme.Px` for pixels and `Theme` fonts and colours. At 200% on the
-     1440×2560 screen there's room for about 600 px of width: stack the lists instead of putting them side by side.
+   - Follow the UI rules in `docs/UI.md`: `Theme.Px` for pixels and `Theme` fonts and colours. At 200% on a
+     narrow portrait screen there's room for about 600 px of width: stack the lists instead of putting them side by side.
 3. **The row** in `DialogCatalog.All`, in menu order:
    `D("myid", "Insights", "My thing", f => new MyDialog(f)),`
    - Menu `"Insights"`, `"Tools"`, or `null` (opened from another dialog, like `rewards`).

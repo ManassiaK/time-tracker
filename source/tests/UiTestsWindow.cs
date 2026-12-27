@@ -894,12 +894,12 @@ static partial class UiTests
             // remembered window: a saved spot is fitted to the monitors, scaled by the size setting
             NoThrow(() =>
             {
-                var areas = new List<Rectangle> { new Rectangle(0, 0, 1920, 1040), new Rectangle(1920, -400, 1440, 2520) };
+                var areas = new List<Rectangle> { new Rectangle(0, 0, 1920, 1040), new Rectangle(1920, -400, 1200, 1880) };
                 Size min = new Size(600, 500);
                 Rectangle r;
                 Check(MainForm.FitPlacement(new Rectangle(100, 50, 900, 800), 1f, areas, min, out r) && r == new Rectangle(100, 50, 900, 800), "a spot that fits is kept");
                 Check(MainForm.FitPlacement(new Rectangle(100, 50, 900, 800), 1.5f, areas, min, out r) && r.Width == 1350 && r.Height == 1040 && r.Top == 0, "a bigger size setting scales it, capped at the screen height");
-                Check(MainForm.FitPlacement(new Rectangle(2000, 100, 1000, 1500), 1f, areas, min, out r) && r.Left >= 1920 && r.Right <= 3360, "a spot on the portrait monitor stays there");
+                Check(MainForm.FitPlacement(new Rectangle(2000, 100, 1000, 1500), 1f, areas, min, out r) && r.Left >= 1920 && r.Right <= 3120, "a spot on the portrait monitor stays there");
                 Check(!MainForm.FitPlacement(new Rectangle(5000, 5000, 900, 800), 1f, areas, min, out r), "a monitor that's gone: use the default");
                 Check(!MainForm.FitPlacement(new Rectangle(100, 50, 50, 40), 1f, areas, min, out r), "a tiny saved size isn't trusted");
                 Check(MainForm.FitPlacement(new Rectangle(100, 600, 900, 800), 1f, areas, min, out r) && r.Left == 100 && r.Bottom == 1040, "a window hanging off the bottom is pulled back in");

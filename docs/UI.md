@@ -14,8 +14,8 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   every page and fails on a control past the edge (in the smallest window, 640 px high); `$env:TIMETRACKER_SHOTS='narrow'` before `tools.bat shots` renders it. `'wide'`: as large as a maximised one. A value
   that may not fit gets smaller letters first (`UI.FitFont`), then an ellipsis.
 - Check every UI change in dark and light at 90% (the `screenshots` skill; the user dropped the checks at 200%, a size
-  the app still offers). **Dark is the look the user prefers**: design it first, and show it first. It has to
-  work on a 4K monitor at ~160% and on a 1440×2560 portrait one.
+  the app still offers). **Dark comes first**: design it first, and show it first. It has to
+  work on a large screen at a high scale and on a tall, narrow one.
 - **A wide window is one column**: the header, cards and pages are at most `MainForm.MostWide` (1240) wide, centred beside the rail, and
   a page that is a form at most `DialogCatalog.FormWidth` (760; its row goes through `Form(…)`), as in Google's own settings. Pages with
   charts and lists use the whole card. What has to follow the width before the layout belongs in `CardTable.Fitting`, not in `OnResize`:
@@ -107,7 +107,7 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   page at a step of a fade**, at 4K that alone takes longer than the step. **The picture and how solid it is go to Windows in one
   step** (`UpdateLayeredWindow`, before the window is shown): a layered window that waits for its first `WM_PAINT` is solid black until the
   UI thread has made the new page (the user saw it: "it still flashes"). **The steps have a thread of their own**, one for each picture of
-  the screen (`DwmFlush`): the UI thread is still busy then, and its timer makes 64 steps a second, too few for a fast screen. The tests'
+  the screen (`DwmFlush`): the UI thread is still busy then, and its timer makes 64 steps a second, fewer than many screens show. The tests'
   hidden desktop shows none of this, as Windows never puts that one together (`docs/TESTS.md`).
   `Way.Forward`, one step deeper (`ShowDialogPage`, `Open(id, true)`), and `Way.Back` from there: the old page goes, then the new one comes, and both slide 30 px. What slides is a
   picture of the new page, taken once it is all in place, so its bars are full at once; it does paint, so in a window over half a 4K

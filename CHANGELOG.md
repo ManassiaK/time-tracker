@@ -311,8 +311,8 @@ A round of fixes, from reading the code through.
   new, to see the last few updates. A new install says nothing.
 
 ## 2026.12.5.7
-- App names: games whose program file is just "game.exe", "launcher.exe" or similar (Castlevania Anniversary
-  Collection on Steam, many Unreal games) no longer show up as "Game". They are now named after the folder they
+- App names: games whose program file is just "game.exe", "launcher.exe" or similar (some games
+  on Steam, many Unreal games) no longer show up as "Game". They are now named after the folder they
   are installed in, e.g. the game's folder in your Steam, Epic, GOG or Xbox library. A "Game" you already have
   shows the new name right away; names you set yourself are kept.
 
