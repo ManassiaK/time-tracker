@@ -234,7 +234,7 @@ static partial class UiTests
             Check(window.Tracker.Paused && form.StatusText.StartsWith("Paused"), "switched on it pauses the tracking: " + form.StatusText);
             Raise(pause, "Click", EventArgs.Empty);
             Check(!window.Tracker.Paused && !form.StatusText.StartsWith("Paused"), "a click on it resumes: " + form.StatusText);
-            Label words = Find<Label>(form).Find(x => x.Text == "Pause tracking");
+            Label words = Find<Label>(pause.Parent)[0];
             Raise(words, "Click", EventArgs.Empty);
             Check(!window.Tracker.Paused, "a click on its words asks for how long too, it doesn't pause for good");
         }

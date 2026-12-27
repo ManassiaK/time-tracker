@@ -41,6 +41,8 @@ namespace TimeTracker
         GameStrip _game;
         Label _titleLabel;
         Control _pauseBox;
+        Label _pauseWords;
+        const string PauseWords = "Pause tracking";
         GameState _gameState;
         public GameState LastGame { get { return _gameState; } }
         public GameStrip GameStrip { get { return _game; } }   // for tests
@@ -423,7 +425,9 @@ namespace TimeTracker
             _pause.CheckedChanged += delegate { _tracker.Paused = _pause.Checked; RefreshAll(false, false); };
             _pauseMenu = UI.PauseMenu(_tracker, () => RefreshAll(false, false));   // turning it on asks for how long
             _pause.AskOn = UI.Opener(_pauseMenu, _pause);
-            var pl = UI.MakeLabel("Pause tracking", Theme.Base, Theme.Fg);
+            var pl = _pauseWords = UI.MakeLabel(PauseWords, Theme.Base, Theme.Fg);
+            pl.Cursor = Cursors.Hand;
+            _pause.AccessibleName = PauseWords;
             pl.MinimumSize = new Size(0, _pause.Height); pl.TextAlign = ContentAlignment.MiddleLeft;   // level with the switch
             pl.Click += delegate { _pause.Flip(); };
             pauseBox.Controls.Add(_pause); pauseBox.Controls.Add(pl);

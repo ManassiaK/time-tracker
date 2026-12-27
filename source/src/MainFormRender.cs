@@ -122,21 +122,32 @@ namespace TimeTracker
             RefreshAll(false, false);
         }
 
-        /// <summary>Keep the header on one line: the game strip drops its XP bar when the window is narrow, and the status
-        /// text gets an ellipsis rather than running under the strip. What the text says doesn't count: when it did, the bar came
-        /// and went with every other app and every pause, and pushed the flame and the level about.</summary>
+        /// <summary>Keep the header on one line: in a narrow window the game strip drops its XP bar, "Pause tracking" becomes "Pause",
+        /// and the status is a word or the app's name (its dot says the rest), which then ends in an ellipsis rather than running
+        /// under the strip. What the text says doesn't count: when it did, the bar came and went with every other app and every pause, and
+        /// pushed the flame and the level about.</summary>
         void FitHeader()
         {
             if (_game == null || _status == null || _pauseBox == null || _root == null) return;
-            int inner = _root.ClientSize.Width - _root.Padding.Horizontal;
-            int right = _pauseBox.Width + _game.Margin.Horizontal;
+            int inner = _root.ClientSize.Width - _root.Padding.Horizontal - _hdr.Margin.Horizontal;
+            string words = inner >= Theme.Px(WordsFit) ? PauseWords : "Pause";
+            if (_pauseWords.Text != words) _pauseWords.Text = words;
+            int right = _pauseBox.GetPreferredSize(Size.Empty).Width + _game.Margin.Horizontal;   // (its width is still the other word's)
             int leftFixed = _titleLabel.PreferredWidth + _dot.PreferredWidth + _dot.Margin.Horizontal + _status.Margin.Horizontal;
             bool compact = _gameState != null && leftFixed + Theme.Px(170) + _game.WidthFor(_gameState, false) + right > inner;
             int strip = _gameState == null ? 0 : _game.WidthFor(_gameState, compact);
-            var max = new Size(Math.Max(Theme.Px(60), inner - right - strip - leftFixed), _status.Font.Height + Theme.Px(4));
+            int free = inner - right - strip - leftFixed;
+            var max = new Size(Math.Max(1, free), _status.Font.Height + Theme.Px(4));
             if (_status.MaximumSize != max) _status.MaximumSize = max;
+            _status.Visible = free >= Theme.Px(24);   // less is a letter and a half
+            bool brief = free < Theme.Px(150);
+            if (brief != _brief) { _brief = brief; if (_shown != null) RenderStatus(_shown); }
             if (_gameState != null) _game.SetState(_gameState, compact);
         }
+
+        const int WordsFit = 680;   // the header's width (96-DPI px) from which "Pause tracking" leaves the status about 170
+        bool _brief;                // the status has little room
+        Status _shown;              // what it says
 
         // news waiting for you to look: the burst fires when the window is next in front, not while you're elsewhere
         readonly List<GameEvent> _pendingNews = new List<GameEvent>();
@@ -225,14 +236,15 @@ namespace TimeTracker
 
         void RenderStatus(Status st)
         {
+            _shown = st;
             string text;
             switch (st.State)
             {
-                case "active": text = "Tracking · " + Fmt.Clip(st.Name ?? "", 40); break;
-                case "idle": text = "Paused · you're away"; break;
+                case "active": text = (_brief ? "" : "Tracking · ") + Fmt.Clip(st.Name ?? "", 40); break;
+                case "idle": text = _brief ? "Away" : "Paused · you're away"; break;
                 case "paused": text = _tracker.PausedText(DateTime.Now); break;
-                case "ignored": text = "Not tracking · ignored app"; break;
-                default: text = "Waiting for a window"; break;
+                case "ignored": text = _brief ? "Not tracking" : "Not tracking · ignored app"; break;
+                default: text = _brief ? "Waiting" : "Waiting for a window"; break;
             }
             FocusSession f = _svc.Focus;
             if (f != null) text = f.LeftText(DateTime.Now) + "  ·  " + text;   // focusing is the state; what is tracked comes after

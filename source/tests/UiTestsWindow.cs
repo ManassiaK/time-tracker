@@ -374,6 +374,7 @@ static partial class UiTests
         Func<bool> fits = () =>
         {
             var hp = (TableLayoutPanel)gs.Parent; Control left = hp.GetControlFromPosition(0, 0), right = hp.GetControlFromPosition(2, 0);
+            foreach (Control c in left.Controls) if (c.Visible && c.Right > left.Width) return false;   // the status ends in an ellipsis, not under the flame
             return left.Right <= gs.Left + 1 && gs.Right <= right.Left + 1;
         };
         Check(fits(), "the header doesn't overlap at the normal size");
@@ -386,11 +387,17 @@ static partial class UiTests
         Toggle pause = Find<Toggle>(form).Find(t => t.AskOn != null);
         // the first pause ever earns a badge (Off the Record), whose XP can be a level: that widens the strip, not the pause
         pause.Checked = true; Application.DoEvents(); pause.Checked = false; Application.DoEvents();
+        Label words = Find<Label>(pause.Parent)[0];
+        Eq("Pause", words.Text, "the smallest window says Pause");
+        Eq("Pause tracking", pause.AccessibleName, "(a screen reader all of it)");
+        bool whole = false, back = false, fit = true;
         for (int w = form.MinimumSize.Width; w <= before.Width + Theme.Px(240); w += Theme.Px(30))
         {
             form.Width = w; Application.DoEvents(); form.RefreshAll(false, false); Application.DoEvents();
             if (form.Width < w) break;   // as wide as the screen lets it
             string said = form.StatusText;
+            fit &= fits();
+            if (words.Text == "Pause tracking") whole = true; else back |= whole;
             Rectangle strip = gs.Bounds, level = gs.LevelZone, box = pause.Parent.Bounds;
             pause.Checked = true; Application.DoEvents();
             bool same = gs.Bounds == strip && gs.LevelZone == level && pause.Parent.Bounds == box, other = form.StatusText.Length != said.Length;
@@ -398,6 +405,8 @@ static partial class UiTests
             if (!same || !other) { Check(false, "pausing moves nothing in the header at " + form.Width + " wide: " + strip + " and " + gs.Bounds); break; }
             else Check(true, "pausing moves nothing in the header");
         }
+        Check(fit, "and nothing runs into anything at any of these widths");
+        Check(!back && (whole || form.Width < Theme.Px(800)), "from some width on it says Pause tracking");
         form.Size = before; Application.DoEvents(); form.RefreshAll(false, false);
     }
 
