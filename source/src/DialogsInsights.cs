@@ -6,6 +6,44 @@ using System.Windows.Forms;
 
 namespace TimeTracker
 {
+    /// <summary>For a page with lists one above the other: each is as tall as its rows, and what is left over stays under them.</summary>
+    static class ListFit
+    {
+        /// <summary>Sets the heights of two rows of the grid (absolute ones) to those of the lists in them; the row spare, a percentage, takes the rest.
+        /// When there isn't room for all, the row few gets at most 45%, or as much as the other leaves. An empty list without an
+        /// EmptyText takes no room. Call it when the lists are filled and when the grid's size changes.</summary>
+        public static void Rows(TableLayoutPanel g, int few, int rest, int spare)
+        {
+            int[] now = g.GetRowHeights();
+            if (now.Length <= spare) return;   // not laid out yet: the size change is still to come
+            int space = g.ClientSize.Height - g.Padding.Vertical;
+            for (int i = 0; i < now.Length; i++) if (i != few && i != rest && i != spare) space -= now[i];
+            space = Math.Max(0, space);
+            int a = Wants(g, few), b = Wants(g, rest);
+            if (a + b > space)
+            {
+                a = Math.Min(a, Math.Max(space * 45 / 100, space - b));
+                b = Math.Max(0, space - a);
+            }
+            if ((int)g.RowStyles[few].Height == a && (int)g.RowStyles[rest].Height == b) return;
+            g.SuspendLayout();
+            g.RowStyles[few].Height = a; g.RowStyles[rest].Height = b;
+            g.ResumeLayout();
+        }
+
+        static int Wants(TableLayoutPanel g, int row)
+        {
+            int h = 0;
+            foreach (Control c in g.Controls)
+            {
+                var l = c as SimpleList;
+                if (l == null || g.GetRow(l) != row || (l.Items.Count == 0 && l.EmptyText == null)) continue;
+                h = Math.Max(h, l.HeightFor(l.Items.Count) + l.Margin.Vertical);
+            }
+            return h;
+        }
+    }
+
     // ===================================================================== games
     public sealed class GamesDialog : DialogBase
     {
@@ -79,6 +117,7 @@ namespace TimeTracker
     {
         readonly RangePicker _range;
         readonly SimpleList _sites, _docs, _projects;
+        readonly TableLayoutPanel _grid;
         readonly Label _note;
         public SimpleList ProjectsList { get { return _projects; } }   // for tests
         public SimpleList SitesList { get { return _sites; } }         // for tests
@@ -107,14 +146,19 @@ namespace TimeTracker
             _projects = new SimpleList(new[] { "Project", "Apps", "Time" }, new[] { 200, 80 }) { EmptyText = "No projects in this period: counted from editors' window titles from now on.", Dock = DockStyle.Fill, Margin = new Padding(0) };
             g.Controls.Add(_projects, 0, 5); g.SetColumnSpan(_projects, 2);
             var bt = DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false));
-            g.Controls.Add(bt, 0, 6); g.SetColumnSpan(bt, 2);
+            g.Controls.Add(bt, 0, 7); g.SetColumnSpan(bt, 2);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.Percent, 55)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.Percent, 45)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.RowStyles.Add(new RowStyle(SizeType.Absolute, 0)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));
+            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // (row 6: what the lists leave)
+            g.RowCount = 8;   // said, or a page (which hides Close) has no row for what is left, and the last list gets it
+            _grid = g;
+            g.SizeChanged += delegate { FitLists(); };
             Controls.Add(g);
             Reload();
             Place(760, 640);
         }
+
+        void FitLists() { ListFit.Rows(_grid, 5, 3, 6); }
 
         void Reload()
         {
@@ -133,8 +177,9 @@ namespace TimeTracker
             foreach (ProjectTime p in App.Svc.GetProjects(_range.Start, _range.End)) rows.Add(new[] { p.Name, Fmt.Clip(string.Join(", ", p.Apps.ToArray()), 40), Fmt.Dur(p.Seconds) });
             _projects.SetRows(rows, null);
             Settings s = App.Svc.Store.GetSettings();
-            _note.Text = "Sites come from the address bar in Chrome, Edge and similar. The rest is a best guess from window titles." +
+            _note.Text = "Sites come from the browser's address bar. The rest is a best guess from window titles." +
                          (!s.TrackSites ? " Website tracking is off in Settings." : "") + (!s.TrackDocs ? " Document tracking is off in Settings." : "");
+            FitLists();
         }
     }
 

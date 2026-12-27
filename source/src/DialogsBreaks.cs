@@ -12,6 +12,7 @@ namespace TimeTracker
         public const int Days = 30;
         readonly SimpleList _today, _days;
         readonly Label _facts;
+        readonly TableLayoutPanel _grid;
 
         public BreakInfo Data { get; private set; }
         public SimpleList TodayList { get { return _today; } }
@@ -32,16 +33,21 @@ namespace TimeTracker
             _today = new SimpleList(new[] { "Today's breaks and time away", "Length" }, new[] { 130 }) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _days = new SimpleList(new[] { "Day", "Breaks", "Longest stretch", "Break time" }, new[] { 60, 110, 90 }) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(14), 0, 0) };
             _days.Align(HorizontalAlignment.Right, 1, 2);
+            g.RowCount = 6;   // said, or a page (which hides Close) has no row for what is left, and the last list gets it
+            _grid = g;
+            g.SizeChanged += delegate { FitLists(); };
             g.Controls.Add(_today, 0, 2); g.Controls.Add(_days, 0, 3);
             var bt = DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false));
-            g.Controls.Add(bt, 0, 4);
+            g.Controls.Add(bt, 0, 5);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.Percent, 35)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 65));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.RowStyles.Add(new RowStyle(SizeType.Absolute, 0)); g.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));
+            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // (row 4: what the lists leave)
             Controls.Add(g);
             Fill(DateTime.Now);
             Place(600, 660);
         }
+
+        void FitLists() { ListFit.Rows(_grid, 2, 3, 4); }
 
         /// <summary>Clock time of a timeline position (seconds since the day's midnight; past 24 h is after midnight).</summary>
         static string At(double secs)
@@ -57,13 +63,15 @@ namespace TimeTracker
             _facts.Text = b.Facts();
             var rows = new List<string[]>();
             if (t != null) for (int i = t.Breaks.Count - 1; i >= 0; i--)
-                rows.Add(new[] { At(t.Breaks[i].Start) + " \u2013 " + At(t.Breaks[i].End), Fmt.Dur(t.Breaks[i].Length) + (t.Breaks[i].Long ? " (away)" : "") });
+                rows.Add(new[] { At(t.Breaks[i].Start) + " \u2013 " + At(t.Breaks[i].End) + (t.Breaks[i].Long ? " \u00b7 away" : ""), Fmt.Dur(t.Breaks[i].Length) });
             _today.SetRows(rows, null);
+            _today.Visible = rows.Count > 0;   // the line above says that there were none
             rows = new List<string[]>();
             foreach (BreakDay d in b.Days)
-                rows.Add(new[] { Fmt.DayLabel(Fmt.ParseDay(d.Day), Fmt.ParseDay(d.Day).Year != App.Svc.Today.Year), d.Count.ToString(CultureInfo.CurrentCulture),
-                                 Fmt.Dur(d.LongestStretch), d.Count > 0 ? Fmt.Dur(d.BreakTime) : "" });
+                rows.Add(new[] { Fmt.DayLabel(Fmt.ParseDay(d.Day), Fmt.ParseDay(d.Day).Year != App.Svc.Today.Year), d.Count > 0 ? d.Count.ToString(CultureInfo.CurrentCulture) : "\u2013",
+                                 Fmt.Dur(d.LongestStretch), d.Count > 0 ? Fmt.Dur(d.BreakTime) : "\u2013" });
             _days.SetRows(rows, null);
+            FitLists();
         }
     }
 

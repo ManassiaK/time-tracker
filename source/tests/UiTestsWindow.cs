@@ -1072,6 +1072,9 @@ static partial class UiTests
         form.Size = was; Application.DoEvents();
     }
 
+    /// <summary>Whether a list is just as tall as its rows (give or take 2 px: a page is laid out before Windows says how high the headings are).</summary>
+    static bool AsTall(SimpleList l) { return Math.Abs(l.Height - l.HeightFor(l.Items.Count)) <= 2; }
+
     /// <summary>What reaches past the right edge of the control it is in, "" when all of it shows.</summary>
     static string CutOff(Control root)
     {
@@ -1410,6 +1413,11 @@ static partial class UiTests
                     Eq(1, bd.TodayList.Items.Count, "breaks: today's one break listed");
                     Eq(2, bd.DayList.Items.Count, "breaks: a row per day with use");
                     Check(bd.FactsText.StartsWith("1 break today (30m)"), "breaks: the facts line: " + bd.FactsText);
+                    Check(AsTall(bd.TodayList), "breaks: today's list is as tall as its rows");
+                    Check(AsTall(bd.DayList) && bd.DayList.Items[0].SubItems[3].Text == "30m" && bd.DayList.Items[1].SubItems[1].Text == "\u2013", "breaks: a dash on a day without one");
+                    svc.Store.AddSegment(d, "code.exe", 15 * 3600, 16 * 3600);
+                    bd.Fill(window.Today.AddHours(16)); Application.DoEvents();
+                    Check(bd.TodayList.Items[0].Text.EndsWith(" \u00b7 away") && bd.TodayList.Items[0].SubItems[1].Text == "3h 00m" && bd.TodayList.Items.Count == 2 && AsTall(bd.TodayList), "breaks: a long one is time away, and the list grows with it");
                     ClosePage(form, bd);
                 }
                 using (var wn = new WhatsNewDialog(form))
@@ -1427,6 +1435,17 @@ static partial class UiTests
                     Eq("Code, Rider64", sd.ProjectsList.Items[0].SubItems[1].Text, "with its apps");
                     foreach (ListViewItem it in sd.SitesList.Items)
                         Eq(it.Text, it.Tag as string, "sites & docs: a website's row carries its name, for its icon");
+                    Check(AsTall(sd.SitesList) && AsTall(sd.ProjectsList), "sites & docs: with room, every list is as tall as its rows");
+                    Size was = form.Size;
+                    var many = new List<string[]>();
+                    for (int i = 0; i < 60; i++) many.Add(new[] { "Site " + i, "1m" });
+                    sd.SitesList.SetRows(many, null);
+                    form.Height -= 20; Application.DoEvents();
+                    Check(!AsTall(sd.SitesList) && AsTall(sd.ProjectsList), "and too long a one leaves the other its room");
+                    sd.ProjectsList.SetRows(many, null);
+                    form.Height += 20; Application.DoEvents();
+                    Check(Math.Abs(sd.ProjectsList.Height / (double)(sd.SitesList.Height + sd.ProjectsList.Height) - 0.45) < 0.02, "two long ones share it");
+                    form.Size = was; Application.DoEvents();
                     ClosePage(form, sd);
                 }
                 // site icons: built into the exe, found by any spelling, drawn on a tile where they would vanish
