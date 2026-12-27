@@ -546,28 +546,98 @@ static partial class UiTests
     }
 
     // ------------------------------------------------------------------ Google's shapes: button groups, fields, blocks, icons
-    /// <summary>How many gaps of colour c there are along row y of b (not what lies outside its two ends).</summary>
-    static int Gaps(Bitmap b, int y, Color c)
+    /// <summary>The box around every pixel in this part of b that is one of <paramref name="mine"/>.</summary>
+    static Rectangle Around(Bitmap b, Rectangle part, Func<int, bool> mine)
     {
-        int n = 0, from = 0, to = b.Width - 1;
-        while (from < to && b.GetPixel(from, y).ToArgb() == c.ToArgb()) from++;
-        while (to > from && b.GetPixel(to, y).ToArgb() == c.ToArgb()) to--;
-        for (int x = from + 1; x < to; x++)
-            if (b.GetPixel(x, y).ToArgb() == c.ToArgb() && b.GetPixel(x - 1, y).ToArgb() != c.ToArgb()) n++;
-        return n;
+        int[] px = Pixels(b);
+        int l = b.Width, t = b.Height, r = -1, u = -1;
+        for (int y = Math.Max(0, part.Top); y < Math.Min(b.Height, part.Bottom); y++)
+            for (int x = Math.Max(0, part.Left); x < Math.Min(b.Width, part.Right); x++)
+                if (mine(px[y * b.Width + x])) { l = Math.Min(l, x); r = Math.Max(r, x); t = Math.Min(t, y); u = Math.Max(u, y); }
+        return r < 0 ? Rectangle.Empty : Rectangle.FromLTRB(l, t, r + 1, u + 1);
+    }
+
+    /// <summary>What lies in <paramref name="r"/> is a pill (or a circle): it touches each side only around the middle, so its ends
+    /// are half circles and not cut off, and each side has as much on it as the one across, so it isn't half a pixel off.</summary>
+    static void IsPill(Bitmap b, Rectangle r, Color ground, string what)
+    {
+        int back = ground.ToArgb(), w = r.Width, h = r.Height, q = h / 4, edge = Math.Max(1, h / 10);
+        if (w < h || h < 8) { Check(false, what + " is there: " + r); return; }
+        int[] px = Pixels(b);
+        Func<int, int, int> at = (x, y) => px[(r.Y + y) * b.Width + r.X + x];
+        Check(at(0, h / 2) != back && at(w - 1, h / 2) != back && at(w / 2, 0) != back && at(w / 2, h - 1) != back, what + " reaches its box's sides: " + r);
+        Check(at(q, 0) == back && at(w - 1 - q, 0) == back && at(q, h - 1) == back && at(w - 1 - q, h - 1) == back, what + ": round to the middle of its ends, not only at the corners");
+        Check(at(0, q) == back && at(w - 1, q) == back && at(0, h - 1 - q) == back && at(w - 1, h - 1 - q) == back, what + ": its ends aren't cut off flat");
+        // how far a pixel is from the ground's colour, summed along each side of the left and right end (not deep enough to meet a switch's knob)
+        double left = 0, right = 0, top = 0, bottom = 0;
+        Func<int, int, double> ink = (x, y) => { Color c = Color.FromArgb(at(x, y)); return Math.Abs(c.R - ground.R) + Math.Abs(c.G - ground.G) + Math.Abs(c.B - ground.B); };
+        for (int i = 0; i < edge; i++)
+            for (int k = 0; k < h; k++)
+            {
+                left += ink(i, k); right += ink(w - 1 - i, k);
+                int x = k < h / 2 ? k : w - h + k;   // the two ends, without the letters between them
+                top += ink(x, i); bottom += ink(x, h - 1 - i);
+            }
+        Func<double, double, bool> alike = (one, two) => Math.Abs(one - two) < 0.2 * Math.Max(one, two);   // GDI+'s own smoothing leans to the lower right, by up to 0.16
+        Check(alike(left, right) && alike(top, bottom), what + ": as much on the left as on the right (" + left + ", " + right + "), on top as at the bottom (" + top + ", " + bottom + ")");
     }
 
     static void TestShapes()
     {
-        // the button group: separate pieces on the ground colour, the chosen one a pill in the primary colour
+        // the button group: a pill for each choice, chosen or not, as far apart as two buttons; only the colour tells which is chosen
         var seg = new Segmented("One", "Two", "Three") { Selected = 1 };
         Eq(Theme.FieldHeight, seg.Height, "a button group is as tall as a text box");
         using (Bitmap b = Render(seg, seg.Width, seg.Height))
         {
-            Eq(2, Gaps(b, Theme.Px(5), Theme.Bg), "three pieces, two gaps between them");   // above the letters, which can have the ground's colour
-            Check(b.GetPixel(Theme.Px(6), b.Height / 2).ToArgb() == Theme.Surface2.ToArgb() && HasColour(b, Theme.Accent), "the chosen piece in the primary colour, the others tinted");
-            Check(b.GetPixel(0, 0).ToArgb() == Theme.Bg.ToArgb() && b.GetPixel(b.Width - 1, b.Height - 1).ToArgb() == Theme.Bg.ToArgb(), "round at the group's ends");
+            int[] px = Pixels(b);
+            int row = b.Height / 2 * b.Width, from = -1, empty = 0;
+            var pieces = new List<Rectangle>();
+            for (int x = 0; x <= b.Width; x++)   // along the middle; a letter can have the ground's colour, but not for so long
+            {
+                empty = x == b.Width || px[row + x] == Theme.Bg.ToArgb() ? empty + 1 : 0;
+                if (empty == 0 && from < 0) from = x;
+                if (from >= 0 && (empty == Theme.Px(5) || x == b.Width)) { pieces.Add(new Rectangle(from, 0, x + 1 - empty - from, b.Height)); from = -1; }
+            }
+            Eq(3, pieces.Count, "three choices, three pieces");
+            int apart = UI.MakeButton("", null, false).Margin.Right;
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                IsPill(b, pieces[i], Theme.Bg, "piece " + (i + 1) + " of the button group");
+                if (i > 0) Eq(apart, pieces[i].Left - pieces[i - 1].Right, "as far from the one before as two buttons are");
+                Eq((i == 1 ? Theme.Accent : Theme.Surface2).ToArgb(), px[row + pieces[i].Left + Theme.Px(6)], "the chosen one in the primary colour, the others tinted: " + (i + 1));
+            }
         }
+
+        // whatever else is a pill or a circle
+        Color ground = Theme.Bg;
+        var drop = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, Tonal = true, Width = Theme.Px(120) };
+        drop.Items.Add("4 AM"); drop.SelectedIndex = 0;
+        var day = new PillRow { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Padding = new Padding(Theme.Px(1)), BackColor = Theme.Surface2 };
+        day.Controls.AddRange(new Control[] { UI.MakeNavButton(false, null), new Label { AutoSize = false, Size = new Size(Theme.Px(60), Theme.Px(32)), BackColor = Color.Transparent }, UI.MakeNavButton(true, null) });
+        Button soft = UI.MakeButton("Save", null, false), round = UI.MakeIconButton("home", "Home", null);
+        UI.Tonal(soft);
+        int rim = Math.Max(1, Theme.Px(1));   // around a switch
+        using (var host = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000), ClientSize = new Size(Theme.Px(560), Theme.Px(300)), BackColor = ground })
+        {
+            var all = new List<KeyValuePair<string, Control>>();
+            Action<string, Control> add = (what, c) => { c.Location = new Point(Theme.Px(180 * (all.Count % 3)), Theme.Px(50 * (all.Count / 3))); all.Add(new KeyValuePair<string, Control>(what, c)); host.Controls.Add(c); };
+            add("a filled button", UI.MakeButton("Save", null, true)); add("an outlined button", UI.MakeButton("Close", null, false)); add("a tonal button", soft);
+            add("a button with an arrow", UI.MakeButton("Pause", Arrow.Down, null)); add("a filled drop-down", drop); add("the day stepper", day);
+            add("a switch that is off", new Toggle()); add("a switch that is on", new Toggle { Checked = true });
+            add("an icon button under the mouse", round);
+            host.Show(); Application.DoEvents();
+            Raise(round, "MouseEnter", EventArgs.Empty);
+            foreach (KeyValuePair<string, Control> one in all)
+                using (Bitmap b = Shot(one.Value))
+                    IsPill(b, one.Value is Toggle ? new Rectangle(rim, rim, b.Width - 2 * rim, b.Height - 2 * rim) : new Rectangle(Point.Empty, b.Size), ground, one.Key);
+            Eq(Theme.FieldHeight, day.Height, "the day stepper is as tall as the button group beside it");
+        }
+        foreach (string text in new[] { "\u25B2 1h more", "as much as before" })   // the hero's chip, with an arrow and without
+            using (Bitmap b = Render(new HeroPanel { Total = "5h 01m", Chip = text, ChipTone = 1 }, Theme.Px(700), HeroPanel.PreferredHeightNow()))
+            {
+                Rectangle full = Around(b, new Rectangle(Point.Empty, b.Size), p => p == Theme.GoodSoft.ToArgb());
+                IsPill(b, Around(b, Rectangle.Inflate(full, 3, 3), p => p != ground.ToArgb()), ground, "the chip \"" + text + "\"");   // with its edge's softer pixels
+            }
 
         // text boxes, drop-downs and buttons: one height, a tone of their own, the text in the middle
         TextBox box = UI.MakeTextBox(Theme.Px(120)); box.Text = "HHH";
@@ -971,7 +1041,7 @@ static partial class UiTests
                     btn.Enabled = false; Steps(1); btn.Enabled = true;
                     using (Bitmap b = Shot(btn)) Check(Same(b, rest) && Motion.Count == 0, "turned off on the way, nothing is left of it");
 
-                    // the piece you choose gets square first, and only then rounds into its pill
+                    // the piece you choose is squarer while it is held, and a pill again after
                     int x = seg.Width / 2;
                     seg.Selected = 0; Steps(1);
                     Mouse(seg, "Down", x, 5, MouseButtons.Left); Steps(1);

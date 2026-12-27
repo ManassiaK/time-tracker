@@ -145,7 +145,7 @@ namespace TimeTracker
             if (!_compact)
             {
                 int bh = Theme.Px(6);
-                GamePaint.BarXp(g, new RectangleF(pr.Right + Theme.Px(8), (h - bh) / 2f, Theme.Px(64), bh), _xp.Part);
+                GamePaint.BarXp(g, new RectangleF(pr.Right + Theme.Px(8), (h - bh) / 2, Theme.Px(64), bh), _xp.Part);
             }
 
             // quest dots

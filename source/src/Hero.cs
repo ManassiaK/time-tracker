@@ -180,7 +180,7 @@ namespace TimeTracker
                 {
                     Color back, ink;
                     ChipColors(ChipTone, out back, out ink);
-                    UI.FillRound(g, px, py, pw, ph, 8, back);
+                    UI.FillRound(g, px, py, pw, ph, ph / 2f / Theme.S, back);
                     int x = px + Theme.Px(dir != 0 ? 8 : 12);
                     if (dir != 0) { Icons.DrawCentred(g, dir > 0 ? "arrow_upward" : "arrow_downward", x + Theme.Px(8), py + ph / 2f, Theme.Px(16), ink); x += icon; }
                     TextRenderer.DrawText(g, text, Theme.SmallBold, new Rectangle(x, py + (ph - cs.Height) / 2, cs.Width + Theme.Px(2), cs.Height), ink, Flags | TextFormatFlags.EndEllipsis);
@@ -327,16 +327,15 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>Material 3 Expressive's connected button group (Today / 7 days / ..., Apps / Categories; it replaced the
-    /// outlined segmented button): separate tinted pieces 2 px apart, square-ish where they meet and round at the group's
-    /// ends, the chosen one a pill in the primary colour. Drawn by hand.</summary>
+    /// <summary>Material 3 Expressive's standard button group (Today / 7 days / ..., Apps / Categories): a tinted pill for each
+    /// choice, as far apart as two buttons, the chosen one in the primary colour. Drawn by hand.</summary>
     public sealed class Segmented : Control
     {
         readonly string[] _items;
         int _selected, _hot = -1, _down = -1;
         readonly List<Rectangle> _rects = new List<Rectangle>();
-        readonly Motion[] _round, _tint;   // per piece: into a pill and its colour when chosen
-        readonly Press[] _press;
+        readonly Motion[] _tint;   // per piece: its colour when chosen
+        readonly Press[] _press;   // and squarer corners while it is held
 
         /// <summary>Raised when the user picks a segment (not when Selected is set in code).</summary>
         public event Action<int> Picked;
@@ -344,10 +343,9 @@ namespace TimeTracker
         public Segmented(params string[] items)
         {
             _items = items;
-            _round = new Motion[items.Length]; _tint = new Motion[items.Length]; _press = new Press[items.Length];
+            _tint = new Motion[items.Length]; _press = new Press[items.Length];
             for (int i = 0; i < items.Length; i++)
             {
-                _round[i] = new Motion(this, Spring.FastSpatial, i == 0 ? 1 : 0);
                 _tint[i] = new Motion(this, Spring.DefaultEffects, i == 0 ? 1 : 0);
                 _press[i] = new Press(this, Spring.FastSpatial);
             }
@@ -365,7 +363,7 @@ namespace TimeTracker
             {
                 if (value == _selected) return;
                 _selected = value;
-                for (int i = 0; i < _items.Length; i++) { _round[i].To(i == value); _tint[i].To(i == value); }
+                for (int i = 0; i < _items.Length; i++) _tint[i].To(i == value);
                 Invalidate();
             }
         }
@@ -378,7 +376,7 @@ namespace TimeTracker
         void Layout2()
         {
             _rects.Clear();
-            int x = 0, h = Theme.FieldHeight, gap = Theme.Px(2);
+            int x = 0, h = Theme.FieldHeight, gap = Theme.Px(6);   // UI.MakeButton's
             foreach (string s in _items)
             {
                 int w = TextRenderer.MeasureText(s, Theme.BaseBold, Size.Empty, Flags).Width + Theme.Px(34);
@@ -398,24 +396,15 @@ namespace TimeTracker
             for (int i = 0; i < _rects.Count; i++)
             {
                 Rectangle r = _rects[i];
-                bool sel = i == _selected;
                 Color ink = Theme.Blend(Theme.AccentText, Theme.Fg, _tint[i].Part), fill = Theme.Blend(Theme.Accent, Theme.Surface2, _tint[i].Part);
                 if (i == _hot) fill = Theme.Blend(ink, fill, 0.08);
-                // a piece under a pressed mouse gets its inner corners squarer, the chosen one too: only then it rounds into a pill
-                float round = r.Height / 2f, inner = _press[i].Corner(Math.Min(round, _round[i].Between(8 * Theme.S, round)), 4 * Theme.S);
-                float left = i == 0 ? round : inner, right = i == _rects.Count - 1 ? round : inner;
-                using (GraphicsPath p = UI.Corners(r, left, right, right, left))
+                float round = _press[i].Corner(r.Height / 2f, Theme.Px(8));   // held: squarer, as any button
+                using (GraphicsPath p = HeroPanel.Rounded(r, round))
                 {
                     using (var br = new SolidBrush(fill)) g.FillPath(br, p);
                     _press[i].Paint(g, p, r, ink);
                 }
-                if (sel && Focused && ShowFocusCues)
-                {
-                    float line = Math.Max(1.5f, 2 * Theme.S);
-                    RectangleF ring = RectangleF.Inflate(r, -2 * line, -2 * line);
-                    using (GraphicsPath p = HeroPanel.Rounded(ring, ring.Height / 2f))
-                    using (var pen = new Pen(ink, line)) g.DrawPath(pen, p);
-                }
+                if (i == _selected && Focused && ShowFocusCues) UI.FocusRing(g, r, round, ink);
             }
             g.SmoothingMode = SmoothingMode.Default;
             g.PixelOffsetMode = PixelOffsetMode.Default;

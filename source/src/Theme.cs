@@ -270,24 +270,23 @@ namespace TimeTracker
             return Bg;
         }
 
-        /// <summary>Turns a square, already painted box into a rounded one: paints what lies outside the rounded outline
-        /// in the colour behind the control, then draws the outline (in the box's own colour for a box without one).</summary>
-        public static void RoundFrame(Graphics g, Rectangle r, Color behind, Color border, float radius, float line)
+        /// <summary>Turns a square, already painted box into a rounded one: draws its outline, <paramref name="line"/> wide (0:
+        /// none), then paints the corners in the colour behind the control. That comes last, so the edge is a smooth step
+        /// from one colour to the other.</summary>
+        public static void RoundFrame(Graphics g, Rectangle r, Color behind, float radius, Color outline, float line)
         {
             if (r.Width < 4 || r.Height < 4) return;
-            var box = new RectangleF(r.X + line / 2f, r.Y + line / 2f, r.Width - line, r.Height - line);
-            using (GraphicsPath path = HeroPanel.Rounded(box, radius))
-            using (var outside = new Region(r))
-            using (var fill = new SolidBrush(behind))
-            using (var pen = new Pen(border, line))
+            GraphicsState before = g.Save();
+            g.SetClip(r, CombineMode.Intersect);   // a picture has other controls around it
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (GraphicsPath path = HeroPanel.Rounded(r, radius))
             {
-                outside.Exclude(path);
-                g.FillRegion(fill, outside);
-                SmoothingMode old = g.SmoothingMode;
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.DrawPath(pen, path);
-                g.SmoothingMode = old;
+                if (line > 0) using (var pen = new Pen(outline, 2 * line)) g.DrawPath(pen, path);   // its outer half goes with the corners
+                path.AddRectangle(r);   // round inside a square: what is filled now lies between the two
+                using (var fill = new SolidBrush(behind)) g.FillPath(fill, path);
             }
+            g.Restore(before);
         }
 
         [DllImport("user32.dll")] static extern IntPtr GetWindowDC(IntPtr hwnd);

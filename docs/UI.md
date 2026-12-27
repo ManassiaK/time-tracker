@@ -28,8 +28,12 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
   `Surface1` (blocks), `Surface2` (boxes, unchosen buttons), `Surface3` (a text box on a block). In dark these are
   Google's own values: #131314, #1E1F20, #282A2C, #333537, #444746. `Accent` with `AccentText` (dark: #A8C7FA with navy
   text) is for what is chosen and for the main button, `AccentSoft` for softer choices.
-- **`Segmented`** is Google's connected button group: pieces 2 px apart, round at the group's ends, the chosen one a
-  full pill in `Accent`.
+- **`Segmented`** is Google's standard button group: every piece a full pill, chosen or not, 6 px apart as buttons are, and only
+  `Accent` tells which is chosen. Not the connected group: beside round buttons its nearly square inner corners look like a mistake.
+- **A pill is one all the way**: a radius of half its height, on whole pixels and with `PixelOffsetMode.Half` (`UI.FillRound`
+  sets that), or its ends look flat and its edges soft. The keyboard's focus ring lies inside the edge, `UI.RingLine` thick; on a
+  filled one in its text's colour (`UI.FocusRing`). `IsPill` in the tests checks a new one. Not pills on purpose: text
+  boxes, a form's drop-downs, cards, blocks, fact boxes.
 - **Lists, settings and facts are blocks** 2 px apart, round (16) at the ends of the run and nearly square (4) between:
   `UI.FillBlock`. `SimpleList`, `ThemedCheckList` and `TrendList` do it themselves; a setting is a `BlockRow` (title, one
   line, its control), a label with its value a `DialogUi.Fact` in a `BlockGrid`. `UI.ScrollRoom` keeps room for the

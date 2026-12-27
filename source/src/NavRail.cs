@@ -217,10 +217,18 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>A flow of controls on a rounded, tinted pill (the day stepper: previous, the date, next).</summary>
+    /// <summary>A flow of controls on a rounded, tinted pill (the day stepper: previous, the date, next), as tall as the button
+    /// group beside it.</summary>
     public sealed class PillRow : FlowLayoutPanel
     {
         public PillRow() { SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true); }
+
+        /// <summary>What stands in it fills its height: sizes of their own, each rounded to whole pixels, came out a pixel off.</summary>
+        protected override void OnControlAdded(ControlEventArgs e)
+        {
+            e.Control.Height = Theme.FieldHeight - Padding.Vertical;
+            base.OnControlAdded(e);
+        }
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {

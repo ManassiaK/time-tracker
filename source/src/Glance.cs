@@ -83,7 +83,7 @@ namespace TimeTracker
             int bh = H(Theme.BaseBold);
             TextRenderer.DrawText(g, streak, Theme.BaseBold, new Point(Theme.Px(20), y + (lh - bh) / 2), s.TodayCounts ? Theme.Fg : Theme.Muted, Flags);
             int barW = Theme.Px(56), bht = Theme.Px(5);
-            GamePaint.BarXp(g, new RectangleF(W - barW, y + (lh - bht) / 2f, barW, bht), s.LevelFraction);
+            GamePaint.BarXp(g, new RectangleF(W - barW, y + (lh - bht) / 2, barW, bht), s.LevelFraction);
             Size pill = GamePaint.PillSize(g, s.Level);
             GamePaint.Pill(g, new Rectangle(W - barW - Theme.Px(8) - pill.Width, y + (lh - pill.Height) / 2, pill.Width, pill.Height), s.Level, 0);
             y += lh + Theme.Px(8);
@@ -116,9 +116,7 @@ namespace TimeTracker
                 int sw = Math.Min(TextRenderer.MeasureText(g, Status, Theme.Small, Size.Empty, Flags).Width, maxW);
                 int sx = W - sw, sy = (cap.Height - sh) / 2;
                 TextRenderer.DrawText(g, Status, Theme.Small, new Rectangle(sx, sy, sw, sh), Theme.Muted, Flags | TextFormatFlags.EndEllipsis);
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var br = new SolidBrush(StatusColor)) g.FillEllipse(br, sx - gap - dot, sy + (sh - dot) / 2f, dot, dot);
-                g.SmoothingMode = SmoothingMode.Default;
+                UI.FillRound(g, sx - gap - dot, sy + (sh - dot) / 2f, dot, dot, dot / 2f / Theme.S, StatusColor);
             }
 
             // the total in large type
@@ -138,11 +136,11 @@ namespace TimeTracker
                 if (dir != 0) text = text.Substring(2);
                 int icon = dir != 0 ? Theme.Px(14) + Theme.Px(4) : 0;
                 int tw = TextRenderer.MeasureText(g, text, Theme.SmallBold, Size.Empty, Flags).Width;
-                int pw = Math.Min(W, tw + icon + Theme.Px(dir != 0 ? 16 : 20));
+                int pw = Math.Min(W, tw + icon + Theme.Px(20));
                 Color bg, ink;
                 HeroPanel.ChipColors(ChipTone, out bg, out ink);
-                UI.FillRound(g, 0, y, pw, ph, 8, bg);
-                int x = Theme.Px(dir != 0 ? 6 : 10);
+                UI.FillRound(g, 0, y, pw, ph, ph / 2f / Theme.S, bg);
+                int x = Theme.Px(dir != 0 ? 8 : 10);
                 if (dir != 0) { Icons.DrawCentred(g, dir > 0 ? "arrow_upward" : "arrow_downward", x + Theme.Px(7), y + ph / 2f, Theme.Px(14), ink); x += icon; }
                 TextRenderer.DrawText(g, text, Theme.SmallBold, new Rectangle(x, y + Theme.Px(4), pw - x - Theme.Px(8), sh), ink, Flags | TextFormatFlags.EndEllipsis);
                 y += ph;

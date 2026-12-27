@@ -71,20 +71,30 @@ namespace TimeTracker
             g.Clear(behind);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Half;
-            float line = Math.Max(1.5f, 2 * Theme.S);
-            float h = Math.Min(Height - 2 * line, Theme.Px(24)), w = Math.Min(Width - 2 * line, Theme.Px(42));
-            var r = new RectangleF(line, (Height - h) / 2f, w, h);
+            // the outline and what lies around it in whole pixels, so its straight sides are sharp; r is the outline's middle
+            float line = UI.RingLine, edge = Math.Max(1, Theme.Px(1));
+            float h = Math.Min(Height, Theme.Px(26)) - 2 * edge - line, w = Math.Min(Width, Theme.Px(46)) - 2 * edge - line;
+            var r = new RectangleF(edge + line / 2f, (Height - h) / 2f, w, h);
             double on = _tint.Part;
+            bool cue = Focused && ShowFocusCues;
             using (GraphicsPath path = HeroPanel.Rounded(r, h / 2f))
             {
                 using (var br = new SolidBrush(Theme.Blend(Theme.Accent, Theme.Blend(Theme.Fg, behind, Theme.Dark ? 0.16 : 0.10), on))) g.FillPath(br, path);
-                using (var pen = new Pen(Theme.Blend(Theme.Accent, Theme.Outline, on), line)) g.DrawPath(pen, path);   // on too: without it the switch got narrower
+                // on too: without it the switch got narrower. The keyboard's focus is its colour when off, a ring inside when on
+                using (var pen = new Pen(Theme.Blend(Theme.Accent, Theme.Outline, cue ? 1 : on), line)) g.DrawPath(pen, path);
+            }
+            if (cue && on > 0)
+            {
+                float inset = edge + 0.5f;   // half way to the knob
+                RectangleF ring = RectangleF.Inflate(r, -inset, -inset);
+                using (GraphicsPath path = HeroPanel.Rounded(ring, ring.Height / 2f))
+                using (var pen = new Pen(Theme.Blend(Theme.AccentText, Theme.Accent, on), Math.Max(1, Theme.Px(1.5)))) g.DrawPath(pen, path);
             }
             // the knob: small and grey when off, big with a tick when on; under the mouse a soft halo around it. A pressed
             // one swells in a wave of its own, and it slides over
             float k = _at.Between(h * 0.5f, h - Theme.Px(6));
             k += (h - Theme.Px(3) - k) * (float)_press.Part;
-            float kc = _at.Between(r.Left + h / 2f, r.Right - h / 2f), ky = r.Top + h / 2f, halo = h + Theme.Px(4);
+            float kc = _at.Between(r.Left + h / 2f, r.Right - h / 2f), ky = r.Top + h / 2f, halo = Math.Min(Height, h + Theme.Px(4));
             var round = new RectangleF(kc - halo / 2f, ky - halo / 2f, halo, halo);
             Color glow = _checked ? Theme.Accent : Theme.Fg;
             if (_over && Enabled) using (var br = new SolidBrush(Color.FromArgb(20, glow))) g.FillEllipse(br, round);   // 8%, as on buttons
@@ -92,12 +102,6 @@ namespace TimeTracker
             Color knob = Theme.Blend(Theme.AccentText, Theme.Outline, on);
             using (var br = new SolidBrush(knob)) g.FillEllipse(br, kc - k / 2f, ky - k / 2f, k, k);
             if (on > 0) Icons.DrawCentred(g, "check", kc, ky, k * 0.72f, Theme.Blend(Theme.Accent, knob, on));
-            if (Focused && ShowFocusCues)
-            {
-                using (var pen = new Pen(Theme.Accent, line))
-                using (GraphicsPath ring = HeroPanel.Rounded(new RectangleF(r.X - line, r.Y - line, r.Width + 2 * line, r.Height + 2 * line), h / 2f + line))
-                    g.DrawPath(pen, ring);
-            }
         }
     }
 
@@ -228,18 +232,18 @@ namespace TimeTracker
             bool cue = Focused && ShowFocusCues;
             // the keyboard's focus ring, drawn inside the edge: a pen is centred on its line, and half of it outside the
             // button was cut off flat
-            float ringW = Math.Max(1.5f, 2 * Theme.S), inset = (ringW - 1) / 2f;
+            float ringW = UI.RingLine;
             if (IconOnly)
             {
                 // an icon button: no edge, a round state layer under the mouse
-                float d = Math.Min(Width, Height) - 1;
+                float d = Math.Min(Width, Height);
                 var circle = new RectangleF((Width - d) / 2f, (Height - d) / 2f, d, d);
                 using (GraphicsPath path = HeroPanel.Rounded(circle, _press.Corner(d / 2f, Theme.Px(8))))
                 {
                     if (fill != back) using (var b = new SolidBrush(fill)) g.FillPath(b, path);
                     _press.Paint(g, path, circle, ForeColor);
                 }
-                if (cue) using (var pen = new Pen(Theme.Accent, ringW)) g.DrawEllipse(pen, RectangleF.Inflate(circle, -inset, -inset));
+                if (cue) using (var pen = new Pen(Theme.Accent, ringW)) g.DrawEllipse(pen, RectangleF.Inflate(circle, -ringW / 2f, -ringW / 2f));
             }
             else
             {
@@ -250,8 +254,10 @@ namespace TimeTracker
                 {
                     using (var b = new SolidBrush(fill)) g.FillPath(b, path);
                     _press.Paint(g, path, box, ForeColor);
-                    if (cue)
+                    if (cue && FlatAppearance.BorderSize == 0) UI.FocusRing(g, box, round, ForeColor);   // on the edge it was the filled button's own colour
+                    else if (cue)
                     {
+                        float inset = (ringW - 1) / 2f;   // the box is half a pixel in already
                         RectangleF rb = RectangleF.Inflate(box, -inset, -inset);
                         using (GraphicsPath ring = HeroPanel.Rounded(rb, Math.Min(round, rb.Height / 2f)))
                         using (var pen = new Pen(Theme.Accent, ringW)) g.DrawPath(pen, ring);
@@ -407,7 +413,7 @@ namespace TimeTracker
             Region clip = g.Clip;
             g.ExcludeClip(new Rectangle(Theme.FieldPad, PadY, Math.Max(0, Width - 2 * Theme.FieldPad), LineHeight));   // Windows draws the text
             using (var br = new SolidBrush(BackColor)) g.FillRectangle(br, r);
-            Theme.RoundFrame(g, r, Theme.BackOf(this), Focused ? Theme.Accent : BackColor, Theme.Radius, Focused ? Math.Max(1.5f, 2 * Theme.S) : 1);
+            Theme.RoundFrame(g, r, Theme.BackOf(this), Theme.Radius, Theme.Accent, Focused ? UI.RingLine : 0);
             g.Clip = clip;
         }
     }
@@ -624,6 +630,17 @@ namespace TimeTracker
             using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(x, y, w, h), radius * Theme.S))
             using (var br = new SolidBrush(c)) g.FillPath(br, p);
             g.SmoothingMode = sm; g.PixelOffsetMode = po;
+        }
+
+        /// <summary>How thick a focus ring is, and a switch's outline: whole pixels, or its straight sides are blurred.</summary>
+        public static int RingLine { get { return Math.Max(2, Theme.Px(2)); } }
+
+        /// <summary>The keyboard's focus ring of a filled button or a chosen pill: in its text's colour, a little inside its edge.</summary>
+        public static void FocusRing(Graphics g, RectangleF r, float radius, Color ink)
+        {
+            float inset = 1.5f * RingLine;
+            using (GraphicsPath p = HeroPanel.Rounded(RectangleF.Inflate(r, -inset, -inset), Math.Max(1, radius - inset)))
+            using (var pen = new Pen(ink, RingLine)) g.DrawPath(pen, p);
         }
 
         /// <summary>A chevron centred on (cx, cy): <paramref name="r"/> to each side across its open end, half that
@@ -882,7 +899,7 @@ namespace TimeTracker
             if (DropDownStyle == ComboBoxStyle.DropDownList)
                 UI.DrawChevron(g, r.Right - Theme.FieldPad - half, r.Top + r.Height / 2f, half, Arrow.Down, Theme.Blend(ink, fill, 0.75));
             bool ring = Focused && ShowFocusCues || DroppedDown || Focused && DropDownStyle == ComboBoxStyle.DropDown;
-            Theme.RoundFrame(g, r, Theme.BackOf(this), ring ? Theme.Accent : fill, _tonal ? r.Height / 2f : Theme.Radius, ring ? Math.Max(1.5f, 2 * Theme.S) : 1);
+            Theme.RoundFrame(g, r, Theme.BackOf(this), _tonal ? r.Height / 2f : Theme.Radius, Theme.Accent, ring ? UI.RingLine : 0);
         }
     }
 
