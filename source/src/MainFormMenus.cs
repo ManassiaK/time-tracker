@@ -88,7 +88,7 @@ namespace TimeTracker
             foreach (string c in _svc.AllCategories())
             {
                 string target = c;
-                sub.Add(UI.MenuItem(c, () => Guard(delegate { _svc.SetCategory(exes, target); RefreshAll(true, false); })));
+                sub.Add(UI.MenuItem(UI.MenuName(c), () => Guard(delegate { _svc.SetCategory(exes, target); RefreshAll(true, false); })));
             }
             sub.Add(UI.MenuLine());
             sub.Add(UI.MenuItem("Automatic", () => Guard(delegate { _svc.SetCategory(exes, ""); RefreshAll(true, false); })));
@@ -117,19 +117,19 @@ namespace TimeTracker
             List<string> all = _svc.AllCategories();
 
             ContextMenuStrip menu = UI.MakeMenu();
-            menu.Items.Add(UI.MenuHead("Apps in " + cat + (DayMode ? "" : " (" + _period.Text + ")")));
+            menu.Items.Add(UI.MenuHead("Apps in " + UI.MenuName(cat) + (DayMode ? "" : " (" + _period.Text + ")")));
             menu.Items.Add(UI.MenuLine());
             if (apps.Count == 0) menu.Items.Add(UI.MenuHead("No apps in this period", false));
             foreach (CategoryApp a in apps)
             {
                 CategoryApp app = a;
                 // (Windows hides shortcut-style right-aligned text on items with a submenu, so the time goes in the text)
-                ToolStripMenuItem mi = UI.MenuItem(Fmt.Clip(app.Name, 32) + "  ·  " + Fmt.Dur(app.Seconds), null);
+                ToolStripMenuItem mi = UI.MenuItem(UI.MenuName(Fmt.Clip(app.Name, 32)) + "  ·  " + Fmt.Dur(app.Seconds), null);
                 ToolStripItemCollection sub = UI.Submenu(mi);
                 if (app.OnlyByRule)
                 {
                     mi.Text += "  (title rule)";
-                    sub.Add(UI.MenuHead("Counted here by a title rule (" + app.Category + " otherwise)", false));
+                    sub.Add(UI.MenuHead("Counted here by a title rule (" + UI.MenuName(app.Category) + " otherwise)", false));
                     sub.Add(UI.MenuItem("Title rules", () => OpenRules()));
                 }
                 else
@@ -139,7 +139,7 @@ namespace TimeTracker
                     {
                         if (string.Equals(c, app.Category, StringComparison.OrdinalIgnoreCase)) continue;
                         string target = c;
-                        sub.Add(UI.MenuItem(c, () => Guard(delegate { _svc.SetCategory(app.Exe, target); RefreshAll(true, false); })));
+                        sub.Add(UI.MenuItem(UI.MenuName(c), () => Guard(delegate { _svc.SetCategory(app.Exe, target); RefreshAll(true, false); })));
                     }
                     sub.Add(UI.MenuLine());
                     AppInfo info;

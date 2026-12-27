@@ -570,6 +570,9 @@ namespace TimeTracker
             return mi;
         }
 
+        /// <summary>A name that isn't ours (an app, a category) as a menu's text takes it: a single & would vanish.</summary>
+        public static string MenuName(string name) { return (name ?? "").Replace("&", "&&"); }
+
         /// <summary>A line of text in a menu that can't be picked; as a heading in the medium weight.</summary>
         public static ToolStripMenuItem MenuHead(string text, bool heading = true)
         {

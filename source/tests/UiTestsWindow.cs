@@ -497,6 +497,8 @@ static partial class UiTests
                 }
                 using (ContextMenuStrip m = form.BuildCategoryMenu("cat:Social"))
                     Check(m.Items[2].Text == "No apps in this period", "empty category says so");
+                using (ContextMenuStrip m = form.BuildCategoryMenu("cat:R & D"))
+                    Eq("Apps in R && D", m.Items[0].Text, "a category's & isn't taken for a shortcut key");
             }, "category menu builds");
 
             // a daily limit on the row, and "Set daily limit…" in the right-click menu
