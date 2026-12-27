@@ -39,15 +39,14 @@ namespace TimeTracker
             Bounds = new Rectangle(pad, pad, on.Width - 2 * pad, on.Height - 2 * pad);
             SuspendLayout();
             var tile = new Tile(icon);
-            _heading = UI.MakeLabel(heading, Theme.Hero, Theme.Fg);
-            _heading.MaximumSize = new Size(left + Theme.Px(8), 0);
+            _heading = new Heading(heading, left + Theme.Px(8));
             _heading.Location = new Point(-Theme.Px(10), tile.Height + Theme.Px(18));   // large letters stand further in: level with the line under it
             Label sub = UI.MakeLabel(text, Theme.Base, Theme.Muted);
             sub.MaximumSize = new Size(left, 0);
             Controls.Add(tile);
             Controls.Add(_heading);
             Controls.Add(sub);
-            sub.Location = new Point(-Theme.Px(1), _heading.Top + _heading.PreferredHeight + Theme.Px(10));
+            sub.Location = new Point(-Theme.Px(1), _heading.Bottom + Theme.Px(10));
         }
 
         /// <summary>One more block. It may have a control on its right, and an icon in front.</summary>
@@ -119,6 +118,33 @@ namespace TimeTracker
                 total += r.Height + gap;
             }
             return total;
+        }
+
+        /// <summary>The large text. Its lines stand closer together than a label's, which are so far apart that two of them read as
+        /// two headings.</summary>
+        sealed class Heading : Label
+        {
+            const TextFormatFlags Flags = TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+            readonly List<string> _lines = new List<string>();
+            readonly int _step = (int)Math.Round(1.2 * Theme.Hero.SizeInPoints * 96 / 72 * Theme.ScreenScale());
+
+            public Heading(string text, int width)
+            {
+                Text = text; Font = Theme.Hero; ForeColor = Theme.Fg; BackColor = Color.Transparent;
+                UseMnemonic = false; AutoSize = false; Margin = new Padding(0);
+                foreach (string word in text.Split(' '))
+                {
+                    int last = _lines.Count - 1;
+                    if (last >= 0 && TextRenderer.MeasureText(_lines[last] + " " + word, Font, Size.Empty, Flags).Width <= width) _lines[last] += " " + word;
+                    else _lines.Add(word);
+                }
+                Size = new Size(width, TextRenderer.MeasureText(text, Font, Size.Empty, Flags).Height + (_lines.Count - 1) * _step);
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                for (int i = 0; i < _lines.Count; i++) TextRenderer.DrawText(e.Graphics, _lines[i], Font, new Point(0, i * _step), ForeColor, Flags);
+            }
         }
 
         /// <summary>The app's mark, or what the page is about, on the same rounded square: green when it worked, red when it didn't.</summary>
