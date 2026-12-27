@@ -186,6 +186,10 @@ namespace TimeTracker
             set { if (_icon == value) return; _icon = value; if (Parent != null) Parent.PerformLayout(this, "Icon"); Invalidate(); }
         }
 
+        bool _busy;
+        /// <summary>Turned off while what it started runs: its text says so ("Downloading..."), and stays easy to read.</summary>
+        public bool Busy { get { return _busy; } set { _busy = value; Enabled = !value; Invalidate(); } }
+
         static int IconSize { get { return Theme.Px(18); } }
         static int IconGap { get { return Theme.Px(8); } }
 
@@ -229,6 +233,7 @@ namespace TimeTracker
             g.Clear(behind);
             if (BackColor.A < 255) PaintParent(g);   // a rounded panel's ends stay round under a see-through button
             Color back = BackColor.A == 255 ? BackColor : behind;
+            if (!Enabled && back != behind) back = Theme.Blend(Theme.Fg, behind, 0.12);   // filled: on the usual colour the faded text could not be read
             Color fill = Enabled && _over ? Theme.Blend(ForeColor, back, 0.08) : back;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Half;
@@ -271,7 +276,7 @@ namespace TimeTracker
             }
             g.SmoothingMode = SmoothingMode.Default;
             g.PixelOffsetMode = PixelOffsetMode.Default;
-            Color ink = Enabled ? ForeColor : Theme.Blend(Theme.Fg, fill, 0.38);
+            Color ink = Enabled ? ForeColor : _busy ? Theme.Muted : Theme.Blend(Theme.Fg, fill, 0.38);
             TextFormatFlags tf = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | (UseMnemonic ? TextFormatFlags.HidePrefix : TextFormatFlags.NoPrefix);
             if (IconOnly)
             {

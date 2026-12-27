@@ -668,6 +668,17 @@ static partial class UiTests
                     IsPill(b, one.Value is Toggle ? new Rectangle(rim, rim, b.Width - 2 * rim, b.Height - 2 * rim) : new Rectangle(Point.Empty, b.Size), ground, one.Key);
             Eq(Theme.FieldHeight, day.Height, "the day stepper is as tall as the button group beside it");
         }
+        // a filled button that is turned off: no longer in the strong colour, its text still there to read, better while it is at work
+        {
+            var off = (RoundButton)UI.MakeButton("HHH", null, true);
+            Color grey = Theme.Blend(Theme.Fg, ground, 0.12);
+            off.Enabled = false;
+            using (Bitmap b = Render(off, off.Width, off.Height)) Check(b.GetPixel(b.Width / 2, Theme.Px(4)).ToArgb() == grey.ToArgb() && HasColour(b, Theme.Blend(Theme.Fg, grey, 0.38)), "a filled button that is off is grey");
+            off.Busy = true;
+            using (Bitmap b = Render(off, off.Width, off.Height)) Check(!off.Enabled && HasColour(b, Theme.Muted), "one at work is off too, and says so in the quiet text's colour");
+            off.Busy = false;
+            Check(off.Enabled, "and is back when it is done");
+        }
         foreach (string text in new[] { "\u25B2 1h more", "as much as before" })   // the hero's chip, with an arrow and without
             using (Bitmap b = Render(new HeroPanel { Total = "5h 01m", Chip = text, ChipTone = 1 }, Theme.Px(700), HeroPanel.PreferredHeightNow()))
             {

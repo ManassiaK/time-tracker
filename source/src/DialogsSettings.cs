@@ -40,7 +40,7 @@ namespace TimeTracker
         void ShowUpdateState()
         {
             UpdateButton.Text = _updateState;
-            UpdateButton.Enabled = _updateState != Downloading;
+            ((RoundButton)UpdateButton).Busy = _updateState == Downloading;
         }
 
         static void SetUpdateState(string state)
