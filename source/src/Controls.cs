@@ -795,10 +795,12 @@ namespace TimeTracker
         {
             _press = new Press(this, null, PaintWave);
             FlatStyle = FlatStyle.Flat;
-            DrawMode = DrawMode.OwnerDrawFixed;
             BackColor = Theme.Input;
             ForeColor = Theme.Fg;
+            FormattingEnabled = true;   // without it WinForms works out the height from the text and not from ItemHeight until the box has a window
             Font = Theme.Base;
+            DrawMode = DrawMode.OwnerDrawFixed;   // after the font: an owner-drawn box makes its window to be told its item height
+            Height = PreferredHeight;
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -858,11 +860,16 @@ namespace TimeTracker
                 if (Parent != null) SendMessage(Parent.Handle, m.Msg, m.WParam, m.LParam);
                 return;
             }
+            if (m.Msg == WM_PAINT && _fitting) FitText();   // not after the first picture of the box: the text would jump
             base.WndProc(ref m);
             try
             {
                 if (m.Msg == WM_PAINT && IsHandleCreated)
-                    using (Graphics g = Graphics.FromHwnd(Handle)) PaintChrome(g);
+                    using (Graphics g = Graphics.FromHwnd(Handle))
+                    {
+                        if (DropDownStyle != ComboBoxStyle.DropDownList || Width < 4 || Height < 4) PaintChrome(g);
+                        else using (BufferedGraphics b = BufferedGraphicsManager.Current.Allocate(g, ClientRectangle)) { PaintChrome(b.Graphics); b.Render(g); }
+                    }
                 else if ((m.Msg == WM_PRINT || m.Msg == WM_PRINTCLIENT) && m.WParam != IntPtr.Zero)   // DrawToBitmap: the pictures
                     using (Graphics g = Graphics.FromHdc(m.WParam)) PaintChrome(g);
             }
@@ -1064,7 +1071,7 @@ namespace TimeTracker
         protected override void WndProc(ref Message m)
         {
             base.WndProc(ref m);
-            ListTail.After(this, ref m, HeaderHeight, EmptyText);
+            if (m.Msg == 0x000F || m.Msg == 0x0317 || m.Msg == 0x0318) ListTail.After(this, ref m, HeaderHeight, EmptyText);
         }
 
         /// <summary>An icon before the first column: (row key, text) -> picture, or null for none (the space is kept, so names line
@@ -1243,8 +1250,12 @@ namespace TimeTracker
 
         protected override void OnDrawItem(DrawItemEventArgs e)
         {
-            if (e.Index < 0 || e.Index >= Items.Count) return;
-            Graphics g = e.Graphics;
+            if (e.Index < 0 || e.Index >= Items.Count || e.Bounds.Width <= 0) return;
+            using (BufferedGraphics buf = BufferedGraphicsManager.Current.Allocate(e.Graphics, e.Bounds)) { PaintItem(buf.Graphics, e); buf.Render(); }
+        }
+
+        void PaintItem(Graphics g, DrawItemEventArgs e)
+        {
             Rectangle b = e.Bounds;
             bool on = GetItemChecked(e.Index);
             bool focus = Focused && (e.State & DrawItemState.Selected) != 0;
@@ -1270,7 +1281,7 @@ namespace TimeTracker
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.Default;
             var tr = new Rectangle((int)box.Right + Theme.Px(8), b.Top, b.Right - (int)box.Right - Theme.Px(8), b.Height);
             TextRenderer.DrawText(g, GetItemText(Items[e.Index]), Theme.Base, tr, Theme.Fg,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+                TextFormatFlags.PreserveGraphicsTranslateTransform | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
         }
     }
 
