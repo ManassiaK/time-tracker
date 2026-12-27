@@ -306,6 +306,7 @@ namespace TimeTracker
             {
                 // the order changed (an app overtook another): rebuild, but keep the scroll position
                 int top = TopItem != null ? TopItem.Index : 0;
+                bool lit = _hot >= 0;
                 BeginUpdate();
                 try
                 {
@@ -336,6 +337,7 @@ namespace TimeTracker
                 }
                 finally { EndUpdate(); }
                 if (top > 0 && top < Items.Count) { try { TopItem = Items[top]; } catch (Exception) { } }
+                if (lit) Light(PointToClient(Cursor.Position));   // the mouse may rest on it
             }
             CenterEmpty();
         }

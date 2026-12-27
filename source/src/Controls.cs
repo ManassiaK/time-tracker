@@ -66,7 +66,11 @@ namespace TimeTracker
         /// <summary>What a click on it does (also for its label).</summary>
         public void Flip() { if (!_checked && AskOn != null) AskOn(); else Checked = !Checked; }
 
-        protected override void OnClick(EventArgs e) { _press.Clicked(); base.OnClick(e); Flip(); Focus(); }
+        protected override void OnClick(EventArgs e)
+        {
+            if (!UI.LeftClick(e)) return;
+            _press.Clicked(); base.OnClick(e); Flip(); Focus();
+        }
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
@@ -846,6 +850,9 @@ namespace TimeTracker
             b.FlatAppearance.BorderSize = 0;
         }
 
+        /// <summary>Whether a Click came from the left button, the keyboard or a screen reader: Windows Forms raises it for every button.</summary>
+        public static bool LeftClick(EventArgs e) { var m = e as MouseEventArgs; return m == null || m.Button == MouseButtons.Left; }
+
         public static Label MakeLabel(string text, Font font, Color color)
         {
             return new Label
@@ -1199,7 +1206,7 @@ namespace TimeTracker
             _click = click;
             if (!first) return;
             var hover = new BlockHover(on => { _over = on; Tone(); });
-            foreach (Control c in new Control[] { this, _title, _text }) { hover.Watch(c); c.Click += delegate { if (Able) _click(); }; }
+            foreach (Control c in new Control[] { this, _title, _text }) { hover.Watch(c); c.Click += (o, e) => { if (Able && UI.LeftClick(e)) _click(); }; }
             if (_widget != null) { hover.Watch(_widget); _widget.EnabledChanged += delegate { Tone(); }; }
             Tone();
         }
@@ -1270,14 +1277,14 @@ namespace TimeTracker
         public void Opens(int row, Action click)
         {
             var w = new Way { Click = click };
-            w.Hover = new BlockHover(on => { _over = on ? row : -1; Invalidate(RowBounds(row), true); });
+            w.Hover = new BlockHover(on => { if (on) _over = row; else if (_over == row) _over = -1; Invalidate(RowBounds(row), true); });   // the next row may have said so already
             _ways[row] = w;
             foreach (Control c in Controls)
             {
                 if (GetRow(c) != row) continue;
                 c.Cursor = Cursors.Hand;
                 w.Hover.Watch(c);
-                c.Click += delegate { click(); };
+                c.Click += (o, e) => { if (UI.LeftClick(e)) click(); };
             }
         }
 

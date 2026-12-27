@@ -932,6 +932,9 @@ static partial class UiTests
         Eq(lit, block.BackColor, "and on its switch, though leaving the title is told last");
         foreach (Control c in new Control[] { block, block.Controls[0], block.Controls[1], knob }) { flips = 0; Raise(c, "Click", EventArgs.Empty); Eq(1, flips, "a click on it turns the switch once: " + c.GetType().Name); }
         knob.Enabled = false; flips = 0;
+        flips = 0;
+        foreach (Control c in new Control[] { block, block.Controls[0], block.Controls[1], knob }) Raise(c, "Click", new MouseEventArgs(MouseButtons.Right, 1, 5, 5, 0));
+        Eq(0, flips, "a right-click turns nothing");
         Raise(block, "Click", EventArgs.Empty); Raise(block.Controls[0], "Click", EventArgs.Empty);
         Check(flips == 0 && block.BackColor == rest && block.Cursor == Cursors.Default, "a switch that is turned off stays as it is, without light and hand");
         knob.Enabled = true;
@@ -957,6 +960,12 @@ static partial class UiTests
             Raise(facts, "MouseMove", above); Raise(facts, "MouseClick", above); Raise(one, "Click", EventArgs.Empty);
             Check(facts.HotRow == -1 && opened == 2 && facts.Cursor == Cursors.Default, "a fact that opens nothing does nothing");
             facts.Controls.Clear(); facts.Blocks.Clear();
+            facts.Opens(0, () => { });
+            Raise(one, "MouseEnter", EventArgs.Empty); Raise(two, "MouseEnter", EventArgs.Empty); Raise(one, "MouseLeave", EventArgs.Empty);
+            Eq(1, facts.HotRow, "from one row straight to the next: that one is lit, whichever Windows tells first");
+            Raise(two, "MouseLeave", EventArgs.Empty);
+            Raise(two, "Click", new MouseEventArgs(MouseButtons.Right, 1, 5, 5, 0));
+            Eq(2, opened, "a right-click opens nothing");
             Raise(facts, "MouseClick", beside);
             Eq(2, opened, "an emptied grid opens nothing");
         }

@@ -861,7 +861,7 @@ namespace TimeTracker
             l.Cursor = Cursors.Hand;
             l.MouseEnter += delegate { l.ForeColor = Theme.Accent; };
             l.MouseLeave += delegate { l.ForeColor = normal; };
-            l.Click += delegate { click(); };
+            l.Click += (o, e) => { if (UI.LeftClick(e)) click(); };
         }
 
     }
