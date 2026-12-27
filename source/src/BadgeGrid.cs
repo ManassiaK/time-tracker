@@ -301,21 +301,25 @@ namespace TimeTracker
         }
 
         /// <summary>A badge's name, with its tier's name after it only where that ends before the limit (a narrow card goes without).</summary>
-        static void PaintName(Graphics g, string name, Badge best, int x, int y, int limit, int bh, int sh)
+        static void PaintName(Graphics g, string name, Badge best, int x, int y, int limit, int bh, int sh, Color back)
         {
             Size ns = TextRenderer.MeasureText(g, name, Theme.BaseBold, Size.Empty, GamePaint.Flags);
             TextRenderer.DrawText(g, name, Theme.BaseBold, new Rectangle(x, y, Math.Max(0, limit - x), bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             if (best != null && best.Tier != Game.SpecialTier
                 && x + ns.Width + Theme.Px(6) + TextRenderer.MeasureText(g, best.TierName, Theme.Small, Size.Empty, GamePaint.Flags).Width <= limit)
-                TextRenderer.DrawText(g, best.TierName, Theme.Small, new Point(x + ns.Width + Theme.Px(6), y + (bh - sh) / 2 + Theme.Px(1)), GamePaint.TierColor(best.Tier), GamePaint.Flags);
+                TextRenderer.DrawText(g, best.TierName, Theme.Small, new Point(x + ns.Width + Theme.Px(6), y + (bh - sh) / 2 + Theme.Px(1)), GamePaint.TierText(best.Tier, back), GamePaint.Flags);
         }
+
+        static Color CardBack { get { return Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.06 : 0.04); } }
+        /// <summary>A recently earned badge's card: tinted in its tier's colour.</summary>
+        public static Color RecentBack(int tier) { return Theme.Blend(GamePaint.TierColor(tier), Theme.Bg, Theme.Dark ? 0.16 : 0.10); }
 
         /// <summary>A badge you earned: its medal, when, and what it was for, on a card tinted in its tier's colour.</summary>
         void PaintRecent(Graphics g, Rectangle r, FamilyView f, int bh, int sh)
         {
             Badge b = f.Best;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var fill = new SolidBrush(Theme.Blend(GamePaint.TierColor(b.Tier), Theme.Bg, Theme.Dark ? 0.16 : 0.10)))
+            using (var fill = new SolidBrush(RecentBack(b.Tier)))
             using (GraphicsPath p = HeroPanel.Rounded(r, Theme.Px(8)))
                 g.FillPath(fill, p);
             g.SmoothingMode = SmoothingMode.None;
@@ -325,7 +329,7 @@ namespace TimeTracker
             string when = Game.WhenText(b.EarnedDay, _today);
             Size ws = TextRenderer.MeasureText(g, when, Theme.Small, Size.Empty, GamePaint.Flags);
             TextRenderer.DrawText(g, when, Theme.Small, new Point(right - ws.Width, y + (bh - sh) / 2 + Theme.Px(1)), Theme.Muted, GamePaint.Flags);
-            PaintName(g, b.Name, b, x, y, right - ws.Width - Theme.Px(8), bh, sh);
+            PaintName(g, b.Name, b, x, y, right - ws.Width - Theme.Px(8), bh, sh, RecentBack(b.Tier));
             TextRenderer.DrawText(g, b.Text, Theme.Small, new Rectangle(x, y + bh + Theme.Px(2), Math.Max(0, right - x), sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
         }
 
@@ -334,7 +338,7 @@ namespace TimeTracker
             Badge best = f.Best, next = f.Next;
             bool hidden = f.Hidden;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var b = new SolidBrush(Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.06 : 0.04)))
+            using (var b = new SolidBrush(CardBack))
             using (GraphicsPath p = HeroPanel.Rounded(r, Theme.Px(8)))
                 g.FillPath(b, p);
             g.SmoothingMode = SmoothingMode.None;
@@ -354,7 +358,7 @@ namespace TimeTracker
                 else using (var p = new Pen(Theme.Border, Math.Max(1f, Theme.S))) g.DrawEllipse(p, pr.X + 0.5f, pr.Y + 0.5f, pr.Width - 1, pr.Height - 1);
             }
             g.SmoothingMode = SmoothingMode.None;
-            PaintName(g, hidden ? "???" : f.Name, best, x, y, right - pipsW - Theme.Px(8), bh, sh);
+            PaintName(g, hidden ? "???" : f.Name, best, x, y, right - pipsW - Theme.Px(8), bh, sh, CardBack);
 
             y += bh + Theme.Px(3);
             Badge shown = next ?? best;
@@ -375,7 +379,7 @@ namespace TimeTracker
             {
                 string when = f.NoDate || best.EarnedDay == null ? "" : " \u00b7 " + Fmt.ShortDay(Fmt.ParseDay(best.EarnedDay), _today);
                 string done = (best.Tier == Game.SpecialTier ? "Unlocked" : "All tiers earned") + when;
-                TextRenderer.DrawText(g, done, Theme.Small, new Point(x, y), GamePaint.TierColor(best.Tier), GamePaint.Flags);
+                TextRenderer.DrawText(g, done, Theme.Small, new Point(x, y), GamePaint.TierText(best.Tier, CardBack), GamePaint.Flags);
             }
         }
 

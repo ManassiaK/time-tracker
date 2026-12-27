@@ -30,6 +30,25 @@ namespace TimeTracker
             return Theme.Muted;
         }
 
+        /// <summary>A tier's colour for text ("Gold", "Unlocked"), on what lies behind it: the colour itself is made for medals and
+        /// bars, and gold or diamond can't be read in it on a light card. Lighter in dark and darker in light, only as far as needed.</summary>
+        public static Color TierText(int tier, Color back)
+        {
+            Color c = TierColor(tier), to = Theme.Dark ? Color.White : Color.Black;
+            for (int i = 1; i < 20 && Contrast(c, back) < 4.5; i++) c = Theme.Blend(to, TierColor(tier), i * 0.05);
+            return c;
+        }
+
+        /// <summary>How well one colour can be read on another (WCAG: 1 to 21, small text wants 4.5).</summary>
+        public static double Contrast(Color a, Color b)
+        {
+            double x = Light(a), y = Light(b);
+            return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+        }
+
+        static double Light(Color c) { return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B); }
+        static double Linear(int v) { double s = v / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); }
+
         /// <summary>Flame colours by streak step (Game.FlameTier): orange, gold at 7, blue at 30, purple at 100; grey until today counts.</summary>
         public static void FlameColors(int tier, bool lit, out Color outer, out Color inner)
         {

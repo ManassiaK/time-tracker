@@ -235,6 +235,15 @@ static partial class UiTests
         Check(tipOf("tracked").Contains(" tracked in all"), "the card's hours have hover text");
         Check(tipOf("badges").Contains(" badges earned"), "the card's badge count has hover text");
         Check(tipOf("title").StartsWith("Your title: "), "the card's title has hover text");
+        bool dark = Theme.Dark;
+        foreach (bool d in new[] { true, false })
+        {
+            Theme.Init(d, Theme.ScalePercent);
+            for (int tier = 1; tier <= Game.SpecialTier; tier++)
+                foreach (Color back in new[] { Theme.Surface1, BadgeGrid.RecentBack(tier) })
+                    Check(GamePaint.Contrast(GamePaint.TierText(tier, back), back) >= 4.5, "tier " + tier + "'s name can be read on its card, " + (d ? "dark" : "light"));
+        }
+        Theme.Init(dark, Theme.ScalePercent);
         var medal = zones.Find(z => z.Value.StartsWith("badge|"));
         Check(medal.Value != null, "the card's medals have hover zones");
         if (medal.Value != null)
@@ -246,13 +255,14 @@ static partial class UiTests
         // the newest badges have a row of their own on the card, under the highest
         PlayerCard pcard = pd.CardPanel.Card;
         Func<int, Badge> made = tier => new Badge { Name = "Made", Text = "x", Glyph = "star", Tier = tier, EarnedDay = "2026-11-20" };
+        Color special = GamePaint.TierText(Game.SpecialTier, PlayerCardPanel.CardTint);   // the word "Special" beside the medal
         var withNew = new PlayerCard { Title = "x", Today = new DateTime(2026, 11, 20) };
         for (int i = 0; i < 3; i++) withNew.Showcase.Add(made(3));
         pd.CardPanel.SetCard(withNew, svc.GetGame());
-        using (Bitmap c = pd.CardPanel.Render()) Check(!HasColour(c, GamePaint.TierColor(Game.SpecialTier)), "a card without newest badges");
+        using (Bitmap c = pd.CardPanel.Render()) Check(!HasColour(c, special), "a card without newest badges");
         withNew.Recent.Add(made(Game.SpecialTier));
         pd.CardPanel.SetCard(withNew, svc.GetGame());
-        using (Bitmap c = pd.CardPanel.Render()) Check(HasColour(c, GamePaint.TierColor(Game.SpecialTier)), "the newest badge is on the card");
+        using (Bitmap c = pd.CardPanel.Render()) Check(HasColour(c, special), "the newest badge is on the card");
         pd.CardPanel.SetCard(pcard, svc.GetGame());
     }
 

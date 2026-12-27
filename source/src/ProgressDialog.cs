@@ -144,6 +144,9 @@ namespace TimeTracker
             return bmp;
         }
 
+        /// <summary>The card's colour at its upper left, where it is the strongest: words are made readable on that.</summary>
+        public static Color CardTint { get { return Theme.Blend(GamePaint.Xp, Theme.Bg, Theme.Dark ? 0.22 : 0.12); } }
+
         /// <summary>Draws the card; zones, when given, gets where each part with hover text went.</summary>
         void PaintCard(Graphics g, Rectangle r, Color bg, List<KeyValuePair<Rectangle, string>> zones, double full)
         {
@@ -152,7 +155,7 @@ namespace TimeTracker
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle box = new Rectangle(r.Left, r.Top, r.Width - 1, r.Height - 1);
             Color tint = GamePaint.Xp;
-            Color c1 = Theme.Blend(tint, Theme.Bg, Theme.Dark ? 0.22 : 0.12), c2 = Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.05 : 0.0);
+            Color c1 = CardTint, c2 = Theme.Blend(Theme.Fg, Theme.Bg, Theme.Dark ? 0.05 : 0.0);
             using (var lg = new LinearGradientBrush(box, c1, c2, LinearGradientMode.ForwardDiagonal))
             using (GraphicsPath p = HeroPanel.Rounded(box, Theme.Px(14)))
             {
@@ -255,7 +258,7 @@ namespace TimeTracker
                 GamePaint.DrawMedal(g, new RectangleF(sx, y, Medal, Medal), b.Glyph, b.Tier, false, b.Art);
                 Zone(zones, new Rectangle(sx, y, slot - Theme.Px(6), Medal), "badge|" + b.Family);
                 TextRenderer.DrawText(g, b.Name, UI.FitFont(g, b.Name, w, Theme.BaseBold, Theme.SmallBold), new Rectangle(tx, ty, w, bh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
-                TextRenderer.DrawText(g, b.TierName, Theme.Small, new Point(tx, ty + line), GamePaint.TierColor(b.Tier), GamePaint.Flags);
+                TextRenderer.DrawText(g, b.TierName, Theme.Small, new Point(tx, ty + line), GamePaint.TierText(b.Tier, CardTint), GamePaint.Flags);
                 if (!when) continue;
                 int tw = TextRenderer.MeasureText(g, b.TierName, Theme.Small, Size.Empty, GamePaint.Flags).Width;
                 TextRenderer.DrawText(g, " · " + Game.WhenText(b.EarnedDay, _card.Today), Theme.Small, new Rectangle(tx + tw, ty + line, w - tw, sh), Theme.Muted, GamePaint.Flags | TextFormatFlags.EndEllipsis);
