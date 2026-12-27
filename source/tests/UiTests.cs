@@ -677,6 +677,21 @@ static partial class UiTests
                     Check(bottom > top && Math.Abs((top + bottom) - (b.Height - 1)) <= Theme.Px(5), what + ": the text in the middle (" + top + "-" + bottom + " of " + b.Height + ")");
                 }
 
+            // a hint stands where the text will, in the quiet colour, only while the box is empty, and never becomes its text
+            var hinted = (RoundTextBox)UI.MakeTextBox(Theme.Px(120), "HHH");
+            hinted.Location = new Point(0, Theme.Px(270));
+            host.Controls.Add(hinted); Application.DoEvents();
+            Func<Color, Rectangle> ink = c => { using (Bitmap b = Render(hinted, hinted.Width, hinted.Height)) return Around(b, new Rectangle(Point.Empty, b.Size), p => p == c.ToArgb()); };
+            Rectangle quiet = ink(Theme.Muted);
+            Check(!quiet.IsEmpty && ink(Theme.Fg).IsEmpty && hinted.Text == "" && hinted.AccessibleName == "HHH", "an empty box shows its hint: " + quiet);
+            hinted.Text = "HHH"; Application.DoEvents();
+            Rectangle typedInk = ink(Theme.Fg);
+            Check(ink(Theme.Muted).IsEmpty && Math.Abs(typedInk.X - quiet.X) <= 1 && Math.Abs(typedInk.Y - quiet.Y) <= 1 && Math.Abs(typedInk.Bottom - quiet.Bottom) <= 1, "what is typed takes its place: " + typedInk + " for " + quiet);
+            hinted.Text = ""; Application.DoEvents();
+            Eq(quiet, ink(Theme.Muted), "and an emptied box shows it again");
+            hinted.AccessibleName = "Limit"; hinted.Hint = "2h";
+            Check(hinted.AccessibleName == "Limit" && hinted.AccessibleDescription == "2h", "a box with a name keeps it, the hint describes it");
+
             // the room around a text box's text is a border to Windows: a click there must still be one in the box
             Point edge = host.PointToScreen(new Point(Theme.Px(3), Theme.Px(4)));
             Eq(1, SendTo(box.Handle, 0x84, IntPtr.Zero, new IntPtr((edge.Y << 16) | (edge.X & 0xffff))).ToInt32(), "a click beside the text is in the text box");

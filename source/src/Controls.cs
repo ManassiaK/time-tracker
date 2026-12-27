@@ -378,6 +378,34 @@ namespace TimeTracker
         const int WM_PAINT = 0x000F, WM_NCPAINT = 0x0085, WM_PRINT = 0x0317, WM_SETFOCUS = 0x0007, WM_KILLFOCUS = 0x0008, WM_NCCALCSIZE = 0x0083, WM_NCHITTEST = 0x0084;
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, int flags);
+        [DllImport("user32.dll")] static extern bool HideCaret(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern bool ShowCaret(IntPtr hwnd);
+
+        string _hint;
+        bool _wasEmpty = true;
+
+        /// <summary>What goes in here ("2h or 45m"), in quiet letters while the box is empty, the cursor in it or not; screen
+        /// readers say it too. Never part of Text.</summary>
+        public string Hint
+        {
+            get { return _hint; }
+            set
+            {
+                if (AccessibleName == null || AccessibleName == _hint) AccessibleName = value;
+                else AccessibleDescription = value;
+                _hint = value;
+                Invalidate();
+            }
+        }
+
+        // Windows draws the first letter by itself, without a repaint: over the hint
+        protected override void OnTextChanged(EventArgs e)
+        {
+            base.OnTextChanged(e);
+            if (_wasEmpty == (TextLength == 0)) return;
+            _wasEmpty = !_wasEmpty;
+            if (!string.IsNullOrEmpty(_hint)) Invalidate();
+        }
 
         // Windows puts the text of a one-line box at the top left of its client area, and has no way to centre it: so the
         // room around the text is made a border (the non-client area), which is painted here with the box
@@ -414,10 +442,17 @@ namespace TimeTracker
         {
             var r = new Rectangle(0, 0, Width, Height);
             Region clip = g.Clip;
-            g.ExcludeClip(new Rectangle(Theme.FieldPad, PadY, Math.Max(0, Width - 2 * Theme.FieldPad), LineHeight));   // Windows draws the text
+            var room = new Rectangle(Theme.FieldPad, PadY, Math.Max(0, Width - 2 * Theme.FieldPad), LineHeight);
+            g.ExcludeClip(room);   // Windows draws the text
             using (var br = new SolidBrush(BackColor)) g.FillRectangle(br, r);
             Theme.RoundFrame(g, r, Theme.BackOf(this), Theme.Radius, Theme.Accent, Focused ? UI.RingLine : 0);
             g.Clip = clip;
+            if (string.IsNullOrEmpty(_hint) || TextLength > 0) return;
+            bool caret = Focused && HideCaret(Handle);
+            // with its ground: painted again over itself, its edges would get heavier each time
+            TextRenderer.DrawText(g, _hint, Font, room, Theme.Muted, BackColor, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine
+                                  | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
+            if (caret) ShowCaret(Handle);
         }
     }
 
@@ -694,10 +729,12 @@ namespace TimeTracker
             return new ClipLabel { Text = text, Font = font, ForeColor = color, BackColor = Color.Transparent, AutoSize = true, Margin = new Padding(0) };
         }
 
-        public static TextBox MakeTextBox(int widthPx)
+        /// <summary>A one-line text box; <paramref name="hint"/>: what goes in, shown while it is empty.</summary>
+        public static TextBox MakeTextBox(int widthPx, string hint = null)
         {
             return new RoundTextBox
             {
+                Hint = hint,
                 BorderStyle = BorderStyle.None,
                 AutoSize = false,
                 BackColor = Theme.Input,
