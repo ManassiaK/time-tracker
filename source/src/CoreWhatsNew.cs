@@ -24,6 +24,7 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
+            E("2026.12.27.4", "No more flashes: pages fade evenly into each other without a black blink, and the window appears once all of it is drawn. Games opens faster."),
             E("2026.12.27.3", "Tidier everywhere: a big window keeps everything in one column in the middle, questions are a card in the app's own look, and a click anywhere on a row in Settings turns its switch."),
             E("2026.12.27.2", "Smoother and rounder: pages fade straight into each other and open faster, and every button in a group is a round pill. The welcome's button no longer covers a switch."),
             E("2026.12.27", "Six badges go one tier higher, for when you are through with them: Big Day, Keyboard Warrior, Juggler, XP Olympian, App-habet and Quest Tourist."),

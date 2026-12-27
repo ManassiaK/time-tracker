@@ -3,6 +3,11 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.27.4
+- Going from page to page no longer flashes black, and the fade runs evenly, also while the new page is still loading.
+- Opening the window from the tray no longer flashes white: it appears once all of it is drawn.
+- Games: the page opens in about half the time when there are many sessions.
+
 ## 2026.12.27.3
 - Big windows: the app is one column in the middle of the window instead of stretching across the whole screen. Settings and other forms
   are a narrower one. In a tall window the chart gets taller.
