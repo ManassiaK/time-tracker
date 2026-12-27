@@ -429,7 +429,7 @@ namespace TimeTracker
             _legend = new LegendControl { Dock = DockStyle.Fill, Margin = new Padding(0) };
             ch.Controls.Add(_fold, 0, 0); ch.Controls.Add(_legend, 1, 0);
             root.Controls.Add(ch); row(SizeType.Absolute, Theme.Px(22) + Theme.Px(10));
-            _chart = new ChartControl { Dock = DockStyle.Fill, Margin = new Padding(pad, Theme.Px(4), pad, 0) };
+            _chart = new ChartControl { Today = () => _svc.Today, Dock = DockStyle.Fill, Margin = new Padding(pad, Theme.Px(4), pad, 0) };
             _chart.HoverChanged += i => HoverTip.Set(_chart, BarCard(i));
             _chart.BarClicked += i => ClickBar(i);
             _chartRow = root.RowStyles.Count;

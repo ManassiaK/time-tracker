@@ -14,6 +14,8 @@ namespace TimeTracker
         public Dictionary<string, int> Slots = new Dictionary<string, int>();   // exe -> colour slot
         /// <summary>Hour positions for the hourly chart (unused or night hours narrower). Null = evenly spaced. Must match the timeline's.</summary>
         public HourAxis Axis;
+        /// <summary>The day the bar called "Today" stands for (null: none is).</summary>
+        public Func<DateTime> Today;
         int _hover = -1;
         float[] _bx = new float[0], _bwid = new float[0];   // each bucket's left edge and width, from the last paint
         bool _hasLayout;
@@ -128,8 +130,12 @@ namespace TimeTracker
                 else { left = ml + pw * h / nh; width = pw / nh; }
                 for (int k = 0; k < per; k++) { bx[h * per + k] = left + width * k / per; bwid[h * per + k] = width / per; }
             }
-            using (var shade = new SolidBrush(NarrowShade))
-                for (int h = 0; h < nh; h++) if (narrow[h]) g.FillRectangle(shade, bx[h * per], mt, bwid[h * per] * per, ph);
+            for (int h = 0, first = 0; h < nh; h++)   // each run of narrow hours is one strip
+            {
+                if (!narrow[h]) { first = h + 1; continue; }
+                if (h + 1 < nh && narrow[h + 1]) continue;
+                Column(g, bx[first * per], mt, bx[h * per] + bwid[h * per] * per - bx[first * per], ph, NarrowShade);
+            }
 
             using (var grid = new Pen(Theme.Surface2))
             using (var baseline = new Pen(Theme.Border))
@@ -145,7 +151,8 @@ namespace TimeTracker
                 }
             }
 
-            float labelW = (d.Kind == "hour" ? 34 : 64) * S;
+            bool week = d.Kind == "day" && nh <= 7;   // within a week people look for the weekday; the hover card has the date too
+            float labelW = (d.Kind == "hour" ? 34 : week ? 44 : 64) * S;
             int every;
             float hourW = 0;
             if (ax != null)
@@ -159,19 +166,9 @@ namespace TimeTracker
             else every = Math.Max(1, (int)Math.Ceiling(nh / (double)Math.Max(1, (int)(pw / labelW))));
 
             // the selected bucket (an hour: all its bars) and the hover highlight go underneath the bars
-            if (Selected >= 0 && Selected < nh)
-            {
-                float sx = bx[Selected * per], sw = bwid[Selected * per] * per;
-                using (var sel = new SolidBrush(Theme.Blend(Theme.Accent, Theme.Bg, Theme.Dark ? 0.24 : 0.14)))
-                    g.FillRectangle(sel, sx, mt, sw, ph);
-                using (var line = new SolidBrush(Theme.Accent))
-                    g.FillRectangle(line, sx, mt + ph + 1 * S, sw, 2 * S);   // just under the baseline, below the bar
-            }
-            if (_hover >= 0 && _hover < n && _hover / per != Selected)
-            {
-                using (var hl = new SolidBrush(Theme.Hover))
-                    g.FillRectangle(hl, bx[_hover], mt, bwid[_hover], ph);
-            }
+            bool chosen = Selected >= 0 && Selected < nh;
+            if (chosen) Column(g, bx[Selected * per], mt, bwid[Selected * per] * per, ph, Theme.Blend(Theme.Accent, Theme.Bg, Theme.Dark ? 0.24 : 0.14));
+            if (_hover >= 0 && _hover < n && _hover / per != Selected) Column(g, bx[_hover], mt, bwid[_hover], ph, Theme.Hover);
 
             for (int i = 0; i < n; i++)
             {
@@ -197,7 +194,9 @@ namespace TimeTracker
                     float y0 = y(acc * grown), y1 = y((acc + parts[k].Value) * grown);
                     acc += parts[k].Value;
                     float gap = k < parts.Count - 1 && bw > 4 && y0 - y1 > 2 * S ? Math.Max(1f, S / 2) : 0;
-                    UI.FillBar(g, cx - bw / 2, y1 + gap, bw, y0 - y1 - gap, Theme.SlotColor(parts[k].Key), barTop, tall);
+                    Color c = Theme.SlotColor(parts[k].Key);
+                    if (chosen && i / per != Selected) c = Theme.Blend(c, Theme.Bg, 0.40);   // faded, as the category bar's other parts
+                    UI.FillBar(g, cx - bw / 2, y1 + gap, bw, y0 - y1 - gap, c, barTop, tall);
                 }
             }
 
@@ -208,7 +207,7 @@ namespace TimeTracker
             int minuteW = TextRenderer.MeasureText(g, "10:45", Theme.Small, Size.Empty, Flags).Width + (int)(8 * S);
             bool quarters = ax != null && per == 4 && hourW / 4 >= minuteW;
             var taken = new List<float[]>();
-            bool years = d.Kind != "hour" && nh > 1 && Fmt.ParseDay(d.Buckets[0].Key).Year != Fmt.ParseDay(d.Buckets[nh - 1].Key).Year;
+            bool years = d.Kind != "hour" && !week && nh > 1 && Fmt.ParseDay(d.Buckets[0].Key).Year != Fmt.ParseDay(d.Buckets[nh - 1].Key).Year;
             int yearShown = 0;   // days or weeks over a new year: the first label of each year says which one
             for (int pass = 0; pass < 3; pass++)
                 for (int i = 0; i < nh; i++)
@@ -216,7 +215,7 @@ namespace TimeTracker
                     bool edge = ax != null && (narrow[i] ? (i == 0 || !narrow[i - 1]) : (i > 0 && narrow[i - 1]));
                     bool regular = ax == null ? i % every == 0 : !narrow[i] && clock[i] % every == 0;
                     if (pass != (edge ? (narrow[i] ? 1 : 0) : regular ? 2 : -1)) continue;
-                    string label = BucketLabel(d.Kind, d.Buckets[i].Key, true);
+                    string label = week ? Weekday(Fmt.ParseDay(d.Buckets[i].Key), Today != null ? Today() : DateTime.MinValue) : BucketLabel(d.Kind, d.Buckets[i].Key, true);
                     int labelYear = years ? Fmt.ParseDay(d.Buckets[i].Key).Year : 0;
                     if (labelYear != yearShown) label += ", " + labelYear.ToString(Fmt.Inv);
                     Size ls = TextRenderer.MeasureText(g, label, Theme.Small, Size.Empty, Flags);
@@ -245,6 +244,17 @@ namespace TimeTracker
             _bx = bx; _bwid = bwid; _per = per; _hasLayout = true;
         }
 
+        /// <summary>The ground behind some bars, a little round at the top; it stands on the baseline.</summary>
+        static void Column(Graphics g, float x, float y, float w, float h, Color c)
+        {
+            float left = (float)Math.Round(x), right = Math.Max(left + 1, (float)Math.Round(x + w)), r = 4 * Theme.S;
+            SmoothingMode sm = g.SmoothingMode; PixelOffsetMode po = g.PixelOffsetMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (GraphicsPath p = UI.Corners(new RectangleF(left, (float)Math.Round(y), right - left, h), r, r, 0, 0))
+            using (var br = new SolidBrush(c)) g.FillPath(br, p);
+            g.SmoothingMode = sm; g.PixelOffsetMode = po;
+        }
+
         /// <summary>The bars drawn for a summary: a day's quarter hours when it has them, else its buckets.</summary>
         public static List<Bucket> Bars(Summary d) { return d.Quarters != null && d.Quarters.Count == 4 * d.Buckets.Count ? d.Quarters : d.Buckets; }
 
@@ -263,6 +273,9 @@ namespace TimeTracker
             if (kind == "week") return (shortForm ? "" : "Week of ") + day;
             return shortForm ? day : Fmt.DayLabel(dd, year);
         }
+
+        /// <summary>What a week's bars are called: "Mon", and "Today".</summary>
+        public static string Weekday(DateTime day, DateTime today) { return day.Date == today.Date ? "Today" : day.ToString("ddd", System.Globalization.CultureInfo.CurrentCulture); }
 
         /// <summary>A quarter hour "13:15" as "1:15p", or "1:15–1:30 PM" (the hour's label style, with minutes).</summary>
         public static string QuarterLabel(string key, bool shortForm)

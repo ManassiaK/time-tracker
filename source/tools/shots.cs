@@ -575,7 +575,7 @@ static class Shots
                 Point want = HoverTip.Place(size, f.PointToClient(f.Chart.PointToScreen(at)), f.ClientRectangle).Location;
                 _tipAt = new Point(want.X - real.X, want.Y - real.Y);
             });
-            play(() => HoverTip.Off(f.Chart));
+            play(() => MoveOver(f.Chart, -1, 0));
             var rail = (RailButton)Find(f, c => c is RailButton && c.Text == "Progress");
             click(rail, rail.Width / 2, Theme.Px(16), null);
             Control look = Find(f, c => c is RoundButton && c.Text == "Customise");

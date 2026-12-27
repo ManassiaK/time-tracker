@@ -364,6 +364,9 @@ static partial class UiTests
         Check(Theme.Px(100) >= (int)Math.Round(100 * Theme.Zoom), "Windows' DPI scale never shrinks below the size setting");
 
         Eq("1p", ChartControl.BucketLabel("hour", "13", true), "short hour label");
+        Eq("Mon", ChartControl.Weekday(new DateTime(2026, 11, 30), new DateTime(2026, 12, 6)), "a week's bars have weekdays");
+        Eq("Today", ChartControl.Weekday(new DateTime(2026, 12, 6), new DateTime(2026, 12, 6)), "but today's");
+        Eq("Mon, Nov 30", ChartControl.BucketLabel("day", "2026-11-30", false), "and the card says both");
         Eq("12 AM", ChartControl.BucketLabel("hour", "0", false), "long hour label");
         Check(ChartControl.BucketLabel("week", "2026-11-30", false).StartsWith("Week of "), "week label");
 
@@ -402,6 +405,11 @@ static partial class UiTests
             int nightBar = ColumnsWith(b, Theme.Series[0], 0, quarter), dayBar = ColumnsWith(b, Theme.Series[0], quarter, b.Width);
             Check(nightBar > 0 && dayBar > nightBar * 2, "night bar is narrower than a day bar (" + nightBar + " vs " + dayBar + " px)");
         }
+        // a chosen hour keeps its colours, the others are faded (once)
+        chart.Selected = 14;
+        using (Bitmap b = Render(chart, 700, 220))
+            Check(HasColour(b, Theme.Series[1]) && !HasColour(b, Theme.Series[0]) && HasColour(b, Theme.Blend(Theme.Series[0], Theme.Bg, 0.40)), "with an hour chosen the others are faded");
+        chart.Selected = -1;
         sum.Buckets[2].Apps.Remove("code.exe"); sum.Buckets[2].Total = 0;
         chart.Axis = null;
 
