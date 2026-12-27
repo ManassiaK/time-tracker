@@ -470,23 +470,20 @@ namespace TimeTracker
                 g.Controls.Add(none, 0, row++);
                 g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             }
-            foreach (WhatsNewEntry e in Data)
+            for (int i = 0; i < Data.Count; i++)
             {
+                WhatsNewEntry e = Data[i];
                 bool current = e.Version == app.Svc.CurrentVersion;
-                Label head = UI.MakeLabel(e.Version + (current ? "  (this version)" : ""), Theme.BaseBold, Theme.Fg);
-                head.Margin = new Padding(0, Theme.Px(14), 0, Theme.Px(2));
-                g.Controls.Add(head, 0, row++);
-                g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                Label text = UI.MakeLabel(e.Summary, Theme.Base, Theme.Fg);
-                text.MaximumSize = new Size(Theme.Px(500), 0);
-                g.Controls.Add(text, 0, row++);
+                var block = new BlockRow(e.Version + (current ? "  (this version)" : ""), e.Summary, null, i == 0, i == Data.Count - 1);
+                if (i == 0) block.Margin = new Padding(0, Theme.Px(10), 0, block.Margin.Bottom);
+                g.Controls.Add(block, 0, row++);
                 g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             }
             g.Controls.Add(new Label { AutoSize = false, Height = 0, Margin = new Padding(0) }, 0, row++);   // takes the spare height
             g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, row);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            Controls.Add(g);
+            Controls.Add(DialogScroll.Of(g));
             Place(540, 560);
         }
     }
