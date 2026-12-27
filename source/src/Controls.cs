@@ -887,16 +887,56 @@ namespace TimeTracker
             ItemHeight = Math.Max(Font.Height + 1, Theme.FieldHeight - 6);
         }
 
+        protected override void OnDropDownStyleChanged(EventArgs e)
+        {
+            base.OnDropDownStyleChanged(e);
+            Cursor = DropDownStyle == ComboBoxStyle.DropDownList ? Cursors.Hand : Cursors.Default;   // as over a button; one you type in keeps Windows'
+        }
+
+        bool _open;
+        int _chosen = -1;   // what was chosen when the list opened: while it is open Windows says the row under the mouse is
+
+        protected override void OnDropDown(EventArgs e)
+        {
+            base.OnDropDown(e);
+            _open = true;
+            _chosen = SelectedIndex >= 0 || Text.Length == 0 ? SelectedIndex : FindStringExact(Text);
+            // the list as wide as its longest row needs, with the tick
+            int w = 0;
+            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero))
+                foreach (object it in Items) w = Math.Max(w, TextRenderer.MeasureText(g, GetItemText(it), Font, Size.Empty, RowText).Width);
+            w += Theme.FieldPad + TickRoom + (Items.Count > MaxDropDownItems ? SystemInformation.VerticalScrollBarWidth : 0) + Theme.Px(4);
+            DropDownWidth = Math.Max(Width, Math.Min(w, Theme.Px(420)));
+        }
+
+        protected override void OnDropDownClosed(EventArgs e) { _open = false; base.OnDropDownClosed(e); }
+
+        const TextFormatFlags RowText = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+        static int TickRoom { get { return Theme.Px(36); } }
+
         protected override void OnDrawItem(DrawItemEventArgs e)
         {
-            bool box = (e.State & DrawItemState.ComboBoxEdit) != 0;   // the closed box, not a row of the open list
-            bool sel = !box && (e.State & DrawItemState.Selected) != 0;
-            using (var br = new SolidBrush(box ? FillNow : sel ? Theme.AccentSoft : ListBack)) e.Graphics.FillRectangle(br, e.Bounds);
-            if (e.Index < 0 || e.Index >= Items.Count || box) return;   // the closed box's text: PaintChrome
-            var r = new Rectangle(e.Bounds.Left + Theme.FieldPad, e.Bounds.Top, e.Bounds.Width - Theme.FieldPad, e.Bounds.Height);
-            TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, r, sel ? Theme.AccentSoftText : Theme.Fg,
-                                  TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
-                                  TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+            if (e.Bounds.Width <= 0 || e.Bounds.Height <= 0) return;
+            if ((e.State & DrawItemState.ComboBoxEdit) != 0 || e.Index < 0 || e.Index >= Items.Count)   // the closed box, its text: PaintChrome
+                using (var br = new SolidBrush((e.State & DrawItemState.ComboBoxEdit) != 0 ? FillNow : ListBack)) e.Graphics.FillRectangle(br, e.Bounds);
+            else
+                using (BufferedGraphics b = BufferedGraphicsManager.Current.Allocate(e.Graphics, e.Bounds)) { PaintRow(b.Graphics, e.Bounds, e.Index, (e.State & DrawItemState.Selected) != 0); b.Render(); }
+        }
+
+        /// <summary>One row of the open list (public for tests and pictures: the list is a window of Windows' own). As in the menus: the row
+        /// under the mouse or the keyboard a tone lighter, the chosen one in the softer accent with a tick.</summary>
+        public void PaintRow(Graphics g, Rectangle b, int index, bool over)
+        {
+            bool chosen = index == (_open ? _chosen : SelectedIndex);
+            Color back = chosen ? Theme.AccentSoft : ListBack;
+            using (var br = new SolidBrush(ListBack)) g.FillRectangle(br, b);
+            if (over) back = Theme.Over(back);
+            int gap = Theme.Px(1), side = Theme.Px(4);
+            if (over || chosen) UI.FillRound(g, b.X + side, b.Y + gap, b.Width - 2 * side, b.Height - 2 * gap, 8, back);
+            Color ink = chosen ? Theme.AccentSoftText : Theme.Fg;
+            if (chosen) Icons.DrawCentred(g, "check", b.Right - side - Theme.Px(16), b.Y + b.Height / 2f, Theme.Px(16), ink);
+            var r = new Rectangle(b.Left + Theme.FieldPad, b.Top, b.Width - Theme.FieldPad - (chosen ? TickRoom : Theme.Px(8)), b.Height);
+            TextRenderer.DrawText(g, GetItemText(Items[index]), Font, r, ink, RowText | TextFormatFlags.EndEllipsis | TextFormatFlags.PreserveGraphicsTranslateTransform);
         }
 
         const int WM_MOUSEWHEEL = 0x020A;

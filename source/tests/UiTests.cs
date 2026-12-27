@@ -723,6 +723,23 @@ static partial class UiTests
                     Check(bottom > top && Math.Abs((top + bottom) - (b.Height - 1)) <= Theme.Px(5), what + ": the text in the middle (" + top + "-" + bottom + " of " + b.Height + ")");
                 }
 
+            // the open list: the row under the mouse is only lighter, the chosen one keeps its colour and has a tick
+            pick.Items.Add("HHH too");
+            Check(pick.Cursor == Cursors.Hand && typed.Cursor != Cursors.Hand, "a closed drop-down is clicked like a button, one to type in isn't");
+            Func<int, bool, Color, bool> rowHas = (i, over, c) =>
+            {
+                using (var b = new Bitmap(Theme.Px(120), pick.ItemHeight))
+                {
+                    using (Graphics g = Graphics.FromImage(b)) pick.PaintRow(g, new Rectangle(Point.Empty, b.Size), i, over);
+                    return b.GetPixel(b.Width / 2 + Theme.Px(10), Theme.Px(4)).ToArgb() == c.ToArgb();
+                }
+            };
+            Color open = Theme.Dark ? Theme.Surface1 : Color.White;
+            Check(rowHas(0, false, Theme.AccentSoft) && rowHas(1, false, open) && rowHas(1, true, Theme.Over(open)), "an open list: the chosen row, another, and that one under the mouse");
+            pick.DroppedDown = true; pick.SelectedIndex = 1;   // as Windows has it while the mouse is on the second row
+            Check(rowHas(0, false, Theme.AccentSoft) && rowHas(1, true, Theme.Over(open)), "with the mouse on another row the chosen one is still the chosen one");
+            pick.DroppedDown = false; pick.SelectedIndex = 0; pick.Items.RemoveAt(1);
+
             // a hint stands where the text will, in the quiet colour, only while the box is empty, and never becomes its text
             var hinted = (RoundTextBox)UI.MakeTextBox(Theme.Px(120), "HHH");
             hinted.Location = new Point(0, Theme.Px(270));
