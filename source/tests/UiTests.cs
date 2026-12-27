@@ -574,6 +574,34 @@ static partial class UiTests
             Check(tiny.Count == 60 && tiny[59].Right == 410 && tiny.TrueForAll(r => r.Width >= 0 && r.Width <= 12), "more than fit as dots get smaller, inside the bar");
         }
 
+        // a legend shows whole entries only, and its card has the ones that "+2 more" stands for
+        {
+            Func<string, int> ten = text => 10;
+            Eq(3, LegendControl.Fitting(new[] { 30, 30, 30 }, 5, 100, ten), "all that fit");
+            Eq(2, LegendControl.Fitting(new[] { 30, 30, 30 }, 5, 99, ten), "else room is kept for how many are left");
+            Eq(1, LegendControl.Fitting(new[] { 30, 30, 30 }, 5, 79, ten), "however few that leaves");
+            Eq(0, LegendControl.Fitting(new[] { 30, 30, 30 }, 5, 20, ten), "or none");
+            var key = new LegendControl();
+            var full = new HeroPanel();
+            var entries = new List<KeyValuePair<Color, string>>();
+            for (int i = 1; i <= 9; i++)
+            {
+                entries.Add(new KeyValuePair<Color, string>(Theme.Series[0], "Entry " + i));
+                full.Parts.Add(new SplitPart { Name = "Part " + i, Seconds = 3600 * (10 - i), Color = Theme.Series[0] });
+            }
+            key.SetEntries(entries);
+            foreach (Control c in new Control[] { key, full })
+                using (Render(c, Theme.Px(500), c == key ? Theme.Px(22) : HeroPanel.PreferredHeightNow()))
+                {
+                    int y = c == key ? c.Height / 2 : c.Height - Theme.Px(30);
+                    string says = "";
+                    for (int x = c.Width - 1; x > 0 && says == ""; x -= 5) { Mouse(c, "Move", x, y); says = c == key ? HoverTip.TextOn(key) : full.Card != null ? full.Card.ToString() : ""; }
+                    int left = says.Split('\n').Length - 1;
+                    Check(left > 0 && left < 9 && says.StartsWith("+" + left + " more") && says.Contains(c == key ? "Entry 9" : "Part 9 1h"), "a legend too long for its line ends in what is left out: " + says.Replace('\n', ','));
+                    Leave(c);
+                }
+        }
+
         // a chart bar: one flat colour (Material has no gradients), a round top only when asked for
         using (var b = new Bitmap(60, 80))
         using (Graphics g = Graphics.FromImage(b))

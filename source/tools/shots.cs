@@ -100,7 +100,7 @@ static class Shots
                         Card(b, HoverTip.CardOn(f.Chart), new Point(o.X - w.X, o.Y - w.Y));
                         saved++; Write("main-hover", b);
                     }
-                    HoverTip.Off(f.Chart);
+                    MoveOver(f.Chart, -1, 0);   // off it again: a refresh keeps the bar under the mouse lit
                 }
                 if (_only != null && Array.IndexOf(_only, "motion") >= 0) saved += Moves(f);   // only when asked for: a few hundred pictures
                 if (Want("hover")) { saved++; using (Bitmap b = Cards(f, svc)) Write("hover", b); }

@@ -347,25 +347,52 @@ namespace TimeTracker
             Invalidate();
         }
 
+        /// <summary>What a legend without room for all ends in; its hover card has the rest.</summary>
+        public static string More(int left) { return "+" + left + " more"; }
+
+        /// <summary>How many entries of these widths a legend shows: all of them, or as many as leave room for "+2 more".</summary>
+        public static int Fitting(int[] widths, int gap, int room, Func<string, int> measure)
+        {
+            int all = -gap, shown = widths.Length;
+            foreach (int w in widths) all += w + gap;
+            while (shown > 0 && all + (shown < widths.Length ? gap + measure(More(widths.Length - shown)) : 0) > room) all -= widths[--shown] + gap;
+            return shown;
+        }
+
+        int _shown;        // entries drawn at the last paint
+        Rectangle _more;   // the "+2 more" after them
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             g.Clear(Theme.Bg);
-            float S = Theme.S;
-            float x = 0, sw = 9 * S, mid = Height / 2f;
             const TextFormatFlags f = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
-            foreach (var en in Entries)
+            Func<string, int> wide = s => TextRenderer.MeasureText(g, s, Theme.Small, Size.Empty, f).Width;
+            int x = 0, dot = Theme.Px(10), toName = dot + Theme.Px(8), between = Theme.Px(18), th = TextRenderer.MeasureText(g, "Ag", Theme.Small, Size.Empty, f).Height, y = (Height - th) / 2;
+            int[] need = Entries.ConvertAll(en => toName + wide(en.Value)).ToArray();
+            _shown = Fitting(need, between, Width, wide);
+            _more = Rectangle.Empty;
+            for (int i = 0; i < _shown; i++)
             {
-                Size ts = TextRenderer.MeasureText(g, en.Value, Theme.Small, Size.Empty, f);
-                if (x + sw + 6 * S + ts.Width > Width)
-                {
-                    TextRenderer.DrawText(g, "…", Theme.Small, new Point((int)x, (int)(mid - ts.Height / 2f)), Theme.Muted, f);
-                    break;
-                }
-                UI.FillRound(g, x, mid - sw / 2, sw, sw, 3, en.Key);
-                TextRenderer.DrawText(g, en.Value, Theme.Small, new Point((int)(x + sw + 5 * S), (int)(mid - ts.Height / 2f)), Theme.Fg, f);
-                x += sw + 5 * S + ts.Width + 14 * S;
+                UI.FillRound(g, x, (Height - dot) / 2f, dot, dot, dot / 2f / Theme.S, Entries[i].Key);
+                TextRenderer.DrawText(g, Entries[i].Value, Theme.Small, new Point(x + toName, y), Theme.Fg, f);
+                x += need[i] + between;
             }
+            if (_shown == need.Length) return;
+            _more = new Rectangle(x, y, wide(More(need.Length - _shown)), th);
+            TextRenderer.DrawText(g, More(need.Length - _shown), Theme.Small, _more.Location, Theme.Muted, f);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            HoverText t = null;
+            if (!_more.IsEmpty && Rectangle.Inflate(_more, Theme.Px(4), Theme.Px(4)).Contains(e.Location))
+            {
+                t = new HoverText(More(Entries.Count - _shown));
+                for (int i = _shown; i < Entries.Count; i++) t.Add(Entries[i].Value, null, Entries[i].Key);
+            }
+            HoverTip.Set(this, t);
         }
     }
 

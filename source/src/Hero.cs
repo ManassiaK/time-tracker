@@ -75,12 +75,28 @@ namespace TimeTracker
         public List<Action> FactClicks = new List<Action>();
         /// <summary>The line shown for each clickable fact under the mouse, in the order of <see cref="Facts"/>.</summary>
         public List<string> FactTips = new List<string>();
-        /// <summary>The hover text of the clickable fact under the mouse, or null.</summary>
-        public string FactTip { get { return _hoverFact >= 0 && _hoverFact < FactTips.Count ? FactTips[_hoverFact] : null; } }
-        /// <summary>The part of the category bar under the mouse, or -1.</summary>
+        /// <summary>The part of the category bar under the mouse (on the bar or on the legend), or -1.</summary>
         public int PartHover { get { return _hover; } }
+        /// <summary>The hover card of what is under the mouse, or null.</summary>
+        public HoverText Card
+        {
+            get
+            {
+                if (_hover >= 0) return SplitPart.Card(Parts, _hover);
+                if (_overMore && _legend.Count < Parts.Count)
+                {
+                    List<SplitPart> rest = Parts.GetRange(_legend.Count, Parts.Count - _legend.Count);
+                    double all = 0;
+                    foreach (SplitPart p in rest) all += p.Seconds;
+                    var t = new HoverText(LegendControl.More(rest.Count), Fmt.Dur(all));
+                    foreach (SplitPart p in rest) t.Add(p.Name, Fmt.Dur(p.Seconds), p.Color);
+                    return t;
+                }
+                return _hoverFact >= 0 && _hoverFact < FactTips.Count && FactTips[_hoverFact] != null ? new HoverText(FactTips[_hoverFact]) : null;
+            }
+        }
 
-        /// <summary>The mouse is over another part or fact, or over none (PartHover, FactTip).</summary>
+        /// <summary>The mouse is over something else, or over nothing (<see cref="Card"/>).</summary>
         public event Action HoverChanged;
         /// <summary>A part of the split bar was clicked (index into Parts).</summary>
         public event Action<int> PartClicked;
@@ -88,8 +104,10 @@ namespace TimeTracker
         public int Selected = -1;
         int _hover = -1, _hoverFact = -1;
         string _hoverName;   // of the part under the mouse
+        bool _overMore;      // the mouse is on the legend's "+2 more"
         List<RectangleF> _partRects = new List<RectangleF>();
-        readonly List<Rectangle> _factRects = new List<Rectangle>();
+        readonly List<Rectangle> _factRects = new List<Rectangle>(), _legend = new List<Rectangle>();   // the legend's entries, in the order of Parts
+        Rectangle _more;
 
         const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
@@ -144,7 +162,8 @@ namespace TimeTracker
         {
             // the parts are redone every refresh too: the category under the mouse stays lit, and its card gets the new numbers
             int same = _hover < 0 ? -1 : Parts.FindIndex(p => p.Name == _hoverName);
-            if (same < 0) SetHover(-1); else { _hover = same; Hovered(); }
+            if (same < 0) SetHover(-1); else _hover = same;
+            if (_hover >= 0 || _overMore) Hovered();
             if (FactClick(_hoverFact) == null) SetFactHover(-1);   // the facts are redone every refresh: the one under the mouse stays lit
             Invalidate();
         }
@@ -240,7 +259,10 @@ namespace TimeTracker
             var track = new RectangleF(L, by, W - L, bh);
             double total = 0;
             foreach (SplitPart p in Parts) total += p.Seconds;
+            int focus = _hover >= 0 ? _hover : Selected;   // the others are faded
             _partRects.Clear();
+            _legend.Clear();
+            _more = Rectangle.Empty;
             _is = new Dictionary<string, RectangleF>();
             if (total <= 0) UI.FillRound(g, track.X, track.Y, track.Width, track.Height, bh / 2f / Theme.S, Theme.Surface2);
             else
@@ -249,7 +271,6 @@ namespace TimeTracker
                 for (int i = 0; i < Parts.Count; i++)
                 {
                     Color c = Parts[i].Color;
-                    int focus = _hover >= 0 ? _hover : Selected;
                     if (focus >= 0 && focus != i) c = Theme.Blend(c, Theme.Bg, 0.40);
                     float bx = _partRects[i].X, bw = _partRects[i].Width;
                     if (_slide.Moving)
@@ -263,27 +284,31 @@ namespace TimeTracker
                 }
             }
 
-            // legend: "● Work 2h 21m", as many as fit
+            // legend: "● Work 2h 21m", as many as fit, then "+2 more"
             int ly = by + bh + Theme.Px(8), lx = L, dot = Theme.Px(10);
             if (total <= 0)
             {
                 TextRenderer.DrawText(g, "No usage recorded for this period yet", Theme.Small, new Point(L, ly), quiet, Flags);
                 return;
             }
-            for (int i = 0; i < Parts.Count; i++)
+            Func<string, int> wide = s => TextRenderer.MeasureText(g, s, Theme.Small, Size.Empty, Flags).Width;
+            int th = TextRenderer.MeasureText(g, "Ag", Theme.Small, Size.Empty, Flags).Height, toName = dot + Theme.Px(8), toTime = Theme.Px(6), between = Theme.Px(20);
+            int[] names = Parts.ConvertAll(p => wide(p.Name)).ToArray();
+            int[] need = new int[names.Length];
+            for (int i = 0; i < need.Length; i++) need[i] = toName + names[i] + toTime + wide(Fmt.Dur(Parts[i].Seconds));
+            int fit = LegendControl.Fitting(need, between, W - L, wide);
+            for (int i = 0; i < fit; i++)
             {
-                string name = Parts[i].Name, dur = Fmt.Dur(Parts[i].Seconds);
-                Size ns = TextRenderer.MeasureText(g, name, Theme.Small, Size.Empty, Flags), ds = TextRenderer.MeasureText(g, dur, Theme.Small, Size.Empty, Flags);
-                int need = dot + Theme.Px(8) + ns.Width + Theme.Px(6) + ds.Width;
-                bool time = lx + need <= W;   // no room for its time: the name alone says what the colour is
-                if (!time) need -= Theme.Px(6) + ds.Width;
-                if (lx + need > W) break;
-                bool lit = _hover < 0 && Selected < 0 || i == _hover || i == Selected;
-                UI.FillRound(g, lx, ly + (ns.Height - dot) / 2f, dot, dot, 5, Parts[i].Color);
-                TextRenderer.DrawText(g, name, Theme.Small, new Point(lx + dot + Theme.Px(8), ly), lit ? Theme.Fg : quiet, Flags);
-                if (time) TextRenderer.DrawText(g, dur, Theme.Small, new Point(lx + dot + Theme.Px(8) + ns.Width + Theme.Px(6), ly), quiet, Flags);
-                lx += need + Theme.Px(20);
+                bool lit = focus < 0 || focus == i;
+                UI.FillRound(g, lx, ly + (th - dot) / 2f, dot, dot, dot / 2f / Theme.S, lit ? Parts[i].Color : Theme.Blend(Parts[i].Color, Theme.Bg, 0.40));
+                TextRenderer.DrawText(g, Parts[i].Name, Theme.Small, new Point(lx + toName, ly), lit ? Theme.Fg : quiet, Flags);
+                TextRenderer.DrawText(g, Fmt.Dur(Parts[i].Seconds), Theme.Small, new Point(lx + toName + names[i] + toTime, ly), quiet, Flags);
+                _legend.Add(new Rectangle(lx, ly, need[i], th));
+                lx += need[i] + between;
             }
+            if (fit == Parts.Count) return;
+            _more = new Rectangle(lx, ly, wide(LegendControl.More(Parts.Count - fit)), th);
+            TextRenderer.DrawText(g, LegendControl.More(Parts.Count - fit), Theme.Small, _more.Location, quiet, Flags);
         }
 
         public static GraphicsPath Rounded(RectangleF r, float radius)
@@ -301,8 +326,9 @@ namespace TimeTracker
 
         void SetHover(int i)
         {
-            if (i == _hover) return;
+            if (i == _hover && !_overMore) return;
             _hover = i;
+            _overMore = false;
             _hoverName = i >= 0 ? Parts[i].Name : null;
             Hovered();
         }
@@ -356,9 +382,12 @@ namespace TimeTracker
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            int found = SplitPart.At(_partRects, e.Location);
-            SetHover(found);
-            SetFactHover(found >= 0 ? -1 : FactAt(e.Location));
+            int found = SplitPart.At(_partRects, e.Location), near = Theme.Px(4);
+            if (found < 0) found = _legend.FindIndex(r => Rectangle.Inflate(r, near, near).Contains(e.Location));   // the legend is the bar in words
+            bool more = found < 0 && Rectangle.Inflate(_more, near, near).Contains(e.Location) && !_more.IsEmpty;
+            if (!more) SetHover(found);
+            else if (!_overMore) { SetHover(-1); _overMore = true; Hovered(); }
+            SetFactHover(found >= 0 || more ? -1 : FactAt(e.Location));
         }
 
         protected override void OnMouseLeave(EventArgs e)

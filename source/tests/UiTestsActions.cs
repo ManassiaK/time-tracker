@@ -673,6 +673,12 @@ static partial class UiTests
             Check(hero.PartHover == -1 && HoverTip.CardOn(hero) == null, "another period: its bar has moved on");
             form.PickRange("today"); Application.DoEvents();
             using (draw(hero)) { }
+            // the legend under it does the same: the last thing in the card
+            Mouse(hero, "Move", Theme.Px(40), hero.Height - Theme.Px(30));
+            Check(hero.PartHover == 0 && hero.Cursor == Cursors.Hand && HoverTip.TextOn(hero).Contains("% of the time"), "the legend names the part too: " + HoverTip.TextOn(hero));
+            Mouse(hero, "Click", Theme.Px(40), hero.Height - Theme.Px(30), MouseButtons.Left);
+            Eq("cat:" + hero.Parts[0].Name, form.FilterCategory, "and a click on it picks it");
+            form.ClearFilters(); Application.DoEvents();
             for (int hy = 0; hy < hero.Height && fact.IsEmpty; hy += 3) for (int hx = 0; hx < hero.Width && fact.IsEmpty; hx += 5) if (hero.FactAt(new Point(hx, hy)) >= 0) fact = new Point(hx, hy);
             Mouse(hero, "Move", fact.X, fact.Y);
             Check(!fact.IsEmpty && hero.Cursor == Cursors.Hand && HoverTip.TextOn(hero).StartsWith("Click "), "a fact with a page behind it has the hand cursor, and says what a click does");
