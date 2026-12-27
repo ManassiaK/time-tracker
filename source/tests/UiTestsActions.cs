@@ -386,18 +386,27 @@ static partial class UiTests
         using (var window = new SampleWindow()) NoThrow(() => PressBackups(window.Form, window.Svc), "the Backups page's buttons");
     }
 
+    /// <summary>How far down the page a control is.</summary>
+    static int Y(Control c, Control page) { return page.PointToClient(c.PointToScreen(Point.Empty)).Y; }
+
     static void PressLimits(MainForm form, Service svc)
     {
+        svc.SetLimit("chrome.exe", "");   // the sample's own
         form.OpenLimits(); Application.DoEvents();
         Form p = form.TopDialog;
         SimpleList list = Find<SimpleList>(p)[0]; ComboBox target = Find<ThemedCombo>(p)[0]; TextBox time = Find<TextBox>(p)[0]; Segmented days = Find<Segmented>(p)[0];
         Action<string> pick = text => { for (int i = 0; i < target.Items.Count; i++) if (target.Items[i].ToString() == text) target.SelectedIndex = i; Eq(text, target.Text, "the target is offered"); };
-        Check(!Find<Button>(p).Find(b => b.Text == "Remove selected").Enabled, "nothing to remove before a row is picked");
+        Button remove = Find<Button>(p).Find(b => b.Text == "Remove selected");
+        Check(!remove.Enabled && !remove.Visible && list.Height == list.Parent.Height, "with no limits the list has all the room, and there is nothing to remove: " + list.Items.Count + " rows, " + list.Bounds + " in " + list.Parent.Size + ", " + remove.Visible);
         pick("Category: Games");
         Check(Boxes(DialogResult.OK, () => Press(p, "Set limit")).StartsWith("Type a time"), "a limit needs a time");
         time.Text = "2 bananas";
         Check(Boxes(DialogResult.OK, () => Press(p, "Set limit")).Length > 0 && Limit(svc, "cat:Games") == 0, "and one that makes sense");
         time.Text = "2h"; Key(time, Keys.Enter);
+        Check(list.Height == list.HeightFor(1) && remove.Visible && !remove.Enabled && Y(remove, p) > Y(list, p) + list.Height && Y(remove, p) < Y(list, p) + list.Height + Theme.Px(30), "a row: the list is as tall as that, the button right under it: " + list.Items.Count + " rows, " + list.Bounds + ", needs " + list.HeightFor(1) + ", button at " + (Y(remove, p) - Y(list, p)) + ", " + remove.Visible + remove.Enabled);
+        Check(Y(time, p) < Y(list, p), "and the form above it");
+        Bitmap dot = list.IconFor("cat:Games", "Games");
+        Check(dot.GetPixel(dot.Width / 2, dot.Height / 2).ToArgb() == form.CategoryColor("Games").ToArgb() && dot.GetPixel(0, 0).A == 0, "a category has a dot in its colour");
         Near(7200, Limit(svc, "cat:Games"), "Enter sets it");
         days.Pick(2); time.Text = "3h"; Press(p, "Set limit");
         Check(svc.GetLimitStatuses(svc.Today).Exists(s => s.Key == "cat:Games" && s.Scope == LimitScope.Weekends && s.LimitSeconds == 10800) && Limit(svc, "cat:Games") == 7200,
@@ -410,6 +419,12 @@ static partial class UiTests
         Check(target.Text == "Category: Games" && days.Selected == 2 && time.Text == "3h 00m", "a row picked fills the boxes: " + target.Text + ", " + time.Text);
         Press(p, "Remove selected");
         Check(!svc.GetLimitStatuses(svc.Today).Exists(s => s.Scope == LimitScope.Weekends) && Limit(svc, "cat:Games") == 7200, "Remove takes only that one away");
+        for (int i = 0; i < 40; i++) svc.SetLimit("app" + i + ".exe", "1h");
+        form.ClosePages(); form.OpenLimits(); Application.DoEvents();
+        p = form.TopDialog; list = Find<SimpleList>(p)[0]; remove = Find<Button>(p).Find(b => b.Text == "Remove selected");
+        Check(list.Items.Count > 40 && list.Height < list.HeightFor(40) && Y(remove, p) + remove.Height <= p.Height, "more than fit: the list scrolls, and the button stays on the page: " + list.Items.Count + " rows, " + list.Bounds + ", button at " + Y(remove, p) + " of " + p.Height);
+        for (int i = 0; i < 40; i++) svc.SetLimit("app" + i + ".exe", "");
+        svc.SetLimit("chrome.exe", "10m");
     }
 
     static void PressRules(MainForm form, Service svc)

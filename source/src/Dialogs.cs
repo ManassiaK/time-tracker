@@ -474,7 +474,8 @@ namespace TimeTracker
             // its daily limit (all its apps together), the same box the app hub has
             g.Controls.Add(UI.FieldLabel("Daily limit", Theme.Px(8)), 0, 1);
             var limBox = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(Theme.Px(8), Theme.Px(8), 0, 0), Anchor = AnchorStyles.Left });
-            _limit = UI.MakeTextBox(Theme.Px(84));
+            _limit = UI.MakeTextBox(Theme.Px(84), "2h 30m");
+            _limit.AccessibleName = "Daily limit";
             _limit.Margin = new Padding(0, 0, Theme.Px(8), 0);
             _limit.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveLimit(); } };
             _limHint = UI.MakeLabel("", Theme.Small, Theme.Muted);
@@ -508,7 +509,7 @@ namespace TimeTracker
             _sub.Text = apps.Count + (apps.Count == 1 ? " app" : " apps") + " · " + Fmt.Dur(total) + " in total";
             double lim;
             _limit.Text = _limitWas = App.Svc.Store.GetLimits().TryGetValue(_key, out lim) ? Fmt.Dur(lim) : "";
-            _limHint.Text = DialogUi.LimitHint(App.Svc.DayLimitsText(_key), "e.g. 2h, for all its apps together. Leave empty for no limit.");
+            _limHint.Text = DialogUi.LimitHint(App.Svc.DayLimitsText(_key), "For all its apps together. Leave empty for no limit.");
         }
 
         void SaveLimit()
@@ -590,7 +591,8 @@ namespace TimeTracker
             // daily limit row
             g.Controls.Add(UI.FieldLabel("Daily limit", Theme.Px(8)), 0, 3);   // label, box and Save share one centre line
             var limBox = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(Theme.Px(8), Theme.Px(8), 0, 0), Anchor = AnchorStyles.Left });
-            _limit = UI.MakeTextBox(Theme.Px(84));
+            _limit = UI.MakeTextBox(Theme.Px(84), "2h 30m");
+            _limit.AccessibleName = "Daily limit";
             _limit.Margin = new Padding(0, 0, Theme.Px(8), 0);
             _limit.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveAll(); } };
             _limHint = UI.MakeLabel("", Theme.Small, Theme.Muted);
@@ -706,7 +708,7 @@ namespace TimeTracker
             _cat.Text = typedCat ?? (_detail.CategoryIsAuto ? auto : _detail.Category);
             _cat.Select(0, 0);   // setting the text selects it all
             _limit.Text = typedLimit ?? (_detail.LimitSeconds.HasValue ? Fmt.Dur(_detail.LimitSeconds.Value) : "");
-            _limHint.Text = DialogUi.LimitHint(_detail.DayLimits, "e.g. 2h. Leave empty for no limit.");
+            _limHint.Text = DialogUi.LimitHint(_detail.DayLimits, "Leave empty for no limit.");
 
             var rows = new List<string[]>(); var keys = new List<string>();
             for (int i = 0; i < _detail.Days.Count && i < 730; i++)

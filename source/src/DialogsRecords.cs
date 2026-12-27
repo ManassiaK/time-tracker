@@ -14,6 +14,36 @@ namespace TimeTracker
         public override string ToString() { return Text; }
     }
 
+    /// <summary>A list as tall as its rows with the buttons that work on them right under it: at most the room there is, then the list
+    /// scrolls. An empty one takes all of it, for its icon and text, and needs no buttons.</summary>
+    sealed class ListWithButtons : Panel
+    {
+        readonly SimpleList _list;
+        readonly Control _buttons;
+
+        public ListWithButtons(SimpleList list, Control buttons)
+        {
+            _list = list; _buttons = buttons;
+            Dock = DockStyle.Fill;
+            _list.Dock = _buttons.Dock = DockStyle.None;
+            Controls.Add(_list); Controls.Add(_buttons);
+        }
+
+        /// <summary>The list has other rows.</summary>
+        public void RowsChanged() { _buttons.Visible = _list.Items.Count > 0; PerformLayout(); }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            if (_buttons == null || _buttons.Parent == null) return;   // still in the constructor
+            int w = ClientSize.Width, h = ClientSize.Height, rows = _list.Items.Count;
+            if (rows == 0) { _list.Bounds = new Rectangle(0, 0, w, h); return; }
+            int under = _buttons.PreferredSize.Height, gap = _buttons.Margin.Top;
+            _list.Bounds = new Rectangle(0, 0, w, Math.Min(_list.HeightFor(rows), Math.Max(0, h - under - gap)));
+            _buttons.Bounds = new Rectangle(0, _list.Height + gap, w, under);
+        }
+    }
+
     // ===================================================================== daily limits
     public sealed class LimitsDialog : DialogBase
     {
@@ -21,6 +51,8 @@ namespace TimeTracker
         readonly ComboBox _target;
         readonly TextBox _dur;
         readonly Segmented _scope;
+        readonly ListWithButtons _rows;
+        readonly Dictionary<string, Bitmap> _dots = new Dictionary<string, Bitmap>();   // a category's dot, by its key
         List<LimitStatus> _shown = new List<LimitStatus>();   // the list's rows
 
         public LimitsDialog(MainForm app) : base(app, "Daily limits")
@@ -29,45 +61,58 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.Controls.Add(DialogUi.Note("Get a notification when an app, a website or a category reaches its limit for the day.", DialogUi.PageWidth), 0, 0);
 
-            _list = new SimpleList("Limit for", "Today") { EmptyText = "No limits yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
-            // an app's limit has the app's icon, a website's the site's; a category's none
-            _list.IconFor = (k, t) => Categories.IsKey(k) ? null : SiteKey.Is(k) ? app.SiteIconFor(SiteKey.NameOf(k)) : app.IconFor(k, t);
-            _list.Columns[1].Width = Theme.Px(230);
-            _list.SelectedIndexChanged += delegate { PickRow(); };
-            g.Controls.Add(_list, 0, 1);
-
             _scope = new Segmented(LimitScope.Labels) { Anchor = AnchorStyles.Left, Margin = new Padding(0, Theme.Px(10), 0, 0) };
-            g.Controls.Add(_scope, 0, 2);
+            g.Controls.Add(_scope, 0, 1);
 
             var add = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0) });
             _target = new ThemedCombo
             {
                 DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Input, ForeColor = Theme.Fg,
-                Font = Theme.Base, Width = Theme.Px(230), Margin = new Padding(0, Theme.Px(1), Theme.Px(8), 0), MaxDropDownItems = 16
+                Font = Theme.Base, Width = Theme.Px(230), Margin = new Padding(0, Theme.Px(1), Theme.Px(8), 0), MaxDropDownItems = 16,
+                AccessibleName = "Limit for"
             };
-            _dur = UI.MakeTextBox(Theme.Px(70));
+            _dur = UI.MakeTextBox(Theme.Px(100), "2h or 45m");
+            _dur.AccessibleName = "Time a day";
             _dur.Margin = new Padding(0, Theme.Px(1), Theme.Px(8), 0);
             _dur.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Save(); } };
             add.Controls.Add(_target); add.Controls.Add(_dur);
             add.Controls.Add(UI.MakeButton("Set limit", delegate { Save(); }, true));
-            g.Controls.Add(add, 0, 3);
-            Label how = DialogUi.Note("A time like 2h or 45m. A weekday or weekend limit replaces the every-day one on its days.", DialogUi.PageWidth);
+            g.Controls.Add(add, 0, 2);
+            Label how = DialogUi.Note("A weekday or weekend limit replaces the every-day one on its days.", DialogUi.PageWidth);
             how.Margin = new Padding(0, Theme.Px(6), 0, 0);
-            g.Controls.Add(how, 0, 4);
+            g.Controls.Add(how, 0, 3);
 
+            _list = new SimpleList("Limit for", "Today") { EmptyText = "No limits yet.", EmptyIcon = "timer", Clickable = true };   // a click fills the boxes above
+            // an app's limit has the app's icon, a website's the site's, a category's a dot in its colour
+            _list.IconFor = (k, t) => Categories.IsKey(k) ? Dot(k) : SiteKey.Is(k) ? app.SiteIconFor(SiteKey.NameOf(k)) : app.IconFor(k, t);
+            _list.Columns[1].Width = Theme.Px(230);
+            _list.SelectedIndexChanged += delegate { PickRow(); };
             var remove = UI.MakeButton("Remove selected", delegate { Remove(); }, false);
             _list.NeedsRow(remove);
-            g.Controls.Add(DialogUi.Buttons(remove, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 5);
+            _rows = new ListWithButtons(_list, DialogUi.Buttons(remove, UI.MakeButton("Close", delegate { Close(); }, false))) { Margin = new Padding(0, Theme.Px(16), 0, 0) };
+            g.Controls.Add(_rows, 0, 4);
 
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            for (int i = 0; i < 4; i++) g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(g);
             Reload();
             Place(500, 440);
+        }
+
+        Bitmap Dot(string key)
+        {
+            Bitmap b;
+            if (_dots.TryGetValue(key, out b)) return b;
+            int box = Theme.Px(18), d = Theme.Px(10);   // the size the list draws it at
+            b = new Bitmap(box, box);
+            using (Graphics g = Graphics.FromImage(b)) UI.FillRound(g, (box - d) / 2, (box - d) / 2, d, d, 5, App.CategoryColor(Categories.NameOf(key)));
+            return _dots[key] = b;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing) { foreach (Bitmap b in _dots.Values) b.Dispose(); _dots.Clear(); }
         }
 
         void Reload()
@@ -81,6 +126,7 @@ namespace TimeTracker
                 keys.Add(st.Key);
             }
             _list.SetRows(rows, keys);
+            _rows.RowsChanged();
 
             Choice keep = _target.SelectedItem as Choice;
             _target.Items.Clear();

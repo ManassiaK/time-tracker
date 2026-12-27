@@ -248,6 +248,7 @@ static class Shots
                         saved += Save("dlg-trends-apps", f); td.Close(); Application.DoEvents();
                     }
                 if (Want("dlg-phone-on") || Want("dlg-phone-code")) saved += Phone(f, svc);
+                saved += InUse(f, svc, data + "-copy");
                 f.AllowClose = true;
             }
             if (Want("setup") || (_only != null && Array.IndexOf(_only, "motion-setup") >= 0))
@@ -263,6 +264,7 @@ static class Shots
         {
             try { Directory.Delete(data, true); } catch { }
             try { Directory.Delete(data + "-early", true); } catch { }
+            try { Directory.Delete(data + "-copy", true); } catch { }
         }
     }
 
@@ -299,6 +301,40 @@ static class Shots
             c.SelectedIndex = 1;
             list.Paint += (o, e) => { for (int i = 0; i < c.Items.Count; i++) c.PaintRow(e.Graphics, new Rectangle(0, i * c.ItemHeight, list.Width, c.ItemHeight), i, i == 2); };
             saved += Save("menu-list", list);
+        }
+        return saved;
+    }
+
+    /// <summary>The Tools pages once they are used: a few limits and rules, a focus session that runs, the extra backup copy on. Those last
+    /// two show the clock and a path, so not in the pictures that are compared.</summary>
+    static int InUse(MainForm f, Service svc, string dir)
+    {
+        int saved = 0;
+        Action<string, Form> shot = (name, p) => { using (p) { f.ShowDialogPage(p); Application.DoEvents(); saved += Save(name, f); p.Close(); Application.DoEvents(); } };
+        if (Want("dlg-limits-set"))
+        {
+            svc.SetLimit("cat:Games", "2h"); svc.SetLimit("cat:Games", "4h", LimitScope.Weekends); svc.SetLimit("site:YouTube", "45m"); svc.SetLimit("discord.exe", "1h");
+            shot("dlg-limits-set", new LimitsDialog(f));
+        }
+        if (Want("dlg-rules-set"))
+        {
+            svc.AddRule("YouTube", "chrome.exe", "Entertainment"); svc.AddRule("Jira", "", "Work"); svc.AddRule("Weekly planning", "", "Work");
+            shot("dlg-rules-set", new RulesDialog(f));
+        }
+        if (_clientOnly) return saved;
+        if (Want("dlg-focus-on"))
+        {
+            svc.StartFocus(25, new List<string> { "Games" }, DateTime.Now);
+            shot("dlg-focus-on", new FocusDialog(f));
+            svc.StopFocus(DateTime.Now);
+        }
+        if (Want("dlg-backups-on"))
+        {
+            string copy = Path.Combine(dir, "A folder with a long name", "and one more in it", "Backups");
+            Directory.CreateDirectory(copy);
+            svc.SetBackupCopy(copy); svc.BackupNow(svc.Today);
+            shot("dlg-backups-on", new BackupsDialog(f));
+            svc.SetBackupCopy("");
         }
         return saved;
     }

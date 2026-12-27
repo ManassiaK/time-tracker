@@ -102,31 +102,29 @@ namespace TimeTracker
         readonly SimpleList _list;
         readonly TextBox _contains;
         readonly ComboBox _app, _cat;
+        readonly ListWithButtons _rows;
 
         public RulesDialog(MainForm app) : base(app, "Title rules")
         {
             var g = Grid(1);
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.Controls.Add(DialogUi.Note("From now on, time goes to a category by window title, like \"YouTube\" in Google Chrome → Entertainment.", DialogUi.PageWidth), 0, 0);
-            _list = new SimpleList(new[] { "Title contains", "App", "Category" }, new[] { 140, 120 }) { EmptyText = "No rules yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
-            _list.Align(HorizontalAlignment.Left, 2);
-            g.Controls.Add(_list, 0, 1);
             var add = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0) });
-            _contains = UI.MakeTextBox(Theme.Px(150));
+            _contains = UI.MakeTextBox(Theme.Px(150), "Text in the title");
             _contains.Margin = new Padding(0, Theme.Px(1), Theme.Px(8), 0);
             _app = Ui3.Combo(false, Theme.Px(150));
             _cat = Ui3.Combo(true, Theme.Px(120));
+            _app.AccessibleName = "App"; _cat.AccessibleName = "Category";
             add.Controls.Add(_contains); add.Controls.Add(_app); add.Controls.Add(_cat);
             add.Controls.Add(UI.MakeButton("Add rule", delegate { Add(); }, true));
-            g.Controls.Add(add, 0, 2);
-            Label how = DialogUi.Note("Text the title contains  ·  in which app (or any)  ·  counts as which category", Theme.Px(560));
-            how.Margin = new Padding(0, Theme.Px(6), 0, 0);
-            g.Controls.Add(how, 0, 3);
+            g.Controls.Add(add, 0, 1);
+            _list = new SimpleList(new[] { "Title contains", "App", "Category" }, new[] { 140, 120 }) { EmptyText = "No rules yet.", EmptyIcon = "category" };
+            _list.Align(HorizontalAlignment.Left, 2);
             var remove = UI.MakeButton("Remove selected", delegate { Remove(); }, false);
             _list.NeedsRow(remove);
-            g.Controls.Add(DialogUi.Buttons(remove, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 4);
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            _rows = new ListWithButtons(_list, DialogUi.Buttons(remove, UI.MakeButton("Close", delegate { Close(); }, false))) { Margin = new Padding(0, Theme.Px(16), 0, 0) };
+            g.Controls.Add(_rows, 0, 2);
+            g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             Controls.Add(g);
 
             _app.Items.Add(new Choice { Key = "", Text = "Any app" });
@@ -149,6 +147,7 @@ namespace TimeTracker
                 rows.Add(new[] { r.Contains, appName, r.Category });
             }
             _list.SetRows(rows, null);
+            _rows.RowsChanged();
         }
 
         void Add()
