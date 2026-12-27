@@ -212,6 +212,7 @@ static class Shots
                 {
                     new KeyValuePair<string, Func<Form>>("dlg-app", () => new AppDialog(f, "code.exe")),
                     new KeyValuePair<string, Func<Form>>("dlg-category", () => new CategoryDialog(f, "cat:Work")),
+                    new KeyValuePair<string, Func<Form>>("dlg-category-games", () => new CategoryDialog(f, "cat:Games")),   // in a colour that isn't the accent's
                     new KeyValuePair<string, Func<Form>>("dlg-welcome", () => new WelcomeDialog(f)),
                     new KeyValuePair<string, Func<Form>>("dlg-reports-day", () => new ReportDialog(f, "day", today)),
                 };

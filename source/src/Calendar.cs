@@ -7,12 +7,47 @@ using System.Windows.Forms;
 
 namespace TimeTracker
 {
+    /// <summary>What the grids of shaded squares (Calendar, Rhythm) draw the same way.</summary>
+    static class Shades
+    {
+        const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+
+        /// <summary>A text's size as the paint will draw it: measured without a Graphics, Windows ignores NoPadding and says too much.</summary>
+        public static Size Measure(Graphics g, string text) { return TextRenderer.MeasureText(g, text, Theme.Small, Size.Empty, Flags); }
+
+        /// <summary>The ring around a square (the one under the mouse, or today), in the gap beside it.</summary>
+        public static void Ring(Graphics g, RectangleF r, float radius, Color c)
+        {
+            float w = Math.Max(1.5f, Theme.S * 1.5f);
+            using (var p = new Pen(c, w))
+            using (var path = HeroPanel.Rounded(new RectangleF(r.X - w / 2, r.Y - w / 2, r.Width + w, r.Height + w), radius + w / 2)) g.DrawPath(p, path);
+        }
+
+        /// <summary>The scale under a grid: "Less", its five shades, "More", ending at <paramref name="right"/>. Returns where it starts.</summary>
+        public static int Scale(Graphics g, int right, int y, int square, int gap, float radius, Func<int, Color> shade)
+        {
+            Size less = Measure(g, "Less"), more = Measure(g, "More");
+            int room = Theme.Px(6), x = right - more.Width;
+            TextRenderer.DrawText(g, "More", Theme.Small, new Point(x, y), Theme.Muted, Flags);
+            x -= room - gap;
+            for (int l = 4; l >= 0; l--)
+            {
+                x -= square + gap;
+                UI.FillRound(g, x, y + (more.Height - square) / 2, square, square, radius / Theme.S, shade(l));
+            }
+            x -= room + less.Width;
+            TextRenderer.DrawText(g, "Less", Theme.Small, new Point(x, y), Theme.Muted, Flags);
+            return x;
+        }
+    }
+
     /// <summary>A year as one strip of days, a column per week (Monday on top), shaded by hours. Hover for the day,
     /// click to open it.</summary>
     public sealed class CalendarStrip : Control
     {
         CalendarYear _year;
         int _metric;
+        Color _tint;
         DateTime _hover = DateTime.MinValue;
 
         /// <summary>Raised with the day you click (only days up to today).</summary>
@@ -21,6 +56,7 @@ namespace TimeTracker
         public CalendarStrip()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.Selectable, false); TabStop = false;   // nothing here for the keyboard
             BackColor = Theme.Bg;
             Font = Theme.Small;
         }
@@ -92,11 +128,19 @@ namespace TimeTracker
         /// <summary>A category's colour, as everywhere else (the main window's; set by the page). Null: the accent.</summary>
         public Func<string, Color> CategoryColor;
 
+        /// <summary>The colour of a page about one app or category (its category's), whose days are then shaded by one category's
+        /// steps and say only their own time. Empty: the year of everything.</summary>
+        public Color Tint { get { return _tint; } set { _tint = value; Invalidate(); } }
+
+        /// <summary>The shade of a day (0 to 4) with this much time.</summary>
+        public int LevelOf(double seconds) { return CalendarYear.Level(seconds, _tint.IsEmpty ? _metric : 1); }
+
         /// <summary>All = the accent; a category uses its own colour, as everywhere else.</summary>
         Color Hue
         {
             get
             {
+                if (!_tint.IsEmpty) return _tint;
                 string cat = _year != null ? _year.CategoryOf(_metric) : null;
                 return cat != null && CategoryColor != null ? CategoryColor(cat) : Theme.Accent;
             }
@@ -112,6 +156,7 @@ namespace TimeTracker
             double total = _year.At(d, 0);
             if (total < CalendarYear.MinSeconds) return new HoverText(head).Add("Nothing tracked");
             var t = new HoverText(head, Fmt.Dur(total));
+            if (!_tint.IsEmpty) return t;   // the total is one app's or category's: the day's other categories don't add up to it
             var cats = new List<KeyValuePair<string, double>>();
             for (int m = 1; m <= _year.Categories.Count; m++)   // every real category with a minute or more
             {
@@ -153,10 +198,11 @@ namespace TimeTracker
             Graphics g = e.Graphics;
             g.Clear(Theme.Bg);
             if (_year == null) return;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;   // sharp edges
             int c = Cell, unit = c + Gap, left = LeftPad, top = TopPad;   // once: asked for every day (CellRect), measuring took most of the paint
             float radius = Math.Max(1.5f, c / 4.5f);
             int labelRight = -1;
+            Rectangle today = Rectangle.Empty, hover = Rectangle.Empty;
             Color future = Theme.Blend(Theme.Fg, Theme.Bg, 0.10);
             for (DateTime d = new DateTime(_year.Year, 1, 1); d.Year == _year.Year; d = d.AddDays(1))
             {
@@ -169,7 +215,7 @@ namespace TimeTracker
                     if (r.Left > labelRight)
                     {
                         TextRenderer.DrawText(g, m, Theme.Small, new Point(r.Left, 0), Theme.Muted, Flags);
-                        labelRight = r.Left + TextRenderer.MeasureText(m, Theme.Small, Size.Empty, Flags).Width + Theme.Px(4);
+                        labelRight = r.Left + Shades.Measure(g, m).Width + Theme.Px(4);
                     }
                 }
                 if (d > _year.Today)
@@ -177,43 +223,29 @@ namespace TimeTracker
                     using (var p = new Pen(future)) using (var path = HeroPanel.Rounded(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), radius)) g.DrawPath(p, path);
                     continue;
                 }
-                using (var b = new SolidBrush(Shade(CalendarYear.Level(_year.At(d, _metric), _metric))))
+                using (var b = new SolidBrush(Shade(LevelOf(_year.At(d, _metric)))))
                 using (var path = HeroPanel.Rounded(r, radius)) g.FillPath(b, path);
-                if (d == _year.Today || d == _hover)
-                {
-                    float w = Math.Max(1.5f, Theme.S * 1.5f);
-                    using (var p = new Pen(d == _hover ? Theme.Accent : Theme.Fg, w))
-                    using (var path = HeroPanel.Rounded(new RectangleF(r.X - w / 2, r.Y - w / 2, r.Width + w, r.Height + w), radius + w / 2)) g.DrawPath(p, path);
-                }
+                if (d == _hover) hover = r; else if (d == _year.Today) today = r;
             }
+            // last: small squares stand so close that the next ones would cover a ring
+            if (!today.IsEmpty) Shades.Ring(g, today, radius, Theme.Fg);
+            if (!hover.IsEmpty) Shades.Ring(g, hover, radius, Theme.Accent);
             string[] names = { CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames[1], "", CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames[3], "",
                                CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames[5], "", "" };
             for (int i = 0; i < 7; i++)
                 if (names[i] != "")
                 {
                     // centred on the row, never clipped to it (the squares can be smaller than the text)
-                    Size ns = TextRenderer.MeasureText(names[i], Theme.Small, Size.Empty, Flags);
-                    TextRenderer.DrawText(g, names[i], Theme.Small, new Point(LeftPad - Theme.Px(6) - ns.Width, TopPad + i * (c + Gap) + (c - ns.Height) / 2), Theme.Muted, Flags);
+                    Size ns = Shades.Measure(g, names[i]);
+                    TextRenderer.DrawText(g, names[i], Theme.Small, new Point(left - Theme.Px(6) - ns.Width, top + i * unit + (c - ns.Height) / 2), Theme.Muted, Flags);
                 }
 
             // the legend under the grid: "Click a day to open it" on the left, Less [shades] More on the right
-            int ly = TopPad + 7 * (c + Gap) + Theme.Px(10), right = LeftPad + 53 * (c + Gap) - Gap;
-            Size more = TextRenderer.MeasureText("More", Theme.Small, Size.Empty, Flags);
-            int lx = right - more.Width;
-            TextRenderer.DrawText(g, "More", Theme.Small, new Point(lx, ly), Theme.Muted, Flags);
-            int sw = Math.Min(c, more.Height);
-            lx -= Theme.Px(6) - Gap;   // the same room before "More" as after "Less"
-            for (int l = 4; l >= 0; l--)
-            {
-                lx -= sw + Gap;
-                using (var b = new SolidBrush(Shade(l))) using (var path = HeroPanel.Rounded(new Rectangle(lx, ly + (more.Height - sw) / 2, sw, sw), radius)) g.FillPath(b, path);
-            }
-            Size less = TextRenderer.MeasureText("Less", Theme.Small, Size.Empty, Flags);
-            lx -= Theme.Px(6) + less.Width;
-            TextRenderer.DrawText(g, "Less", Theme.Small, new Point(lx, ly), Theme.Muted, Flags);
+            int ly = top + 7 * unit + Theme.Px(10);
+            int lx = Shades.Scale(g, left + 53 * unit - (unit - c), ly, Math.Min(c, Shades.Measure(g, "More").Height), unit - c, radius, Shade);
             string hint = "Click a day to open it";
-            if (TextRenderer.MeasureText(hint, Theme.Small, Size.Empty, Flags).Width < lx - LeftPad - Theme.Px(12))
-                TextRenderer.DrawText(g, hint, Theme.Small, new Point(LeftPad, ly), Theme.Muted, Flags);
+            if (Shades.Measure(g, hint).Width < lx - left - Theme.Px(12))
+                TextRenderer.DrawText(g, hint, Theme.Small, new Point(left, ly), Theme.Muted, Flags);
         }
     }
 

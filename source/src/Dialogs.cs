@@ -397,8 +397,8 @@ namespace TimeTracker
             return "The last " + AppOverview.RhythmWeeks + " weeks, on average." + (string.IsNullOrEmpty(f) ? "" : " " + f);
         }
 
-        /// <summary>Fills in the overview of an app (its exe) or a category ("cat:Name"), for this year.</summary>
-        public void Load(string key)
+        /// <summary>Fills in the overview of an app (its exe) or a category ("cat:Name"), for this year, in the category's colour.</summary>
+        public void Load(string key, string category)
         {
             try { _overview = _app.Svc.GetAppOverview(key, _app.Svc.Today.Year); }
             catch (Exception ex) { Log.Error("overview failed", ex); return; }
@@ -422,6 +422,7 @@ namespace TimeTracker
             else { _factValue[3].Text = "\u2014"; _factText[3].Text = "longest session"; }
 
             _calHead.Text = today.Year.ToString(CultureInfo.InvariantCulture);
+            _cal.Tint = _rhythm.Tint = _app.CategoryColor(category);
             _cal.SetData(o.Year, 0);
             _rhythm.Data = o.Rhythm;
             _rhythm.Invalidate();
@@ -504,7 +505,7 @@ namespace TimeTracker
         {
             string name = Categories.NameOf(_key);
             List<CategoryApp> apps = App.Svc.AppsInCategory(name, null, null);
-            _ov.Load(_key);
+            _ov.Load(_key, name);
             double total = _ov.Overview != null ? _ov.Overview.Total : 0;
             _sub.Text = apps.Count + (apps.Count == 1 ? " app" : " apps") + " · " + Fmt.Dur(total) + " in total";
             double lim;
@@ -723,7 +724,7 @@ namespace TimeTracker
             for (int i = 0; i < _detail.Titles.Count && i < 50; i++)
                 tr.Add(new[] { Fmt.Clip(_detail.Titles[i].Title, 90), Fmt.Dur(_detail.Titles[i].Seconds) });
             _titles.SetRows(tr, null);
-            _ov.Load(_exe);
+            _ov.Load(_exe, _detail.Category);
             _ignore.Text = _detail.Ignored ? "Track again" : "Stop tracking";
         }
 

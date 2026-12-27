@@ -726,9 +726,14 @@ static partial class UiTests
             var rhythm = (RhythmDialog)form.TopDialog;
             Find<Segmented>(rhythm).Find(s => s.Count == Rhythm.WeekChoices.Length).Pick(0);
             Eq(Rhythm.WeekChoices[0], rhythm.Data.Weeks, "the switch picks the weeks");
-            Mouse(rhythm.View, "Move", rhythm.View.Width - 3, rhythm.View.Height - 3);
+            Rectangle corner = rhythm.View.CellRect(6, 23);
+            Mouse(rhythm.View, "Move", corner.Right - 2, corner.Bottom - 2);
             string last = rhythm.View.TextOf(6, 23);
             Check(last.StartsWith("Sunday") && HoverTip.TextOn(rhythm.View) == last, "hovering an hour says how much it usually is: " + last);
+            Check(corner.Height <= Theme.Px(64) && corner.Bottom < rhythm.View.Height, "the hours don't stretch with the page, their scale stands under them: " + corner + " in " + rhythm.View.Size);
+            Mouse(rhythm.View, "Move", corner.Right - 2, corner.Bottom + Theme.Px(4));
+            Eq("", HoverTip.TextOn(rhythm.View), "and under the grid there is no hour");
+            Mouse(rhythm.View, "Move", corner.Right - 2, corner.Bottom - 2);
             Leave(rhythm.View);
             Eq("", HoverTip.TextOn(rhythm.View), "and the card goes with the mouse");
             form.ClosePages();

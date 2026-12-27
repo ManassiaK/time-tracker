@@ -601,28 +601,44 @@ namespace TimeTracker
     }
 
     // ===================================================================== Insights > Rhythm
-    /// <summary>A weekday × hour grid: each cell's shade is its average time, against the busiest cell.</summary>
+    /// <summary>A weekday × hour grid: each cell's shade is its average time, against the busiest cell. The cells don't stretch
+    /// with a tall page: they stay at the top.</summary>
     public sealed class RhythmGrid : Control
     {
         public Rhythm Data;
         public string Category = "";
         public Color Tint = Theme.Accent;
+        /// <summary>Whether "Less ... More" stands under the grid.</summary>
+        public bool ShowScale;
 
         int _hoverD = -1, _hoverC = -1;
 
         public RhythmGrid()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.Selectable, false); TabStop = false;
         }
 
-        int LabelW { get { return TextRenderer.MeasureText("Wed", Theme.Small).Width + Theme.Px(8); } }
-        int HeadH { get { return TextRenderer.MeasureText("12a", Theme.Small).Height + Theme.Px(4); } }
+        // measured once: asked for with every cell
+        readonly int LabelW = TextRenderer.MeasureText("Wed", Theme.Small).Width + Theme.Px(8);
+        readonly int HeadH = TextRenderer.MeasureText("12a", Theme.Small).Height + Theme.Px(4);
+        int ScaleH { get { return ShowScale ? HeadH + Theme.Px(6) : 0; } }
+        float ColW { get { return (Width - LabelW) / 24f; } }
+        float RowH { get { return Math.Max(1, Math.Min(Theme.Px(64), (Height - HeadH - ScaleH) / 7f)); } }
+        static int Gap { get { return Math.Max(1, Theme.Px(2)); } }
+        const int Round = 4;
 
-        RectangleF Cell(int d, int c)
+        /// <summary>Where a weekday's hour is drawn, on whole pixels.</summary>
+        public Rectangle CellRect(int d, int c)
         {
-            float cw = (Width - LabelW) / 24f, ch = (Height - HeadH) / 7f;
-            return new RectangleF(LabelW + c * cw, HeadH + d * ch, cw, ch);
+            float cw = ColW, ch = RowH;
+            int left = LabelW, top = HeadH;
+            int x = left + (int)Math.Round(c * cw), y = top + (int)Math.Round(d * ch);
+            return new Rectangle(x, y, Math.Max(1, left + (int)Math.Round((c + 1) * cw) - x - Gap), Math.Max(1, top + (int)Math.Round((d + 1) * ch) - y - Gap));
         }
+
+        /// <summary>The colour of an hour with this share (0 to 1) of the busiest one's strength.</summary>
+        Color Shade(double t) { return Theme.Blend(Tint, Theme.Hover, 0.15 + 0.85 * t); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -632,26 +648,30 @@ namespace TimeTracker
             double[,] cells = Data.Of(Category);
             double max = 0;
             foreach (double v in cells) max = Math.Max(max, v);
-            float gap = Math.Max(1f, Theme.Px(2));
             for (int d = 0; d < 7; d++)
             {
-                RectangleF row = Cell(d, 0);
-                TextRenderer.DrawText(g, Rhythm.DayNames[d].Substring(0, 3), Theme.Small, new Rectangle(0, (int)row.Top, LabelW - Theme.Px(6), (int)row.Height),
+                Rectangle row = CellRect(d, 0);
+                TextRenderer.DrawText(g, Rhythm.DayNames[d].Substring(0, 3), Theme.Small, new Rectangle(0, row.Top, LabelW - Theme.Px(6), row.Height),
                                       Theme.Muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 for (int c = 0; c < 24; c++)
                 {
-                    RectangleF r = Cell(d, c);
-                    double t = max > 0 ? Math.Sqrt(cells[d, c] / max) : 0;
-                    Color col = cells[d, c] < 1 ? Theme.Hover : Theme.Blend(Tint, Theme.Hover, 0.15 + 0.85 * t);
-                    using (var br = new SolidBrush(col)) g.FillRectangle(br, r.X, r.Y, r.Width - gap, r.Height - gap);
-                    if (d == _hoverD && c == _hoverC)
-                        using (var pen = new Pen(Theme.Fg)) g.DrawRectangle(pen, r.X, r.Y, r.Width - gap - 1, r.Height - gap - 1);
+                    Rectangle r = CellRect(d, c);
+                    UI.FillRound(g, r.X, r.Y, r.Width, r.Height, Round, cells[d, c] < 1 ? Theme.Hover : Shade(max > 0 ? Math.Sqrt(cells[d, c] / max) : 0));
                 }
+            }
+            if (_hoverD >= 0)
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                Shades.Ring(g, CellRect(_hoverD, _hoverC), Round * Theme.S, Theme.Accent);
+            }
+            if (ShowScale)
+            {
+                Rectangle end = CellRect(6, 23);
+                Shades.Scale(g, end.Right, end.Bottom + Theme.Px(10), Theme.Px(14), Gap, 3 * Theme.S, l => l == 0 ? Theme.Hover : Shade(l / 4.0));
             }
             for (int c = 0; c < 24; c += 3)
             {
-                RectangleF r = Cell(0, c);
-                TextRenderer.DrawText(g, Fmt.HourLabel(Data.HourOf(c), true), Theme.Small, new Point((int)r.X, 0), Theme.Muted, TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, Fmt.HourLabel(Data.HourOf(c), true), Theme.Small, new Point(CellRect(0, c).X, 0), Theme.Muted, TextFormatFlags.NoPadding);
             }
         }
 
@@ -659,10 +679,10 @@ namespace TimeTracker
         {
             base.OnMouseMove(e);
             int d = -1, c = -1;
-            if (Data != null && e.X >= LabelW && e.Y >= HeadH && Width > LabelW && Height > HeadH)
+            if (Data != null && Width > LabelW && e.X >= LabelW && e.Y >= HeadH && e.Y < CellRect(6, 0).Bottom)
             {
-                c = Math.Min(23, (int)((e.X - LabelW) / ((Width - LabelW) / 24f)));
-                d = Math.Min(6, (int)((e.Y - HeadH) / ((Height - HeadH) / 7f)));
+                c = Math.Min(23, (int)((e.X - LabelW) / ColW));
+                d = Math.Min(6, (int)((e.Y - HeadH) / RowH));
             }
             if (d == _hoverD && c == _hoverC) return;
             _hoverD = d; _hoverC = c;
@@ -725,7 +745,7 @@ namespace TimeTracker
             _facts.MaximumSize = new Size(DialogUi.PageWidth, 0);
             _facts.Margin = new Padding(0, Theme.Px(12), 0, 0);
             g.Controls.Add(_facts, 0, 2);
-            _grid = new RhythmGrid { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0), BackColor = Theme.Bg };
+            _grid = new RhythmGrid { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0), BackColor = Theme.Bg, ShowScale = true };
             g.Controls.Add(_grid, 0, 3);
             g.Controls.Add(DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 4);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));

@@ -1289,6 +1289,10 @@ static partial class UiTests
                     Check(ad.FactsText.StartsWith(Fmt.Dur(3600) + " since "), "facts: " + ad.FactsText);
                     Check(ad.BestDayLink.Cursor == Cursors.Hand && ad.Overview.BestDay.Day == d, "the best day is a link to today");
                     Check(ad.RhythmView.Data != null && ad.RhythmView.Data.Weeks == AppOverview.RhythmWeeks, "and the app's weekly rhythm");
+                    Color work = form.CategoryColor("Work");
+                    Check(ad.Calendar.Tint == work && ad.RhythmView.Tint == work, "both in the colour of its category");
+                    Rectangle sq = ad.Calendar.CellRect(today);
+                    Check(ad.Calendar.LevelOf(3 * 3600) == CalendarYear.Level(3 * 3600, 1) && ad.Calendar.TipAt(new Point(sq.X + 2, sq.Y + 2)).ToString().EndsWith(" · " + Fmt.Dur(3600)), "a day is shaded by one category's hours and says the app's time alone: " + ad.Calendar.TipAt(new Point(sq.X + 2, sq.Y + 2)));
                     Eq(0, ad.SitesList.Items.Count, "Code has no websites");
                     ad.ShowTab(1); Application.DoEvents();
                     Check(ad.DaysList.Visible && !ad.Calendar.Visible && ad.DaysList.Items.Count == 1, "Time per day lists its day");
@@ -1300,6 +1304,13 @@ static partial class UiTests
                 using (var cd = (CategoryDialog)form.TopDialog)
                 {
                     CheckPage(form, cd);
+                    // the wheel over a view that takes no focus scrolls the page under it
+                    Size was = form.Size; form.Size = form.MinimumSize; Application.DoEvents();
+                    int at = cd.Panel.AutoScrollPosition.Y;
+                    Check(!cd.Panel.Calendar.TabStop && !cd.Panel.Calendar.CanSelect, "Tab passes the calendar by");
+                    SendTo(cd.Panel.Calendar.Handle, 0x020A, new IntPtr(-120 << 16), IntPtr.Zero); Application.DoEvents();
+                    Check(cd.Panel.AutoScrollPosition.Y < at, "and the wheel over it still scrolls the page: " + at + " -> " + cd.Panel.AutoScrollPosition.Y);
+                    form.Size = was; Application.DoEvents();
                     Check(cd.Overview != null && cd.Overview.Total >= 3600 && cd.Panel.Calendar.Visible, "a category's hub has the overview: " + (cd.Overview == null ? "none" : Fmt.Dur(cd.Overview.Total)));
                     Check(cd.Text.StartsWith("Work", StringComparison.Ordinal) && cd.Key == "cat:Work", "titled by the category");
                     ClosePage(form, cd);
