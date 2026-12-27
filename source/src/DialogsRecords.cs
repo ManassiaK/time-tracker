@@ -274,25 +274,41 @@ namespace TimeTracker
             g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             g.Controls.Add(DialogUi.Note("Your data is copied once a day: " + UsageStore.KeptText +
                                          ". Deleting or restoring saves a copy of what you have now first.", DialogUi.PageWidth), 0, 0);
-            _list = new SimpleList("Backup", "Size") { EmptyText = "No backups yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            _list = new SimpleList("Backup", "Size") { EmptyText = "No backups yet.", EmptyIcon = "history", Clickable = true, Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             _list.ItemActivate += delegate { Restore(); };
             g.Controls.Add(_list, 0, 1);
 
             // the extra copy in a second place (OneDrive, a USB drive...)
-            var box = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, Theme.Px(16), 0, 0) };
+            // off it is a setting like any other; on, a block with where the copy is, and the buttons for it under that
+            _copyOff = new BlockRow("Extra copy", "Also copy every backup to OneDrive or another folder, in case this PC breaks.",
+                                    UI.MakeButton("Choose a folder…", delegate { ChooseCopy(); }, false), true, true) { Margin = new Padding(0, Theme.Px(16), 0, 0) };
+            g.Controls.Add(_copyOff, 0, 2);
+            _copyOn = new BlockGrid { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 1, Margin = new Padding(0, Theme.Px(16), 0, 0) };
+            _copyOn.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _copyOn.Blocks.Add(0);
+            var box = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, BackColor = Theme.Surface1, Margin = new Padding(Theme.Px(16), Theme.Px(10), Theme.Px(16), Theme.Px(12)) };
             box.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             box.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            box.Controls.Add(UI.MakeLabel("Extra copy", Theme.BaseBold, Theme.Fg), 0, 0);
-            _copyState = UI.MakeLabel("Off", Theme.BaseBold, Theme.Muted);
-            _copyState.Anchor = AnchorStyles.Right;
+            box.Controls.Add(UI.MakeLabel("Extra copy", Theme.Base, Theme.Fg), 0, 0);
+            _copyState = new EdgeLabel { Font = Theme.BaseBold, Anchor = AnchorStyles.Right };
             box.Controls.Add(_copyState, 1, 0);
+            _copyPath = new EdgeLabel { Font = Theme.Small, ForeColor = Theme.Fg, IsPath = true, AutoSize = false, Height = Theme.Small.Height, Dock = DockStyle.Fill,
+                                        Margin = new Padding(EdgeLabel.Inset(Theme.Small), Theme.Px(3), 0, 0) };
+            box.Controls.Add(_copyPath, 0, 1); box.SetColumnSpan(_copyPath, 2);
             _copyText = UI.MakeLabel("", Theme.Small, Theme.Muted);
-            _copyText.MaximumSize = new Size(DialogUi.PageWidth, 0);
-            _copyText.Margin = new Padding(0, Theme.Px(4), 0, 0);
-            box.Controls.Add(_copyText, 0, 1); box.SetColumnSpan(_copyText, 2);
-            _copyButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(8), 0, 0) };
-            box.Controls.Add(_copyButtons, 0, 2); box.SetColumnSpan(_copyButtons, 2);
-            g.Controls.Add(box, 0, 2);
+            _copyText.Margin = new Padding(0, Theme.Px(2), 0, 0);
+            box.Controls.Add(_copyText, 0, 2); box.SetColumnSpan(_copyText, 2);
+            var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            buttons.Controls.Add(UI.MakeButton("Change folder…", delegate { ChooseCopy(); }, false));
+            buttons.Controls.Add(UI.MakeButton("Open it", delegate { OpenFolder(App.Svc.BackupCopyRoot); }, false));
+            buttons.Controls.Add(UI.MakeButton("Turn off", delegate
+            {
+                try { App.Svc.SetBackupCopy(""); } catch (Exception ex) { Fail(ex); }
+                ReloadCopy();
+            }, false));
+            box.Controls.Add(buttons, 0, 3); box.SetColumnSpan(buttons, 2);
+            _copyOn.Controls.Add(box, 0, 0);
+            g.Controls.Add(_copyOn, 0, 3);
 
             var left = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
             var restore = UI.MakeButton("Restore…", delegate { Restore(); }, false);
@@ -300,57 +316,41 @@ namespace TimeTracker
             left.Controls.Add(restore);
             left.Controls.Add(UI.MakeButton("Back up now", delegate { BackupNow(); }, true));
             left.Controls.Add(UI.MakeButton("Open folder", delegate { OpenFolder(App.Svc.Store.BackupRoot); }, false));
-            g.Controls.Add(DialogUi.Buttons(left, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 3);
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            g.Controls.Add(DialogUi.Buttons(left, UI.MakeButton("Close", delegate { Close(); }, false)), 0, 4);
+            for (int i = 0; i < 5; i++) g.RowStyles.Add(i == 1 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
             Controls.Add(g);
             Reload();
             Place(480, 560);
         }
 
-        readonly Label _copyState, _copyText;
-        readonly FlowLayoutPanel _copyButtons;
+        readonly BlockRow _copyOff;
+        readonly BlockGrid _copyOn;
+        readonly EdgeLabel _copyState, _copyPath;
+        readonly Label _copyText;
 
-        /// <summary>The extra copy's state line (for tests).</summary>
-        public string CopyStateText { get { return _copyState.Text + " | " + _copyText.Text; } }
+        /// <summary>What the extra copy's block says (for tests).</summary>
+        public string CopyStateText { get { return App.Svc.BackupCopy.Length == 0 ? "Off | " + _copyOff.Says : _copyState.Text + " | " + _copyPath.Text + " | " + _copyText.Text; } }
 
         void ReloadCopy()
         {
-            string folder = App.Svc.BackupCopy;
-            _copyButtons.Controls.Clear();
-            if (folder.Length == 0)
-            {
-                _copyState.Text = "Off"; _copyState.ForeColor = Theme.Muted;
-                _copyText.ForeColor = Theme.Muted;
-                _copyText.Text = "Also copy every backup to a folder you choose, in case this PC breaks. OneDrive is a good pick.";
-                _copyButtons.Controls.Add(UI.MakeButton("Choose a folder…", delegate { ChooseCopy(); }, false));
-                return;
-            }
+            bool on = App.Svc.BackupCopy.Length > 0;
+            _copyOff.Visible = !on; _copyOn.Visible = on;
+            if (!on) return;
             string err = App.Svc.BackupCopyError;
             List<string> copies = App.Svc.ListBackupCopies();
-            string newest = "no copy there yet";
+            string newest = "No copy there yet.";
             if (copies.Count > 0)
             {
                 DateTime when = DateTime.MinValue;
                 try { when = Directory.GetLastWriteTime(Path.Combine(App.Svc.BackupCopyRoot, copies[0])); } catch { }
-                newest = "newest copy there: " + Fmt.DayLabel(Fmt.ParseDay(copies[0]), false) +
-                         (when > DateTime.MinValue ? " (copied " + when.ToString("t") + ")" : "");
+                newest = "Newest copy: " + Fmt.DayLabel(Fmt.ParseDay(copies[0]), false) +
+                         (when > DateTime.MinValue ? " (copied " + when.ToString("t") + ")" : "") + ".";
             }
             _copyState.Text = err != null ? "Problem" : "On";
             _copyState.ForeColor = err != null ? Theme.Warn : Theme.Good;
-            _copyText.ForeColor = Theme.Fg;
-            _copyText.Text = "Every backup is also copied to:\n" + App.Svc.BackupCopyRoot + "\n" +
-                             (err != null ? "The last copy failed: " + err + " It's tried again with the next backup."
-                                          : char.ToUpper(newest[0]) + newest.Substring(1) + ". They're kept like the ones here.");
-            _copyButtons.Controls.Add(UI.MakeButton("Change folder…", delegate { ChooseCopy(); }, false));
-            _copyButtons.Controls.Add(UI.MakeButton("Open it", delegate { OpenFolder(App.Svc.BackupCopyRoot); }, false));
-            _copyButtons.Controls.Add(UI.MakeButton("Turn off", delegate
-            {
-                try { App.Svc.SetBackupCopy(""); } catch (Exception ex) { Fail(ex); }
-                ReloadCopy();
-            }, false));
+            _copyPath.Text = App.Svc.BackupCopyRoot;
+            _copyText.ForeColor = err != null ? Theme.Warn : Theme.Muted;
+            _copyText.Text = err != null ? "The last copy failed: " + err + " It's tried again with the next backup." : newest;
         }
 
         void ChooseCopy()

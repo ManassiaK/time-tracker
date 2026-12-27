@@ -596,12 +596,15 @@ static partial class UiTests
         Check(svc.ListSafetyCopies().Contains(UsageStore.BeforeRestore), "with a copy of what was there");
 
         // the extra copy, set and turned off (picking its folder is Windows' own dialog)
-        svc.SetBackupCopy(NewDir());
+        string copy = NewDir();
+        svc.SetBackupCopy(copy);
         form.ClosePages(); form.Open("backups"); Application.DoEvents();
         bd = (BackupsDialog)form.TopDialog;
-        Check(bd.CopyStateText.StartsWith("On | Every backup is also copied to:"), "the extra copy is on: " + bd.CopyStateText);
+        Check(bd.CopyStateText.StartsWith("On | " + copy) && !bd.CopyStateText.Contains("failed"), "the extra copy is on, and says where: " + bd.CopyStateText);
+        Check(!Find<Button>(bd).Find(b => b.Text == "Choose a folder…").Visible, "with no folder left to choose");
         Press(bd, "Turn off");
         Check(svc.BackupCopy == "" && bd.CopyStateText.StartsWith("Off | "), "Turn off turns it off");
+        Check(Find<Button>(bd).Find(b => b.Text == "Choose a folder…").Visible && !Find<Button>(bd).Find(b => b.Text == "Turn off").Visible, "and one can be chosen again");
         form.ClosePages();
     }
 
