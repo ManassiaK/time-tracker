@@ -533,6 +533,10 @@ static partial class UiTests
             }
         }, "app list draws milestones");
         Eq("67%", tree.Items[1].SubItems[2].Text, "detail share = share of its app");
+        Eq("", tree.Columns[3].Text, "no Change heading over rows without one");
+        tree.SetRows(new List<AppRow> { new AppRow { Exe = "a.exe", Name = "A", Seconds = 3600, Share = 0.996, HasChange = true, Change = 600 }, new AppRow { Exe = "b.exe", Name = "B", Seconds = 15, Share = 0.004 }, new AppRow { Exe = "c.exe", Name = "C" } });
+        Eq("Change", tree.Columns[3].Text, "one with a change is enough for it");
+        Eq("100% | <1% | 0%", tree.Items[0].SubItems[2].Text + " | " + tree.Items[1].SubItems[2].Text + " | " + tree.Items[2].SubItems[2].Text, "a little is not nothing");
 
         // change column text and colour
         Eq("\u25B2 30m", AppList.Text3(new AppRow { HasChange = true, Change = 1800 }), "change up");

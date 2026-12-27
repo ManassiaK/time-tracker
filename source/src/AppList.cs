@@ -116,7 +116,9 @@ namespace TimeTracker
 
         double Grown(double share) { return _grow != null && _grow.Moving ? share * _grow.Part : share; }
 
-        int _hot = -1;   // expandable row under the mouse (highlighted, hand cursor)
+        int _hot = -1;   // the row under the mouse (highlighted)
+        /// <summary>That row, -1 for none (for tests).</summary>
+        public int HotRow { get { return _hot; } }
 
         /// <summary>The row at a point in client coordinates, or null.</summary>
         public AppRow RowAt(int x, int y)
@@ -128,10 +130,16 @@ namespace TimeTracker
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            ListViewItem it = GetItemAt(e.X, e.Y);
+            Light(e.Location);
+        }
+
+        /// <summary>Light the row at this point, and no other.</summary>
+        void Light(Point at)
+        {
+            ListViewItem it = ClientRectangle.Contains(at) ? GetItemAt(at.X, at.Y) : null;
             AppRow r = it != null ? (AppRow)it.Tag : null;
-            int hot = r != null && (r.Expandable || r.MoreRow) ? it.Index : -1;
-            Cursor = hot >= 0 ? Cursors.Hand : Cursors.Default;
+            int hot = r != null ? it.Index : -1;
+            Cursor = r != null && (r.Expandable || r.MoreRow) ? Cursors.Hand : Cursors.Default;   // the hand: one click does something
             if (hot == _hot) return;
             int old = _hot;
             _hot = hot;
@@ -190,6 +198,7 @@ namespace TimeTracker
         protected override void WndProc(ref Message m)
         {
             base.WndProc(ref m);
+            if (m.Msg == 0x020A) Light(PointToClient(Cursor.Position));   // WM_MOUSEWHEEL: another row lies under the mouse now
             int h = _filler != null ? _filler.Height : 0;
             ListTail.After(this, ref m, h > 0 ? h : Font.Height + Theme.Px(10), null);   // no column lines under the last row
         }
@@ -244,7 +253,7 @@ namespace TimeTracker
 
         static string Text0(AppRow r) { return r.Name + (r.Ignored ? "  (not tracked)" : ""); }
         static string Text1(AppRow r) { return r.MoreRow ? "" : Fmt.Dur(r.Seconds); }   // a limit has its own marker on the name line
-        static string Text2(AppRow r) { return r.MoreRow ? "" : Glance.ShareText(r.Share); }
+        static string Text2(AppRow r) { return r.MoreRow ? "" : r.Share > 0 && r.Share < 0.005 ? "<1%" : Glance.ShareText(r.Share); }
         public static string Text3(AppRow r)
         {
             if (!r.HasChange || r.IsDetail) return "";
@@ -259,12 +268,6 @@ namespace TimeTracker
         }
 
         /// <summary>What the first column lists: "App", or "Category" in the Categories view.</summary>
-        /// <summary>The "Change" heading only while the rows can have one (not for All time, or one hour).</summary>
-        public bool ChangeHeader
-        {
-            set { string t = value ? "Change" : ""; if (Columns[3].Text != t) Columns[3].Text = t; }
-        }
-
         public string NameHeader
         {
             get { return Columns[0].Text; }
@@ -280,6 +283,9 @@ namespace TimeTracker
             for (int i = 0; sameOrder && i < rows.Count; i++)
                 sameOrder = ((AppRow)Items[i].Tag).Exe == rows[i].Exe;
 
+            // "Change" stands over the column only while a row has one: not for All time, one hour, or a first day
+            string change = rows.Exists(r => Text3(r).Length > 0) ? "Change" : "";
+            if (Columns[3].Text != change) Columns[3].Text = change;
             _empty.Visible = rows.Count == 0;
             FitColumns();
             if (sameOrder)
@@ -334,6 +340,12 @@ namespace TimeTracker
             CenterEmpty();
         }
 
+        /// <summary>The room at both ends of a cell, and the size of an app's round tile, which its name stands beside and its websites' names
+        /// and the line before them stand under.</summary>
+        public static int CellPad { get { return Theme.Px(8); } }
+        static int Tile { get { return Theme.Px(34); } }
+        static int NameAt { get { return CellPad + Tile + Theme.Px(12); } }
+
         static void Put(ListViewItem.ListViewSubItem cell, string text) { if (cell.Text != text) cell.Text = text; }
 
         protected override void OnDrawColumnHeader(DrawListViewColumnHeaderEventArgs e)
@@ -342,7 +354,7 @@ namespace TimeTracker
             using (var br = new SolidBrush(Theme.Bg)) e.Graphics.FillRectangle(br, e.Bounds.X - 1, e.Bounds.Y, e.Bounds.Width + 2, e.Bounds.Height);
             var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding
                         | (e.Header.TextAlign == HorizontalAlignment.Right ? TextFormatFlags.Right : TextFormatFlags.Left);
-            Rectangle r = Rectangle.Inflate(e.Bounds, -Theme.Px(8), 0);
+            Rectangle r = Rectangle.Inflate(e.Bounds, -CellPad, 0);
             TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.SmallBold, r, Theme.Muted, flags);
         }
 
@@ -385,11 +397,11 @@ namespace TimeTracker
 
             if (e.ColumnIndex == 0 && row.IsDetail)
             {
-                // a website / document under its app: indented to the app's icon, with a guide line on the left
-                int x = b.Left + Theme.Px(8) + Theme.Px(15) - Theme.Px(8);   // under the middle of the app's tile
+                // a website / document under its app: its name under the app's, and a guide line under the middle of the app's tile
+                int x = b.Left + CellPad + Tile / 2;
                 using (var pen = new Pen(Theme.Border, Math.Max(1f, Theme.S)))
-                    g.DrawLine(pen, x + Theme.Px(8), b.Top, x + Theme.Px(8), b.Bottom);
-                x = b.Left + Theme.Px(8) + Theme.Px(30) + Theme.Px(12);
+                    g.DrawLine(pen, x, b.Top, x, b.Bottom);
+                x = b.Left + NameAt;
                 int right = Math.Min(b.Right, b.Left + Columns[0].Width);
                 if (!row.MoreRow && row.DetailKind == StatKeys.Site && SiteIconFor != null)
                     DrawSiteIcon(g, row, new Rectangle(x - Theme.Px(22), b.Top + (b.Height - BarSpace - Theme.Px(16)) / 2, Theme.Px(16), Theme.Px(16)), back);
@@ -404,8 +416,8 @@ namespace TimeTracker
             }
             else if (e.ColumnIndex == 0)
             {
-                int tile = Theme.Px(34), icon = Theme.Px(20);
-                int x = b.Left + Theme.Px(8);
+                int tile = Tile, icon = Theme.Px(20);
+                int x = b.Left + CellPad;
                 int cy = b.Top + (b.Height - BarSpace) / 2;   // name, hint and chevron share the line above the share bar
                 Color c = ColorFor != null ? ColorFor(row.Exe) : Theme.Other;
                 // the icon sits on a round avatar in the app's colour, as tall as the name and the bar together
@@ -421,7 +433,7 @@ namespace TimeTracker
                     g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     g.DrawImage(bmp, new Rectangle(x + (tile - icon) / 2, ty + (tile - icon) / 2, icon, icon));
                 }
-                x += tile + Theme.Px(12);
+                x = b.Left + NameAt;
                 int right = Math.Min(b.Right, b.Left + Columns[0].Width);   // never paint over the Time column
                 int nameRight = right;
                 if (row.HasLimit || row.MilestoneClose)   // a limit takes the milestone's place: today matters more than the all-time total

@@ -475,7 +475,7 @@ namespace TimeTracker
             // the hours card
             // chart header: a fold switch, then the legend. Folding hides the chart (the timeline stays) so the list gets the room.
             int cardTop = root.RowStyles.Count;
-            var ch = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(pad - Theme.Px(4), Theme.Px(10), pad, 0), Padding = new Padding(0), BackColor = Theme.Bg };
+            var ch = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(pad - Theme.Px(1), Theme.Px(10), pad, 0), Padding = new Padding(0), BackColor = Theme.Bg };
             ch.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             ch.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             ch.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -524,7 +524,7 @@ namespace TimeTracker
             root.Controls.Add(lh); row(SizeType.AutoSize, 0);
 
             // list
-            _list = new AppList { Dock = DockStyle.Fill, Margin = new Padding(Theme.Px(10), Theme.Px(6), Theme.Px(10), Theme.Px(10)), ColorFor = ColorOf, IconFor = IconOf, SiteIconFor = SiteIconFor };
+            _list = new AppList { Dock = DockStyle.Fill, Margin = new Padding(pad - AppList.CellPad, Theme.Px(6), pad - AppList.CellPad, Theme.Px(10)), ColorFor = ColorOf, IconFor = IconOf, SiteIconFor = SiteIconFor };
             _list.ItemActivate += delegate { OpenSelected(); };
             _list.MouseUp += OnListMouseUp;
             _list.MouseClick += OnListMouseClick;

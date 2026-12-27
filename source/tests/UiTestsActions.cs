@@ -107,7 +107,14 @@ static partial class UiTests
             Rectangle row = l.Items[0].Bounds;
             Mouse(l, "Move", row.Left + Theme.Px(60), row.Top + row.Height / 2);
             Check(l.RowAt(row.Left + Theme.Px(60), row.Top + row.Height / 2) != null && HoverTip.CardOn(l) == null, "hovering a row shows no card (the user asked)");
+            foreach (ListViewItem it in l.Items)
+            {
+                Mouse(l, "Move", it.Bounds.Left + Theme.Px(60), it.Bounds.Top + it.Bounds.Height / 2);
+                var r = (AppRow)it.Tag;
+                Check(l.HotRow == it.Index && (l.Cursor == Cursors.Hand) == (r.Expandable || r.MoreRow), "every row lights up, and the hand is where one click does something: " + r.Name);
+            }
             Leave(l);
+            Eq(-1, l.HotRow, "and goes out again");
 
             // one app: its right-click menu
             Pick(l, "code.exe");

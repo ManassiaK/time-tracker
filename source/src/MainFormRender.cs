@@ -413,7 +413,6 @@ namespace TimeTracker
                 }
                 AddMilestones(rows);
                 AddPeppers(rows);
-                _list.ChangeHeader = false;
                 _list.SetRows(rows);
                 return;
             }
@@ -469,7 +468,6 @@ namespace TimeTracker
             }
             AddMilestones(rows);
             AddPeppers(rows);
-            _list.ChangeHeader = _cmp != null;
             _list.SetRows(rows);
         }
 
