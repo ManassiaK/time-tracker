@@ -407,7 +407,7 @@ namespace TimeTracker
         public ClipLabel() { AutoEllipsis = true; UseMnemonic = false; }
 
         /// <summary>Whether the text doesn't fit.</summary>
-        public bool Cut { get { return TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width > ClientSize.Width; } }
+        public bool Cut { get { return UI.Measure(Text, Font, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width > ClientSize.Width; } }
 
         protected override void OnMouseEnter(EventArgs e) { }   // not the base's: it is what shows Windows' tooltip
         protected override void OnMouseMove(MouseEventArgs e)

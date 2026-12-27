@@ -449,6 +449,7 @@ namespace TimeTracker
                      | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
             Font = Theme.Base;
             Cursor = Cursors.Hand;
+            AccessibleRole = AccessibleRole.PageTabList;
             Layout2();
         }
 
