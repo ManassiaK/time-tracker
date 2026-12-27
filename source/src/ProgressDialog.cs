@@ -449,7 +449,7 @@ namespace TimeTracker
                 int rest = _grid.Padding.Vertical + BadgeGrid.LeastHeight();   // room for the badges
                 for (int i = 0; i < h.Length; i++) if (i != _badgeRow && i != _foldRow) rest += h[i];
                 int fold = _foldIn.GetPreferredSize(new Size(_grid.Width, 0)).Height - (int)_trackRow.Height;
-                int more = Math.Max(0, Theme.Px(200) - BadgeGrid.LeastHeight());   // the track waits until the badges have a few lines
+                int more = Math.Max(0, Theme.Px(190) - BadgeGrid.LeastHeight());   // the track waits until the badges have a few lines
                 int track = Height >= rest + fold + th + more ? th : 0;
                 if (_trackRow.Height != track) _trackRow.Height = track;
                 _foldH = fold + track;

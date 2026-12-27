@@ -41,7 +41,7 @@ namespace TimeTracker
             var tile = new Tile(icon);
             _heading = UI.MakeLabel(heading, Theme.Hero, Theme.Fg);
             _heading.MaximumSize = new Size(left + Theme.Px(8), 0);
-            _heading.Location = new Point(-Theme.Px(4), tile.Height + Theme.Px(18));   // large letters stand further in: level with the line under it
+            _heading.Location = new Point(-Theme.Px(10), tile.Height + Theme.Px(18));   // large letters stand further in: level with the line under it
             Label sub = UI.MakeLabel(text, Theme.Base, Theme.Muted);
             sub.MaximumSize = new Size(left, 0);
             Controls.Add(tile);
@@ -96,15 +96,29 @@ namespace TimeTracker
             ResumeLayout(true);
         }
 
-        /// <summary>The blocks one under the other, level with the heading, or higher up when they need the room. Again when a
-        /// block's text has changed.</summary>
+        /// <summary>The blocks one under the other, level with the heading, or higher up when they need the room, and closer
+        /// together when even that is not enough. Again when a block's text has changed.</summary>
         public void Stack()
         {
-            int x = Theme.Px(LeftPx + GapPx), w = Width - x, gap = Theme.Px(2), total = -gap;
-            foreach (BlockRow r in Rows) { r.Size = new Size(w, r.GetPreferredSize(new Size(w, 0)).Height); total += r.Height + gap; }
-            int top = _heading.Top + Theme.Px(6), room = Height - Theme.Px(ButtonPx + 20), y = Math.Max(0, Math.Min(top, room - total));
+            int x = Theme.Px(LeftPx + GapPx), w = Width - x, gap = Theme.Px(2), total = Measure(w, gap, false);
+            int top = _heading.Top + Theme.Px(6), room = Height - Theme.Px(ButtonPx + 20);
+            if (total > room) total = Measure(w, gap, true);
+            int y = Math.Max(0, Math.Min(top, room - total));
             foreach (BlockRow r in Rows) { r.Location = new Point(x, y); y += r.Height + gap; }
             if (Instead != null) Instead.Bounds = new Rectangle(x, top, w, Instead.Height);
+        }
+
+        /// <summary>Gives every block its size; how high they are together.</summary>
+        int Measure(int width, int gap, bool tight)
+        {
+            int total = -gap;
+            foreach (BlockRow r in Rows)
+            {
+                r.Tight(tight);
+                r.Size = new Size(width, r.GetPreferredSize(new Size(width, 0)).Height);
+                total += r.Height + gap;
+            }
+            return total;
         }
 
         /// <summary>The app's mark, or what the page is about, on the same rounded square: green when it worked, red when it didn't.</summary>

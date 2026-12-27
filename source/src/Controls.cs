@@ -952,6 +952,9 @@ namespace TimeTracker
         /// <summary>Where it is in its group, when that is only known later: the ends are round.</summary>
         public void InGroup(bool first, bool last) { _first = first; _last = last; Invalidate(); }
 
+        /// <summary>Less air above and below, when the blocks would not fit their page otherwise.</summary>
+        public void Tight(bool on) { Padding = new Padding(Padding.Left, Theme.Px(on ? 5 : 9), Padding.Right, Theme.Px(on ? 5 : 9)); }
+
         /// <summary>Another line under the title; whoever placed the block gives it its new height.</summary>
         public void SetText(string text, Color color) { _text.Text = text; _text.ForeColor = color; PerformLayout(); }
 

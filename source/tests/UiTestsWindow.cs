@@ -1622,6 +1622,8 @@ static partial class UiTests
                     opened.Add(wd.GetType());
                     wd.Location = new Point(-30000, -30000); wd.Show(form); Application.DoEvents();
                     CheckCombos(wd);
+                    var ok = (Button)wd.AcceptButton;
+                    foreach (Control r in ok.Parent.Controls) if (r is BlockRow) Check(r.Bottom < ok.Top, "welcome: the button is under \"" + ((BlockRow)r).Title + "\"");
                     wd.Close();
                 }
             }, "opens: welcome");

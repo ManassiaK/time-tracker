@@ -106,7 +106,7 @@ static partial class UiTests
             four.Width = Theme.Px(900); four.FitTo(four.Width);
             Check(four.BoxRect(3).Top == 0 && four.Height == QuestList.PreferredHeight(), "a wide one has them in one row again");
         }
-        if (form.ClientSize.Height >= Theme.Px(870)) Check(pd.BadgeControl.Height >= Theme.Px(200), "the badges have room for a few lines (" + pd.BadgeControl.Height + ")");
+        if (form.ClientSize.Height >= Theme.Px(870)) Check(pd.BadgeControl.Height >= Theme.Px(190), "the badges have room for a few lines (" + pd.BadgeControl.Height + ")");
         // a quest's box turns green once it is done; its picture's ring fills clockwise from the top as it gets done
         using (var lone = new QuestList { Width = Theme.Px(700) })
         {
