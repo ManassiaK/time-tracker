@@ -390,7 +390,7 @@ namespace TimeTracker
     public sealed class InputDialog : DialogBase
     {
         readonly RangePicker _range;
-        readonly Label[] _vals = new Label[4];
+        readonly KeyNumbers _totals = new KeyNumbers(4);
         readonly KeyboardHeatmap _kb;
         readonly ClickHeatmap _clicks;
         readonly SimpleList _apps;
@@ -410,18 +410,7 @@ namespace TimeTracker
             _range.Changed += Reload;
             g.Controls.Add(_range, 0, row); g.SetColumnSpan(_range, 2); row++;
 
-            var stats = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 4, Margin = new Padding(0) };
-            string[] names = { "Keys pressed", "Clicks", "Scrolls", "Mouse travelled" };
-            for (int i = 0; i < 4; i++)
-            {
-                stats.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
-                var cell = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0) };
-                cell.Controls.Add(UI.MakeLabel(names[i], Theme.Base, Theme.Muted));
-                _vals[i] = UI.MakeLabel("0", Theme.Mid, Theme.Fg);
-                cell.Controls.Add(_vals[i]);
-                stats.Controls.Add(cell, i, 0);
-            }
-            g.Controls.Add(stats, 0, row); g.SetColumnSpan(stats, 2); row++;
+            g.Controls.Add(_totals, 0, row); g.SetColumnSpan(_totals, 2); row++;
 
             var kh = Ui3.Head("Keyboard");
             g.Controls.Add(kh, 0, row); g.SetColumnSpan(kh, 2); row++;
@@ -451,10 +440,10 @@ namespace TimeTracker
         void Reload()
         {
             InputSummary s = App.Svc.GetInput(_range.Start, _range.End);
-            _vals[0].Text = Ui3.Count(s.Keys);
-            _vals[1].Text = Ui3.Count(s.Clicks);
-            _vals[2].Text = Ui3.Count(s.Scrolls);
-            _vals[3].Text = Ui3.Distance(s.DistanceMm);
+            _totals.Set(0, Ui3.Count(s.Keys), "keys pressed");
+            _totals.Set(1, Ui3.Count(s.Clicks), "clicks");
+            _totals.Set(2, Ui3.Count(s.Scrolls), "scrolls");
+            _totals.Set(3, Ui3.Distance(s.DistanceMm), "mouse travelled");
             _kb.Counts = s.KeyCounts; _kb.Invalidate();
             _clicks.Heat = s.Heat; _clicks.Invalidate();
             var clicks = new Dictionary<string, double>();
