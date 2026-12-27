@@ -214,25 +214,20 @@ namespace TimeTracker
             var note = DialogUi.Note("Print or save opens the report in your web browser, to print or keep as a PDF. Double-click an app for its details.", DialogUi.PageWidth);
             note.Margin = new Padding(0, 0, 0, Theme.Px(10));
             g.Controls.Add(note, 0, row++);
-            var head = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0) };
-            head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             _kind = new Segmented(KindLabels) { Margin = new Padding(0), Anchor = AnchorStyles.Left };
             _kind.Picked += i => ShowPeriod(Service.RecapKinds[i], _day);
-            head.Controls.Add(_kind, 0, 0);
-            var nav = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
+            g.Controls.Add(_kind, 0, row++);
+
+            // the arrows in front of the date they change, so they stay where they are when it gets longer
+            var nav = UI.CentreRow(new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.Px(10), 0, 0) });
             _prev = UI.MakeNavButton(false, delegate { Step(-1); });
             _next = UI.MakeNavButton(true, delegate { Step(1); });
             _prev.Margin = new Padding(0, 0, Theme.Px(6), 0);
-            nav.Controls.Add(_prev); nav.Controls.Add(_next);
-            head.Controls.Add(nav, 1, 0);
-            g.Controls.Add(head, 0, row++);
-
             _title = UI.MakeLabel("", Theme.Head, Theme.Fg);
-            _title.Margin = new Padding(0, Theme.Px(14), 0, 0);
-            g.Controls.Add(_title, 0, row++);
-            _total = UI.MakeLabel("", Theme.Big, Theme.Fg);
-            _total.Margin = new Padding(0, Theme.Px(4), 0, 0);
+            _title.Margin = new Padding(Theme.Px(8), 0, 0, 0);
+            nav.Controls.Add(_prev); nav.Controls.Add(_next); nav.Controls.Add(_title);
+            g.Controls.Add(nav, 0, row++);
+            _total = new EdgeLabel { Font = Theme.Big, ForeColor = Theme.Fg, Margin = new Padding(EdgeLabel.Inset(Theme.Small) + Theme.Px(1), Theme.Px(8), 0, Theme.Px(4)) };   // in line with the comparison under it
             g.Controls.Add(_total, 0, row++);
             _delta = UI.MakeLabel("", Theme.Small, Theme.Muted);
             _delta.Margin = new Padding(Theme.Px(1), 0, 0, Theme.Px(6));
@@ -244,7 +239,7 @@ namespace TimeTracker
             g.Controls.Add(_facts, 0, row++);
 
             g.Controls.Add(Ui3.Head("Top apps"), 0, row++);
-            _apps = new SimpleList("App", "Time") { Dock = DockStyle.Fill, Margin = new Padding(0), EmptyText = "Nothing tracked in this period." };
+            _apps = new SimpleList("App", "Time") { Dock = DockStyle.Fill, Margin = new Padding(0), EmptyText = "Nothing tracked in this period.", Clickable = true };
             _apps.IconFor = app.IconFor;
             _apps.ItemActivate += delegate
             {
@@ -312,7 +307,7 @@ namespace TimeTracker
                 if (r.BusiestDay != null)
                 {
                     DateTime bd = Fmt.ParseDay(r.BusiestDay.Day);
-                    DialogUi.Link(busy, delegate { App.ShowDay(bd); });
+                    _facts.Opens(row - 1, delegate { App.ShowDay(bd); });
                     BusiestLink = busy;
                 }
             }

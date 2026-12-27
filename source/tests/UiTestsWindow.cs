@@ -1525,7 +1525,13 @@ static partial class UiTests
                 Check(rd != null && rd.DayLinks.Count >= 2, "records: the top days are links");
                 CheckPage(form, rd);
                 Check(rd.DayLinks[0].Key.Cursor == Cursors.Hand, "with the hand cursor");
-                form.ShowDay(rd.DayLinks[0].Value); Application.DoEvents();
+                Label busiest = rd.DayLinks[1].Key;
+                var facts = (BlockGrid)busiest.Parent;
+                Eq(today.AddDays(-1), rd.DayLinks[1].Value, "the first of them is yesterday");
+                Control number = facts.GetControlFromPosition(0, facts.GetRow(busiest));
+                Raise(number, "MouseEnter", EventArgs.Empty);
+                Eq(facts.GetRow(busiest), facts.HotRow, "the whole block of a day lights up under the mouse");
+                Raise(number, "Click", EventArgs.Empty);
                 Check(!form.PageShowing && form.Mode == "day" && form.Day == today.AddDays(-1), "a day from a page closes the pages and shows it");
                 form.PickRange("today"); Application.DoEvents();
 
@@ -1605,7 +1611,7 @@ static partial class UiTests
                 Check(rp.FactsText.Exists(f => f.StartsWith("Daily average")) && rp.BusiestLink != null, "a year has a daily average and a busiest day");
                 rp.ShowPeriod("week", today.AddYears(5)); Application.DoEvents();
                 Check(rp.Data.Start.CompareTo(d) <= 0 && rp.Data.End.CompareTo(d) >= 0, "never past today");
-                form.ShowDay(Fmt.ParseDay(rp.Data.BusiestDay.Day)); Application.DoEvents();
+                Raise(rp.BusiestLink, "Click", EventArgs.Empty);
                 // on a Monday the week is only today, so its busiest day is today
                 Check(!form.PageShowing && form.Mode == (rp.Data.BusiestDay.Day == d ? "today" : "day"), "the busiest day opens in the main window");
                 Eq(null, form.RootLayoutProblem(), "the main view is back after Reports");

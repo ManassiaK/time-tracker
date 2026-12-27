@@ -195,31 +195,31 @@ namespace TimeTracker
             var note = DialogUi.Note("Click a day to open it. A session is one unbroken stretch in one app; the quest streak skips days the PC was off.", DialogUi.PageWidth);
             note.Margin = new Padding(0, 0, 0, Theme.Px(10));
             g.Controls.Add(note, 0, row); g.SetColumnSpan(note, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
-            var head = UI.MakeLabel("Records", Theme.Head, Theme.Fg);
-            head.Margin = new Padding(0, 0, 0, Theme.Px(6));
-            g.Controls.Add(head, 0, row); g.SetColumnSpan(head, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+            Action<string> heading = text =>   // close enough together that the whole page shows in a window of the usual size
+            {
+                Label h = UI.MakeLabel(text, Theme.Head, Theme.Fg);
+                h.Margin = new Padding(0, Theme.Px(12), 0, Theme.Px(5));
+                g.Controls.Add(h, 0, row); g.SetColumnSpan(h, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+            };
 
             DialogUi.Fact(g, ref row, "Total time tracked", Fmt.Dur(r.AllTime) + " over " + r.DaysTracked + (r.DaysTracked == 1 ? " day" : " days"));
             DialogUi.Fact(g, ref row, "Most used app", r.MostUsedApp == null ? "—" : r.MostUsedApp.Name + " · " + Fmt.Dur(r.MostUsedApp.Seconds));
             Label longest = DialogUi.Fact(g, ref row, "Longest session", r.LongestSession == null ? "Not enough data yet"
                 : r.LongestSessionName + " · " + Fmt.Dur(r.LongestSession.Length) + " on " + Fmt.ShortDay(Fmt.ParseDay(r.LongestSessionDay), app.Svc.Today));
-            if (r.LongestSession != null) DayLink(longest, Fmt.ParseDay(r.LongestSessionDay));
+            if (r.LongestSession != null) DayLink(g, row - 1, longest, Fmt.ParseDay(r.LongestSessionDay));
 
-            var td = UI.MakeLabel("Top 5 days", Theme.Head, Theme.Fg);
-            td.Margin = new Padding(0, Theme.Px(14), 0, Theme.Px(6));
-            g.Controls.Add(td, 0, row); g.SetColumnSpan(td, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+            heading("Top 5 days");
             if (r.TopDays.Count == 0) DialogUi.Fact(g, ref row, "", "Not enough data yet");
             for (int i = 0; i < r.TopDays.Count; i++)
             {
                 DayRecord d = r.TopDays[i];
                 DateTime dd = Fmt.ParseDay(d.Day);
-                DayLink(DialogUi.Fact(g, ref row, "#" + (i + 1), Fmt.DayLabel(dd, dd.Year != App.Svc.Today.Year) + " · " + Fmt.Dur(d.Seconds)
-                    + (d.TopApp != null ? " · mostly " + Fmt.Clip(d.TopApp, 20) : "")), dd);
+                Label day = DialogUi.Fact(g, ref row, "#" + (i + 1), Fmt.DayLabel(dd, dd.Year != App.Svc.Today.Year) + " · " + Fmt.Dur(d.Seconds)
+                    + (d.TopApp != null ? " · mostly " + Fmt.Clip(d.TopApp, 60) : ""));
+                DayLink(g, row - 1, day, dd);
             }
 
-            var sh = UI.MakeLabel("Streaks", Theme.Head, Theme.Fg);
-            sh.Margin = new Padding(0, Theme.Px(14), 0, Theme.Px(6));
-            g.Controls.Add(sh, 0, row); g.SetColumnSpan(sh, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+            heading("Streaks");
             DialogUi.Fact(g, ref row, "Within your daily limits", r.HasLimits
                 ? Days(r.CurrentStreak) + " in a row (best " + Days(r.BestStreak) + ")"
                 : "Set a daily limit to start this streak");
@@ -228,9 +228,7 @@ namespace TimeTracker
             DialogUi.Fact(g, ref row, "Finishing a daily quest", Days(game.Streak) + " in a row (best " + Days(game.BestStreak) + ")"
                 + (game.Freezes > 0 ? " · " + game.Freezes + (game.Freezes == 1 ? " freeze" : " freezes") + " saved" : ""));
 
-            var mh = UI.MakeLabel("App milestones", Theme.Head, Theme.Fg);
-            mh.Margin = new Padding(0, Theme.Px(14), 0, Theme.Px(6));
-            g.Controls.Add(mh, 0, row); g.SetColumnSpan(mh, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
+            heading("App milestones");
             if (game.Milestones.Count == 0) DialogUi.Fact(g, ref row, "", "The first comes at " + Service.MilestoneHours[0] + " hours in one app");
             for (int i = 0; i < game.Milestones.Count && i < 3; i++)
             {
@@ -249,11 +247,8 @@ namespace TimeTracker
             g.Controls.Add(b, 0, row); g.SetColumnSpan(b, 2); g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); row++;
             g.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             g.ResumeLayout(false);
-            Controls.Add(g);
-            // as tall as its rows in the narrowest window, where the note and the long facts wrap: in a shorter one the page
-            // scrolls (not this grid too: two scrollbars side by side, and the rows under them)
-            int need = (int)Math.Ceiling(g.GetPreferredSize(new Size(Theme.Px(500), 0)).Height / Theme.S) + 2;
-            Place(580, Math.Max(400, need));
+            Controls.Add(DialogScroll.Of(g));
+            Place(580, 640);
         }
 
         static string Days(int n) { return n + (n == 1 ? " day" : " days"); }
@@ -261,10 +256,10 @@ namespace TimeTracker
         /// <summary>The days that open in the main window, in order (tests click them).</summary>
         public readonly List<KeyValuePair<Label, DateTime>> DayLinks = new List<KeyValuePair<Label, DateTime>>();
 
-        void DayLink(Label l, DateTime day)
+        void DayLink(TableLayoutPanel g, int row, Label l, DateTime day)
         {
             DayLinks.Add(new KeyValuePair<Label, DateTime>(l, day));
-            DialogUi.Link(l, delegate { App.ShowDay(day); });
+            ((BlockGrid)g).Opens(row, delegate { App.ShowDay(day); });
         }
     }
 
