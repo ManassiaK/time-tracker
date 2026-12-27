@@ -36,16 +36,18 @@ namespace TimeTracker
             int bh = TextRenderer.MeasureText("Ag", Theme.BaseBold, Size.Empty, GamePaint.Flags).Height;
             int sh = TextRenderer.MeasureText("Ag", Theme.Small, Size.Empty, GamePaint.Flags).Height;
             int mh = TextRenderer.MeasureText("Ag", Theme.Mid, Size.Empty, GamePaint.Flags).Height;
-            return VPad + mh + Theme.Px(1) + sh + Theme.Px(5) + BarH + Gap + bh + sh + Gap + Medal + RowGap + Medal + VPad;
+            return TopPad + mh + Theme.Px(1) + sh + Theme.Px(5) + BarH + Gap + bh + sh + Gap + Medal + RowGap + (Medal + NameLine(bh) + sh) / 2 + Theme.Px(12);
         }
 
         // the card's measures down the page, for PreferredHeight and PaintCard: the margin, the XP bar, the space around the stats,
-        // and the badge rows (a medal and the space between two rows; the two lines of text are a little taller than a medal)
-        static int VPad { get { return Theme.Px(12); } }
+        // and the badge rows (a medal and the space between two rows). The two lines of text beside a medal are taller than it: the
+        // margin under the last row counts from them
+        static int TopPad { get { return Theme.Px(16); } }
         static int BarH { get { return Theme.Px(7); } }
         static int Gap { get { return Theme.Px(10); } }
         static int Medal { get { return Theme.Px(28); } }
         static int RowGap { get { return Theme.Px(18); } }
+        static int NameLine(int bh) { return bh - Theme.Px(1); }   // a name and its tier close together, so the rows stand apart
 
         public void SetCard(PlayerCard card, GameState state)
         {
@@ -171,21 +173,21 @@ namespace TimeTracker
 
             // level ring
             int D = Theme.Px(88), th = Theme.Px(8);
-            var ring = new RectangleF(box.Left + pad + th / 2f, box.Top + VPad + th / 2f, D - th, D - th);
+            var ring = new RectangleF(box.Left + pad + th / 2f, box.Top + TopPad + th / 2f, D - th, D - th);
             GamePaint.RingXp(g, ring, th, full);
             g.SmoothingMode = SmoothingMode.None;
             string lv = _state.Level.ToString();
             Size ls = TextRenderer.MeasureText(g, lv, Theme.Big, Size.Empty, GamePaint.Flags);
             Size cap = TextRenderer.MeasureText(g, "LEVEL", Theme.Small, Size.Empty, GamePaint.Flags);
-            int cx = box.Left + pad + D / 2, cy = box.Top + VPad + D / 2;
+            int cx = box.Left + pad + D / 2, cy = box.Top + TopPad + D / 2;
             int stack = cap.Height + ls.Height - Theme.Px(4);
             TextRenderer.DrawText(g, "LEVEL", Theme.Small, new Point(cx - cap.Width / 2, cy - stack / 2), Theme.Muted, GamePaint.Flags);
             TextRenderer.DrawText(g, lv, Theme.Big, new Point(cx - ls.Width / 2, cy - stack / 2 + cap.Height - Theme.Px(4)), Theme.Fg, GamePaint.Flags);
-            Zone(zones, new Rectangle(box.Left + pad, box.Top + VPad, D, D), "level");
+            Zone(zones, new Rectangle(box.Left + pad, box.Top + TopPad, D, D), "level");
 
             // title, XP line and bar
             int x0 = box.Left + pad + D + Theme.Px(20), right = box.Right - pad;
-            int y = box.Top + VPad;
+            int y = box.Top + TopPad;
             TextRenderer.DrawText(g, _card.Title, Theme.Mid, new Rectangle(x0, y, right - x0, mh), Theme.Fg, GamePaint.Flags | TextFormatFlags.EndEllipsis);
             Zone(zones, new Rectangle(x0, y, right - x0, mh), "title");
             y += mh + Theme.Px(1);
@@ -250,7 +252,7 @@ namespace TimeTracker
         void PaintBadges(Graphics g, string label, List<Badge> badges, bool when, int x, int x0, int right, int y, int bh, int sh, List<KeyValuePair<Rectangle, string>> zones)
         {
             TextRenderer.DrawText(g, label, Theme.Small, new Point(x, y + (Medal - sh) / 2), Theme.Muted, GamePaint.Flags);
-            int slot = (right - x0) / 3, line = bh - Theme.Px(1), ty = y + (Medal - line - sh) / 2;   // the two lines close together, so the rows stand apart
+            int slot = (right - x0) / 3, line = NameLine(bh), ty = y + (Medal - line - sh) / 2;
             for (int i = 0; i < badges.Count; i++)
             {
                 Badge b = badges[i];
@@ -445,7 +447,7 @@ namespace TimeTracker
                 int rest = _grid.Padding.Vertical + BadgeGrid.LeastHeight();   // room for the badges
                 for (int i = 0; i < h.Length; i++) if (i != _badgeRow && i != _foldRow) rest += h[i];
                 int fold = _foldIn.GetPreferredSize(new Size(_grid.Width, 0)).Height - (int)_trackRow.Height;
-                int more = Math.Max(0, Theme.Px(190) - BadgeGrid.LeastHeight());   // the track waits until the badges have a few lines
+                int more = Math.Max(0, Theme.Px(172) - BadgeGrid.LeastHeight());   // the track waits until the badges have a few lines
                 int track = Height >= rest + fold + th + more ? th : 0;
                 if (_trackRow.Height != track) _trackRow.Height = track;
                 _foldH = fold + track;
