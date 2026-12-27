@@ -103,9 +103,10 @@ namespace TimeTracker
             // the chart: every category, or the top apps and the rest as one grey "other"
             var values = new List<double[]>();
             var chartColors = new List<Color>();
+            var names = new List<string>();
             int n = _data.Months.Count;
             int shown = apps ? Math.Min(rows.Count, Theme.Slots) : rows.Count;
-            for (int i = 0; i < shown; i++) { values.Add(rows[i].PerDay); chartColors.Add(colors[i]); }
+            for (int i = 0; i < shown; i++) { values.Add(rows[i].PerDay); chartColors.Add(colors[i]); names.Add(rows[i].Name); }
             if (apps && rows.Count > shown && _data.All != null)
             {
                 var rest = new double[n];
@@ -115,9 +116,9 @@ namespace TimeTracker
                     for (int i = 0; i < shown; i++) top += rows[i].PerDay[m];
                     rest[m] = Math.Max(0, _data.All.PerDay[m] - top);
                 }
-                values.Add(rest); chartColors.Add(Theme.Other);
+                values.Add(rest); chartColors.Add(Theme.Other); names.Add("Other apps");
             }
-            _chart.SetData(_data.Months, values, chartColors);
+            _chart.SetData(_data.Months, names, values, chartColors);
 
             string empty = _data.All == null || double.IsNaN(_data.All.Before)
                 ? "Comparisons start once about four months are recorded."
@@ -139,6 +140,7 @@ namespace TimeTracker
         public TrendNotesView()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.Selectable, false); TabStop = false;
             BackColor = Theme.Bg;
             Font = Theme.Base;
         }
@@ -203,29 +205,91 @@ namespace TimeTracker
         }
     }
 
-    /// <summary>Stacked bars of the average a day per month; the current month (still going) is drawn lighter.</summary>
+    /// <summary>Stacked bars of the average a day per month; the current month (still going) is drawn lighter. The month under
+    /// the mouse is lit, and a hover card says its numbers.</summary>
     public sealed class TrendChart : Control
     {
-        List<string> _months = new List<string>();
+        List<string> _months = new List<string>(), _names = new List<string>();
         List<double[]> _values = new List<double[]>();
         List<Color> _colors = new List<Color>();
+        Rectangle _plot;    // where the last paint put the bars
+        int _hover = -1;
         const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
         public TrendChart()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.Selectable, false); TabStop = false;
             BackColor = Theme.Bg;
         }
 
         public int BarCount { get { return _months.Count; } }
         public int SeriesCount { get { return _values.Count; } }
 
-        public void SetData(List<string> months, List<double[]> values, List<Color> colors)
+        /// <summary>The months labelled in the last paint, left to right (for tests).</summary>
+        public readonly List<string> Labels = new List<string>();
+
+        public void SetData(List<string> months, List<string> names, List<double[]> values, List<Color> colors)
         {
+            _hover = -1;
+            HoverTip.Off(this);
             _months = months ?? new List<string>();
+            _names = names ?? new List<string>();
             _values = values ?? new List<double[]>();
             _colors = colors ?? new List<Color>();
             Invalidate();
+        }
+
+        /// <summary>A month's column, all the way up: what is lit under the mouse.</summary>
+        public Rectangle Column(int i)
+        {
+            float slot = _plot.Width / (float)Math.Max(1, _months.Count);
+            int x = _plot.Left + (int)Math.Round(i * slot);
+            return new Rectangle(x, _plot.Top, _plot.Left + (int)Math.Round((i + 1) * slot) - x, _plot.Height);
+        }
+
+        void Hover(int i)
+        {
+            if (i == _hover) return;
+            if (_hover >= 0) Invalidate(Rectangle.Inflate(Column(_hover), 1, 1));
+            _hover = i;
+            if (i >= 0) Invalidate(Rectangle.Inflate(Column(i), 1, 1));
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int at = -1;
+            for (int i = 0; i < _months.Count && at < 0; i++) if (Column(i).Contains(e.Location)) at = i;
+            Hover(at);
+            HoverTip.Set(this, at < 0 ? null : CardOf(at));
+        }
+
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hover(-1); }
+
+        /// <summary>A month's hover card: its total a day, then what took most of it.</summary>
+        HoverText CardOf(int month)
+        {
+            const int most = 6;
+            var parts = new List<int>();
+            double total = 0;
+            for (int j = 0; j < _values.Count; j++)
+            {
+                double v = month < _values[j].Length ? _values[j][month] : 0;
+                total += v;
+                if (v >= 0.5) parts.Add(j);
+            }
+            DateTime d;
+            string name = DateTime.TryParseExact(_months[month] + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d) ? d.ToString("MMMM yyyy", CultureInfo.CurrentCulture) : _months[month];
+            if (parts.Count == 0) return new HoverText(name).Add("Nothing tracked");
+            var t = new HoverText(name + (month == _months.Count - 1 ? " so far" : ""), Fmt.Dur(total) + " a day");
+            parts.Sort((a, b) => _values[b][month] != _values[a][month] ? _values[b][month].CompareTo(_values[a][month]) : a.CompareTo(b));
+            int shown = parts.Count > most + 1 ? most : parts.Count;   // "+1 more" would take the line that one needs
+            for (int k = 0; k < shown; k++) t.Add(parts[k] < _names.Count ? _names[parts[k]] : "", Fmt.Dur(_values[parts[k]][month]), _colors[parts[k]]);
+            double rest = 0;
+            for (int k = shown; k < parts.Count; k++) rest += _values[parts[k]][month];
+            if (shown < parts.Count) t.Add("+" + (parts.Count - shown) + " more", Fmt.Dur(rest), Color.Empty);
+            return t;
         }
 
         /// <summary>A round step for the axis lines: about 4 of them up to the tallest month.</summary>
@@ -270,12 +334,19 @@ namespace TimeTracker
             for (int k = 0; k <= lines; k++) labelW = Math.Max(labelW, TextRenderer.MeasureText(g, AxisLabel(k * step), f, Size.Empty, Flags).Width);
             labelW += Theme.Px(8);
             var plot = new Rectangle(labelW, labelH / 2, Math.Max(1, Width - labelW - Theme.Px(2)), Math.Max(1, Height - labelH / 2 - labelH - Theme.Px(8)));
+            _plot = plot;
+            if (_hover >= 0 && _hover < n)
+            {
+                Rectangle lit = Column(_hover);
+                UI.FillRound(g, lit.X, lit.Y, lit.Width, lit.Height, 8, Theme.Hover);
+            }
 
             using (var grid = new Pen(Theme.Grid))
+            using (var baseline = new Pen(Theme.Border))
                 for (int k = 0; k <= lines; k++)
                 {
                     int y = plot.Bottom - (int)Math.Round(k * step / top * plot.Height);
-                    g.DrawLine(grid, plot.Left, y, plot.Right, y);
+                    g.DrawLine(k == 0 ? baseline : grid, plot.Left, y, plot.Right, y);
                     string lbl = AxisLabel(k * step);
                     int w = TextRenderer.MeasureText(g, lbl, f, Size.Empty, Flags).Width;
                     TextRenderer.DrawText(g, lbl, f, new Point(labelW - Theme.Px(6) - w, y - labelH / 2), Theme.Muted, Flags);
@@ -290,7 +361,9 @@ namespace TimeTracker
                 float y = plot.Bottom;
                 bool current = i == n - 1;
                 float tall = 0;
+                int topmost = -1;
                 foreach (double[] v in _values) if (i < v.Length) tall += (float)(Math.Max(0, v[i]) / top * plot.Height);
+                for (int j = 0; j < _values.Count; j++) if (i < _values[j].Length && _values[j][i] > 0) topmost = j;
                 for (int j = 0; j < _values.Count; j++)
                 {
                     double v = i < _values[j].Length ? _values[j][i] : 0;
@@ -298,24 +371,40 @@ namespace TimeTracker
                     float h = (float)(v / top * plot.Height);
                     Color c = j < _colors.Count ? _colors[j] : Theme.Other;
                     if (current) c = Theme.Blend(c, Theme.Bg, 0.55);
-                    UI.FillBar(g, x, y - h, bw, h, c, plot.Bottom - tall, tall);
+                    float gap = j != topmost && bw > 4 && h > 2 * Theme.S ? Math.Max(1f, Theme.S / 2) : 0;   // as on Home
+                    UI.FillBar(g, x, y - h + gap, bw, h - gap, c, plot.Bottom - tall, tall);
                     y -= h;
                 }
             }
 
-            // month labels: as many as fit, always the current month; January (and the first) with its year
-            int widest = TextRenderer.MeasureText(g, MonthLabel("2000-09", true), f, Size.Empty, Flags).Width + Theme.Px(10);
-            int every = Math.Max(1, (int)Math.Ceiling(widest / Math.Max(1f, slot)));
-            for (int i = n - 1; i >= 0; i -= every)
+            // month labels: the current month first, then the oldest and every January, with their year, then every 1, 2, 3 or 6
+            // months between them; one that would come close to another stays out
+            int room = Theme.Px(12);
+            float need = (Wide(g, "2000-09", true) + Wide(g, "2000-09", false)) / 2f + Theme.Px(6);
+            int every = 12;
+            foreach (int m in new[] { 1, 2, 3, 6 }) if (m * slot >= need) { every = m; break; }
+            var order = new List<int> { n - 1, 0 };
+            for (int i = n - 1; i >= 0; i--) if (_months[i].EndsWith("-01", StringComparison.Ordinal)) order.Add(i);
+            if (every < 12) for (int i = n - 1; i >= 0; i -= every) order.Add(i);
+            var taken = new SortedDictionary<int, int>();   // month -> its label's left edge
+            foreach (int i in order)
             {
-                bool leftmost = i - every < 0;
-                string lbl = MonthLabel(_months[i], leftmost || _months[i].EndsWith("-01", StringComparison.Ordinal));
-                int w = TextRenderer.MeasureText(g, lbl, f, Size.Empty, Flags).Width;
-                int cx = (int)(plot.Left + i * slot + slot / 2);
-                int lx = Math.Max(0, Math.Min(cx - w / 2, Width - w));
-                TextRenderer.DrawText(g, lbl, f, new Point(lx, plot.Bottom + Theme.Px(5)), i == n - 1 ? Theme.Fg : Theme.Muted, Flags);
+                if (taken.ContainsKey(i)) continue;
+                int w = Wide(g, _months[i], Dated(i)), lx = Math.Max(0, Math.Min((int)(plot.Left + i * slot + slot / 2) - w / 2, Width - w));
+                bool clash = false;
+                foreach (var t in taken) if (lx < t.Value + Wide(g, _months[t.Key], Dated(t.Key)) + room && lx + w + room > t.Value) clash = true;
+                if (clash) continue;
+                taken[i] = lx;
+                TextRenderer.DrawText(g, MonthLabel(_months[i], Dated(i)), f, new Point(lx, plot.Bottom + Theme.Px(5)), i == n - 1 ? Theme.Fg : Theme.Muted, Flags);
             }
+            Labels.Clear();
+            foreach (int i in taken.Keys) Labels.Add(MonthLabel(_months[i], Dated(i)));
         }
+
+        /// <summary>The oldest month and every January say their year.</summary>
+        bool Dated(int i) { return i == 0 || _months[i].EndsWith("-01", StringComparison.Ordinal); }
+
+        static int Wide(Graphics g, string month, bool year) { return TextRenderer.MeasureText(g, MonthLabel(month, year), Theme.Small, Size.Empty, Flags).Width; }
     }
 
     /// <summary>The rows of Trends: name, a sparkline of the months, the average a day lately, and the changes. Scrolls itself.</summary>
@@ -327,6 +416,7 @@ namespace TimeTracker
         string _first = "App";
         int _months, _offset;
         bool _syncing;
+        readonly HashSet<int> _cut = new HashSet<int>();   // the rows whose name didn't fit in the last paint
         readonly SlimBar _bar = new SlimBar { Dock = DockStyle.Right, Visible = false };
         const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine |
                                       TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter;
@@ -334,6 +424,7 @@ namespace TimeTracker
         public TrendList()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.Selectable, false); TabStop = false;
             BackColor = Theme.Bg;
             Controls.Add(_bar);
             _bar.ValueChanged += delegate { if (!_syncing && _bar.Value != _offset) { _offset = _bar.Value; Invalidate(); } };
@@ -405,6 +496,13 @@ namespace TimeTracker
             ScrollOffset = _offset - e.Delta * step / 120;
         }
 
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int i = e.Y < HeaderHeight ? -1 : (e.Y - HeaderHeight + _offset) / RowHeight;
+            HoverTip.Set(this, i >= 0 && i < _rows.Count && _cut.Contains(i) ? _rows[i].Name : null);
+        }
+
         public static string ChangeTextFor(double change, double now, double then) { int d; return ChangeText(change, now, then, out d); }
 
         /// <summary>"▲ 30%", "new", "–": and which way it went.</summary>
@@ -453,6 +551,7 @@ namespace TimeTracker
             }
             g.SetClip(new Rectangle(0, HeaderHeight, edge, ViewHeight));
             int first = _offset / RowHeight, line = Theme.Px(1);
+            _cut.Clear();
             for (int i = first; i < _rows.Count; i++)
             {
                 int y = HeaderHeight + i * RowHeight - _offset;
@@ -467,26 +566,23 @@ namespace TimeTracker
                     g.FillEllipse(br, Theme.Px(14), y + (RowHeight - d) / 2, d, d);
                     g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.Default;
                 }
+                if (TextRenderer.MeasureText(g, s.Name, Theme.Base, Size.Empty, Flags & ~TextFormatFlags.EndEllipsis).Width > nameW) _cut.Add(i);
                 TextRenderer.DrawText(g, s.Name, Theme.Base, new Rectangle(dotW, y, nameW, RowHeight), Theme.Fg, Flags);
 
-                // sparkline: the last months as small bars, scaled to this row's busiest month
+                // sparkline: the last months as small bars, scaled to this row's busiest month; none for seconds a day, which would look like hours
                 int nm = s.PerDay.Length, from = Math.Max(0, nm - sparkMonths);
                 double peak = 0;
                 for (int m = from; m < nm; m++) peak = Math.Max(peak, s.PerDay[m]);
-                if (peak > 0 && nm > from)
+                if (peak >= 60 && nm > from)
                 {
-                    float slot = Math.Min(sparkW / (float)(nm - from), Theme.Px(10));   // few months: narrow bars at the right
+                    float slot = sparkW / (float)Math.Max(12, nm - from);   // from under the heading; few months: as narrow as those of a year
                     float bw = Math.Max(1f, slot - Math.Max(1f, slot * 0.25f));
-                    float x0 = xSpark + sparkW - slot * (nm - from);
                     int sh = RowHeight - Theme.Px(14), sb = y + RowHeight - Theme.Px(7);
-                    using (var br = new SolidBrush(c))
-                    using (var cur = new SolidBrush(Theme.Blend(c, Theme.Surface1, 0.55)))
-                        for (int m = from; m < nm; m++)
-                        {
-                            float h = Math.Max(s.PerDay[m] > 0 ? 1f : 0f, (float)(s.PerDay[m] / peak * sh));
-                            if (h <= 0) continue;
-                            g.FillRectangle(m == nm - 1 ? cur : br, x0 + (m - from) * slot, sb - h, bw, h);
-                        }
+                    for (int m = from; m < nm; m++)
+                    {
+                        float h = s.PerDay[m] > 0 ? Math.Max(1f, (float)(s.PerDay[m] / peak * sh)) : 0;
+                        UI.FillBar(g, xSpark + (m - from) * slot, sb - h, bw, h, m == nm - 1 ? Theme.Blend(c, Theme.Surface1, 0.55) : c, sb - h, h);
+                    }
                 }
 
                 TextRenderer.DrawText(g, double.IsNaN(s.Recent) ? "–" : Fmt.Dur(s.Recent), Theme.Base, new Rectangle(xLately, y, latelyW, RowHeight), Theme.Fg, Flags | TextFormatFlags.Right);

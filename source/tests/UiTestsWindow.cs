@@ -1590,6 +1590,24 @@ static partial class UiTests
                     Check(td.Data.Months.Count >= 1, "trends: at least the current month");
                     Eq(td.Data.Months.Count, td.Chart.BarCount, "trends: a bar per month");
                     Eq(td.Data.Categories.Count, td.List.Count, "trends: categories listed first");
+                    // a month under the mouse says its numbers; the oldest one's label has its year
+                    using (Bitmap b = new Bitmap(td.Chart.Width, td.Chart.Height)) td.Chart.DrawToBitmap(b, td.Chart.ClientRectangle);
+                    Rectangle month = td.Chart.Column(td.Chart.BarCount - 1);
+                    Mouse(td.Chart, "Move", month.Left + month.Width / 2, month.Top + 5);
+                    string says = HoverTip.TextOn(td.Chart);
+                    Check(says.StartsWith(today.ToString("MMMM yyyy")) && says.Contains(" a day") && says.Contains("\n" + td.List.Row(0).Name + " "), "trends: hovering a month says its time a day and what took it: " + says);
+                    Leave(td.Chart);
+                    Eq("", HoverTip.TextOn(td.Chart), "trends: and the card goes with the mouse");
+                    var months = new List<string>(); for (int i = 0; i < 24; i++) months.Add(new DateTime(2025, 1, 1).AddMonths(i).ToString("yyyy-MM"));
+                    using (var ch = new TrendChart { Size = new Size(Theme.Px(480), Theme.Px(200)) })
+                    using (Bitmap b = new Bitmap(ch.Width, ch.Height))
+                        foreach (int n in new[] { 12, 24 })
+                        {
+                            ch.SetData(months.GetRange(24 - n, n), null, null, null);
+                            ch.DrawToBitmap(b, ch.ClientRectangle);
+                            string first = TrendChart.MonthLabel(months[24 - n], true), jan = TrendChart.MonthLabel("2026-01", true);
+                            Check(ch.Labels[0] == first && ch.Labels.Contains(jan) && ch.Labels[ch.Labels.Count - 1] == TrendChart.MonthLabel("2026-12", false), "trends: " + n + " months in the narrowest page label the first, January and the last: " + string.Join(" ", ch.Labels.ToArray()));
+                        }
                     Check(td.List.Count > 0 && td.List.Row(0).Key.StartsWith("cat:"), "trends: category rows");
                     td.Pick(true, 2); Application.DoEvents();
                     Eq(td.Data.Apps.Count, td.List.Count, "trends: the Apps switch lists apps");
