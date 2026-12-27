@@ -3,6 +3,16 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.26
+- Phone: Tools > Phone puts today's time, your history and your progress on your phone, in its browser. It is off until
+  you choose "Set up" there; then show a code and scan it. The phone only shows, it can't change anything here.
+- Phone, your privacy: what is sent is encrypted, and only a phone you paired can read it. The page in Tools > Phone
+  lists what the phone gets and what never leaves this PC. "Turn off" deletes the online copy, and so does removing Time
+  Tracker together with your tracked time.
+- Games: RPG Maker games go by their own name instead of "RGSS3 Player" or "mkxp-z". A game you play with mkxp-z is one
+  app with the game itself, and the time it already has moves there.
+- All time: on the very first day it shows that day's numbers instead of stopping with an error.
+
 ## 2026.12.23
 - App list: moving the mouse over an app no longer pops up a card. A daily limit is on the row as before, and the next
   hours milestone is in the app's details (double-click the app). The chart, timeline and badges keep their cards.
