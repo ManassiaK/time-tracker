@@ -374,7 +374,7 @@ static class Shots
             if ((int)apps[i + 1] > 0) store.AddStat(d, StatKeys.Of(StatKeys.AppKeys, (string)apps[i]), (int)apps[i + 1]);
             store.AddStat(d, StatKeys.Of(StatKeys.AppClicks, (string)apps[i]), (int)apps[i + 2]);
         }
-        f.Open("input"); Application.DoEvents();
+        f.RefreshAll(false, false); f.Open("input"); Application.DoEvents();   // the quest in the header sees these keys now, not whenever the window next looks
         int saved = Save("dlg-input-used", f);
         f.ClosePages(); Application.DoEvents();
         return saved;
