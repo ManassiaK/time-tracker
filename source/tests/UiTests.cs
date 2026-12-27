@@ -253,6 +253,19 @@ static partial class UiTests
             over(2); l.SetRows(three.GetRange(0, 1), null);
             Eq(-1, l.HotRow, "a row that is gone isn't under the mouse");
         }
+        // a panel's padding scrolls with what is in it: 10 px too much is enough for a scrollbar, and the last line can be reached
+        using (var host = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-30000, -30000) })
+        {
+            var page = new Panel { AutoScroll = true, Padding = new Padding(Theme.Px(18)), Size = new Size(Theme.Px(300), Theme.Px(200)) };
+            var inside = new Panel { Dock = DockStyle.Top, Height = page.Height - page.Padding.Top + Theme.Px(10) };
+            page.Controls.Add(inside); host.Controls.Add(page);
+            SlimScroll bar = SlimScroll.Attach(page);
+            host.Show(); Application.DoEvents();
+            Check(bar.Shown && Math.Abs(bar.MaxPosition - Theme.Px(10)) <= 2, "10 px too much: a scrollbar with 10 px to go: " + bar.Shown + ", " + bar.MaxPosition);
+            Eq(0, bar.Position, "it starts at the top");
+            bar.ScrollTo(int.MaxValue); Application.DoEvents();
+            Check(bar.Position == bar.MaxPosition && inside.Bottom <= page.ClientSize.Height, "at its end the last line shows: " + inside.Bottom + " of " + page.ClientSize.Height);
+        }
         Eq(Theme.Series[1].ToArgb(), Theme.SlotColor(1).ToArgb(), "a plain slot is its series colour");
         Eq(Theme.Other.ToArgb(), Theme.SlotColor(Theme.Slots).ToArgb(), "past the series: grey");
         Check(Theme.SlotColor(Theme.CategorySlot("System", new Dictionary<string, int>())).ToArgb() != Theme.Other.ToArgb(), "System doesn't look like Other");

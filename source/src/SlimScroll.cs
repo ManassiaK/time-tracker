@@ -208,7 +208,8 @@ namespace TimeTracker
             if (sc != null)
             {
                 if (!sc.VerticalScroll.Visible) return;
-                range = sc.DisplayRectangle.Height; page = sc.ClientRectangle.Height; pos = -sc.DisplayRectangle.Y;
+                // DisplayRectangle leaves out the padding, which is scrolled with the rest
+                range = sc.DisplayRectangle.Height + sc.Padding.Vertical; page = sc.ClientRectangle.Height; pos = sc.Padding.Top - sc.DisplayRectangle.Y;
                 return;
             }
             if (Handle == IntPtr.Zero) return;
