@@ -284,6 +284,10 @@ static partial class UiTests
         Check(!sound.Playing("vlc.exe", false, 0) && sound.Playing("vlc.exe", true, 1000) && sound.Playing("vlc.exe", false, 50000) && !sound.Playing("vlc.exe", false, 62000), "a quiet moment is still the video playing, a minute of silence isn't");
         Check(!WinPlatform.StartupSwitchedOff(null) && !WinPlatform.StartupSwitchedOff(new byte[] { 2, 0 }) && WinPlatform.StartupSwitchedOff(new byte[] { 3, 0 }), "Task Manager's note about a startup app");
         Eq("My Tool", WinPlatform.Describe(@"C:\does-not-exist\my_tool.exe"), "missing exe falls back to its file name");
+        string quest = Path.Combine(TempRoot, "Quest-v1 folder");
+        Directory.CreateDirectory(quest);
+        File.WriteAllText(Path.Combine(quest, "Game.ini"), "[Game]\nTitle=Some Quest v1.10\n");
+        Eq("Some Quest", WinPlatform.Describe(Path.Combine(quest, "Game.exe")), "an RPG Maker game goes by the title in its Game.ini");
         Check(WinPlatform.LoadIcon(null) == null, "no path, no icon");
         Check(WinPlatform.LoadIcon(@"C:\does-not-exist\x.exe") == null, "missing exe, no icon");
 

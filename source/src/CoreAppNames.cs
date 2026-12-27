@@ -11,8 +11,9 @@ namespace TimeTracker
     /// (the registry part, the Apps list Windows keeps, is in WinPlatform; the pure matching lives here):
     ///   1. Steam's manifest for the game (appmanifest_*.acf in the library): the store name, exactly.
     ///   2. The Apps list: an entry whose install location holds the exe, or whose icon is the exe.
-    ///   3. The folder (Model.cs), unless it is cryptic.
-    ///   4. The window's title, cleaned of versions and brackets: the last resort, once per app.
+    ///   3. The title in an RPG Maker game's Game.ini.
+    ///   4. The folder (Model.cs), unless it is cryptic.
+    ///   5. The window's title, cleaned of versions and brackets: the last resort, once per app.
     /// </summary>
     public static partial class AppNames
     {
@@ -112,6 +113,42 @@ namespace TimeTracker
             return true;
         }
 
+        /// <summary>The title an RPG Maker game gives itself, cleaned like a window's, or null: <c>title=</c> under <c>[Game]</c> in
+        /// the Game.ini next to the exe, or above it when the exe is in a player's folder (<c>mkxp-z\windows</c>). A file that
+        /// isn't UTF-8 names nothing: which of the old code pages it is in can't be told.</summary>
+        public static string FromGameIni(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            try
+            {
+                string dir = Path.GetDirectoryName(path);
+                while (!string.IsNullOrEmpty(dir))
+                {
+                    string ini = Path.Combine(dir, "Game.ini");
+                    if (File.Exists(ini)) return FromTitle(IniTitle(new UTF8Encoding(false, true).GetString(File.ReadAllBytes(ini))));
+                    string folder = Key(Path.GetFileName(dir));
+                    if (!GenericFolders.Contains(folder) && !GenericNames.Contains(folder)) return null;   // the game's own folder: no further up
+                    dir = Path.GetDirectoryName(dir);
+                }
+            }
+            catch (DecoderFallbackException) { }
+            catch (Exception ex) { Log.Error("Game.ini for " + path, ex); }
+            return null;
+        }
+
+        static string IniTitle(string text)
+        {
+            bool game = false;
+            foreach (string raw in text.TrimStart('\uFEFF').Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.StartsWith("[", StringComparison.Ordinal)) { game = line.Equals("[Game]", StringComparison.OrdinalIgnoreCase); continue; }
+                int eq = line.IndexOf('=');
+                if (game && eq > 0 && line.Substring(0, eq).Trim().Equals("title", StringComparison.OrdinalIgnoreCase)) return line.Substring(eq + 1).Trim();
+            }
+            return null;
+        }
+
         /// <summary>True when an Apps-list entry is the program the exe belongs to: its icon is that exe, or its install
         /// location holds the exe with no store library in between (Steam's own entry holds every Steam game, and names none).</summary>
         public static bool InstalledAt(string exePath, string installLocation, string displayIcon)
@@ -164,14 +201,18 @@ namespace TimeTracker
 
         static readonly Regex Brackets = new Regex(@"\s*[\(\[\{][^\)\]\}]*[\)\]\}]", RegexOptions.Compiled);
         static readonly Regex Versions = new Regex(@"(?<!\S)(v(er(sion)?)?\.?\s?\d+(\.\d+)*|build\s?\d+|\d+(\.\d+)+)(?!\S)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        static readonly char[] TitleEdges = { ' ', '-', '–', '—', ':', '|', '·', '•', '_', ',', '.' };
+        // a "v1.10" after the name, and the notes on the release behind it ("Some Quest v1.10 // English translation v1.1")
+        static readonly Regex FromVersion = new Regex(@"(?<=\S\s+)(v|ver\.?\s?|version\s?)\d+(\.\d+)*[a-z]?(?!\S).*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        static readonly char[] TitleEdges ={ ' ', '-', '–', '—', ':', '|', '·', '•', '_', ',', '.' };
 
         /// <summary>The app's name as its window title gives it, or null when the title says nothing: brackets and version
-        /// numbers go ("Gal*Gun Returns v1.02 (64-bit)" -> "Gal*Gun Returns"), a generic or very long title is no name.</summary>
+        /// numbers go ("Gal*Gun Returns v1.02 (64-bit)" -> "Gal*Gun Returns"), and so does what follows a "v1.02". A generic or
+        /// very long title is no name.</summary>
         public static string FromTitle(string title)
         {
             if (string.IsNullOrWhiteSpace(title)) return null;
             string t = Brackets.Replace(title, "");
+            t = FromVersion.Replace(t, "");
             t = Versions.Replace(t, "");
             t = Regex.Replace(t, @"\s+", " ").Trim(TitleEdges);
             if (t.Length < 2 || t.Length > 60 || IsGeneric(t)) return null;

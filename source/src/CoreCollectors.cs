@@ -130,7 +130,7 @@ namespace TimeTracker
             {
                 string exe = (a ?? "").ToLowerInvariant();
                 if (exe.Length == 0 || seen.Contains(exe) || (info.Ignored != null && info.Ignored.Contains(exe))) continue;
-                if (_skipFront && exe == AppNames.FileOf(s.Exe)) continue;   // probes give file names, the sample a key
+                if (_skipFront && exe == s.FileName) continue;   // probes give file names, not keys
                 seen.Add(exe);
                 keys.Add(StatKeys.Of(_kind, exe));
             }

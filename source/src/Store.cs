@@ -440,7 +440,9 @@ namespace TimeTracker
             lock (_lock)
             {
                 var a = EnsureApp(exe);
-                if (path != null && path != a.Path) { a.Path = path; _dirtyApps = true; _epoch++; }
+                // a player that shares the game's key (AppNames.KeyFor) doesn't replace the game's own path: the icon comes from it
+                bool own = string.IsNullOrEmpty(a.Path) || string.Equals(AppNames.FileOf(path), AppNames.FileOf(exe), StringComparison.OrdinalIgnoreCase);
+                if (path != null && path != a.Path && own) { a.Path = path; _dirtyApps = true; _epoch++; }
                 // a generic name stored by an older build ("Game") gives way to a better one found now
                 bool better = !string.IsNullOrEmpty(name) && name != a.Name && AppNames.IsGeneric(a.Name) && !AppNames.IsGeneric(name);
                 if ((string.IsNullOrEmpty(a.Name) && !string.IsNullOrEmpty(name)) || better) { a.Name = name; _dirtyApps = true; }

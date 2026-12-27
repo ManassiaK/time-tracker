@@ -79,6 +79,7 @@ static partial class T
         Run(TestPad);
         Run(TestStore);
         Run(TestRekeyGenericApps);
+        Run(TestRpgMakerGames);
         Run(TestVersionedFolders);
         Run(TestService);
         Run(TestCategories);

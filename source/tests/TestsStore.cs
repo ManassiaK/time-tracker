@@ -100,6 +100,59 @@ static partial class T
         Eq(null, AppNames.FromSteam(null), "steam: no path");
     }
 
+    /// <summary>RPG Maker games: the player they all ship calls itself "RGSS3 Player", and mkxp plays them in its place.</summary>
+    static void TestRpgMakerGames()
+    {
+        Check(AppNames.IsGeneric("RGSS Player") && AppNames.IsGeneric("RGSS2 Player") && AppNames.IsGeneric("RGSS3 Player"), "rpg maker: the players name no game");
+        Check(AppNames.IsGeneric("mkxp") && AppNames.IsGeneric("mkxp-z") && AppNames.IsGeneric("mkxp-z.i686") && AppNames.IsGeneric("mkxp-z.x86_64"), "rpg maker: nor does mkxp, in any build");
+        Check(!AppNames.IsGeneric("Quest i686") && !AppNames.IsGeneric("VLC media player"), "rpg maker: other names stay names");
+
+        // the title in Game.ini, from the game's own exe and from a player deeper inside
+        string game = Path.Combine(NewDir(), "Some Quest v1.10 ENG"), player = Path.Combine(Path.Combine(game, "mkxp-z"), "windows");
+        Directory.CreateDirectory(player);
+        string exe = Path.Combine(game, "Game.exe"), mkxp = Path.Combine(player, "mkxp-z.i686.exe"), ini = Path.Combine(game, "Game.ini");
+        Eq(null, AppNames.FromGameIni(exe), "game.ini: none there");
+        File.WriteAllText(ini, "[Other]\r\ntitle=Wrong\r\n[Game]\r\nlibrary = System\\RGSS301.dll\r\nTitle = Some Quest ver.1.10 // English translation ver.1.1.0\r\n", new UTF8Encoding(true));
+        Eq("Some Quest", AppNames.FromGameIni(exe), "game.ini: the title, without the version and the notes behind it");
+        Eq("Some Quest", AppNames.FromGameIni(mkxp), "game.ini: found from the player's folder");
+        Eq(null, AppNames.FromGameIni(Path.Combine(Path.Combine(game, "Tools"), "tool.exe")), "game.ini: not from any other folder inside");
+        File.WriteAllText(ini, "[Game]\r\nTitle=Game\r\n", Encoding.ASCII);
+        Eq(null, AppNames.FromGameIni(exe), "game.ini: a title that says nothing");
+        File.WriteAllBytes(ini, new byte[] { (byte)'[', (byte)'G', (byte)'a', (byte)'m', (byte)'e', (byte)']', 10, (byte)'T', (byte)'i', (byte)'t', (byte)'l', (byte)'e', (byte)'=', 0x83, 0x51, 0x81, 0x5B, 0x83, 0x80 });
+        Eq(null, AppNames.FromGameIni(exe), "game.ini: an old code page names nothing");
+        Eq(null, AppNames.FromGameIni(null), "game.ini: no path");
+        Eq("Some Quest", AppNames.FromTitle("Some Quest v1.2b - Chapter 3"), "title: what follows a version goes with it");
+        Eq("Quest v2: Returns", AppNames.FromTitle("Quest v2: Returns"), "title: a v2 inside the name stays");
+
+        // one app, whichever of the two plays it
+        string key = @"some quest\game.exe", own = @"D:\Games\Some Quest\Game.exe", other = @"D:\Games\Some Quest\mkxp-z\windows\mkxp-z.i686.exe";
+        Eq(key, AppNames.KeyFor("game.exe", own), "rpg maker: the game's key");
+        Eq(key, AppNames.KeyFor("mkxp-z.i686.exe", other), "rpg maker: mkxp has the same one");
+        Eq("mkxp-z.i686.exe", AppNames.KeyFor("mkxp-z.i686.exe", @"D:\Games\mkxp-z\mkxp-z.i686.exe"), "rpg maker: with no game's folder it stays itself");
+        Eq("mkxp-z.i686.exe", new Sample(key, other, "", 0).FileName, "rpg maker: the file that runs is still known");
+        Eq("game.exe", new Sample(key, null, "", 0).FileName, "rpg maker: without a path the key says it");
+
+        // what earlier builds stored joins, and gets its name when the game runs again
+        string dir = NewDir();
+        File.WriteAllText(Path.Combine(dir, "apps.tsv"), key + "\t" + own + "\tRGSS3 Player\t\t0\t\nmkxp-z.i686.exe\t" + other + "\tmkxp-z\t\t0\t\n", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(dir, "usage-2026-12.tsv"), "2026-12-01\t20\t" + key + "\t\t600\n2026-12-01\t20\tmkxp-z.i686.exe\t\t300\n", Encoding.UTF8);
+        var st = new UsageStore(dir);
+        Check(!st.GetApps().ContainsKey("mkxp-z.i686.exe"), "rpg maker: the player is no app of its own any more");
+        Near(900, SecsOf(st, key, "2026-12-01"), "rpg maker: its time went to the game");
+        Eq("Some Quest", st.GetApps()[key].DisplayName, "rpg maker: the folder names it until then");
+        st.UpsertApp(key, other, "Some Quest: The Title");
+        Eq("Some Quest: The Title", st.GetApps()[key].DisplayName, "rpg maker: then its title does");
+        Eq(own, st.GetApps()[key].Path, "rpg maker: the game's own exe stays the one with the icon");
+
+        // the sound of the game in front isn't sound from behind it
+        Tracker tr = MakeTracker(st);
+        tr.Collectors.Add(new AppProbeCollector(StatKeys.Sound, () => new[] { "mkxp-z.i686.exe" }, true));
+        DateTime t0 = new DateTime(2026, 12, 2, 10, 0, 0);
+        for (int i = 0; i <= 5; i++) tr.Tick(i, t0.AddSeconds(i), new Sample(key, other, "", 0));
+        tr.Commit();
+        Eq(0, st.StatSums("2026-12-02", "2026-12-02", StatKeys.Prefix(StatKeys.Sound)).Count, "rpg maker: its own sound isn't background listening");
+    }
+
     /// <summary>An app whose folder has its version in it is one app across updates, and data stored under the versions joins.</summary>
     static void TestVersionedFolders()
     {

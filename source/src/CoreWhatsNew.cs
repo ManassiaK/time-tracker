@@ -24,6 +24,7 @@ namespace TimeTracker
 
         public static readonly WhatsNewEntry[] All =
         {
+            E("", "RPG Maker games go by their own name instead of \"RGSS3 Player\" or \"mkxp-z\"."),
             E("2026.12.23", "Moving the mouse over the app list no longer pops up a card. An app's hours milestone is in its details: double-click the app."),
             E("2026.12.22.2", "The day's chart fits the hours you used, the app looks and moves more like Google's, and setup is new: from now on \"Update now\" does the whole update in one click."),
             E("2026.12.22", "A round of fixes: restoring a backup is all or nothing, a late quest swap gives one you can still do, and today's report compares with yesterday at this time."),

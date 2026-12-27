@@ -274,7 +274,7 @@ namespace TimeTracker
                 Func<bool> media = MediaKeepsActive;
                 try
                 {
-                    if (media != null && media() && (MediaDetect.IsFullScreen(hwnd) || MediaDetect.AppIsPlaying(AppNames.FileOf(exe)))) idle = 0;
+                    if (media != null && media() && (MediaDetect.IsFullScreen(hwnd) || MediaDetect.AppIsPlaying(AppNames.FileOf((path ?? exe).ToLowerInvariant())))) idle = 0;
                 }
                 catch (Exception ex) { Log.Error("media check failed", ex); }
             }
@@ -379,8 +379,8 @@ namespace TimeTracker
 
         // ------------------------------------------------------------ friendly names and icons
         /// <summary>Friendly app name from the exe's version resource, e.g. "Google Chrome"; for a generic one
-        /// ("game.exe" with no version info) Steam's manifest, the Apps list, else the folder it is installed in
-        /// (<see cref="AppNames"/>). The tracker tries the window title when this is still generic.</summary>
+        /// ("game.exe" with no version info) Steam's manifest, the Apps list, the title in its Game.ini, else the folder it
+        /// is installed in (<see cref="AppNames"/>). The tracker tries the window title when this is still generic.</summary>
         public static string Describe(string path)
         {
             string known = AppNames.KnownName(path);
@@ -392,7 +392,7 @@ namespace TimeTracker
                 if (!AppNames.IsGeneric(v.ProductName)) return v.ProductName.Trim();
             }
             catch (Exception ex) { Log.Error("describe failed for " + path, ex); }
-            string name = AppNames.FromSteam(path) ?? FromAppsList(path);
+            string name = AppNames.FromSteam(path) ?? FromAppsList(path) ?? AppNames.FromGameIni(path);
             if (!AppNames.IsGeneric(name)) return name;
             return AppNames.Better(Fmt.TitleCase(Fmt.Stem(path)), path);
         }

@@ -27,6 +27,9 @@ namespace TimeTracker
             Exe = exe; Path = path; Title = title ?? ""; IdleSeconds = idleSeconds; Others = others; Private = isPrivate; Host = host;
         }
 
+        /// <summary>The program's file name in lower case. Not always the one in the key: AppNames.KeyFor.</summary>
+        public string FileName { get { return AppNames.FileOf((Path ?? Exe).ToLowerInvariant()); } }
+
         /// <summary>Nothing about this window's page may be written down: not its title, its site or a name made from them.</summary>
         public bool Hidden { get { return Private || Extract.IsPrivateWindow(Exe, Title); } }
     }
@@ -93,7 +96,8 @@ namespace TimeTracker
             "game", "games", "launcher", "gamelauncher", "app", "application", "client", "gameclient", "main", "start",
             "play", "run", "program", "player", "runtime", "engine", "nw", "electron", "unity", "unityplayer", "godot",
             "ue4game", "ue5game", "unreal", "bootstrappackagedgame", "win64shipping", "win32shipping", "shipping",
-            "x64", "x86", "win64", "win32", "release", "bin", "exe", "default", "project", "mygame", "rpgrt", "rpgmv", "nwjs"
+            "x64", "x86", "win64", "win32", "release", "bin", "exe", "default", "project", "mygame", "rpgrt", "rpgmv", "nwjs",
+            "rgssplayer", "rgss2player", "rgss3player", "mkxp", "mkxpz"   // RPG Maker's players, and the open one that replaces them
         };
 
         // Folders that only hold the exe somewhere inside a game's own folder, or hold many games.
@@ -123,6 +127,8 @@ namespace TimeTracker
             if (k.Length == 0 || GenericNames.Contains(k)) return true;
             if (k.EndsWith("win64shipping") || k.EndsWith("win32shipping"))   // Unreal: "<Project>-Win64-Shipping"
                 return IsGeneric(name.Substring(0, name.LastIndexOf("Win", StringComparison.OrdinalIgnoreCase)));
+            foreach (string arch in new[] { "x8664", "i686" })   // "mkxp-z.x86_64"
+                if (k.EndsWith(arch)) return k.Length == arch.Length || GenericNames.Contains(k.Substring(0, k.Length - arch.Length));
             if (k.EndsWith("x64") || k.EndsWith("x86")) return k.Length == 3 || GenericNames.Contains(k.Substring(0, k.Length - 3));
             if (k.EndsWith("64") || k.EndsWith("32")) return GenericNames.Contains(k.Substring(0, k.Length - 2));
             return false;
@@ -194,12 +200,14 @@ namespace TimeTracker
 
         /// <summary>The key an app's time is stored under: the exe's file name in lower case ("chrome.exe"). For a generic
         /// one ("game.exe") the folder that names the game goes in front ("castlevania anniversary collection\game.exe"),
-        /// so two games shipped as game.exe stay two apps. A key given again, or one with no naming folder, comes back as it is.</summary>
+        /// so two games shipped as game.exe stay two apps. A key given again, or one with no naming folder, comes back as it is.
+        /// mkxp plays an RPG Maker game in place of the game's own game.exe: it gets that one's key, so both are one app.</summary>
         public static string KeyFor(string exe, string path)
         {
             if (string.IsNullOrEmpty(exe) || exe.IndexOf('\\') >= 0 || !IsGeneric(Fmt.Stem(exe))) return exe;
             string folder = OwnFolder(path, true);
-            return string.IsNullOrEmpty(folder) ? exe : folder.ToLowerInvariant() + "\\" + exe;
+            if (string.IsNullOrEmpty(folder)) return exe;
+            return folder.ToLowerInvariant() + "\\" + (Key(exe).StartsWith("mkxp", StringComparison.Ordinal) ? "game.exe" : exe);
         }
 
         /// <summary>The folder a key carries, as a name ("Castlevania Anniversary Collection"), or null for a plain exe.</summary>

@@ -56,12 +56,13 @@ For Claude. What each file in `source/src` does and what to watch out for, excep
   folders, the Windows folder, then words in the name and folders, "Other" only as the last resort), `AppNames` (a
   folder names a generic `game.exe`; `KeyFor` puts that folder into the app key, `<folder>\game.exe`, so two such
   games are two apps: `FileOf(key)` for the bare file name, and `UsageStore.RekeyGenericApps` moves data stored under
-  a bare one), `HourAxis`, `Fmt`, `Log`, `Release.Version`.
+  a bare one. `mkxp`, which plays an RPG Maker game, gets the key of that game's `game.exe`: for the file that is really
+  running ask `Sample.FileName`, not the key), `HourAxis`, `Fmt`, `Log`, `Release.Version`.
 - **`CoreAppNames.cs`**: The rest of `AppNames`, for a generic exe whose folder says nothing: `FromSteam` (the
   library's `appmanifest_*.acf`), `InstalledAt` (the pure match behind `WinPlatform.FromAppsList`, the Apps list in
-  the registry), `IsCryptic` (a hash or id as a folder), `FromTitle` (the window title, cleaned: the tracker's last
-  resort in `Remember`), `KnownName` (names for program files that go by a code name, `TslGame.exe`: asked first by
-  `WinPlatform.Describe`, so only apps seen from now on).
+  the registry), `FromGameIni` (an RPG Maker game's own title), `IsCryptic` (a hash or id as a folder), `FromTitle` (the
+  window title, cleaned: the tracker's last resort in `Remember`), `KnownName` (names for program files that go by a
+  code name, `TslGame.exe`: asked first by `WinPlatform.Describe`, so only apps seen from now on).
 - **`CoreSites.cs`**: Which website an address is: `Sites.HostOf`, `DomainOf`, `NameOf` (its table of well-known sites
   spells them as the tab titles did and as `CoreKinds.cs` knows them for the badges: a site kind added there gets its
   domain here), `SiteNames` (a site keeps the name it has in the data, and one with a daily limit goes on counting; a
