@@ -148,6 +148,9 @@ namespace TimeTracker
         {
             // an item with its own colour keeps it; the rest follow the theme
             e.TextColor = !e.Item.Enabled ? Theme.Muted : e.Item.ForeColor == SystemColors.ControlText ? Theme.Fg : e.Item.ForeColor;
+            // in the middle of the item: Windows leaves out its padding above the text, so in a tall item the words sat too high
+            e.TextRectangle = new Rectangle(e.TextRectangle.X, 0, e.TextRectangle.Width, e.Item.Height);
+            e.TextFormat |= TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
             base.OnRenderItemText(e);
         }
 

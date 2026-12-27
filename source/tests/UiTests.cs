@@ -639,6 +639,17 @@ static partial class UiTests
                 IsPill(b, Around(b, Rectangle.Inflate(full, 3, 3), p => p != ground.ToArgb()), ground, "the chip \"" + text + "\"");   // with its edge's softer pixels
             }
 
+        // a menu's words are in the middle of their item, however tall: Windows hands them over at its top
+        using (var item = new ToolStripMenuItem("HHH") { AutoSize = false, Size = new Size(Theme.Px(100), Theme.Px(36)) })
+        using (var b = new Bitmap(item.Width, item.Height))
+        using (Graphics g = Graphics.FromImage(b))
+        {
+            g.Clear(ground);
+            new ThemedMenuRenderer().DrawItemText(new ToolStripItemTextRenderEventArgs(g, item, item.Text, new Rectangle(Theme.Px(8), 0, Theme.Px(80), Theme.Px(20)), Theme.Fg, Theme.Base, TextFormatFlags.Left));
+            Rectangle word = Around(b, new Rectangle(Point.Empty, b.Size), p => p != ground.ToArgb());
+            Check(word.Height > 0 && word.Left >= Theme.Px(8) && Math.Abs(word.Top + word.Bottom - b.Height) <= Theme.Px(5), "a menu's words in the middle of their item: " + word + " in " + b.Size);
+        }
+
         // text boxes, drop-downs and buttons: one height, a tone of their own, the text in the middle
         TextBox box = UI.MakeTextBox(Theme.Px(120)); box.Text = "HHH";
         var pick = new ThemedCombo { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.Base, BackColor = Theme.Input, ForeColor = Theme.Fg, Width = Theme.Px(120) };
