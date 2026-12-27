@@ -308,6 +308,8 @@ static partial class UiTests
 
         // what the status says moves nothing beside it, at any width: pausing took room from it, and the strip grew its bar there
         Toggle pause = Find<Toggle>(form).Find(t => t.AskOn != null);
+        // the first pause ever earns a badge (Off the Record), whose XP can be a level: that widens the strip, not the pause
+        pause.Checked = true; Application.DoEvents(); pause.Checked = false; Application.DoEvents();
         for (int w = form.MinimumSize.Width; w <= before.Width + Theme.Px(240); w += Theme.Px(30))
         {
             form.Width = w; Application.DoEvents(); form.RefreshAll(false, false); Application.DoEvents();
