@@ -901,7 +901,7 @@ static partial class UiTests
     }
 
     /// <summary>The same checks for a page that is up already (opened from a menu, say).</summary>
-    /// <summary>Pages fade through, the chart folds in steps; and with Windows' animations off nothing of it happens.</summary>
+    /// <summary>One page fades into the other, the chart folds in steps; and with Windows' animations off nothing of it happens.</summary>
     static void CheckPageMotion(MainForm form)
     {
         form.ShowProgress(); Check(PageFade.Current == null, "without motion a page is there at once"); form.HideProgress();
@@ -921,18 +921,39 @@ static partial class UiTests
             using (Bitmap b = Shot(f)) Check(HasColour(b, Color.Fuchsia), "it starts as that picture");
             Eq(1.0, Motion.SolidOf(f), "solid");
             Check(!f.Slides, "another part of the app doesn't slide");
-            Steps(0.05); Eq(1.0, Motion.SolidOf(f), "the old page goes first");
-            Steps(0.04);
-            using (Bitmap b = Shot(f)) Check(!HasColour(b, Color.Fuchsia) && HasColour(b, Theme.Window) && !f.IsDisposed, "it fades into the ground");
-            Steps(0.05); Check(Motion.SolidOf(f) < 0.6, "then the new page comes through");
-            Steps(0.6); Check(f.IsDisposed && PageFade.Current == null && Application.OpenForms.Count == windows, "and it is gone");
+            // straight from the one page to the other, evenly: the picture itself never changes, so the ground between them never shows
+            // (over the bare ground a dark window blinked black)
+            double solid = 1;
+            for (int i = 1; i <= 3; i++)
+            {
+                Steps(0.05);
+                double now = Motion.SolidOf(f);
+                Check(Math.Abs(now - (1 - 0.25 * i)) < 0.1 && now < solid, "the new page comes through evenly: " + now + " after " + 50 * i + " ms");
+                solid = now;
+                using (Bitmap b = Shot(f)) Check(!HasColour(b, Theme.Window) && !HasColour(b, Theme.Bg), "under all of the old one");
+            }
+            Steps(0.1); Check(f.IsDisposed && PageFade.Current == null && Application.OpenForms.Count == windows, "and it is gone, in a fifth of a second");
             form.Open("records");
             f = PageFade.Current; Check(f != null && !f.Slides, "from page to page");
             Steps(0.09);
-            using (Bitmap b = Shot(f))
-                Check(b.GetPixel(1, 1).ToArgb() == Color.Fuchsia.ToArgb() && b.GetPixel(b.Width / 2, b.Height / 2).ToArgb() == Theme.Bg.ToArgb(), "their card stays, only what is on it fades");
             form.ClosePages();
-            Check(PageFade.Current == null && !form.PageShowing, "a second change on the way is there at once");
+            PageFade second = PageFade.Current;
+            Check(second != null && second != f && f.IsDisposed && !form.PageShowing, "a second change on the way goes on from there, it doesn't jump");
+            Eq(1.0, Motion.SolidOf(second), "solid, too");
+            using (Bitmap b = Shot(second))
+            {
+                Color c = b.GetPixel(b.Width / 2, b.Height / 2);   // the old page was fuchsia, the new one lime
+                Check(Math.Abs(c.R - 140) < 25 && Math.Abs(c.G - 115) < 25 && Math.Abs(c.B - 140) < 25, "with a picture of what was on the screen, as far as the two had got: " + c);
+            }
+            Eq(windows + 1, Application.OpenForms.Count, "one picture at a time");
+            Steps(0.3); Check(PageFade.Current == null, "and is there");
+            form.Open("records"); Steps(0.07); f = PageFade.Current;
+            form.Open("records");
+            Check(PageFade.Current != null && f.IsDisposed, "a double click doesn't cut the fade off");
+            Steps(0.3); Check(PageFade.Current == null && form.PageShowing, "it is there after it");
+            form.Open("records"); Check(PageFade.Current == null, "the page that is up already doesn't fade");
+            form.ClosePages(); Steps(0.3);
+            using (PageFade large = PageFade.Begin(form, new Rectangle(0, 0, 3600, 1900), Way.Forward)) Check(large != null && !large.Slides, "a window as large as a 4K screen only fades: a slide paints all of it at every step");
             form.ClosePages();
             Check(PageFade.Current == null, "nothing to close, nothing to fade");
 

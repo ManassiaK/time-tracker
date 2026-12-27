@@ -362,7 +362,7 @@ namespace TimeTracker
         Way _where;                                              // how the change that is on goes
         readonly List<Control> _deeper = new List<Control>();    // the pages that were one step deeper: closing one is a step back
 
-        /// <summary>Change what lies under the header, with Google's transition from the one to the other: another part of the app
+        /// <summary>Change what lies under the header, with a transition from the one to the other (<see cref="PageFade"/>): another part of the app
         /// (the rail and its menus), one step deeper (a row, a button on a page) or back. Changes inside each other are one, and
         /// the outer one says which.</summary>
         void ChangePage(Way where, Action change)
@@ -371,6 +371,7 @@ namespace TimeTracker
             _where = where;
             Control before = TopPage;
             Rectangle body = RectangleToClient(_root.RectangleToScreen(new Rectangle(0, _hdr.Bottom, _root.Width, _root.Height - _hdr.Bottom)));
+            bool fading = PageFade.Current != null;   // the page is still coming: a second click on the same thing lets it
             PageFade fade = PageFade.Begin(this, body, where);
             _changing++;
             bool done = false;
@@ -378,7 +379,7 @@ namespace TimeTracker
             finally
             {
                 _changing--;
-                if (fade != null && (!done || TopPage == before)) fade.Dispose();   // the same page as before
+                if (fade != null && (!done || TopPage == before && !fading)) fade.Dispose();   // the same page as before
             }
             if (fade != null && !fade.IsDisposed)
                 fade.Go(before != null && PageShowing ? RectangleToClient(_pageHost.RectangleToScreen(_pageHost.ClientRectangle)) : Rectangle.Empty, _root);

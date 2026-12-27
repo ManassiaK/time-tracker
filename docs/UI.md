@@ -60,7 +60,7 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
 - **Where Google's numbers come from** (checked in December 2026; look there before changing one): the springs and which part takes
   which in androidx `compose/material3` (`Switch.kt`, `ToggleButton.kt`, `Button.kt`, `NavigationRail.kt`, `Tooltip.kt`,
   `ProgressIndicator.kt`, `tokens/StandardMotionTokens.kt`, `tokens/StateLayerTokens.kt`), the ripple's times in material-web
-  `ripple/internal/ripple.ts`, the pages in material-components-android `transition/` (`MaterialFadeThrough`, `MaterialSharedAxis`),
+  `ripple/internal/ripple.ts`, a page's slide in material-components-android `transition/` (`MaterialSharedAxis`),
   when to use which on m3.material.io (Motion > Transitions). The app's own: the flame, the level's glow, confetti.
 - **Everything that is a button has a `Press`** (`Press.cs`; the user asked for Google's ripple and squeeze): `Down(point)`, `Up()`,
   `Leave()` with the mouse, `Clicked()` in `OnClick` (the keyboard's wave comes from the middle), `Paint` over its colour and under
@@ -69,10 +69,14 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
 - **Nothing in the header moves when the status text changes** (the user saw it): what fits beside it depends on the window's
   width alone (`FitHeader`).
 - **From page to page goes through `MainForm.ChangePage(way, change)`** (`PageFade`, a picture of the old page over the window):
-  `Way.Top`, another part of the app (the rail, its menus, a group's pills): the old page fades out, then the new one in.
-  `Way.Forward`, one step deeper (`ShowDialogPage`, `Open(id, true)`), and `Way.Back` from there: both also slide 30 px. What slides is
-  a picture of the new page, taken once it is all in place, so its bars are full at once. Changes inside a change count as one, and
-  one that comes while a fade runs is there at once.
+  `Way.Top`, another part of the app (the rail, its menus, a group's pills): the old page fades straight into the new one in 0.2 s.
+  Not Google's "fade through" (the old one out, then the new one in): over the bare ground a dark window blinked black (the user saw it:
+  "jarring and janky"). Only how solid the picture's window is changes, which is Windows' compositor's work: **never paint the whole
+  page at a step of a fade**, at 4K that alone takes longer than the step. `Way.Forward`, one step deeper (`ShowDialogPage`,
+  `Open(id, true)`), and `Way.Back` from there: the old page goes, then the new one comes, and both slide 30 px. What slides is a
+  picture of the new page, taken once it is all in place, so its bars are full at once; it does paint, so in a window over half a 4K
+  screen it only fades (`MostSlide`). Changes inside a change count as one, and one that comes while a fade runs goes on from what is
+  on the screen.
 
 ## The window and its pages
 - **The window may not exist** (the user asked: heavy while open, minimal in the background). Closing it hides it and
