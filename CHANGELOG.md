@@ -3,6 +3,11 @@
 Versions are dates: year.month.day of the release (a second one that day gets .2). The version shows at the bottom
 of Settings. Newest first.
 
+## 2026.12.27
+- Badges: six go one tier higher, for when you are through with them: Big Day (15 hours in a day), Keyboard Warrior
+  (60,000 keys in a day), Juggler (3,072 app switches in a day), XP Olympian (12,500 XP in a week), App-habet (an app
+  for every letter, A to Z) and Quest Tourist (all 8 kinds of quest). Every badge you have stays.
+
 ## 2026.12.26
 - Phone: Tools > Phone puts today's time, your history and your progress on your phone, in its browser. It is off until
   you choose "Set up" there; then show a code and scan it. The phone only shows, it can't change anything here.
