@@ -159,7 +159,7 @@ for all code are in `CLAUDE.md`; Progress and the badges are in `docs/GAME.md`.
 - **`Hero.cs`**: `HeroPanel` (total, "vs before" chip, facts, category bar, on a card tinted by the two biggest
   categories) and `Segmented` (the button group).
 - **`ChartControl.cs`, `TimelineControl.cs`, `AppList.cs`, `Controls.cs`**: The hourly chart (+ `LegendControl`), the
-  timeline strip, the app list (+`AppRow`); `Controls.cs`: `Toggle`, `SimpleList` (`EmptyText` says why a list is
+  timeline strip, the app list (+`AppRow`, and `CellBuffer`, which its cells are drawn in: GDI+ is slow on Windows' own buffer for a list); `Controls.cs`: `Toggle`, `SimpleList` (`EmptyText` says why a list is
   empty; `Align` puts number columns on the right, `NeedsRow` turns a button off while no row is selected), `ListTail`
   (paints under the last row of a ListView: Windows draws column lines there), `ThemedCheckList`, `RoundTextBox`,
   `ThemedCombo`, `BlockRow`, `BlockGrid`, the `UI` factory and its drawing helpers (`UI.FillBar`: chart bars,

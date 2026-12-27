@@ -569,7 +569,7 @@ namespace TimeTracker
         {
             int w = x1 - x0;
             if (w < Theme.Px(20)) return;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;   // sharp above and below
             // Material's linear progress: a tinted track, the share flat in the app's colour
             using (GraphicsPath tp = HeroPanel.Rounded(new RectangleF(x0, y, w, h), h / 2f))
             using (var br = new SolidBrush(Theme.Surface2)) g.FillPath(br, tp);
@@ -577,7 +577,7 @@ namespace TimeTracker
             if (fw >= 1)
                 using (GraphicsPath fp = HeroPanel.Rounded(new RectangleF(x0, y, Math.Max(fw, h), h), h / 2f))
                 using (var br = new SolidBrush(c)) g.FillPath(br, fp);
-            g.SmoothingMode = SmoothingMode.Default;
+            g.SmoothingMode = SmoothingMode.Default; g.PixelOffsetMode = PixelOffsetMode.Default;
         }
 
         /// <summary>Background of website / document rows: a faint tint that groups them under their app.</summary>

@@ -254,6 +254,7 @@ namespace TimeTracker
                 _period.Text = (d.Start == d.End ? "" : Fmt.ShortDay(Fmt.ParseDay(d.Start), today) + " – ") + Fmt.ShortDay(Fmt.ParseDay(d.End), today);
             // the arrows step through days: without a day there is nothing to step through
             _prev.Visible = _next.Visible = DayMode;
+            _fitPeriod();
             _next.Enabled = _day < today;
             _prev.Enabled = CanStepBack;
         }

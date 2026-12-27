@@ -148,11 +148,12 @@ namespace TimeTracker
             Icons.DrawCentred(g, icon, Width / 2f, pill.Height / 2f, Theme.Px(24), ink);
             if (Focused && ShowFocusCues)
             {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var pen = new Pen(Theme.Accent, Math.Max(1.5f, 2 * Theme.S)))
-                using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(px - 1, -0.5f + 1, pill.Width + 2, pill.Height - 1), pill.Height / 2f))
+                float line = UI.RingLine;   // inside the pill: as thick below as above
+                g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
+                using (var pen = new Pen(Theme.Accent, line))
+                using (GraphicsPath p = HeroPanel.Rounded(new RectangleF(px + line / 2, line / 2, pill.Width - line, pill.Height - line), (pill.Height - line) / 2f))
                     g.DrawPath(pen, p);
-                g.SmoothingMode = SmoothingMode.Default;
+                g.SmoothingMode = SmoothingMode.Default; g.PixelOffsetMode = PixelOffsetMode.Default;
             }
             Font f = _active ? Theme.SmallBold : Theme.Small;
             TextRenderer.DrawText(g, Text, f, new Rectangle(0, pill.Height + Theme.Px(4), Width, Height - pill.Height - Theme.Px(4)),

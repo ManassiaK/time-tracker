@@ -37,6 +37,7 @@ namespace TimeTracker
 
         // controls
         Label _dot, _status, _period;
+        Action _fitPeriod;         // the date's width, beside the period switch
         GameStrip _game;
         Label _titleLabel;
         Control _pauseBox;
@@ -359,7 +360,7 @@ namespace TimeTracker
             var hl = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Left };
             var title = UI.MakeLabel("Time Tracker", Theme.Title, Theme.Fg);
             _dot = UI.MakeLabel("●", Theme.Small, Theme.Muted);
-            _dot.Margin = new Padding(Theme.Px(16), Theme.Px(9), Theme.Px(4), 0);
+            _dot.Margin = new Padding(Theme.Px(16), Theme.Px(7), Theme.Px(4), 0);   // as far down as the status: they stand on one line
             _status = UI.MakeClipLabel("Starting…", Theme.Base, Theme.Muted);
             _status.Margin = new Padding(0, Theme.Px(7), 0, 0);
             _titleLabel = title;
@@ -372,7 +373,7 @@ namespace TimeTracker
             _pauseMenu = UI.PauseMenu(_tracker, () => RefreshAll(false, false));   // turning it on asks for how long
             _pause.AskOn = UI.Opener(_pauseMenu, _pause);
             var pl = UI.MakeLabel("Pause tracking", Theme.Base, Theme.Fg);
-            pl.Margin = new Padding(0, Theme.Px(4), 0, 0);
+            pl.MinimumSize = new Size(0, _pause.Height); pl.TextAlign = ContentAlignment.MiddleLeft;   // level with the switch
             pl.Click += delegate { _pause.Flip(); };
             pauseBox.Controls.Add(_pause); pauseBox.Controls.Add(pl);
             _pauseBox = pauseBox;
@@ -396,13 +397,14 @@ namespace TimeTracker
                 ForeColor = Theme.Fg, Font = Theme.BaseBold, Margin = new Padding(Theme.Px(2), 0, Theme.Px(2), 0), BackColor = Color.Transparent   // the pill's round ends show at the corners
             };
             int rangeW = _range.Width;   // the whole switch: squeezed by the date it would report less
-            // a narrow window: the date gets what the period switch leaves, or it would lie over "All time"
-            rng.Resize += delegate
+            // a narrow window: the date gets what the period switch and the arrows (a day has them) leave, or it would lie over "All time"
+            _fitPeriod = delegate
             {
-                int arrows = _prev.Width + _prev.Margin.Horizontal + _next.Width + _next.Margin.Horizontal;
+                int arrows = DayMode ? _prev.Width + _prev.Margin.Horizontal + _next.Width + _next.Margin.Horizontal : 0;
                 int room = rng.ClientSize.Width - rangeW - arrows - _period.Margin.Horizontal - right.Padding.Horizontal - Theme.Px(6);
                 _period.Width = Math.Max(Theme.Px(110), Math.Min(Theme.Px(170), room));
             };
+            rng.Resize += delegate { _fitPeriod(); };
             right.Controls.Add(_prev); right.Controls.Add(_period); right.Controls.Add(_next);
             rng.Controls.Add(_range, 0, 0); rng.Controls.Add(right, 1, 0);
             root.Controls.Add(rng); row(SizeType.AutoSize, 0);
