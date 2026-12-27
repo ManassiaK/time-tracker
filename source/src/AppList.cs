@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace TimeTracker
@@ -51,6 +52,41 @@ namespace TimeTracker
         {
             get { string h = Game.Num(Lifetime / 3600) + "h"; return MsNext > 0 ? h + " of " + Game.Num(MsNext) + "h" : h; }
         }
+    }
+
+    /// <summary>What an owner-drawn list draws a cell in before it goes on the screen. Windows' own buffer for a list is a
+    /// bitmap GDI+ can't write to: it copies the place out and back for every rounded shape. While a period changed, the few
+    /// rows of the app list took longer than all the rest of the window.</summary>
+    public sealed class CellBuffer : IDisposable
+    {
+        [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int fx, int fy, int how);
+
+        readonly BufferedGraphicsContext _context = new BufferedGraphicsContext();
+        BufferedGraphics _buffer;
+        Size _size;
+
+        /// <summary>What to draw on instead, in the same coordinates; <paramref name="size"/>: the list's client area.</summary>
+        public Graphics For(Graphics screen, Size size)
+        {
+            if (_buffer == null || size != _size)
+            {
+                if (_buffer != null) _buffer.Dispose();
+                _buffer = _context.Allocate(screen, new Rectangle(Point.Empty, size));
+                _size = size;
+            }
+            return _buffer.Graphics;
+        }
+
+        /// <summary>This cell is drawn: show it.</summary>
+        public void Show(Graphics screen, Rectangle cell)
+        {
+            cell.Intersect(new Rectangle(Point.Empty, _size));
+            IntPtr to = screen.GetHdc(), from = _buffer.Graphics.GetHdc();
+            try { BitBlt(to, cell.X, cell.Y, cell.Width, cell.Height, from, cell.X, cell.Y, 0xCC0020); }   // SRCCOPY
+            finally { _buffer.Graphics.ReleaseHdc(from); screen.ReleaseHdc(to); }
+        }
+
+        public void Dispose() { if (_buffer != null) _buffer.Dispose(); _buffer = null; _context.Dispose(); }
     }
 
     /// <summary>Owner-drawn, double-buffered list of apps with a colour dot, icon, time and share.</summary>
@@ -140,7 +176,13 @@ namespace TimeTracker
             _empty.AutoSize = true;
             _empty.Font = Theme.Base;
             Controls.Add(_empty);
-            SizeChanged += delegate { FitColumns(); CenterEmpty(); };
+            SizeChanged += delegate
+            {
+                // Windows sees the old, wider columns first and shows its sideways scrollbar: the end of an update looks again
+                BeginUpdate();
+                try { FitColumns(); } finally { EndUpdate(); }
+                CenterEmpty();
+            };
         }
 
         HeaderFiller _filler;
@@ -234,31 +276,33 @@ namespace TimeTracker
             string selected = SelectedExe;   // the first one gets the focus back
             var selectedAll = new HashSet<string>(StringComparer.Ordinal);
             foreach (ListViewItem it in SelectedItems) selectedAll.Add(((AppRow)it.Tag).Exe);
-            int top = 0;
             bool sameOrder = rows.Count == Items.Count;
             for (int i = 0; sameOrder && i < rows.Count; i++)
                 sameOrder = ((AppRow)Items[i].Tag).Exe == rows[i].Exe;
 
-            BeginUpdate();
-            try
+            _empty.Visible = rows.Count == 0;
+            FitColumns();
+            if (sameOrder)
             {
-                if (sameOrder)
+                // no BeginUpdate: the end of one paints the whole list at once, and the list was painted twice every two seconds
+                for (int i = 0; i < rows.Count; i++)
                 {
-                    for (int i = 0; i < rows.Count; i++)
-                    {
-                        ListViewItem it = Items[i];
-                        it.Tag = rows[i];
-                        it.Text = Text0(rows[i]);
-                        it.SubItems[1].Text = Text1(rows[i]);
-                        it.SubItems[2].Text = Text2(rows[i]);
-                        it.SubItems[3].Text = Text3(rows[i]);
-
-                    }
+                    ListViewItem it = Items[i];
+                    it.Tag = rows[i];
+                    Put(it.SubItems[0], Text0(rows[i]));
+                    Put(it.SubItems[1], Text1(rows[i]));
+                    Put(it.SubItems[2], Text2(rows[i]));
+                    Put(it.SubItems[3], Text3(rows[i]));
                 }
-                else
+                Invalidate();
+            }
+            else
+            {
+                // the order changed (an app overtook another): rebuild, but keep the scroll position
+                int top = TopItem != null ? TopItem.Index : 0;
+                BeginUpdate();
+                try
                 {
-                    // the order changed (an app overtook another): rebuild, but keep the scroll position
-                    top = TopItem != null ? TopItem.Index : 0;
                     Items.Clear();
                     _hot = -1;
                     var items = new ListViewItem[rows.Count];
@@ -284,14 +328,13 @@ namespace TimeTracker
                         }
                     }
                 }
+                finally { EndUpdate(); }
+                if (top > 0 && top < Items.Count) { try { TopItem = Items[top]; } catch (Exception) { } }
             }
-            finally { EndUpdate(); }
-            if (top > 0 && top < Items.Count) { try { TopItem = Items[top]; } catch (Exception) { } }
-            _empty.Visible = rows.Count == 0;
-            FitColumns();
             CenterEmpty();
-            Invalidate();
         }
+
+        static void Put(ListViewItem.ListViewSubItem cell, string text) { if (cell.Text != text) cell.Text = text; }
 
         protected override void OnDrawColumnHeader(DrawListViewColumnHeaderEventArgs e)
         {
@@ -305,9 +348,19 @@ namespace TimeTracker
 
         protected override void OnDrawItem(DrawListViewItemEventArgs e) { /* drawn per sub item */ }
 
+        readonly CellBuffer _cell = new CellBuffer();
+
+        protected override void Dispose(bool disposing) { if (disposing) _cell.Dispose(); base.Dispose(disposing); }
+
         protected override void OnDrawSubItem(DrawListViewSubItemEventArgs e)
         {
-            Graphics g = e.Graphics;
+            if (e.Bounds.Width <= 0 || e.Bounds.Height <= 0 || ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
+            DrawCell(_cell.For(e.Graphics, ClientSize), e);
+            _cell.Show(e.Graphics, e.Bounds);
+        }
+
+        void DrawCell(Graphics g, DrawListViewSubItemEventArgs e)
+        {
             var row = (AppRow)e.Item.Tag;
             bool sel = e.Item.Selected;
             Rectangle b = e.Bounds;

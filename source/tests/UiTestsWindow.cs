@@ -440,6 +440,25 @@ static partial class UiTests
                 form.ClosePages(); Application.DoEvents();
             }, "limits in the app list");
 
+            // an app overtakes another while you read further down: the list stays where it was scrolled to
+            NoThrow(() =>
+            {
+                AppList l = form.ListControl;
+                var many = new List<AppRow>();
+                for (int i = 0; i < 40; i++) many.Add(new AppRow { Exe = "app" + i + ".exe", Name = "App " + i, Seconds = 4000 - i, Share = 0.02 });
+                l.SetRows(many);
+                l.SelectedItems.Clear(); l.Items[9].Selected = true;
+                l.TopItem = l.Items[8]; Application.DoEvents();
+                Eq(8, l.TopItem.Index, "the list is scrolled");
+                many.Reverse(0, 2);
+                l.SetRows(many); Application.DoEvents();
+                Eq("app1.exe", ((AppRow)l.Items[0].Tag).Exe, "the new order is in the list");
+                Eq(8, l.TopItem.Index, "and it is still scrolled to the same row");
+                Eq("app9.exe", l.SelectedExe, "with the same app selected");
+                l.SelectedItems.Clear();
+                form.RefreshAll(false, false); Application.DoEvents();
+            }, "the scroll position when the order changes");
+
             // click-to-expand: chrome has websites, so it gets a chevron and its sites appear under it
             NoThrow(() =>
             {
@@ -619,6 +638,20 @@ static partial class UiTests
                 Check(Math.Abs(l.Height - listOpen) <= 2 && chart.Height > Theme.Px(60), "unfolding restores the layout (" + listOpen + " -> " + l.Height + ", chart " + chartOpen + " -> " + chart.Height + ")");
                 form.SetChartFolded(was); Application.DoEvents();
             }, "fold the hourly chart");
+            NoThrow(() =>
+            {
+                // a narrower window: Windows shows its sideways scrollbar under the list for a moment, and must take it away again
+                Size size = form.Size;
+                int bars = 0;
+                for (int w = Theme.Px(840); w >= form.MinimumSize.Width; w -= Theme.Px(30))   // further than the room the list keeps free on the right
+                {
+                    form.Width = w; Application.DoEvents();
+                    form.RefreshAll(false, false); Application.DoEvents();
+                    if (form.ListControl.ClientSize.Height != form.ListControl.Height) bars++;
+                }
+                Eq(0, bars, "no sideways scrollbar under the list at any width");
+                form.Size = size; Application.DoEvents();
+            }, "narrow the window step by step");
 
             // drill down: an hour bar narrows the list, a category in the hero narrows it, a day bar opens that day
             NoThrow(() =>

@@ -988,6 +988,7 @@ namespace TimeTracker
 
         void Poll()
         {
+            if (PageFade.Current != null) return;   // the next one will do: counting and painting would make the fade stumble
             bool visible = Visible && WindowState != FormWindowState.Minimized;
             double now = _clock.Elapsed.TotalSeconds;
             if (visible || now - _lastHiddenPoll > 30)

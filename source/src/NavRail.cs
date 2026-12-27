@@ -156,7 +156,7 @@ namespace TimeTracker
             }
             Font f = _active ? Theme.SmallBold : Theme.Small;
             TextRenderer.DrawText(g, Text, f, new Rectangle(0, pill.Height + Theme.Px(4), Width, Height - pill.Height - Theme.Px(4)),
-                                  Theme.Blend(Theme.Fg, Theme.Muted, _active ? tint : 0), TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                                  Theme.Blend(Theme.Fg, Theme.Muted, _tonal && !_active ? 0 : tint), TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
         }
     }
 
