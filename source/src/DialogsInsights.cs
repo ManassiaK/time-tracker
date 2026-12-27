@@ -48,18 +48,23 @@ namespace TimeTracker
     public sealed class GamesDialog : DialogBase
     {
         readonly SimpleList _games, _sessions;
-        readonly Label _facts;
+        readonly Label _name;
+        readonly Label[] _facts;
         List<GameInfo> _data = new List<GameInfo>();
+        GameInfo _shown;
+
+        public SimpleList GamesList { get { return _games; } }        // for tests
+        public SimpleList SessionsList { get { return _sessions; } }
+        public string FactsText { get { return string.Join(" | ", Array.ConvertAll(_facts, l => l.Text)); } }
 
         public GamesDialog(MainForm app) : base(app, "Games")
         {
             var g = Grid(2);
-            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));   // a narrow window still shows the games' names
-            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 44));   // a session on one line needs more than a game's name
+            g.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 56));
             var note = DialogUi.Note("Your games, all time, without launchers like Steam. One is missing? Set its category to Games.", DialogUi.PageWidth);
             g.Controls.Add(note, 0, 0); g.SetColumnSpan(note, 2);
-            _games = new SimpleList(new[] { "Game", "Played", "Sessions" }, new[] { 80, 70 }) { EmptyText = "No games yet.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), Theme.Px(12), 0) };
-            _games.Align(HorizontalAlignment.Right, 1);
+            _games = new SimpleList(new[] { "Game", "Played" }, new[] { 78 }) { EmptyText = "No games yet.", EmptyIcon = "gamepad", Clickable = true, Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), Theme.Px(12), 0) };
             _games.IconFor = app.IconFor;
             Dictionary<string, AppInfo> meta = app.Svc.Store.GetApps();
             Dictionary<string, bool> marks = app.Svc.SpicyMarksNow();
@@ -69,13 +74,23 @@ namespace TimeTracker
             g.Controls.Add(_games, 0, 1);
             var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Margin = new Padding(0, Theme.Px(10), 0, 0) };
             right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            _facts = UI.MakeLabel("Pick a game to see its sessions.", Theme.Base, Theme.Fg);
-            _facts.MaximumSize = new Size(Theme.Px(400), 0);
-            right.Controls.Add(_facts, 0, 0);
-            _sessions = new SimpleList(new[] { "Session", "Length" }, new[] { 70 }) { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
-            right.Controls.Add(_sessions, 0, 1);
-            right.RowStyles.Add(new RowStyle(SizeType.AutoSize)); right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            g.Controls.Add(right, 1, 1);
+            _name = UI.MakeClipLabel("", Theme.Head, Theme.Fg);
+            _name.Anchor = AnchorStyles.Left;
+            _name.Margin = new Padding(0, 0, 0, Theme.Px(4));
+            right.Controls.Add(_name, 0, 0);
+            var facts = new BlockGrid { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0) };
+            facts.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            facts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            string[] titles = { "First played", "Last played", "Sessions", "Average session", "Longest session" };
+            _facts = new Label[titles.Length];
+            int row = 0;
+            foreach (string t in titles) _facts[row] = DialogUi.Fact(facts, ref row, t, "");
+            facts.Opens(0, delegate { App.ShowDay(Fmt.ParseDay(_shown.FirstDay)); });
+            facts.Opens(1, delegate { App.ShowDay(Fmt.ParseDay(_shown.LastDay)); });
+            right.Controls.Add(facts, 0, 1);
+            _sessions = new SimpleList(new[] { "Day", "Time", "Length" }, new[] { 124, 66 }) { EmptyText = "No sessions recorded.", Dock = DockStyle.Fill, Margin = new Padding(0, Theme.Px(10), 0, 0) };
+            right.Controls.Add(_sessions, 0, 2);
+            right.RowStyles.Add(new RowStyle(SizeType.AutoSize)); right.RowStyles.Add(new RowStyle(SizeType.AutoSize)); right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             var bt = DialogUi.Buttons(null, UI.MakeButton("Close", delegate { Close(); }, false));
             g.Controls.Add(bt, 0, 2); g.SetColumnSpan(bt, 2);
             g.RowStyles.Add(new RowStyle(SizeType.AutoSize)); g.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); g.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -83,8 +98,9 @@ namespace TimeTracker
 
             _data = app.Svc.GetGames();
             var rows = new List<string[]>(); var keys = new List<string>();
-            foreach (GameInfo gi in _data) { rows.Add(new[] { gi.Name, Fmt.Dur(gi.Total), gi.Sessions.ToString(CultureInfo.CurrentCulture) }); keys.Add(gi.Exe); }
+            foreach (GameInfo gi in _data) { rows.Add(new[] { gi.Name, Fmt.Dur(gi.Total) }); keys.Add(gi.Exe); }
             _games.SetRows(rows, keys);
+            if (_data.Count > 0) g.Controls.Add(right, 1, 1); else { g.SetColumnSpan(_games, 2); right.Dispose(); }
             if (_games.Items.Count > 0) _games.Items[0].Selected = true;
             Place(760, 500);
         }
@@ -93,22 +109,30 @@ namespace TimeTracker
         {
             if (_games.SelectedItems.Count == 0) return;
             string exe = (string)_games.SelectedItems[0].Tag;
-            GameInfo gi = _data.Find(x => x.Exe == exe);
+            GameInfo gi = _shown = _data.Find(x => x.Exe == exe);
             List<PlaySession> s = App.Svc.GetPlaySessions(exe);
             double avg = 0;
             foreach (PlaySession p in s) avg += p.Length;
             avg = s.Count > 0 ? avg / s.Count : 0;
-            _facts.Text = gi.Name + "\nPlayed " + Fmt.Dur(gi.Total) + " in total\nFirst played " + Fmt.DayLabel(Fmt.ParseDay(gi.FirstDay), true) +
-                          "\nLast played " + Fmt.DayLabel(Fmt.ParseDay(gi.LastDay), true) +
-                          (s.Count > 0 ? "\nAverage session " + Fmt.Dur(avg) + ", longest " + Fmt.Dur(gi.Longest) : "");
             var cul = CultureInfo.CurrentCulture;
+            _name.Text = gi.Name;
+            string[] texts = { Fmt.DayLabel(Fmt.ParseDay(gi.FirstDay), true), Fmt.DayLabel(Fmt.ParseDay(gi.LastDay), true), s.Count.ToString(cul),
+                               s.Count > 0 ? Fmt.Dur(avg) : "\u2013", s.Count > 0 ? Fmt.Dur(gi.Longest) : "\u2013" };
+            for (int i = 0; i < texts.Length; i++) _facts[i].Text = texts[i];
             var rows = new List<string[]>();
             foreach (PlaySession p in s)
             {
                 DateTime day = Tracker.LogicalDay(p.Start, App.Svc.DayStartHour);   // a game after midnight is on the day before, as everywhere
-                rows.Add(new[] { Fmt.DayLabel(day, day.Year != App.Svc.Today.Year) + "  " + p.Start.ToString("h:mm tt", cul) + " – " + p.End.ToString("h:mm tt", cul), Fmt.Dur(p.Length) });
+                rows.Add(new[] { Fmt.DayLabel(day, day.Year != App.Svc.Today.Year), Hours(p.Start, p.End, cul), Fmt.Dur(p.Length) });
             }
             _sessions.SetRows(rows, null);
+        }
+
+        /// <summary>"8:00 – 9:12 PM", or "11:30 AM – 1:05 PM" when the two aren't in the same half of a day.</summary>
+        public static string Hours(DateTime from, DateTime to, CultureInfo cul)
+        {
+            bool same = (to - from).TotalHours < 12 && from.ToString("tt", cul) == to.ToString("tt", cul);
+            return from.ToString(same ? "h:mm" : "h:mm tt", cul) + " – " + to.ToString("h:mm tt", cul);
         }
     }
 

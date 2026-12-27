@@ -150,7 +150,13 @@ static partial class UiTests
             form.ClosePages();
             form.ShowDay(window.Today.AddDays(-1));
             using (ContextMenuStrip m = form.BuildCategoryMenu("cat:Games")) Press(m.Items, "Open Games");
-            Check(form.TopDialog is GamesDialog, "Open Games opens the Games page");
+            var games = (GamesDialog)form.TopDialog;
+            Check(games.GamesList.SelectedItems.Count == 1 && games.SessionsList.Items.Count == 1 && games.SessionsList.Items[0].SubItems[2].Text == "1h 30m" && games.FactsText.EndsWith(" | 1 | 1h 30m | 1h 30m"), "with the first game's facts and sessions: " + games.FactsText);
+            var inv = System.Globalization.CultureInfo.InvariantCulture; DateTime eight = window.Today.AddHours(20);
+            Eq("8:00 \u2013 9:30 PM, 11:00 AM \u2013 1:00 PM, 1:00 AM \u2013 2:00 AM", GamesDialog.Hours(eight, eight.AddHours(1.5), inv) + ", " + GamesDialog.Hours(eight.AddHours(-9), eight.AddHours(-7), inv) + ", " + GamesDialog.Hours(eight.AddHours(-19), eight.AddHours(6), inv), "AM or PM once when both ends share it");
+            form.PickRange("today");
+            Raise(Find<Label>(games).Find(x => x.Text == "Last played"), "Click", EventArgs.Empty);
+            Check(!form.PageShowing && form.Mode == "day" && Fmt.Iso(form.Day) == window.Y, "a click on the day last played opens it");
             using (ContextMenuStrip m = form.BuildCategoryMenu("cat:Games")) Press(m.Items, "Details");
             Check(form.TopDialog is CategoryDialog, "a category's Details opens its page");
             form.ClosePages();
