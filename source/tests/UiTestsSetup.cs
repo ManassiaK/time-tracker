@@ -373,10 +373,16 @@ static partial class UiTests
         {
             Check(r.Top > bottom && r.Left > 0 && r.Right <= r.Parent.Width, w.Page + ": \"" + r.Title + "\" is in its place " + r.Bounds);
             bottom = r.Bottom;
-            foreach (Button b in new[] { w.Primary, w.Other }) if (b != null) Check(!b.Bounds.IntersectsWith(r.Bounds) && b.Top > r.Bottom, w.Page + ": the buttons are under \"" + r.Title + "\"");
+            foreach (Button b in new[] { w.Primary, w.Other }) if (b != null) Check(!b.Bounds.IntersectsWith(r.Bounds) && b.Top >= r.Bottom + Theme.Px(12), w.Page + ": the buttons are clear of \"" + r.Title + "\" (" + (b.Top - r.Bottom) + " px)");
         }
         foreach (Button b in new[] { w.Primary, w.Other }) if (b != null) Check(b.Parent.ClientRectangle.Contains(b.Bounds), w.Page + ": " + b.Text + " is inside");
         if (w.Primary != null && w.Other != null) Check(w.Other.Right < w.Primary.Left, w.Page + ": the filled button is the last one");
+    }
+
+    static void WelcomeIsClear(Button ok)
+    {
+        foreach (Control c in ok.Parent.Controls)
+            if (c is BlockRow) Check(c.Bottom + Theme.Px(12) <= ok.Top, "welcome at " + Theme.ScalePercent + "%: the button is clear of \"" + ((BlockRow)c).Title + "\" (" + (ok.Top - c.Bottom) + " px)");
     }
 
     static bool Esc(SetupWizard w)

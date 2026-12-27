@@ -306,9 +306,9 @@ namespace TimeTracker
                     if (Rows.Count < 3) Row(Rows.Count == 0 ? "What's new" : "New in " + e.Version, e.Summary, null);
                 if (news.Count == 0)
                 {
-                    Row("Look next to the clock", "Its icon has today's numbers. Windows may hide it behind the small arrow: drag it out.", null, "schedule");
+                    Row("Look next to the clock", "If its icon hides behind the small arrow, drag it out.", null, "schedule");
                     Row("Open the window", desktop ? "From the desktop, or the Start menu." : "From the Start menu.", null, "bar_chart");
-                    if (Rows.Count < 4) Row("Changed your mind?", "Settings > General > Uninstall Time Tracker.", null, "delete");
+                    if (Rows.Count < 4) Row("Changed your mind?", "Settings > General > Uninstall Time Tracker.", null, "delete_outline");
                 }
                 Buttons("Open Time Tracker", OpenProgram, "Close", Close);
             });
@@ -354,7 +354,7 @@ namespace TimeTracker
                 Turn(way, "missing", "schedule", "Not installed", "There is nothing to remove on this PC.", delegate { WebRow(); Buttons("Close", Close, null, null); });
                 return;
             }
-            Turn(way, "remove", "delete", "Remove Time Tracker", "The program and its shortcuts go." + (_data != null ? " Your tracked time stays, unless you choose otherwise." : ""), delegate
+            Turn(way, "remove", "delete_outline", "Remove Time Tracker", "The program and its shortcuts go." + (_data != null ? " Your tracked time stays, unless you choose otherwise." : ""), delegate
             {
                 if (Directory.Exists(_p.DataDir))
                 {
@@ -381,17 +381,17 @@ namespace TimeTracker
             Turn(Way.Forward, "removed", "check", "Removed", "Time Tracker is gone from this PC.", delegate
             {
                 if (run.Warning != null) Row("One thing didn't work", run.Warning, FolderButton(_p.DataDir), "warning");
-                else if (run.DataGone) Row(_data != null ? "Your tracked time is in the Recycle Bin" : "Its settings are in the Recycle Bin", "Restore the TimeTracker folder there if you want it back.", null, "delete");
+                else if (run.DataGone) Row(_data != null ? "Your tracked time is in the Recycle Bin" : "Its settings are in the Recycle Bin", "Restore the TimeTracker folder there to get it back.", null, "delete_outline");
                 else if (_data != null) Row("Your tracked time is still here", "Installing it again picks it up.", FolderButton(_p.DataDir), "history");
-                if (_extraCopies != null && Directory.Exists(_extraCopies)) Row("So are your extra backups", "In the folder you picked for them.", FolderButton(_extraCopies), "folder_open");
-                if (run.OnlineGone == true) Row("Your phone's online copy is deleted", "A paired phone still shows what it loaded last, until you unpair it there.", null, "check");
-                else if (run.OnlineGone == false) Row("Your phone's online copy is still there", "It couldn't be reached now. It deletes itself after 90 days without this PC.", null, "warning");
+                if (_extraCopies != null && Directory.Exists(_extraCopies)) Row("So are your extra backups", "In the folder you picked.", FolderButton(_extraCopies), "folder_open");
+                if (run.OnlineGone == true) Row("Your phone's online copy is deleted", "A paired phone shows its last copy until you unpair it.", null, "check");
+                else if (run.OnlineGone == false) Row("Your phone's online copy is still there", "It couldn't be reached. It deletes itself after 90 days.", null, "warning");
                 WebRow();
                 Buttons("Close", Close, null, null);
             });
         }
 
-        void WebRow() { Row("Want it back one day?", "The setup file is on its web page.", RowButton("Open page", delegate { TryOpen(Installer.WebPage); }), "open_in_new"); }
+        void WebRow() { Row("Want it back one day?", "Its setup file is online.", RowButton("Open page", delegate { TryOpen(Installer.WebPage); }), "open_in_new"); }
 
         Button FolderButton(string dir) { return RowButton("Open folder", delegate { TryOpen(dir); }); }
 

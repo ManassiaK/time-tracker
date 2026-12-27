@@ -1802,9 +1802,18 @@ static partial class UiTests
                     wd.Location = new Point(-30000, -30000); wd.Show(form); Application.DoEvents();
                     CheckCombos(wd);
                     var ok = (Button)wd.AcceptButton;
-                    foreach (Control r in ok.Parent.Controls) if (r is BlockRow) Check(r.Bottom < ok.Top, "welcome: the button is under \"" + ((BlockRow)r).Title + "\"");
+                    WelcomeIsClear(ok);
                     wd.Close();
                 }
+                try
+                {
+                    foreach (int size in new[] { 90, 200 })
+                    {
+                        Theme.Init(false, size);
+                        using (var wd = new WelcomeDialog(form)) WelcomeIsClear((Button)wd.AcceptButton);
+                    }
+                }
+                finally { Theme.Init(false, 120); }
             }, "opens: welcome");
             foreach (Type t in typeof(DialogBase).Assembly.GetTypes())
                 if (t.IsSubclassOf(typeof(DialogBase)) && !t.IsAbstract)

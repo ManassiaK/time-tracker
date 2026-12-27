@@ -23,9 +23,9 @@ namespace TimeTracker
             BackColor = Theme.Window;
             CardPanel card = StepPage.Card();
             var page = new StepPage(card, "schedule", "Welcome", "Time Tracker is already counting. This is all you need to know.");
-            page.Row("It counts the window in front", "Second by second, and it pauses when you step away.", null, "timer");
-            page.Row("It lives next to the clock", "Click its icon for today, double-click it for this window. Closing the window keeps it counting.", null, "schedule");
-            page.Row("Everything stays on this PC", "No account, and nothing is uploaded unless you set up Tools > Phone. It looks for a new version once a day.", null, "home");
+            page.Row("It counts the window in front", "It pauses when you step away.", null, "timer");
+            page.Row("It lives next to the clock", "Click its icon for today. Closed, it still counts.", null, "schedule");
+            page.Row("Everything stays on this PC", "Nothing is uploaded unless you set up Tools > Phone. It looks for updates once a day.", null, "home_outline");
             page.Row("Start with Windows", "Quietly, so no time is missed.", Autostart, "power_settings_new");
             page.Primary = UI.MakeButton("Got it", delegate { Close(); }, true);
             page.Done();
